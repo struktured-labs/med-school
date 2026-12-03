@@ -28,12 +28,20 @@ const KEYMAP = {
 };
 const keyState = [0, 0];
 
+// A/B swap option (saved). Default = NES feel: B on the bottom/left face button, A on the right.
+const SWAP_KEY = 'medschool.swapAB';
+let swapAB = false;
+try { swapAB = localStorage.getItem(SWAP_KEY) === '1'; } catch { /* storage blocked (e.g. sandboxed iframe) */ }
+const swapBits = v => swapAB ? ((v & ~0xC0) | ((v & 0x80) >> 1) | ((v & 0x40) << 1)) : v;
+
 function padFromGamepad(gp) {
   if (!gp) return 0;
   const b = i => gp.buttons[i] && gp.buttons[i].pressed;
   let v = 0;
-  if (b(0) || b(3)) v |= BTN.A;
-  if (b(1) || b(2)) v |= BTN.B;
+  // W3C standard mapping: 0 = bottom, 1 = right, 2 = left, 3 = top face button.
+  // NES pad has B on the left and A on the right, so right/top -> A, bottom/left -> B.
+  if (b(1) || b(3)) v |= BTN.A;
+  if (b(0) || b(2)) v |= BTN.B;
   if (b(8)) v |= BTN.SELECT;
   if (b(9)) v |= BTN.START;
   const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, dz = 0.5;
@@ -49,7 +57,7 @@ function padFromGamepad(gp) {
 
 function readPads() {
   const pads = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter(g => g && g.connected);
-  return [keyState[0] | padFromGamepad(pads[0]), keyState[1] | padFromGamepad(pads[1])];
+  return [swapBits(keyState[0] | padFromGamepad(pads[0])), swapBits(keyState[1] | padFromGamepad(pads[1]))];
 }
 
 // ------------------------------------------------------------------ audio
@@ -146,6 +154,7 @@ async function boot() {
 }
 
 function emulateFrame(pads) {
+  window.msLastPads = pads;   // debug/test hook
   X.set_pad(0, pads[0]);
   X.set_pad(1, pads[1]);
   X.step_frame();
@@ -194,12 +203,70 @@ async function start() {
   canvas.focus();
 }
 
+// ------------------------------------------------------------------ swap A/B + fullscreen UI
+const swapBox = $('swapab');
+function applySwapUI() {
+  swapBox.checked = swapAB;
+  $('k1ab').textContent = swapAB ? 'Z / X' : 'X / Z';
+  $('k2ab').textContent = swapAB ? 'G / H' : 'H / G';
+}
+swapBox.addEventListener('change', () => {
+  swapAB = swapBox.checked;
+  try { localStorage.setItem(SWAP_KEY, swapAB ? '1' : '0'); } catch { /* ignore */ }
+  applySwapUI();
+  canvas.focus();
+});
+applySwapUI();
+window.msSwapAB = () => swapAB;
+
+const wrap = $('wrap');
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+function layout() {
+  if (fsElement() === wrap) {
+    // largest integer scale that fits; fall back to fractional (aspect kept) on tiny screens
+    const fit = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const s = fit >= 1 ? Math.floor(fit) : fit;
+    canvas.style.width = `${W * s}px`;
+    canvas.style.height = `${H * s}px`;
+  } else {
+    canvas.style.width = '';
+    canvas.style.height = '';
+  }
+}
+async function toggleFullscreen() {
+  try {
+    if (fsElement()) {
+      await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+    } else if (wrap.requestFullscreen) {
+      await wrap.requestFullscreen({ navigationUI: 'hide' });
+    } else if (wrap.webkitRequestFullscreen) {
+      wrap.webkitRequestFullscreen();
+    } else {
+      throw new Error('Fullscreen API unavailable');
+    }
+  } catch (e) {
+    console.warn('fullscreen failed (the embedding page may not allow it):', e);
+  }
+  canvas.focus();
+}
+document.addEventListener('fullscreenchange', layout);
+document.addEventListener('webkitfullscreenchange', layout);
+window.addEventListener('resize', layout);
+$('fsbtn').addEventListener('click', () => { toggleFullscreen(); if (!running && X) start(); });
+window.msFullscreen = { toggle: toggleFullscreen, active: () => fsElement() === wrap };
+
 // ------------------------------------------------------------------ events
 window.addEventListener('keydown', e => {
   if (e.code === 'Backquote' || e.code === 'F2') {
     showDebug = !showDebug;
     dbg.classList.toggle('hidden', !showDebug);
     e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    toggleFullscreen();
+    if (!running && X) start();
     return;
   }
   if (!running && X) { start(); }
