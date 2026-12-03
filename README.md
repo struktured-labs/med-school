@@ -7,7 +7,7 @@ A clean-room falling-capsule puzzle for real NES hardware (NROM-256). See CLEANR
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
 
-Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues.
+Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 
@@ -23,8 +23,9 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   dealt into the same 128-slot buffer (index 127 down to 0). It is deterministic per seed,
   so FIXED seeds replay. The buffer is shared, so both players get the same sequence.
   The sim mirrors it in `ref/medsim.py: fair_sequence`.
-- **Soft drop gate**: if DOWN is still held from the previous capsule, it does nothing for
-  the new capsule until it has been released once.
+- **Held soft drop**: DOWN held from the previous capsule keeps working; the new capsule
+  soft-drops as soon as its throw ends (Dec 2026; the old release-once gate remains only
+  for the recorded attract demo).
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
   It is weaker than the copro.
@@ -82,3 +83,14 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec. The attract demo was re-recorded.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.
+
+## Readability and top-out clarity (Dec 2026)
+- Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.
+- Top-out rule (unchanged): a player loses when the next capsule spawns while row 0, column 3 or 4 is occupied.
+  The loss is decided at spawn, before the throw, so the next capsule never leaves the preview. One column reaching the
+  top is enough, even if the rest of the bottle is empty. In versus, garbage that lands on a column filled to row 1
+  can be the piece that blocks the spawn. A loser's "LOSE" can also mean the opponent cleared their bottle first.
+- New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
+  occupied. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
+  Sprites 8-11 (OAM $20-$2F) are used for this.
+- The title plays its own looping Title Theme (song 3). The attract demo keeps it. In-game songs are unchanged.

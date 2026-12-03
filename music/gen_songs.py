@@ -240,16 +240,36 @@ def vitals_song(nm,nl,sh):
     return s
 vitals=vitals_song('Vitals',5,0)
 # ---------------- JINGLES ----------------
-title=Song('Title Fanfare',6,'7-7-5-5',loop=4)
-tm=R_MEL[:3]+["F6 - - - - - - - - - - - - - - -"]
-for b in lead(tm,'Fanfare'): title.bar('Square1',b)
-th=["A4 . C5 . F5 . C5 . E5 - F5 . . . . .",". . A5 . A5 . F5 . . . D5 . A4 . . .","G4 . A#4 . D5 . A#4 . C5 - D5 . . . . .","C6 - - - - - - - - - - - - - - -"]
-for b in lead(th,'Harm'): title.bar('Square2',b)
-for b in walk(['F:maj','D:min','G:m7','C:7']) [:3]: title.bar('Triangle',b)
-title.bar('Triangle',[(0,'F2',12,'Bass')])
-for i in range(3): title.bar('Noise',drums_rounds(i,fill=i==2))
-title.bar('Noise',[(0,KICKN,2,'Kick'),(0,HATON,8,'HatOpen')])
-for c in ['Square1','Square2','Triangle','Noise']: title.bar(c,[])
+# ---------------- TITLE THEME (Eb major, own material, loops) ----------------
+# Original composition for Med School (Dec 2026). It replaces the old title fanfare, which reused
+# the first three bars of the Rounds melody, chords, bass and drums and then went silent, so the
+# title sounded like the in-game song. This is a stately 8-bar processional in a key no in-game
+# song uses (Eb major, straight 8ths at 7 frames/row): long-note lead, Alberti-style broken
+# chords on pulse 2, half-note triangle bass, soft kick/brush/hat. It loops from bar 1.
+T_CH=['D#:maj','C:min','G#:maj','A#:maj','G:min','G#:maj','F:m7','A#:7']
+T_MEL=[
+"G4 - - . Bb4 . Eb5 - - - . . D5 . Eb5 .",
+"F5 - - - G5 . Eb5 . . . C5 . . . . .",
+"Ab4 . C5 . Eb5 . Ab5 - - . G5 . F5 . Eb5 .",
+"F5 - - - - - . . D5 . Bb4 . C5 . D5 .",
+"Eb5 - - . G5 . Bb5 - - - . . C6 . Bb5 .",
+"Ab5 - - - G5 . F5 . . . Eb5 . . . C5 .",
+"Eb5 . F5 . Ab5 . C6 - - . Bb5 . Ab5 . F5 .",
+"G5 - - - F5 - - - D5 . . . Bb4 . . .",
+]
+title=Song('Title Theme',7)
+for b in lead(T_MEL,'LeadStac',hold_ins='Fanfare'): title.bar('Square1',b)
+for c in T_CH:
+    r,q=chord(c); m=root_midi(r,55); iv=Q[q]; tones=[iv[0],iv[1],iv[2],12]
+    title.bar('Square2',[(k*2,name(m+tones[o]),1,'Pluck') for k,o in enumerate([0,2,1,2,3,2,1,2])])
+for c in T_CH:
+    r,q=chord(c); m=root_midi(r,38); iv=Q[q]
+    title.bar('Triangle',[(0,name(m),7,'Bass'),(8,name(m+iv[2]),7,'Bass')])
+for i in range(8):
+    d={0:(KICKN,2,'Kick'),2:(HATN,1,'Hat'),4:(BRN,1,'BrushAcc'),6:(HATN,1,'Hat'),8:(KICKN,2,'Kick'),
+       10:(HATN,1,'Hat'),12:(BRN,1,'BrushAcc'),14:(HATN,1,'Hat')}
+    if i==7: d.update({12:(SNN,1,'Snare'),13:(SNN,1,'Snare'),14:(SNN,1,'Snare'),15:(SNN,1,'Snare')})
+    title.bar('Noise',[(k,)+d[k] for k in sorted(d)])
 clear=Song('Stage Clear',5,loop=2)
 clear.bar('Square1',[(k,v,1 if k<12 else 16-k,'Fanfare') for k,v in zip(range(0,16,2),['F4','A4','C5','F5','A5','C6','F6','F6'])][:7])
 clear.bar('Square1',[(0,'F6',2,'LeadStac'),(4,'G6',2,'LeadStac'),(8,'A6',8,'Fanfare')])

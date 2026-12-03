@@ -59,7 +59,7 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
   - seamed pill halves with rounded join corners
   - 3-frame germ wiggle (tiles $60-$67, phase cycle 0,1,0,2)
   - dotted lattice wallpaper with small crosses, framed HUD panels, glass-tube bottle
-  - drop-shadow font, gold title frame and a title parade of the cast
+  - drop-shadow font (shadow removed Dec 2026), gold title frame and a title parade of the cast
   - avatar moods done as sprite transforms (idle bob, clear hop, danger shake, victory bounce/flip, defeat sink with pale palette)
   - capsule throw arc
 - Capsule throw (THROW_F = 24 frames from spawn until the capsule enters play): Med School design value, not from any spec.
@@ -72,3 +72,16 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - The CPU styles, knob tables, and difficulty layer are our own design. They are tuning parameters on our own built-in evaluator and driver. No reference AI code or data was consulted.
 - The DRDANGER copro firmware is unchanged. Personality is applied on the Med School side only (see README for the limits).
 - The 10 pose drawings (win and lose for each of the 5 avatars, tiles $00-$1F and $A8-$AF) are original pixel art authored in tools/mkassets.py.
+
+## Nov 2026 sprite refine
+- Hand-authored pass in `tools/mkassets.py`: clearer virus faces and a wider wiggle, more oval capsule halves that join at the seam (highlights stay backdrop holes), avatar win/lose acting (GRAD, MONITR heart, PILL stethoscope/lose, BANDGE/PETRI lose), font/title weight, and a sharper bottle rim. Tile IDs, palettes and OAM budgets are unchanged.
+- GPT Image mockups were used only as reference for this pass. No model output was downsampled or pasted into CHR.
+
+## Dec 2026 readability pass
+- Capsule halves (tiles $81-$93: single, left, right, top, bottom in 3 colours) were re-pixeled by hand at native 8x8 in `tools/mkassets.py`. Each half now has a 1px backdrop outline on its open sides, a 2px shine streak (a backdrop hole) on its lit edge, and a 1px seam groove that stays bridged at the outer rows. Two halves of one capsule read as joined, and same-coloured neighbours are always split by a 2px gap. This is original hand-drawn art with one colour per tile, using the existing palettes and no new colours. No reference image was traced or downsampled.
+- Font: the 1px drop shadow was removed (crisp 1px strokes, colour 1 only). The doubled strokes on `8` were evened out, and `0` keeps a full diagonal slash so it stays distinct from `8` and `O`. The 2x title wordmark is unchanged.
+- Bold `!` tile $72 (original) is used by the spawn-blocked warning sprite in the bottle neck. That warning is our own UI design, display only. The top-out rule is unchanged.
+- Music: song 3 is now "Title Theme", an original 8-bar looping processional in Eb major, generated in `music/gen_songs.py`. It replaces the old title fanfare, which reused the opening of our own Rounds melody. The attract demo started from the title keeps the title theme.
+
+## Dec 2026 held-DOWN fix
+- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.
