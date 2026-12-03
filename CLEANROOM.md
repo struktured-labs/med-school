@@ -87,3 +87,6 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - The battle screens (VS and 1P) replace the sparse dotted wallpaper with an original quilted-diamond backdrop: one 16x16 metatile (tiles $B0-$B3), hand-drawn as ASCII in `tools/mkassets.py` (`QUILT`). It's drawn in BG palette 2 only, so the bottle interior (palette 0, plain backdrop colour) and the HUD panels stay plain.
 - Five original colour sets (navy, teal, indigo, forest, umber) are swapped into palette 2 per stage at round start (`stage_palette` in `src/main.s`). The title and menu restore the default palette.
 - Designed from general NES layout practice and our own screens only. No commercial game screen or art was viewed or referenced.
+
+## Dec 2026 held-DOWN fix
+- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.
