@@ -85,3 +85,10 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 
 ## Readability and top-out clarity (Dec 2026)
 - Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.
+- Top-out rule (unchanged): a player loses when the next capsule spawns while row 0, column 3 or 4 is occupied.
+  The loss is decided at spawn, before the throw, so the next capsule never leaves the preview. One column reaching the
+  top is enough, even if the rest of the bottle is empty. In versus, garbage that lands on a column filled to row 1
+  can be the piece that blocks the spawn. A loser's "LOSE" can also mean the opponent cleared their bottle first.
+- New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
+  occupied. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
+  Sprites 8-11 (OAM $20-$2F) are used for this.

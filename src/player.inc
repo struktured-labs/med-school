@@ -1148,8 +1148,69 @@ build_tiles:
   bpl @pop
   rts
 
+; Spawn-cell warning in the bottle neck (2 sprites at OAM+NECKOFF; display only, no rule change).
+; The top-out rule is "lose at spawn if row 0 col 3 or 4 is occupied", so:
+;  - while either spawn cell or the cell right under it (row 1, cols 3/4) is occupied, a red bold
+;    "!!" (tile $72) blinks in the neck opening, just above the spawn cells;
+;  - after a top-out (ST_LOSE) the capsule that could not get in (nxt_id) is shown stuck in the
+;    neck, alternating with the "!!", so the loss never looks like it came "before the pill".
+; tmp0 = screen board x (tiles); uses A/X/Y only.
+NECKOFF = 32 + PNUM*8
+NECK_Y  = (BOARD_Y - 1) * 8 - 1
+neck_warn:
+  lda #$FF
+  sta oam+NECKOFF
+  sta oam+NECKOFF+4
+  lda state
+  cmp #ST_LOSE
+  beq @lose
+  lda board+3
+  ora board+4
+  ora board+11
+  ora board+12
+  beq @r
+  lda nmi_count
+  and #8
+  beq @r
+@bang:
+  lda #$72                 ; bold "!" tile
+  sta oam+NECKOFF+1
+  sta oam+NECKOFF+5
+@place:
+  lda #NECK_Y
+  sta oam+NECKOFF
+  sta oam+NECKOFF+4
+  lda #0
+  sta oam+NECKOFF+2
+  sta oam+NECKOFF+6
+  lda tmp0
+  clc
+  adc #3
+  asl a
+  asl a
+  asl a
+  sta oam+NECKOFF+3
+  clc
+  adc #8
+  sta oam+NECKOFF+7
+@r:
+  rts
+@lose:
+  lda nmi_count
+  and #16
+  beq @bang
+  ldy nxt_id
+  lda pill_a,y
+  ora #$84
+  sta oam+NECKOFF+1
+  lda pill_b,y
+  ora #$88
+  sta oam+NECKOFF+5
+  jmp @place
+
 ; sprites: falling pill at OAM+OAMOFF; tmp0 = screen board x (tiles)
 build_sprites:
+  jsr neck_warn
   lda state
   cmp #ST_FALL
   beq @pill
