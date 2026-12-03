@@ -13,5 +13,6 @@
 | `cpu.rs` | CPU bus routes `$5000-$57FF` to the window before the generic `$4020-$5FFF` RAM; window cleared on power-on; `set_pad` (full pad byte for either port; upstream only routed Start/Select to pad 1), `peek_ram`/`poke_ram` for debugging. |
 | `joypad.rs` | `set_state(byte)`: A=$80 B=$40 Select=$20 Start=$10 Up=$08 Down=$04 Left=$02 Right=$01. |
 | `apu.rs` | Output at exactly 44100 Hz (fractional phase vs the 1789773 Hz CPU clock) with the mixer averaged over each sample period. Upstream point-sampled every 40 CPU cycles (~44744 Hz, aliased). |
+| `ppu.rs` | Pixel for dot `cycle` is drawn at x = `cycle - 2` (dots 2..=257). Upstream used `cycle - 1` (its own TODO noted -2 looked right), which shifted the picture 1 px right and wrapped garbage into column 0. Edge columns now match the fceux reference shots. |
 | `lib.rs` | `Nes::set_pad`, `copro()`, `copro_mut()`, `peek_ram()`, `poke_ram()`. |
 | `Cargo.toml` | New, local (edition 2015, same as upstream). |

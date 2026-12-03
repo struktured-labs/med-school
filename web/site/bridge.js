@@ -27,11 +27,12 @@ export class CoproBridge {
     this.dispatch = dispatch;
     this.lastGo = [this.x.go_count(0), this.x.go_count(1)];
     this.seq = [0, 0];
-    this.sentAt = [0, 0];
+    this.goFrame = [0, 0];
     this.stats = {
       gos: 0, searches: 0, answers: 0, stale: 0,
       avgMs: 0, maxMs: 0, totalMs: 0,
       nodes: 0, lastNodes: 0, maxNodes: 0,
+      avgLatFrames: 0, maxLatFrames: 0, totalLatFrames: 0,   // GO -> DONE, in emulated frames
       perWindow: [{ gos: 0, answers: 0 }, { gos: 0, answers: 0 }],
       last: [null, null],
     };
@@ -55,7 +56,7 @@ export class CoproBridge {
       cout[base + OFF_GO] = 0;      // GO clears DONE
       cout[base + OFF_O4] = 0xFF;   // no live best yet
       const seq = ++this.seq[w];
-      this.sentAt[w] = (typeof performance !== 'undefined' ? performance : Date).now();
+      this.goFrame[w] = this.x.frame_count();
       this.stats.gos++; this.stats.searches++; this.stats.perWindow[w].gos++;
       this.dispatch(w, seq, req, style);
     }
@@ -82,6 +83,8 @@ export class CoproBridge {
     const s = this.stats;
     s.answers++; s.perWindow[w].answers++;
     s.totalMs += ms; s.avgMs = s.totalMs / s.answers; s.maxMs = Math.max(s.maxMs, ms);
+    const lat = this.x.frame_count() - this.goFrame[w];
+    s.totalLatFrames += lat; s.avgLatFrames = s.totalLatFrames / s.answers; s.maxLatFrames = Math.max(s.maxLatFrames, lat);
     s.nodes += nodes; s.lastNodes = nodes; s.maxNodes = Math.max(s.maxNodes, nodes);
     s.last[w] = { done_col: out[2], done_o4: out[3], tuck_col: out[4], tuck_row: out[5], nodes, ms };
     return true;

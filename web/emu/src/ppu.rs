@@ -487,12 +487,14 @@ impl Ppu {
 
 	fn render_pixel(&mut self, rom: &Rom) {
 		// Note: this comparison order is for performance.
-		if self.cycle >= 257 || self.scanline >= 240 || self.cycle == 0 {
+		// med-school patch: the background shifters are one dot behind here, so dot `cycle`
+		// is screen x = cycle - 2 (upstream used cycle - 1, which shifted the picture right by
+		// one pixel and wrapped garbage into column 0). Render dots 2..=257.
+		if self.cycle >= 258 || self.scanline >= 240 || self.cycle < 2 {
 			return;
 		}
 
-		// guaranteed that cycle is equal to or greater than 1 here, see the above
-		let x = (self.cycle - 1) % 256; // @TODO: Somehow -2 generates pixel at right position, why?
+		let x = self.cycle - 2;
 		let y = self.scanline;
 
 		let background_visible = self.ppumask.is_background_visible() &&
