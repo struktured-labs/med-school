@@ -108,6 +108,8 @@ for f, rows in enumerate(VFR):
 art(0x68, ["1       ","        ","  1     ","        ","    1   ","        ","      1 ","        "])   # dotted lattice
 art(0x69, ["        ","      1 ","        ","    1   ","        ","  1     ","        ","1       "])
 art(0x5E, ["   1    ","  121   ","   1    ","        ","        ","        ","        ","        "])   # lattice node: small cross
+# bold 2px "!" for the spawn-blocked warning sprite in the bottle neck (sprite palette 0, colour 1 = red)
+art(0x72, ["  1111  ","  1111  ","  1111  ","   11   ","   11   ","        ","   11   ","   11   "])
 # panel frame (colour 3 outer line, colour 2 inner line)
 art(0x6A, ["        ","        ","  333333","  322222","  32    ","  32    ","  32    ","  32    "])
 art(0x6B, ["        ","        ","33333333","22222222","        ","        ","        ","        "])
