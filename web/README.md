@@ -104,6 +104,7 @@ NOTEST=1 web/build.sh   # skip the test
 node web/test/smoke.mjs [frames] [--poke]                              # headless, node >= 18
 uv run --no-project --with playwright python web/test/browser_check.py  # headless Chromium
 uv run --no-project --with playwright python web/test/gamepad_check.py  # fake Gamepad API
+node web/test/visual.mjs [--rom R.nes --labels R.labels --tag T]       # screenshots, WAVs, top-out probes
 ```
 
 * `smoke.mjs`: boots the ROM, goes title → menu → mode with real START/RIGHT presses
@@ -111,6 +112,11 @@ uv run --no-project --with playwright python web/test/gamepad_check.py  # fake G
   detection, GO/answer flow on the right windows, nonzero search nodes, board changes and
   ~734 audio samples per frame. It writes PNGs to `web/test/out/` (gitignored). It needs
   `web/test/medschool.labels.ref` (a copy of the build's ca65 label file).
+* `visual.mjs`: renders any ROM and writes `out/<tag>_*`. It saves title, menu and HUD
+  screenshots, a frozen board of same-coloured capsules (plus a 4x bottle crop), and a 10 s WAV of
+  the title and of the game with their song ids and a time-aligned similarity score. It also runs
+  top-out and garbage-in-spawn-cell timelines (state, spawn-cell pixels, neck sprites) and a 1P vs
+  CPU round-over screen. Use it to compare a build with an older one.
 * `browser_check.py`: serves `site/`, clicks the overlay, starts CPU vs CPU from the keyboard,
   then checks `msStats`, the debug line and the console for errors.
 * `gamepad_check.py`: injects two fake pads. It checks that pad 1 Start dismisses the overlay
