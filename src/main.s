@@ -142,6 +142,7 @@ boards: .res 1
 paused: .res 1
 pause_last: .res 1
 demo: .res 1
+sr_hold: .res 1     ; frames the soft-reset chord has been held
 dptr: .res 2
 dcnt: .res 1
 demo_b1: .res 1
@@ -282,21 +283,29 @@ main_loop:
   jsr menu_tick
   jmp main_loop
 
-; soft reset: P1 holds Down+Start+Select+A+B (port 1; in 1P / VS CPU either port,
-; matching the P1 drive mapping).  Silence the APU, blank the screen, wait for every
-; button on both ports to be released (so the held Start can't fall through to the
-; title), then restart through the cold-boot path (RAM clear, audio_init, title).
-SR_COMBO = BTN_DOWN|BTN_START|BTN_SELECT|BTN_A|BTN_B
+; soft reset: Select+Start+A+B held together on EITHER pad for SR_HOLD frames (~0.5 s, so a
+; stray chord can't trigger it). Silence the APU, blank the screen, wait for every button on
+; both ports to be released (so the held Start can't fall through to the title), then restart
+; through the cold-boot path (RAM clear, copro re-probe, audio_init, title + title theme).
+SR_COMBO = BTN_START|BTN_SELECT|BTN_A|BTN_B
+SR_HOLD  = 30
 soft_reset_chk:
   lda pad1
-  ldx game_mode
-  cpx #2
-  bcs @p
-  ora pad2
-@p:
   and #SR_COMBO
   cmp #SR_COMBO
-  beq soft_reset
+  beq @held
+  lda pad2
+  and #SR_COMBO
+  cmp #SR_COMBO
+  beq @held
+  lda #0
+  sta sr_hold
+  rts
+@held:
+  inc sr_hold
+  lda sr_hold
+  cmp #SR_HOLD
+  bcs soft_reset
   rts
 soft_reset:
   sei
