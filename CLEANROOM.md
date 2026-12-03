@@ -59,7 +59,7 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
   - seamed pill halves with rounded join corners
   - 3-frame germ wiggle (tiles $60-$67, phase cycle 0,1,0,2)
   - dotted lattice wallpaper with small crosses, framed HUD panels, glass-tube bottle
-  - drop-shadow font, gold title frame and a title parade of the cast
+  - drop-shadow font (shadow removed Dec 2026), gold title frame and a title parade of the cast
   - avatar moods done as sprite transforms (idle bob, clear hop, danger shake, victory bounce/flip, defeat sink with pale palette)
   - capsule throw arc
 - Capsule throw (THROW_F = 24 frames from spawn until the capsule enters play): Med School design value, not from any spec.
@@ -79,3 +79,4 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 
 ## Dec 2026 readability pass
 - Capsule halves (tiles $81-$93: single, left, right, top, bottom in 3 colours) were re-pixeled by hand at native 8x8 in `tools/mkassets.py`. Each half now has a 1px backdrop outline on its open sides, a 2px shine streak (a backdrop hole) on its lit edge, and a 1px seam groove that stays bridged at the outer rows. Two halves of one capsule read as joined, and same-coloured neighbours are always split by a 2px gap. This is original hand-drawn art with one colour per tile, using the existing palettes and no new colours. No reference image was traced or downsampled.
+- Font: the 1px drop shadow was removed (crisp 1px strokes, colour 1 only). The doubled strokes on `8` were evened out, and `0` keeps a full diagonal slash so it stays distinct from `8` and `O`. The 2x title wordmark is unchanged.
