@@ -7,7 +7,7 @@ A clean-room falling-capsule puzzle for real NES hardware (NROM-256). See CLEANR
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
 
-Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues.
+Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 
