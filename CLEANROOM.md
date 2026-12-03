@@ -76,3 +76,6 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 ## Nov 2026 sprite refine
 - Hand-authored pass in `tools/mkassets.py`: clearer virus faces and a wider wiggle, more oval capsule halves that join at the seam (highlights stay backdrop holes), avatar win/lose acting (GRAD, MONITR heart, PILL stethoscope/lose, BANDGE/PETRI lose), font/title weight, and a sharper bottle rim. Tile IDs, palettes and OAM budgets are unchanged.
 - GPT Image mockups were used only as reference for this pass. No model output was downsampled or pasted into CHR.
+
+## Dec 2026 readability pass
+- Capsule halves (tiles $81-$93: single, left, right, top, bottom in 3 colours) were re-pixeled by hand at native 8x8 in `tools/mkassets.py`. Each half now has a 1px backdrop outline on its open sides, a 2px shine streak (a backdrop hole) on its lit edge, and a 1px seam groove that stays bridged at the outer rows. Two halves of one capsule read as joined, and same-coloured neighbours are always split by a 2px gap. This is original hand-drawn art with one colour per tile, using the existing palettes and no new colours. No reference image was traced or downsampled.
