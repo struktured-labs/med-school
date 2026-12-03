@@ -92,3 +92,4 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 - New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
   occupied. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
   Sprites 8-11 (OAM $20-$2F) are used for this.
+- The title plays its own looping Title Theme (song 3). The attract demo keeps it. In-game songs are unchanged.
