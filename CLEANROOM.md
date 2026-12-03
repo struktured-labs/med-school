@@ -82,3 +82,6 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - Font: the 1px drop shadow was removed (crisp 1px strokes, colour 1 only). The doubled strokes on `8` were evened out, and `0` keeps a full diagonal slash so it stays distinct from `8` and `O`. The 2x title wordmark is unchanged.
 - Bold `!` tile $72 (original) is used by the spawn-blocked warning sprite in the bottle neck. That warning is our own UI design, display only. The top-out rule is unchanged.
 - Music: song 3 is now "Title Theme", an original 8-bar looping processional in Eb major, generated in `music/gen_songs.py`. It replaces the old title fanfare, which reused the opening of our own Rounds melody. The attract demo started from the title keeps the title theme.
+
+## Dec 2026 held-DOWN fix
+- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.

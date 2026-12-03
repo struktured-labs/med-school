@@ -219,7 +219,7 @@ class MedGame:
                 self.pidx = (self.pidx + 1) & 127
                 self.nxt = self.ids[self.pidx]
                 self.x, self.y, self.o, self.cnt, self.das = 3, 0, 0, 0, 0
-                self.down_ok = False
+                self.down_ok = True     # Dec 2026: held DOWN carries into the next capsule (no release gate)
                 self.throw = THROW_F
                 self.state = FALL
         elif st == FALL:
