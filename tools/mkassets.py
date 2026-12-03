@@ -241,6 +241,32 @@ for i, ch in enumerate(BIG):
             for x in range(8):
                 tiles[base + q][y][x] = canvas[oy + y][ox + x]
 
+# Dec 2026 battle polish: quilted-diamond backdrop for the battle screens (original, hand-drawn).
+# One 16x16 metatile = tiles $B0 (TL) $B1 (TR) $B2 (BL) $B3 (BR), drawn in BG palette 2:
+# colour 1 = field, 0 = dark seam (backdrop), 2 = soft bevel under each seam, 3 = small cross in every diamond.
+# Palette 2 is swapped per stage at round start (stage_palette in src/main.s), so the same tiles
+# come out navy / teal / indigo / forest / umber. The bottle interior and the HUD panels stay plain.
+QUILT = [
+  ".211111333111111",
+  "2.1111113111111.",
+  "11.11111111111.2",
+  "111.111111111.21",
+  "1111.1111111.211",
+  "11111.11111.2111",
+  "111111.111.21111",
+  "1111111.1.211111",
+  "11111111.2111111",
+  "1111111.2.111111",
+  "111111.211.11111",
+  "11111.21111.1111",
+  "1111.2111111.111",
+  "111.211111111.11",
+  "11.21111111111.1",
+  "1.2111113111111.",
+]
+for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+    art(0xB0 + q, [QUILT[oy + y][ox:ox + 8] for y in range(8)])
+
 def chr_bytes():
     out = bytearray()
     for t in tiles:
@@ -315,6 +341,13 @@ def wallpaper(nt):
             if nt.t[y * 32 + x] == 0x20 and nt.pal[(y // 2) * 2][(x // 2) * 2] == 2:
                 nt.t[y * 32 + x] = 0x5E if (x % 4 == 0 and y % 4 == 0) else (0x68 if (x + y) % 2 == 0 else 0x69)
 
+def quilt(nt):
+    """battle screens: every blank palette-2 tile becomes the quilted backdrop (16x16 metatile)"""
+    for y in range(30):
+        for x in range(32):
+            if nt.t[y * 32 + x] == 0x20 and nt.pal[(y // 2) * 2][(x // 2) * 2] == 2:
+                nt.t[y * 32 + x] = 0xB0 + (x & 1) + (y & 1) * 2
+
 def screen():
     nt = NT()
     nt.pal = [[2] * 32 for _ in range(30)]
@@ -368,7 +401,7 @@ for x0, lab in ((4, "1P"), (20, "2P")):
     bottle(vs, x0, 10)
 vs.region(10, 28, 21, 29, 1)
 vs.text(11, 28, "MED SCHOOL")
-wallpaper(vs)
+quilt(vs)
 open(f"{OUT}/nt_vs.bin", "wb").write(vs.bytes())
 
 game = screen()
@@ -381,6 +414,6 @@ game.text(2, 4, "LEVEL"); game.text(2, 7, "SPEED"); game.text(2, 10, "VIRUS")
 game.text(2, 13, "SCORE"); game.text(23, 4, "NEXT")
 game.text(23, 24, "MED")
 game.text(23, 25, "SCHOOL")
-wallpaper(game)
+quilt(game)
 open(f"{OUT}/nt_game.bin", "wb").write(game.bytes())
 print("assets ok")

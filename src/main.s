@@ -432,6 +432,34 @@ screen_on:
   sta PPUMASK
   rts
 
+; Battle backdrop (quilt tiles $B0-$B3, BG palette 2): pick one of five original colour sets
+; per stage, stage = (round_no + cfg_level) mod 5. Writes $3F09-$3F0B; call with rendering off.
+stage_palette:
+  lda round_no
+  clc
+  adc cfg_level
+@m5:
+  cmp #5
+  bcc @ok
+  sbc #5
+  jmp @m5
+@ok:
+  sta tmp1
+  asl a
+  adc tmp1                 ; x3 (carry clear: tmp1 < 5)
+  tax
+  lda #$3F
+  sta PPUADDR
+  lda #$09
+  sta PPUADDR
+  lda stage_pals,x
+  sta PPUDATA
+  lda stage_pals+1,x
+  sta PPUDATA
+  lda stage_pals+2,x
+  sta PPUDATA
+  rts
+
 load_palette:
   lda #$3F
   sta PPUADDR
@@ -582,6 +610,7 @@ enter_title:
   lda #>nt_title
   sta ptr+1
   jsr draw_nt
+  jsr load_palette         ; undo any stage backdrop colours
   jsr hide_sprites
   lda #0
   sta mode
@@ -718,6 +747,7 @@ enter_menu:
   lda #>nt_menu
   sta ptr+1
   jsr draw_nt
+  jsr load_palette         ; undo any stage backdrop colours
   jsr hide_sprites
   lda #1
   sta mode
@@ -1366,6 +1396,7 @@ start_round:
   jsr draw_nt
   jsr upload_full_vs
 @hud:
+  jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
   jsr build_frame
   ldx cfg_music            ; in-game song (calm variant) per the MUSIC row; OFF = stop
   lda music_calm,x
@@ -2439,6 +2470,8 @@ palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$30,$27,$38
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$30,$10,$21
 .endif
+; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
+stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
 mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU"
 menu_max:    .byte 3, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3

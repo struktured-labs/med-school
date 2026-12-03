@@ -82,3 +82,8 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - Font: the 1px drop shadow was removed (crisp 1px strokes, colour 1 only). The doubled strokes on `8` were evened out, and `0` keeps a full diagonal slash so it stays distinct from `8` and `O`. The 2x title wordmark is unchanged.
 - Bold `!` tile $72 (original) is used by the spawn-blocked warning sprite in the bottle neck. That warning is our own UI design, display only. The top-out rule is unchanged.
 - Music: song 3 is now "Title Theme", an original 8-bar looping processional in Eb major, generated in `music/gen_songs.py`. It replaces the old title fanfare, which reused the opening of our own Rounds melody. The attract demo started from the title keeps the title theme.
+
+## Dec 2026 battle polish (backdrop)
+- The battle screens (VS and 1P) replace the sparse dotted wallpaper with an original quilted-diamond backdrop: one 16x16 metatile (tiles $B0-$B3), hand-drawn as ASCII in `tools/mkassets.py` (`QUILT`). It's drawn in BG palette 2 only, so the bottle interior (palette 0, plain backdrop colour) and the HUD panels stay plain.
+- Five original colour sets (navy, teal, indigo, forest, umber) are swapped into palette 2 per stage at round start (`stage_palette` in `src/main.s`). The title and menu restore the default palette.
+- Designed from general NES layout practice and our own screens only. No commercial game screen or art was viewed or referenced.
