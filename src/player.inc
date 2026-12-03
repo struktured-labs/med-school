@@ -419,8 +419,12 @@ st_spawn:
 @ok:
   lda #THROW_F
   sta throw_t
-  lda #0
-  sta down_ok
+  ldx #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
+  lda demo                 ; it soft-drops as soon as the throw ends. Only the recorded
+  beq @dg                  ; attract demo keeps the old release-once gate (inputs recorded with it).
+  dex
+@dg:
+  stx down_ok
   ldx pidx
   lda pills,x
   sta cur_id
