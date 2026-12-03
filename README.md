@@ -23,8 +23,9 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   dealt into the same 128-slot buffer (index 127 down to 0). It is deterministic per seed,
   so FIXED seeds replay. The buffer is shared, so both players get the same sequence.
   The sim mirrors it in `ref/medsim.py: fair_sequence`.
-- **Soft drop gate**: if DOWN is still held from the previous capsule, it does nothing for
-  the new capsule until it has been released once.
+- **Held soft drop**: DOWN held from the previous capsule keeps working; the new capsule
+  soft-drops as soon as its throw ends (Dec 2026; the old release-once gate remains only
+  for the recorded attract demo).
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
   It is weaker than the copro.
