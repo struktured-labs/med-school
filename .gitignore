@@ -2,3 +2,7 @@ build/
 .venv/
 __pycache__/
 test/results/*.json
+tmp/
+target/
+setenv.sh
+web/test/out/
