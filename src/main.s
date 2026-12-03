@@ -2060,9 +2060,48 @@ hud_vs:
   inx
   cpx #8
   bne @mb
-  lda #0
+  ; match-win trophies (cols 14-17, rows 1-4): one nametable row per frame, 4 tiles
+  ; [P1 L, P1 R, P2 L, P2 R]; slot k is a gold cup once that player has more than k wins.
+  lda nmi_count
+  and #3
+  tax
+  lda #4
   sta hudbuf+40
+  lda #$20
+  sta hudbuf+41
+  lda tro_lo,x
+  sta hudbuf+42
+  lda tro_half,x
+  sta tmp1
+  lda tro_slot,x
+  sta tmp2
+  lda P1::wins
+  jsr tro_base
+  sta hudbuf+43
+  ora #1
+  sta hudbuf+44
+  lda P2::wins
+  jsr tro_base
+  sta hudbuf+45
+  ora #1
+  sta hudbuf+46
+  lda #0
+  sta hudbuf+47
   rts
+tro_base:                  ; A = wins -> A = left tile of this half (full $B4/$B6 or empty $B8/$BA)
+  cmp tmp2
+  beq @e
+  bcc @e
+  lda #$B4
+  ora tmp1
+  rts
+@e:
+  lda #$B8
+  ora tmp1
+  rts
+tro_lo:   .byte 1*32+14, 2*32+14, 3*32+14, 4*32+14
+tro_half: .byte 0, 2, 0, 2
+tro_slot: .byte 0, 0, 1, 1
 
 score_digits:
   lda P1::score

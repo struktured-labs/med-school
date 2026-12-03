@@ -267,6 +267,49 @@ QUILT = [
 for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
     art(0xB0 + q, [QUILT[oy + y][ox:ox + 8] for y in range(8)])
 
+# Dec 2026 battle polish: match-win trophies beside the VS cards (original, hand-drawn).
+# 16x16 gold cup with a medical-cross emblem, BG palette 3 (1 white glint, 2 orange shade/cross,
+# 3 pale-gold body). TROPHY = $B4-$B7 (TL TR BL BR), TROPHY_EMPTY (outline slot) = $B8-$BB.
+TROPHY = [
+  "................",
+  "..113333333332..",
+  ".22313333333222.",
+  "2..3133223332..2",
+  "2..3132222332..2",
+  "2..3132222332..2",
+  ".22313322333222.",
+  "....31322332....",
+  ".....333332.....",
+  "......3332......",
+  ".......32.......",
+  ".......32.......",
+  ".....133332.....",
+  "....22222222....",
+  "................",
+  "................",
+]
+TROPHY_EMPTY = [
+  "................",
+  "..222222222222..",
+  ".22..........22.",
+  "2..2........2..2",
+  "2..2........2..2",
+  "2..2........2..2",
+  ".222........222.",
+  "....2......2....",
+  ".....2....2.....",
+  "......2..2......",
+  ".......22.......",
+  ".......22.......",
+  ".....22..22.....",
+  "....22222222....",
+  "................",
+  "................",
+]
+for base, rows in ((0xB4, TROPHY), (0xB8, TROPHY_EMPTY)):
+    for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+        art(base + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
+
 def chr_bytes():
     out = bytearray()
     for t in tiles:
@@ -399,6 +442,12 @@ for x0, lab in ((4, "1P"), (20, "2P")):
     vs.text(x0, 2, lab); vs.text(x0, 3, "VIRUS"); vs.text(x0, 4, "WINS")
     bottle_regions(vs, x0)
     bottle(vs, x0, 10)
+# trophy shelf between the cards: 2 slots per player (first to 2 wins), P1 cols 14-15, P2 cols 16-17
+vs.region(14, 0, 17, 7, 3)
+for slot in range(2):
+    for x in (14, 16):
+        y = 1 + slot * 2
+        vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
 vs.region(10, 28, 21, 29, 1)
 vs.text(11, 28, "MED SCHOOL")
 quilt(vs)
