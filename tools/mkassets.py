@@ -77,12 +77,15 @@ def art(t, rows):
 # --------------------------------------------------------------- pill + germ shapes
 # '1' = body colour (swapped per colour), '3' never used here; highlights use 0 holes.
 SHAPES = {
- # more oval stadiums; highlight is a backdrop hole (no 4th color); L/R and T/B join at the seam
- 0: ["  1111  "," 111111 ","11 1111 ","11111111","11111111"," 111111 "," 111111 ","  1111  "],  # single / orphan
- 1: ["  111111"," 1111111","11 11111","11111111","11111111","11111111"," 1111111","  111111"],  # left half: seam col 7 solid
- 2: ["111111  ","1111111 ","11111 11","11111111","11111111","11111111","1111111 ","111111  "],  # right half: seam col 0 solid
- 3: ["  1111  "," 111111 ","11 1111 ","11111111","11111111","11111111","11111111","11111111"],  # top half: seam row 7 solid
- 4: ["11111111","11111111","111 1111","11111111","11111111"," 111111 "," 111111 ","  1111  "],  # bottom half: seam row 0 solid
+ # Dec 2026 hand-pixeled redraw: every half has a 1px backdrop outline on its open sides, a
+ # 2px shine streak (backdrop hole) along its lit top / left edge, and a 1px seam groove that stays bridged at the two outer
+ # rows, so two halves of one capsule read as joined while two same-coloured capsules (or loose
+ # halves) next to each other are always split by a full 2px gap. One colour per tile, no new colours.
+ 0: ["        ","  1111  "," 1  111 "," 111111 "," 111111 "," 111111 ","  1111  ","        "],  # single / orphan
+ 1: ["        ","  111111"," 1  111 "," 111111 "," 111111 "," 111111 ","  111111","        "],  # left half: groove col 7, bridged rows 1/6
+ 2: ["        ","111111  ","1  1111 ","1111111 ","1111111 ","1111111 ","111111  ","        "],  # right half: seam col 0 solid
+ 3: ["        ","  1111  "," 1 1111 "," 1 1111 "," 111111 "," 111111 "," 111111 "," 1    1 "],  # top half: groove row 7, bridged cols 1/6
+ 4: [" 111111 "," 1 1111 "," 1 1111 "," 111111 "," 111111 "," 111111 ","  1111  ","        "],  # bottom half: seam row 0 solid
  5: ["  1  1  "," 111111 ","1 1  1 1","11111111","11    11"," 111111 "," 1    1 ","1      1"],  # germ idle: eyes + mouth as holes
  6: ["1 1  1 1","  1  1  ","1 1  1 1","  1  1  ","11    11","  1  1  ","1  11  1"," 1    1 "],  # pop: same face breaking into bits
 }
