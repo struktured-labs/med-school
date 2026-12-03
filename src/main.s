@@ -590,7 +590,7 @@ enter_title:
   sta paused
   sta title_idle
   sta title_idle+1
-  lda #3
+  lda #3                   ; Title Theme (own looping tune; shares nothing with the in-game songs)
   jsr audio_song
   jmp screen_on
 
@@ -1369,6 +1369,10 @@ start_round:
   jsr build_frame
   ldx cfg_music            ; in-game song (calm variant) per the MUSIC row; OFF = stop
   lda music_calm,x
+  ldy attract              ; attract / demo off the title keeps the title theme
+  beq @song
+  lda #3                   ; song 3 = Title Theme
+@song:
   jsr audio_song
   jmp screen_on
 
