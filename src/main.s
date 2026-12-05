@@ -144,6 +144,7 @@ paused: .res 1
 pause_last: .res 1
 demo: .res 1
 sr_hold: .res 1     ; frames the soft-reset chord has been held
+sr_gap:  .res 1     ; consecutive unheld frames (bounce grace)
 dptr: .res 2
 dcnt: .res 1
 demo_b1: .res 1
@@ -290,6 +291,7 @@ main_loop:
 ; through the cold-boot path (RAM clear, copro re-probe, audio_init, title + title theme).
 SR_COMBO = BTN_START|BTN_SELECT|BTN_A|BTN_B
 SR_HOLD  = 30
+SR_GRACE = 5               ; tolerate a 1-5 frame bounce of any button in the chord
 soft_reset_chk:
   lda pad1
   and #SR_COMBO
@@ -299,10 +301,22 @@ soft_reset_chk:
   and #SR_COMBO
   cmp #SR_COMBO
   beq @held
+  ; not held this frame: decay after a short grace so a bounce doesn't restart the 0.5 s
+  lda sr_hold
+  beq @z
+  inc sr_gap
+  lda sr_gap
+  cmp #SR_GRACE
+  bcc @out
+@z:
   lda #0
   sta sr_hold
+  sta sr_gap
+@out:
   rts
 @held:
+  lda #0
+  sta sr_gap
   inc sr_hold
   lda sr_hold
   cmp #SR_HOLD
@@ -1831,7 +1845,7 @@ title_parade:
 @m:
   cmp tmp5
   bne @nh
-  ldx #177
+  ldx #167                 ; 16px hop: bottom (175-182) stays above the others (183+)
 @nh:
   ldy tmp4
   lda tmp5
@@ -1892,6 +1906,10 @@ avatar_draw_t:             ; A = first tile of a 2x2 block
   clc
   adc tmp2
   sta oam+3,y
+  bcc @xok
+  lda #$FF                  ; X wrapped: hide this half so the metasprite doesn't split
+  sta oam,y
+@xok:
   iny
   iny
   iny
