@@ -35,6 +35,7 @@ ST_CLEARWAIT = 3
 ST_GRAV  = 4
 ST_WIN   = 5
 ST_LOSE  = 6
+WIN_TARGET = 3             ; first to 3 wins (best of 5)
 
 CLEAR_FRAMES = 16
 GRAV_FRAMES  = 16           ; loose pieces / garbage fall one row per 16 frames (owner's measured settle gravity)
@@ -433,7 +434,11 @@ screen_on:
 @w: bit PPUSTATUS
   bpl @w
   lda #0
-  sta PPUSCROLL
+  sta OAMADDR
+  lda #>oam
+  sta OAMDMA               ; present the OAM we just built; otherwise the first
+  lda #0                   ; visible frame would use stale PPU OAM (stray sprites
+  sta PPUSCROLL            ; on the P2 bottle, portraits a frame late).
   sta PPUSCROLL
   lda #%10000000
   sta PPUCTRL
@@ -483,21 +488,95 @@ load_palette:
   bne @l
   rts
 
-draw_nt:
+load_menu_palette:
+  lda #$3F
+  sta PPUADDR
+  lda #$00
+  sta PPUADDR
+  ldx #0
+@l:
+  lda menu_palette,x
+  sta PPUDATA
+  inx
+  cpx #32
+  bne @l
+  rts
+
+draw_nt:                   ; expand packed nametable at ptr (exactly 1024 PPU bytes)
   lda #$20
   sta PPUADDR
   lda #$00
   sta PPUADDR
+  lda #0
+  sta tmp0
+  lda #4
+  sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
+@cmd:
+  lda tmp1
+  ora tmp0
+  beq @done
   ldy #0
-  ldx #4
-@l:
   lda (ptr),y
-  sta PPUDATA
-  iny
-  bne @l
-  inc ptr+1
+  jsr @inc
+  cmp #$80
+  bcs @lit
+  cmp #$40
+  bcs @pair
+  tax
+  inx                      ; X = 1..64 repeats of the next byte
+  lda (ptr),y
+  jsr @inc
+  sta tmp4
+@r1:
+  lda tmp4
+  jsr @put
   dex
-  bne @l
+  bne @r1
+  jmp @cmd
+@pair:
+  and #$3F
+  tax
+  inx                      ; X = 1..64 repeats of the next 2-byte pair
+  lda (ptr),y
+  sta tmp2
+  jsr @inc
+  lda (ptr),y
+  sta tmp3
+  jsr @inc
+@r2:
+  lda tmp2
+  jsr @put
+  lda tmp3
+  jsr @put
+  dex
+  bne @r2
+  jmp @cmd
+@lit:
+  and #$7F
+  tax
+  inx                      ; X = 1..64 literal bytes
+@r3:
+  lda (ptr),y
+  jsr @inc
+  jsr @put
+  dex
+  bne @r3
+  jmp @cmd
+@put:
+  sta PPUDATA
+  lda tmp0
+  bne @p1
+  dec tmp1
+@p1:
+  dec tmp0
+  rts
+@inc:
+  inc ptr
+  bne @i1
+  inc ptr+1
+@i1:
+  rts
+@done:
   rts
 
 hide_sprites:
@@ -756,7 +835,7 @@ enter_menu:
   lda #>nt_menu
   sta ptr+1
   jsr draw_nt
-  jsr load_palette         ; undo any stage backdrop colours
+  jsr load_menu_palette    ; section colours (title gold, 1P cyan, 2P white, options cream)
   jsr hide_sprites
   lda #1
   sta mode
@@ -767,6 +846,10 @@ enter_menu:
   jmp screen_on
 
 menu_tick:
+  lda menu_row
+  sta tmp4                 ; previous cursor (for move SFX)
+  lda #0
+  sta tmp5                 ; 0 = no value SFX, 1 = value tick, 2 = bump
   lda padnew
   and #BTN_DOWN
   beq @nu
@@ -811,7 +894,11 @@ menu_tick:
   beq @dl
   lda menu_row
   cmp #MR_DIG+3
-  bcs @dl
+  bcc @dri
+  lda #2
+  sta tmp5                 ; bump: already on the last digit
+  jmp @dl
+@dri:
   inc menu_row
 @dl:
   lda padnew
@@ -819,7 +906,11 @@ menu_tick:
   beq @da
   lda menu_row
   cmp #MR_DIG+1
-  bcc @da
+  bcs @dle
+  lda #2
+  sta tmp5
+  jmp @da
+@dle:
   dec menu_row
 @da:
   ldx menu_row
@@ -833,10 +924,11 @@ menu_tick:
   sta cfg_sd-MR_DIG,x
   lda #1
   sta cfg_seedm            ; editing the code implies FIXED
+  sta tmp5
 @db:
   lda padnew
   and #BTN_B
-  beq @nol
+  beq @sfx
   lda cfg_sd-MR_DIG,x
   sec
   sbc #1
@@ -844,7 +936,8 @@ menu_tick:
   sta cfg_sd-MR_DIG,x
   lda #1
   sta cfg_seedm
-  jmp @nol
+  sta tmp5
+  jmp @sfx
 @val:
   ldx menu_row
   ldy menu_addr,x
@@ -853,31 +946,61 @@ menu_tick:
   beq @nor
   lda $0300,y
   cmp menu_max,x
-  bcs @nor
+  bcc @rinc
+  lda #2
+  sta tmp5                 ; already at max
+  jmp @sfx
+@rinc:
   clc
   adc #1
   sta $0300,y
-  jmp @nol
+  lda #1
+  sta tmp5
+  jmp @sfx
 @nor:
   lda padnew
   and #BTN_LEFT
-  beq @nol
+  beq @sfx
   lda $0300,y
-  beq @nol
+  bne @ldec
+  lda #2
+  sta tmp5                 ; already at min
+  jmp @sfx
+@ldec:
   sec
   sbc #1
   sta $0300,y
+  lda #1
+  sta tmp5
+@sfx:
+  lda tmp5
+  beq @row
+  cmp #1
+  bne @bump
+  lda #10                  ; value tick
+  jsr audio_sfx
+  jmp @row
+@bump:
+  lda #12                  ; soft bump at the end of a range
+  jsr audio_sfx
+@row:
+  lda menu_row
+  cmp tmp4
+  beq @nol
+  lda #9                   ; cursor move blip
+  jsr audio_sfx
 @nol:
-  ; cursor sprite (slot 63)
+  ; cursor sprite (slot 63) — white (sprite pal 1), not the pill palette
   ldx menu_row
   lda cur_row_tab,x
   sta oam+252
   lda #'>'
   sta oam+253
-  lda #0
+  lda #1
   sta oam+254
   lda cur_col_tab,x
   sta oam+255
+  jsr menu_highlight
   ; avatar previews (P1 beside the 1P rows, P2 beside the 2P rows)
   lda cfg_char1
   ldx #9*8-1
@@ -1014,6 +1137,8 @@ menu_tick:
   bne @go
   rts
 @go:
+  lda #11                  ; confirm
+  jsr audio_sfx
   lda seed_lock
   cmp #$A5
   beq @keep                ; harness-supplied seed
@@ -1107,6 +1232,36 @@ menu_is_cpu:
   lda #1
   rts
 ; C=1 if the cursor sits on a CPU row whose player is human (skip it)
+; Gold bar behind the selected row (sprites in slots 24-39, priority behind
+; background so colour-0 holes in the font show the bar and the glyphs stay on top).
+menu_highlight:
+  ldx menu_row
+  lda cur_row_tab,x
+  sta tmp0
+  ldx #0
+@h:
+  txa
+  asl a
+  asl a
+  tay                      ; Y = slot*4, slot starts at 24
+  lda tmp0
+  sta oam+24*4,y
+  lda #$74                 ; solid colour-1 tile
+  sta oam+24*4+1,y
+  lda #%00100011           ; behind BG, sprite pal 3 (gold)
+  sta oam+24*4+2,y
+  txa
+  clc
+  adc #3                   ; start at col 3, 16 tiles wide (stops before the avatars)
+  asl a
+  asl a
+  asl a
+  sta oam+24*4+3,y
+  inx
+  cpx #16
+  bne @h
+  rts
+
 menu_skip:
   lda menu_row
   cmp #4
@@ -1318,6 +1473,10 @@ start_match:
   ; fall through
 start_round:
   jsr screen_off
+  lda ctp_lo               ; cell->tile pointer must be valid before new_round
+  sta ctp                  ; builds the playfield. Leaving it unset uploaded
+  lda ctp_hi               ; garbage tiles, which then "scanned in" over the
+  sta ctp+1                ; first few visible frames (especially the P2 bottle).
   lda s0
   ora s1
   bne @seedok
@@ -1405,6 +1564,7 @@ start_round:
   jsr draw_nt
   jsr upload_full_vs
 @hud:
+  jsr load_palette         ; restore game palettes (menu used a different set)
   jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
   jsr build_frame
   ldx cfg_music            ; in-game song (calm variant) per the MUSIC row; OFF = stop
@@ -1518,10 +1678,10 @@ game_tick:
   lda #1
   sta mstate
   lda P1::wins
-  cmp #2
+  cmp #WIN_TARGET
   bcs @mo
   lda P2::wins
-  cmp #2
+  cmp #WIN_TARGET
   bcc @so
 @mo:
   lda #2
@@ -2060,10 +2220,14 @@ hud_vs:
   inx
   cpx #8
   bne @mb
-  ; match-win trophies (cols 14-17, rows 1-4): one nametable row per frame, 4 tiles
-  ; [P1 L, P1 R, P2 L, P2 R]; slot k is a gold cup once that player has more than k wins.
+  ; match-win trophies (cols 14-17, rows 1-6): one nametable row per frame, 4 tiles
+  ; [P1 L, P1 R, P2 L, P2 R]; slot k (0..2) is a gold cup once that player has more than k wins.
   lda nmi_count
-  and #3
+  and #7
+  cmp #6
+  bcc @ti
+  sbc #6
+@ti:
   tax
   lda #4
   sta hudbuf+40
@@ -2099,9 +2263,9 @@ tro_base:                  ; A = wins -> A = left tile of this half (full $B4/$B
   lda #$B8
   ora tmp1
   rts
-tro_lo:   .byte 1*32+14, 2*32+14, 3*32+14, 4*32+14
-tro_half: .byte 0, 2, 0, 2
-tro_slot: .byte 0, 0, 1, 1
+tro_lo:   .byte 1*32+14, 2*32+14, 3*32+14, 4*32+14, 5*32+14, 6*32+14
+tro_half: .byte 0, 2, 0, 2, 0, 2
+tro_slot: .byte 0, 0, 1, 1, 2, 2
 
 score_digits:
   lda P1::score
@@ -2141,13 +2305,27 @@ score_digits:
   sta digits+7
   rts
 
-; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle)
+; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle).
+; Only settled cells count: while a bottle is in ST_GRAV (garbage drop or chain
+; gravity) the previous calm/danger choice is kept, then we re-evaluate once
+; every loose piece has landed. Falling capsules in ST_FALL are sprites and are
+; not written to the board, so they never tripped this check.
 music_logic:
   lda mstate
   bne @r
   lda P1::state
   cmp #ST_WIN
   bcs @r
+  cmp #ST_GRAV
+  beq @r
+  lda vs_mode
+  beq @go
+  lda P2::state
+  cmp #ST_WIN
+  bcs @r
+  cmp #ST_GRAV
+  beq @r
+@go:
   ldx #0
   ldy #0
 @l:
@@ -2168,10 +2346,6 @@ music_logic:
   tax
   cpx #32
   bne @l
-  lda vs_mode
-  bne @v
-  lda #0                   ; 1P: board2 is unused but cleared
-@v:
   ldx cfg_music
   cpx #3
   bcs @r                   ; music OFF
@@ -2518,6 +2692,11 @@ palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$30,$27,$38
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$30,$10,$21
 .endif
+; stage-select menu: 0 1P (cyan text + teal frame), 1 2P / help (white), 2 wallpaper, 3 title+options (cream/gold)
+; sprite 3 colour 1 = gold highlight bar
+menu_palette:
+  .byte $0F,$31,$1C,$2C, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$38,$27,$30
+  .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$17,$27,$38
 ; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"

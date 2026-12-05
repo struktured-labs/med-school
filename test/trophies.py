@@ -1,4 +1,4 @@
-# headless check: VS trophy shelf shows one gold cup per match win (P1 cols 14-15, P2 cols 16-17)
+# headless check: VS trophy shelf shows one gold cup per match win (first to 3, best of 5) (P1 cols 14-15, P2 cols 16-17)
 import sys, random
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from vs import Rom, ROM, LAB, Copro
@@ -15,19 +15,37 @@ def cups():
     out = []
     for x0 in (112, 128):
         row = []
-        for y0 in (8, 24):
+        for y0 in (8, 24, 40):
             blk = f[y0:y0+16, x0:x0+16, :3]
             gold = ((blk[...,0] > 200) & (blk[...,1] > 180) & (blk[...,2] < 200)).sum()
             row.append(1 if gold > 40 else 0)
-        out.append(sum(row) if row in ([0,0],[1,0],[1,1]) else -1)
+        expected = [[0]*3, [1,0,0], [1,1,0], [1,1,1]]
+        out.append(sum(row) if row in expected else -1)
     return out
 ok = True
-for w1, w2 in ((0,0),(1,0),(0,1),(1,1),(2,0),(0,2),(2,1)):
+for w1, w2 in ((0,0),(1,0),(0,1),(1,1),(2,0),(0,2),(2,1),(3,0),(0,3),(3,2),(2,3)):
     r.w(r.L["P1::wins"], w1); r.w(r.L["P2::wins"], w2)
     run(8)
     got = cups(); good = got == [w1, w2]; ok &= good
     print(f"wins {w1}-{w2} -> trophies {got} {chr(79)+chr(75) if good else chr(70)+chr(65)+chr(73)+chr(76)}")
     Image.fromarray(r.frame).save(f"shots/trophy_{w1}{w2}.png")
+# 2-1 and 3-2 screenshots (best of 5)
+r.w(r.L["P1::wins"], 2); r.w(r.L["P2::wins"], 1)
+run(8)
+Image.fromarray(r.frame).save("shots/trophy_21.png")
+r.w(r.L["P1::wins"], 3); r.w(r.L["P2::wins"], 2)
+run(8)
+Image.fromarray(r.frame).save("shots/trophy_32.png")
+
+# match-over at 3: one more win for P1 from 2-0 should set mstate=2 and wins=3
+r.w(r.L["P1::wins"], 2); r.w(r.L["P2::wins"], 0)
+r.w(r.L["P2::state"], 6)  # ST_LOSE
+for _ in range(8):
+    r.step(0)
+mo = (r.r("P1::wins") == 3 and r.r("mstate") == 2)
+print(f"match-over at 3: wins={r.r('P1::wins')} mstate={r.r('mstate')} {'OK' if mo else 'FAIL'}")
+ok = ok and mo
+
 r.w(r.L["P1::wins"], 0); r.w(r.L["P2::wins"], 0)
 print("PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)

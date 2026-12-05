@@ -5,7 +5,7 @@ All music is original; nothing quotes another game's music. Everything here is g
 ## Files
 - `gen_songs.py`: the source of truth. It writes the two FamiStudio text projects below.
 - `med_school.txt`: the music project in FamiStudio text format (8 songs). FamiStudio can open or import it.
-- `med_school_sfx.txt`: the SFX project (7 effects).
+- `med_school_sfx.txt`: the SFX project (13 effects: 9 in-game + 4 menu).
 - `export/med_school_music.s`: music data for ca65 (label `music_data_med_school`, 4868 bytes).
 - `export/med_school_music_songlist.inc`: song ID constants.
 - `export/med_school_sfx.s`: SFX data (label `sounds`, NTSC, about 490 bytes).
@@ -23,7 +23,7 @@ Rebuild: `python3 gen_songs.py`, then run the FamiStudio CLI headless (DISPLAY/W
 ## IDs
 Songs: 0 Rounds, 1 Code Blue, 2 Pulse, 3 Title Theme, 4 Stage Clear, 5 Game Over, 6 Level Select, 7 Vitals,
        8 Pulse Rx, 9 Vitals Rx (8/9: header-only fast variants of 2/7, same data, double frame every 5th frame).
-SFX:   0 Rotate, 1 Land, 2 Clear, 3 Virus Clear, 4 Move (noise tick), 5 Combo P1, 6 Combo P2.
+SFX:   0 Rotate, 1 Land, 2 Clear, 3 Virus Clear, 4 Move (noise tick), 5 Combo P1, 6 Combo P2, 7 Fall, 8 Speed Up, 9 Menu Cursor, 10 Menu Value, 11 Menu Confirm, 12 Menu Bump.
 Title Theme (3) is an 8-bar loop (Eb major, 7 frames/row, 112-frame bars) with no melody, chord progression or drum pattern shared with the in-game songs.
 Jingles 4 and 5 end on an empty bar that loops on itself, so they play once and then go silent. They never stop on their own. Call famistudio_music_stop or start the next song when you're done with them.
 

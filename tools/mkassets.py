@@ -110,6 +110,9 @@ art(0x69, ["        ","      1 ","        ","    1   ","        ","  1     ","  
 art(0x5E, ["   1    ","  121   ","   1    ","        ","        ","        ","        ","        "])   # lattice node: small cross
 # bold 2px "!" for the spawn-blocked warning sprite in the bottle neck (sprite palette 0, colour 1 = red)
 art(0x72, ["  1111  ","  1111  ","  1111  ","   11   ","   11   ","        ","   11   ","   11   "])
+# menu: thin section rule + solid fill for the cursor-row highlight sprite (colour 1)
+art(0x73, ["        ","        ","        ","22222222","33333333","        ","        ","        "])
+art(0x74, ["        ","        ","        ","        ","        ","        ","11111111","11111111"])
 # panel frame (colour 3 outer line, colour 2 inner line)
 art(0x6A, ["        ","        ","  333333","  322222","  32    ","  32    ","  32    ","  32    "])
 art(0x6B, ["        ","        ","33333333","22222222","        ","        ","        ","        "])
@@ -319,6 +322,36 @@ def chr_bytes():
     out += bytes(4096)  # second pattern table unused
     return out
 
+
+def pack_nt(data):
+    assert len(data) == 1024
+    out = bytearray(); i = 0; n = 1024
+    while i < n:
+        if i + 3 < n and data[i:i+2] == data[i+2:i+4]:
+            pat = data[i:i+2]; k = 0
+            while i + 2 * (k + 1) <= n and data[i+2*k:i+2*k+2] == pat and k < 64:
+                k += 1
+            if k >= 2:
+                out.append(0x40 + (k - 1)); out.extend(pat); i += 2 * k
+                continue
+        j = i + 1
+        while j < n and data[j] == data[i] and (j - i) < 64:
+            j += 1
+        if j - i >= 2:
+            out.append(j - i - 1); out.append(data[i]); i = j
+            continue
+        j = i
+        while j < n and (j - i) < 64:
+            if j + 1 < n and data[j] == data[j + 1]:
+                break
+            if j + 3 < n and data[j:j+2] == data[j+2:j+4]:
+                break
+            j += 1
+        if j == i:
+            j = i + 1
+        out.append(0x80 + (j - i - 1)); out.extend(data[i:j]); i = j
+    return bytes(out)
+
 open(f"{OUT}/chr.bin", "wb").write(chr_bytes())
 
 # ---------------------------------------------------------------- nametables
@@ -412,29 +445,53 @@ title.region(2, 18, 29, 29, 1)
 title.text(10, 19, "PRESS START")
 title.text(5, 25, "2026 STRUKTURED LABS")
 wallpaper(title)
-open(f"{OUT}/nt_title.bin", "wb").write(title.bytes())
+open(f"{OUT}/nt_title.bin", "wb").write(pack_nt(title.bytes()))
 
 menu = screen()
+# one outer framed panel; colour bands are attribute-aligned (2-row groups)
 menu.region(2, 2, 29, 27, 1); box(menu, 2, 2, 29, 27)
+# title (rows 2-5 share pal 3 with the top of the frame — gold/cream)
+menu.region(2, 2, 29, 5, 3)
 menu.text(11, 3, "MED SCHOOL")
-menu.text(10, 5, "PRESCRIPTION")
+menu.text(10, 4, "STAGE SELECT")
+# MODE (rows 6-7, pal 1 white) with a divider above the 1P block
+menu.region(3, 6, 28, 7, 1)
+for x in range(3, 29):
+    menu.tile(x, 6, 0x73, 1)
 menu.text(7, 7, "MODE")
-menu.text(7, 9, "1P LEVEL")
-menu.text(7, 10, "1P SPEED")
-menu.text(7, 11, "1P CHAR")
-menu.text(7, 14, "2P LEVEL")
-menu.text(7, 15, "2P SPEED")
-menu.text(7, 16, "2P CHAR")
+# PLAYER 1 (rows 8-11 pal 0 cyan); CPU + PLAYER 2 header on 12-13 (pal 1, attribute-aligned)
+menu.region(3, 8, 28, 11, 0)
+for x in range(3, 29):
+    menu.tile(x, 8, 0x73, 0)
+menu.text(7, 8, "PLAYER 1")
+menu.text(7, 9, "LEVEL")
+menu.text(7, 10, "SPEED")
+menu.text(7, 11, "CHAR")
+menu.region(3, 12, 28, 13, 1)
+menu.region(3, 14, 28, 17, 1)
+for x in range(3, 29):
+    menu.tile(x, 13, 0x73, 1)
+menu.text(7, 13, "PLAYER 2")
+menu.text(7, 14, "LEVEL")
+menu.text(7, 15, "SPEED")
+menu.text(7, 16, "CHAR")
+# OPTIONS (rows 18-23 pal 3 cream/gold)
+menu.region(3, 18, 28, 23, 3)
+for x in range(3, 29):
+    menu.tile(x, 18, 0x73, 3)
+menu.text(7, 18, "OPTIONS")
 menu.text(7, 19, "BOARDS")
 menu.text(7, 20, "RNG")
 menu.text(7, 21, "SEED")
 menu.text(7, 22, "MUSIC")
 menu.text(7, 23, "CODE")
-menu.text(5, 24, "UP/DOWN SELECT  L/R SET")
-menu.text(5, 25, "A/B     CODE DIGIT")
-menu.text(5, 26, "START   BEGIN")
+# help (rows 24-26 pal 1)
+menu.region(3, 24, 28, 26, 1)
+menu.text(4, 24, "UP/DOWN  MOVE   L/R  SET")
+menu.text(4, 25, "A/B      CODE DIGIT")
+menu.text(4, 26, "START    BEGIN")
 wallpaper(menu)
-open(f"{OUT}/nt_menu.bin", "wb").write(menu.bytes())
+open(f"{OUT}/nt_menu.bin", "wb").write(pack_nt(menu.bytes()))
 
 vs = screen()
 for x0, lab in ((4, "1P"), (20, "2P")):
@@ -442,16 +499,16 @@ for x0, lab in ((4, "1P"), (20, "2P")):
     vs.text(x0, 2, lab); vs.text(x0, 3, "VIRUS"); vs.text(x0, 4, "WINS")
     bottle_regions(vs, x0)
     bottle(vs, x0, 10)
-# trophy shelf between the cards: 2 slots per player (first to 2 wins), P1 cols 14-15, P2 cols 16-17
+# trophy shelf between the cards: 3 slots per player (first to 3 wins / best of 5), P1 cols 14-15, P2 cols 16-17
 vs.region(14, 0, 17, 7, 3)
-for slot in range(2):
+for slot in range(3):
     for x in (14, 16):
         y = 1 + slot * 2
         vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
 vs.region(10, 28, 21, 29, 1)
 vs.text(11, 28, "MED SCHOOL")
 quilt(vs)
-open(f"{OUT}/nt_vs.bin", "wb").write(vs.bytes())
+open(f"{OUT}/nt_vs.bin", "wb").write(pack_nt(vs.bytes()))
 
 game = screen()
 game.region(0, 2, 10, 23, 1); box(game, 0, 2, 10, 23)
@@ -464,5 +521,5 @@ game.text(2, 13, "SCORE"); game.text(23, 4, "NEXT")
 game.text(23, 24, "MED")
 game.text(23, 25, "SCHOOL")
 quilt(game)
-open(f"{OUT}/nt_game.bin", "wb").write(game.bytes())
+open(f"{OUT}/nt_game.bin", "wb").write(pack_nt(game.bytes()))
 print("assets ok")
