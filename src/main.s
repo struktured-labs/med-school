@@ -123,6 +123,7 @@ ly: .res 1
 lo_: .res 1
 grav_g: .res 1
 menu_row: .res 1
+menu_arm: .res 1     ; 1 after Start has been released since entering the menu
 menu_ph: .res 1
 any: .res 1
 moved: .res 1
@@ -855,6 +856,7 @@ enter_menu:
   sta mode
   lda #0
   sta menu_row
+  sta menu_arm              ; need a fresh Start (release, then press) to begin
   lda #6
   jsr audio_song
   jmp screen_on
@@ -1146,9 +1148,20 @@ menu_tick:
   sta hudbuf,x
   lda #2
   sta nmi_ready
+  lda pad1
+  ora pad2
+  and #BTN_START
+  bne @sheld
+  lda #1
+  sta menu_arm
+  rts
+@sheld:
+  lda menu_arm
+  beq @sno                  ; still the title Start hold: ignore
   lda padnew
   and #BTN_START
   bne @go
+@sno:
   rts
 @go:
   lda #11                  ; confirm
@@ -1248,6 +1261,9 @@ menu_is_cpu:
 ; C=1 if the cursor sits on a CPU row whose player is human (skip it)
 ; Gold bar behind the selected row (sprites in slots 24-39, priority behind
 ; background so colour-0 holes in the font show the bar and the glyphs stay on top).
+; Short gold underline (2 tiles after the '>' cursor). A 16-sprite bar on one
+; scanline blew the 8-sprite limit, so the bar, cursor and avatars flickered
+; or were left behind. Two sprites + '>' + the 4 avatar tiles stay at 7.
 menu_highlight:
   ldx menu_row
   lda cur_row_tab,x
@@ -1257,20 +1273,27 @@ menu_highlight:
   txa
   asl a
   asl a
-  tay                      ; Y = slot*4, slot starts at 24
+  tay                      ; Y = slot*4, slots 24-39
+  cpx #2
+  bcs @hid
   lda tmp0
   sta oam+24*4,y
-  lda #$74                 ; solid colour-1 tile
+  lda #$74                 ; 2px gold bar at the bottom of the tile
   sta oam+24*4+1,y
-  lda #%00100011           ; behind BG, sprite pal 3 (gold)
+  lda #%00100011           ; behind BG, sprite pal 3
   sta oam+24*4+2,y
   txa
   clc
-  adc #3                   ; start at col 3, 16 tiles wide (stops before the avatars)
+  adc #6                   ; cols 6-7, just after '>' at col 5
   asl a
   asl a
   asl a
   sta oam+24*4+3,y
+  jmp @n
+@hid:
+  lda #$FF                 ; park unused old-bar slots off-screen
+  sta oam+24*4,y
+@n:
   inx
   cpx #16
   bne @h
@@ -2756,7 +2779,7 @@ vs_msgs:
 pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
-speed_base:  .byte 15, 25, 31
+speed_base:  .byte 15, 20, 31    ; LOW / MED / HI  (MED was 25; 20 = ~30f/row at 0 speedups)
 ; gravity: counter value that must be exceeded to drop one row, indexed by
 ; speed_base + speedups (0..80).  Timing parameters taken from the rule spec.
 gravity_tab:

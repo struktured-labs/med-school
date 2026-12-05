@@ -484,10 +484,10 @@ st_fall:
   lda #1
   sta down_ok
 @dh:
-  lda throw_t              ; capsule still in flight from the thrower: no gravity/moves
+  lda throw_t              ; in flight: no gravity, but left/right/rotate already work
   beq @thr0
   dec throw_t
-  rts
+  jmp @lateral
 @thr0:
   lda gframe
   and #1
@@ -592,13 +592,30 @@ st_fall:
 @kick:
   lda tmp1
   and #1
-  bne @done
+  bne @done                ; vertical fits in one column; no kick
   lda px
-  beq @done
+  beq @rtry                ; left wall: try +1
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
   dec lx
   jsr legal
-  bcc @done
+  bcc @rtry
   dec px
+  lda tmp1
+  sta po
+  jmp @rotsfx
+@rtry:
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
+  inc lx
+  lda lx
+  cmp #8
+  bcs @done
+  jsr legal
+  bcc @done
+  inc px
   lda tmp1
   sta po
 @rotsfx:
@@ -2395,9 +2412,7 @@ drive_core:
   lda #2
   sta ai_have
 @have:
-  lda throw_t
-  beq @hv
-  rts                      ; capsule in flight: plan is ready, wait for it to arrive
+  ; also steer during the throw so the AI gets the same neck-entry window as a human
 @hv:
   ; will gravity move the pill down this frame?  (pcnt+1 > g and the cell below is free)
   lda py
