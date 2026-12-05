@@ -130,7 +130,10 @@ setLive([P1, P2std({})]);
 run(2);
 check('P2 moved left', ram(lab('px', 1)) !== px0, `px ${px0} -> ${ram(lab('px', 1))}`);
 
-// P2 rotate (A = button 1)
+// P2 rotate (A = button 1). After the left move the capsule is at columns 2-3; in row 0 a vertical
+// capsule only fits the neck (cols 3-4) and there is no right kick (NES rule), so wait for row 1.
+t = 0;
+while (ram(lab('py', 1)) < 1 && t++ < 200) run(1);
 setLive([P1, P2std({ 1: 1 })]);
 run(2);
 setLive([P1, P2std({})]);
