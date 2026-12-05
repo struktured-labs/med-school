@@ -66,6 +66,8 @@ pace_t: .res 1
 react_t: .res 1
 pflags: .res 1      ; this capsule: bit0 soft-drop ok, bit1 use built-in, bit2 mistake
 mist_n: .res 2
+k_sdt: .res 1       ; human-style tucks (MEDIUM/HARD). bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
+                    ; bit1: plan against the CURRENT row (st_fall applies input before gravity, so no gravity look-ahead)
 
 .segment "CODE"
 
@@ -2235,6 +2237,8 @@ setup_cpu:
   iny
   cpy #13
   bne @cp
+  lda #3                   ; human-style tucks (see k_sdt); EASY turns it off below
+  sta k_sdt
   lda cfg_diff1+PNUM
   beq @easy
   cmp #2
@@ -2283,6 +2287,7 @@ setup_cpu:
   sta k_tuck
   sta k_soft
   sta k_live
+  sta k_sdt
   lda k_nz
   ora #7
   sta k_nz
@@ -2516,6 +2521,9 @@ drive_core:
   ; will gravity move the pill down this frame?  (pcnt+1 > g and the cell below is free)
   lda py
   sta pl_yy
+  lda k_sdt                ; st_fall applies lateral/rotate input BEFORE gravity, so on the tick
+  and #2                   ; frame the move happens on the current row: plan against py, not py+1
+  bne @nodrop              ; (looking ahead made the AI press the tuck a row early and lock itself out)
   ldx speed
   lda speed_base,x
   clc
@@ -2571,9 +2579,18 @@ drive_core:
 @sc1:
   lda PLAN,x
   cmp pl_cur
-  bne @idle
+  bne @chg
   inx
   jmp @sc
+@chg:                      ; X = first row where the plan changes state (a tuck / sidestep)
+  lda k_sdt                ; human-style tuck: soft-drop to just above that row (a drop is at
+  and #1                   ; most one row per frame, so >= 2 rows of clearance keeps us above it),
+  beq @idle
+  txa                      ; then release DOWN so gravity brings the capsule onto the tuck row
+  sec                      ; with its full gravity period for the lateral tap
+  sbc pl_yy
+  cmp #2
+  bcc @idle
 @down:
   lda ai_have              ; live (not yet DONE) target: steer only, never soft-drop --
   cmp #2                   ; the final answer may be a tuck under an overhang
