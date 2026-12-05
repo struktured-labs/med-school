@@ -18,34 +18,38 @@ def boot():
         r.step(0)
     return r
 
-def test_throw_input():
+def wait_throw():
     r = boot()
-    # if throw already ended, wait for next spawn
     if r.r("throw_t") == 0:
-        # lock quickly and wait for next throw
         for _ in range(800):
             r.step(BTN_D)
             if r.r("throw_t") > 0:
                 break
     assert r.r("throw_t") > 0, "never saw a throw"
-    t0 = r.r("throw_t")
-    px0 = r.r("px")
-    po0 = r.r("po")
-    # move left during throw
+    return r
+
+def test_throw_input():
+    # rotation during the throw, at the spawn column (neck, col 3): vertical is legal in row 0
+    r = wait_throw()
+    t0, px0, po0 = r.r("throw_t"), r.r("px"), r.r("po")
+    r.step(BTN_A, 2); r.step(0, 2)
+    po1 = r.r("po")
+    ok_r = po1 != po0 and r.r("px") == px0
+    # lateral during the throw (horizontal can travel along row 0)
+    r = wait_throw()
     for _ in range(4):
         r.step(BTN_L)
     px1 = r.r("px")
-    # rotate during throw (tap A)
-    r.step(0, 2)
-    r.step(BTN_A, 2)
-    r.step(0, 2)
-    po1 = r.r("po")
-    still = r.r("throw_t")  # may have reached 0
     ok_m = px1 != px0
-    ok_r = po1 != po0
-    print(f"throw input: throw_t {t0}->{still} px {px0}->{px1} po {po0}->{po1} "
-          f"{'OK' if ok_m and ok_r else 'FAIL'}")
-    return ok_m and ok_r
+    # bounds: horizontal at px=2 in row 0 -> vertical would leave the neck. There is no right
+    # kick (spec: one left kick, horizontal results only), so the rotation is rejected.
+    po2 = r.r("po"); pxk = r.r("px")
+    r.step(0, 2); r.step(BTN_A, 2); r.step(0, 2)
+    ok_b = r.r("po") == po2 and r.r("px") == pxk and r.r("py") == 0
+    print(f"throw input: throw_t {t0} rotate po {po0}->{po1} {'OK' if ok_r else 'FAIL'}; "
+          f"move px {px0}->{px1} {'OK' if ok_m else 'FAIL'}; "
+          f"lid: rotate at px={pxk} rejected (po {po2}->{r.r('po')}, px {r.r('px')}) {'OK' if ok_b else 'FAIL'}")
+    return ok_r and ok_m and ok_b
 
 def test_das():
     r = boot()

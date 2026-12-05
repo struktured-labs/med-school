@@ -2,7 +2,7 @@
 frame inputs of both players, RLE-packed into src/demo_data.inc (b1, b2, run; run 0 = end)."""
 import sys; sys.path[:0] = ["test", "ref"]
 from vs import Rom, ROM, LAB, Copro
-LV, SP, BOARDS, MAXRUNS = 4, 1, 0, 1900
+LV, SP, BOARDS, MAXRUNS = 4, 1, 0, 1000   # PRG space: ~1000 runs fit
 best = None
 for seed in [(0x3C, 0xA7), (0x52, 0x19), (0x7E, 0x44), (0x11, 0xD3), (0x9B, 0x60), (0xC4, 0x2F)]:
     r = Rom(ROM, LAB); r.start_game(LV, SP, *seed, mode=3, level2=LV, speed2=SP, boards=BOARDS)

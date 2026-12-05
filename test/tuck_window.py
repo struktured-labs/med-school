@@ -9,15 +9,16 @@ only shift right once it is at row 6.
   row 6: ....####   (tuck: shift right to px=2)
   row 7: ########
 
-For each (speed, speedups) we plant the capsule at (0,5), let it fall into
-row 6, then on each subsequent frame try a one-frame Right tap (fresh
-emulator each time) and count how many offsets still tuck.
+We plant the capsule at (0,5) and, for every frame offset k, replay from the
+plant with a single one-frame Right tap on frame k (fresh setup each time).
 
-Public classic rule (community documentation, not a commercial ROM):
-lateral input before gravity; a landed capsule locks on the next gravity
-tick, so the full gravity period at the tuck row is usable. After the
-fix the window must be at least grav_g+1 frames at 0 speedups (arrival
-retry + the period + the lock-frame tap, minus the pre-drop frame).
+Spec (owner's MECHANICS_NES.md + dr-mario-te tuck_enum frame rules): per frame
+gravity, then lateral, then rotation; the pill locks on the first failed drop
+and the drop period is P = gravityTable[...] + 1. So a tap tucks on the frame
+the pill drops onto row 6 (lateral runs after that drop) and on every later
+frame until the failed drop P frames after arrival, which locks first:
+the window is exactly P = g + 1 frames, and a tap one frame before arrival
+(still on row 5, blocked) must NOT tuck (no retry after the drop).
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -37,14 +38,9 @@ GRAV_TAB = (
 SPEED_BASE = (15, 20, 31)
 SPEED_NAME = ("LOW", "MED", "HI")
 
-# Window measured on inc6 (gravity-then-lock, no input on the lock frame),
-# recorded here so the test can print before/after even after the ROM moves on.
-# Filled in by running this file against the inc6 ROM; 0 means "not recorded".
-BEFORE = {  # inc6 (gravity/lock before input): the lock frame did not tuck
-    (0, 0): 39, (1, 0): 29, (2, 0): 13,
-    (0, 5): 29, (1, 5): 19, (2, 5): 9,
-    (1, 10): 14,
-}
+# Windows on earlier ROMs under this measurement (frames, arrival frame included):
+#   inc7-inc9 (input before gravity + fall_retry): g + 2 (the lock-frame tap also tucked)
+BEFORE_NOTE = "inc7-inc9: g+2 (input ran before the failing drop, so a tap on the lock frame also tucked)"
 
 def grav_g(speed, ups):
     return GRAV_TAB[min(80, SPEED_BASE[speed] + ups)]
@@ -82,97 +78,51 @@ def setup(r, speed, ups):
     r.w(r.L["speed"], speed)
     return r, board
 
-def wait_arrival(r, limit=200):
-    """Step with no input until py==6 (landed on the tuck row) or we lock/fail."""
-    for i in range(limit):
-        py = r.r("py")
-        st = r.r("state")
-        if st != 1:
-            return None
-        if py == 6:
-            return i
-        if py > 6:
-            return None
-        r.step(0)
-    return None
-
-def try_offset(r, speed, ups, offset):
-    """Arrive at row 6, wait `offset` idle frames, tap Right for one frame.
-    Success = px moved to 2 (tucked) or later dropped into the hole."""
+def try_offset(r, speed, ups, k):
+    """Plant, idle k frames, tap Right for one frame. -> (tucked, state-before-tap py)"""
     setup(r, speed, ups)
-    if wait_arrival(r) is None:
-        return False, "no-arrival", None
-    # offset 0 = tap on the arrival frame (already at py=6 when wait_arrival returns,
-    # but arrival was the previous step). wait_arrival returns AFTER the step that
-    # first shows py==6, so we are already on the first frame at the tuck row
-    # and have not yet applied a tap on that frame. For offset>0, idle first.
-    for _ in range(offset):
-        if r.r("state") != 1 or r.r("py") != 6:
-            return False, "left-early", (r.r("state"), r.r("py"), r.r("px"))
+    for _ in range(k):
+        if r.r("state") != 1:
+            return False, None
         r.step(0)
     if r.r("state") != 1:
-        return False, "locked", None
+        return False, None
+    py_before = r.r("py")
     r.step(BTN_R)
-    px, py, st = r.r("px"), r.r("py"), r.r("state")
-    # one tap shifts one column; locking after that shift (ST_CHECK=2) still counts
-    tucked = px >= 1
-    return tucked, f"px={px} py={py} st={st}", (px, py, st)
+    return r.r("px") >= 1, py_before
 
-def window_for(speed, ups, max_scan=None):
+def window_for(speed, ups):
     g = grav_g(speed, ups)
-    if max_scan is None:
-        max_scan = g + 8
     r = boot(speed)
-    hits = []
-    first_fail_after = None
-    details = []
-    for off in range(max_scan + 1):
-        ok, why, _ = try_offset(r, speed, ups, off)
-        details.append((off, ok, why))
-        if ok:
-            hits.append(off)
-        elif hits and first_fail_after is None:
-            first_fail_after = off
-            # keep scanning a couple more to show the edge
-            if off > hits[-1] + 2:
-                break
-    # consecutive window from the first success
-    width = 0
-    if hits:
-        start = hits[0]
-        while start + width in hits:
-            width += 1
-    return width, hits, details, g
+    res = []
+    for k in range(0, 2 * (g + 1) + 6):
+        ok, pyb = try_offset(r, speed, ups, k)
+        res.append((k, ok, pyb))
+        if pyb is None:
+            break
+    hits = [k for k, ok, _ in res if ok]
+    # arrival frame = the frame on which gravity moves the pill from row 5 to 6:
+    # the tap on that frame starts with py == 5 (before the step)
+    arrival = max(k for k, _, pyb in res if pyb == 5)
+    return hits, arrival, res, g
 
 def run():
     configs = [(0, 0), (1, 0), (2, 0), (0, 5), (1, 5), (2, 5), (1, 10)]
     ok_all = True
-    print("tuck window (single Right tap, frames at the tuck row that still land):")
-    print(f"{'speed':<10} {'ups':>3} {'g':>4} {'before':>7} {'after':>6}  hits  note")
+    print("tuck window (single Right tap; frames that still tuck, arrival frame included):")
+    print(f"{'speed':<6} {'ups':>3} {'g':>3} {'P=g+1':>5} {'window':>6} {'first':>5} {'arrival':>7}  note")
     for speed, ups in configs:
-        width, hits, details, g = window_for(speed, ups)  # boots inside
-        before = BEFORE.get((speed, ups), 0)
-        # After the fix: at least the gravity period, plus the lock-frame tap,
-        # and the arrival-frame retry. Allow g or g+1 or g+2 depending on
-        # whether arrival is counted in this measurement (we count frames
-        # starting at the first frame py==6 is visible, which is the arrival
-        # frame after the drop step).
-        min_ok = g + 1
-        measure = os.environ.get("MEASURE_ONLY")
-        status = "OK" if (measure or width >= min_ok) else "FAIL"
-        if not measure and width < min_ok:
+        hits, arrival, res, g = window_for(speed, ups)
+        width = len(hits)
+        contiguous = bool(hits) and hits == list(range(hits[0], hits[0] + width))
+        ok = contiguous and width == g + 1 and hits[0] == arrival
+        if not ok:
             ok_all = False
-        print(f"{SPEED_NAME[speed]:<10} {ups:>3} {g:>4} {before:>7} {width:>6}  {hits[:8]}{'...' if len(hits)>8 else ''}  {status}")
-        if width < min_ok:
-            print("   details:", details[: min(len(details), g + 6)])
-    if os.environ.get("MEASURE_ONLY"):
-        print("MEASURE_ONLY (no pass/fail on width)")
-        print("BEFORE = {")
-        # widths were printed per row; re-state for easy paste is done above
-        print("}")
-        return True
+        print(f"{SPEED_NAME[speed]:<6} {ups:>3} {g:>3} {g + 1:>5} {width:>6} {hits[0] if hits else '-':>5} {arrival:>7}  {'OK' if ok else 'FAIL'}")
+        if not ok:
+            print("   details:", res)
+    print("(" + BEFORE_NOTE + ")")
     print("PASS" if ok_all else "FAIL")
     return ok_all
-
 if __name__ == "__main__":
     sys.exit(0 if run() else 1)

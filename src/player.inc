@@ -66,8 +66,7 @@ pace_t: .res 1
 react_t: .res 1
 pflags: .res 1      ; this capsule: bit0 soft-drop ok, bit1 use built-in, bit2 mistake
 mist_n: .res 2
-k_sdt: .res 1       ; human-style tucks (MEDIUM/HARD). bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
-                    ; bit1: plan against the CURRENT row (st_fall applies input before gravity, so no gravity look-ahead)
+k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
 
 .segment "CODE"
 
@@ -491,18 +490,13 @@ st_fall:
   lda #1
   sta down_ok
 @dh:
-  ; Lateral move / rotation first, then gravity. A landed capsule only
-  ; locks on a gravity tick after that input is applied, so a single tap
-  ; throughout the gravity period at the tuck row still tucks. If gravity
-  ; then drops the capsule, retry the same press once so a tap "as it
-  ; reaches" the tuck row is not applied only on the row above.
-  lda #0
-  sta tmp5                 ; 1 = already moved/rotated this frame
-  jsr fall_input
-  lda throw_t              ; in flight: no gravity
+  ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
+  ; then rotation. A failed drop locks at once (the lock timer is the gravity
+  ; timer), so nothing moves on the lock frame.
+  lda throw_t              ; in flight: no gravity, but left/right/rotate already work
   beq @thr0
   dec throw_t
-  rts
+  jmp fall_input
 @thr0:
   lda gframe
   and #1
@@ -518,8 +512,8 @@ st_fall:
   inc pcnt
   lda pcnt
   cmp grav_g
-  beq @gdn
-  bcc @gdn
+  beq @lat
+  bcc @lat
 @try_drop:
   jsr set_l_from_p
   inc ly
@@ -528,90 +522,12 @@ st_fall:
   inc py
   lda #0
   sta pcnt
-  lda tmp5
-  bne @gdn
-  jsr fall_retry           ; one shift/rotate on the new row; never touches pdas
-@gdn:
-  rts
+@lat:
+  jmp fall_input
 @lock:
   jsr lock_pill
   lda #1
   jmp audio_sfx
-fall_retry:
-  ; Only a fresh press (padnew) is retried after a drop, so a tap as the
-  ; capsule reaches the tuck row still counts. A held direction must not get
-  ; a free extra shift here or DAS 16/6 would fire early on gravity frames.
-  lda new
-  and #(BTN_LEFT|BTN_RIGHT|BTN_A|BTN_B)
-  beq @rdone
-  lda new
-  and #BTN_LEFT
-  beq @rr
-  lda #$FF
-  sta tmp0
-  jsr shift
-  jmp @rrot
-@rr:
-  lda new
-  and #BTN_RIGHT
-  beq @rrot
-  lda #1
-  sta tmp0
-  jsr shift
-@rrot:
-  lda new
-  and #BTN_A
-  beq @rrb
-  lda po
-  sec
-  sbc #1
-  jmp @rtryo
-@rrb:
-  lda new
-  and #BTN_B
-  beq @rdone
-  lda po
-  clc
-  adc #1
-@rtryo:
-  and #3
-  sta tmp1
-  jsr set_l_from_p
-  lda tmp1
-  sta lo_
-  jsr legal
-  bcc @rkick
-  lda tmp1
-  sta po
-@rdone:
-  rts
-@rkick:
-  lda px
-  beq @rrtry
-  jsr set_l_from_p
-  lda tmp1
-  sta lo_
-  dec lx
-  jsr legal
-  bcc @rrtry
-  dec px
-  lda tmp1
-  sta po
-  rts
-@rrtry:
-  jsr set_l_from_p
-  lda tmp1
-  sta lo_
-  inc lx
-  lda lx
-  cmp #8
-  bcs @rdone
-  jsr legal
-  bcc @rdone
-  inc px
-  lda tmp1
-  sta po
-  rts
 
 fall_input:
   lda btn
@@ -636,7 +552,6 @@ fall_input:
   sta pdas
   jsr shift
   bcc @rotate
-  inc tmp5
   lda #4                   ; move tick, only when a cell was actually moved
   jsr audio_sfx
   jmp @rotate
@@ -647,7 +562,6 @@ fall_input:
   bcc @rotate
   jsr shift
   bcc @blocked
-  inc tmp5
   lda #4
   jsr audio_sfx
   lda #10
@@ -685,36 +599,22 @@ fall_input:
   bcc @kick
   lda tmp1
   sta po
-  inc tmp5
   jmp @rotsfx
 @kick:
-  lda px
-  beq @rtry                ; left wall or illegal vertical-at-lid: try +1
+  lda tmp1                 ; vertical result: in place only (no kick)
+  and #1
+  bne @done
+  lda px                   ; horizontal result: ONE left kick (x-1), else revert
+  beq @done
   jsr set_l_from_p
   lda tmp1
   sta lo_
   dec lx
   jsr legal
-  bcc @rtry
+  bcc @done
   dec px
   lda tmp1
   sta po
-  inc tmp5
-  jmp @rotsfx
-@rtry:
-  jsr set_l_from_p
-  lda tmp1
-  sta lo_
-  inc lx
-  lda lx
-  cmp #8
-  bcs @done
-  jsr legal
-  bcc @done
-  inc px
-  lda tmp1
-  sta po
-  inc tmp5
 @rotsfx:
   lda #0
   jsr audio_sfx
@@ -1492,8 +1392,8 @@ copro_publish:
 ; Forward: reachable (x,o) sets per row under the frame rules (lateral, A/B rotation with
 ; left kick, then descend).  Backward: for each row, the state the pill must hold when
 ; gravity carries it to the next row (fewest in-row moves to the next row's state).
-; Every frame: predict whether gravity drops the pill THIS frame (lateral/rotation run
-; after gravity in the same frame), take the row it will be on, and press the first move
+; Every frame: predict whether gravity drops the pill THIS frame (st_fall runs gravity,
+; then lateral, then rotation), take the row it will be on, and press the first move
 ; of a shortest in-row path to that row's planned state (new presses only: release if the
 ; same button was held last frame).  Soft-drop only when no further move is planned.
 PLAN = $03C0 + PNUM * 16
@@ -2237,7 +2137,7 @@ setup_cpu:
   iny
   cpy #13
   bne @cp
-  lda #3                   ; human-style tucks (see k_sdt); EASY turns it off below
+  lda #1                   ; human-style tucks (see k_sdt); EASY turns it off below
   sta k_sdt
   lda cfg_diff1+PNUM
   beq @easy
@@ -2521,9 +2421,6 @@ drive_core:
   ; will gravity move the pill down this frame?  (pcnt+1 > g and the cell below is free)
   lda py
   sta pl_yy
-  lda k_sdt                ; st_fall applies lateral/rotate input BEFORE gravity, so on the tick
-  and #2                   ; frame the move happens on the current row: plan against py, not py+1
-  bne @nodrop              ; (looking ahead made the AI press the tuck a row early and lock itself out)
   ldx speed
   lda speed_base,x
   clc
@@ -2750,17 +2647,12 @@ rot_result:
   jsr in_sc_legal_l
   bcs @y
   bne @n                   ; legal but not in pl_sc
+  lda tmp5
+  and #1
+  bne @n                   ; vertical: no kick
   lda tmp4
-  beq @rk
-  dec tmp4
-  jsr in_sc_legal
-  bcs @y
-  inc tmp4
-@rk:
-  inc tmp4
-  lda tmp4
-  cmp #8
-  bcs @n
+  beq @n
+  dec tmp4                 ; horizontal: one left kick
   jmp in_sc_legal
 @y: rts
 @n: clc

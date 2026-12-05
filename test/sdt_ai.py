@@ -1,9 +1,9 @@
 """Soft-drop-then-tuck AI regression (fast, deterministic; CPU vs CPU on the C-port copro).
 
-Poke P?::k_sdt per side (0 = pre-change driver, 3 = soft-drop to just above the tuck row,
-release DOWN, tuck; planning on the current row).  Over fixed seeds, the new driver must be
+Poke P?::k_sdt per side (0 = ride gravity to the tuck, 1 = soft-drop to just above the tuck row,
+release DOWN, tuck). NES frame order (gravity, lateral, rotation) since Dec 2026.  Over fixed seeds, the new driver must be
 clearly faster per placement and must not tuck less reliably than the old one.  Also checks
-EASY never gets the behaviour and that setup_cpu defaults MEDIUM/HARD to 3.
+EASY never gets the behaviour and that setup_cpu defaults MEDIUM/HARD to 1.
 
   .venv/bin/python test/sdt_ai.py
 """
@@ -17,8 +17,8 @@ checks = []
 def check(name, ok, info=""):
     checks.append(ok); print(("PASS" if ok else "FAIL") + f"  {name} {info}")
 
-# defaults: MEDIUM/HARD = 3, EASY = 0
-for d, want in ((0, 0), (1, 3), (2, 3)):
+# defaults: MEDIUM/HARD = 1, EASY = 0
+for d, want in ((0, 0), (1, 1), (2, 1)):
     r = Rom(T.ROM, T.LAB)
     r.start_game(8, 1, 0x31, 0x77, mode=3, level2=8, speed2=1, boards=0, chars=(0, 0), diff=(d, d))
     got = (r.r("P1::k_sdt"), r.r("P2::k_sdt"))
@@ -29,10 +29,10 @@ gid = 0
 for lv, sp in ((8, 1), (8, 2), (14, 1)):
     for av in (0, 1, 2):
         for flip in (0, 1):
-            knobs = (3, 0) if not flip else (0, 3)
+            knobs = (1, 0) if not flip else (0, 1)
             rows.append(T.run((gid, lv, sp, (av, av), (1, 1), knobs, 0x20 + gid * 13 & 255, 0x41 + gid * 7 & 255)))
             gid += 1
-S = T.summarize(rows, lambda r: [("old", 0 if r["knobs"][0] == 0 else 1), ("new", 0 if r["knobs"][0] == 3 else 1)])
+S = T.summarize(rows, lambda r: [("old", 0 if r["knobs"][0] == 0 else 1), ("new", 0 if r["knobs"][0] == 1 else 1)])
 print({k: {m: v[m] for m in ("pills", "frames_per_placement", "frames_tuck", "tuck_success", "tucks", "exact_placement", "vir_per_min")} for k, v in S.items()})
 old, new = S["old"], S["new"]
 check("enough tucks to judge", new["tucks"] >= 30 and old["tucks"] >= 30, f"old={old['tucks']} new={new['tucks']}")

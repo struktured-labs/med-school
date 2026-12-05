@@ -1,6 +1,6 @@
 """AI soft-drop-then-tuck A/B (CPU vs CPU on the C-port copro, latency LAT frames).
 
-The ROM knob P?::k_sdt (set by setup_cpu: 1 on MEDIUM/HARD) is poked per side after the game
+The ROM knob P?::k_sdt (bit0; set by setup_cpu: 1 on MEDIUM/HARD) is poked per side after the game
 starts, so one ROM plays "new AI" against "old AI" (k_sdt=0 is bit-identical to the pre-change
 driver).  Per side we record: match / round wins, frames per placement (throw end -> lock),
 tuck attempts and exact tucks (the copro DONE answer asked for a tuck; the capsule landed
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     lvs = [int(x) for x in os.environ.get("LVS", "8,14").split(",")]
     sps = [int(x) for x in os.environ.get("SPS", "0,1,2").split(",")]
     AVS = [int(x) for x in os.environ.get("AVS", "0,1,2,3,4").split(",")]
-    KN = [int(x) for x in os.environ.get("KNOBS", "0,3").split(",")]
+    KN = [int(x) for x in os.environ.get("KNOBS", "0,1").split(",")]
     jobs = []; gid = 0; sid = 0
     for lv in lvs:
         for sp in sps:

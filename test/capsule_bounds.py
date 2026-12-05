@@ -3,6 +3,12 @@
 the 8x16 bottle, and never sits above row 0 except in the neck (cols 3-4)
 when vertical at row 0. Every column, row 0..15, both orientations, both
 rotation directions, empty / walled / occupied neighbors, and the throw window.
+
+Also checks every move against the spec rules exactly (owner's MECHANICS_NES.md +
+dr-mario-te tuck_enum): a lateral tap moves one column if legal; a rotation lands
+in place if legal, else -- only when the result is horizontal -- ONE left kick
+(x-1), else it is rejected. No right kick, no kick for vertical results. Med School
+keeps its lid: a vertical capsule in row 0 is legal only in the neck (cols 3-4).
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -65,6 +71,27 @@ def check_pose(px, py, po, ctx):
         return False
     return True
 
+def model_legal(px, py, po, occ):
+    if px < 0 or px > 7 or py < 0 or py > 15:
+        return False
+    if po & 1 == 0 and px > 6:
+        return False
+    cells = halves(px, py, po)
+    if not legal_cells(cells):
+        return False
+    return not any(c in occ for c in cells)
+
+def expected(px, py, po, btn, occ):
+    if btn in (BTN_L, BTN_R):
+        nx = px + (1 if btn == BTN_R else -1)
+        return (nx, py, po) if model_legal(nx, py, po, occ) else (px, py, po)
+    cand = (po - 1) & 3 if btn == BTN_A else (po + 1) & 3
+    if model_legal(px, py, cand, occ):
+        return (px, py, cand)
+    if cand & 1 == 0 and px > 0 and model_legal(px - 1, py, cand, occ):
+        return (px - 1, py, cand)
+    return (px, py, po)
+
 def neighbors(px, py, po):
     sets = {
         "empty": [],
@@ -113,6 +140,10 @@ def run():
                             nx, ny, no = pose(r)
                             ctx = f"t={throw} {occ_name} ({px},{py},{po}) {name} -> ({nx},{ny},{no})"
                             if not check_pose(nx, ny, no, ctx):
+                                fails += 1
+                            exp = expected(px, py, po, btn, set(occupied))
+                            if (nx, ny, no) != exp:
+                                print(f"FAIL rule {ctx} expected {exp}")
                                 fails += 1
                             cases += 1
                             if r.r("state") != 1:
