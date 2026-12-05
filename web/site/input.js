@@ -23,8 +23,10 @@ const KEY_BY_KEY = {
 };
 
 export function bindingForEvent(e) {
-  if (e && e.code && KEYMAP[e.code]) return KEYMAP[e.code];
-  if (e && e.key && KEY_BY_KEY[e.key]) return KEY_BY_KEY[e.key];
+  if (!e) return null;
+  if (e.code && KEYMAP[e.code]) return KEYMAP[e.code];
+  if (e.key && KEY_BY_KEY[e.key]) return KEY_BY_KEY[e.key];
+  if (e.key === 'Return' || e.keyCode === 13 || e.which === 13) return KEYMAP.Enter;
   return null;
 }
 
@@ -135,28 +137,25 @@ export function fakePad({ index = 0, id = 'pad', mapping = 'standard', buttons =
   return { index, id, mapping, connected, buttons: btns, axes: axes.slice() };
 }
 
-/** One physical key event is applied once, even if the browser delivers it
- *  to several listeners (document capture + window + canvas) or the embed
- *  forwards a second copy. keyup always releases the matching bit. */
+/** Dedupe the SAME event object if several listeners see it (document/window/canvas).
+ *  Distinct physical presses are never dropped, even if they share a timeStamp of 0
+ *  (some embed / iframe paths do that). */
 export function createKeyTracker() {
   const keyState = [0, 0];
-  const seenDown = new Map();
-  const seenUp = new Map();
-  const evId = e => `${e && (e.code || e.key) || ''}\0${e && e.timeStamp}`;
+  const seenDown = new WeakSet();
+  const seenUp = new WeakSet();
   function down(e) {
     if (!e) return null;
-    const id = evId(e);
-    if (seenDown.get(id)) return null;
-    seenDown.set(id, true);
+    if (seenDown.has(e)) return null;
+    seenDown.add(e);
     const m = bindingForEvent(e);
     if (m) keyState[m[0]] |= m[1];
     return m;
   }
   function up(e) {
     if (!e) return null;
-    const id = evId(e);
-    if (seenUp.get(id)) return null;
-    seenUp.set(id, true);
+    if (seenUp.has(e)) return null;
+    seenUp.add(e);
     const m = bindingForEvent(e);
     if (m) keyState[m[0]] &= ~m[1];
     return m;

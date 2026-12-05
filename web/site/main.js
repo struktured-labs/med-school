@@ -112,7 +112,7 @@ async function boot() {
   const rc = X.load_rom(p, rom.length);
   if (rc !== 0) throw new Error(`load_rom failed (${rc})`);
   // debugging aid (console): msDebug.ram(0x14), msDebug.frame()
-  window.msDebug = { ram: a => X.ram_read(a), frame: () => X.frame_count() };
+  window.msDebug = { ram: a => X.ram_read(a), frame: () => X.frame_count(), running: () => running, keys: () => keys.keyState.slice() };
 
   // coprocessor: Web Worker; falls back to a main-thread search if workers are unavailable
   let syncSearch = null;
@@ -268,20 +268,27 @@ function onKeyDown(e) {
   }
   if (!running && X) { start(); }
   const m = keys.down(e);
-  if (m) e.preventDefault();
+  if (m) { e.preventDefault(); focusGame(); }
 }
 function onKeyUp(e) {
   const m = keys.up(e);
   if (m) e.preventDefault();
 }
 
-// Single capture listener only. inc5 registered this on document, window AND
-// canvas, so one physical key was applied 2-3 times (title Enter skipped the
-// menu; the cursor jumped extra rows).
+// Listen on document, window, and the canvas (capture). The same Event is
+// applied once via WeakSet in the key tracker. inc6 used document only and
+// cleared keys synchronously on blur; in an itch iframe a real Enter can
+// blur the game window in the same tick and wipe Start before the next frame.
 document.addEventListener('keydown', onKeyDown, true);
 document.addEventListener('keyup', onKeyUp, true);
+window.addEventListener('keydown', onKeyDown, true);
+window.addEventListener('keyup', onKeyUp, true);
+canvas.addEventListener('keydown', onKeyDown, true);
+canvas.addEventListener('keyup', onKeyUp, true);
 
-window.addEventListener('blur', () => { keys.clear(); });
+window.addEventListener('blur', () => {
+  setTimeout(() => { if (!document.hasFocus()) keys.clear(); }, 80);
+});
 const onPointer = ev => {
   // keep focus on the game after chrome clicks (Reset/Fullscreen refocus after they run)
   if (ev.target && ev.target.closest && ev.target.closest('#bar')) return;
