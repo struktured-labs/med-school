@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Med School</title>
+<style>
+  html, body { margin: 0; background: #0b0d10; color: #9aa3ad; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+  body { display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+  #wrap { position: relative; margin-top: 12px; width: 768px; height: 720px; }
+  #screen { width: 768px; height: 720px; image-rendering: pixelated; image-rendering: crisp-edges;
+            background: #000; display: block; outline: none; }
+  @media (max-width: 790px), (max-height: 860px) {
+    #wrap, #screen { width: 512px; height: 480px; }
+  }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+             justify-content: center; background: rgba(0, 0, 0, .72); cursor: pointer; gap: 10px; }
+  #overlay h1 { margin: 0; color: #e9eef3; font-size: 32px; letter-spacing: 4px; }
+  #overlay .msg { color: #cfd6dd; }
+  .hidden { display: none !important; }
+  #legend { margin: 10px 0 4px; display: grid; grid-template-columns: auto auto auto; gap: 2px 22px; }
+  #legend b { color: #e9eef3; font-weight: normal; }
+  #debug { margin: 4px 0; color: #7fd18b; white-space: pre; font-size: 12px; }
+  .note { font-size: 11px; color: #5f6873; margin-bottom: 10px; }
+  #bar { display: flex; gap: 10px; align-items: center; margin: 8px 0 0; }
+  #bar button { background: #1b2027; color: #e9eef3; border: 1px solid #3a434e; border-radius: 4px;
+                font: inherit; padding: 4px 12px; cursor: pointer; }
+  #bar button:hover { background: #262d36; }
+  #bar label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  /* fullscreen: black stage, canvas centred at the largest integer scale that fits (set from JS) */
+  #wrap:fullscreen { width: 100vw !important; height: 100vh !important; margin: 0; background: #000;
+                     display: flex; align-items: center; justify-content: center; }
+  #wrap:-webkit-full-screen { width: 100vw !important; height: 100vh !important; margin: 0; background: #000;
+                     display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="screen" width="256" height="240" tabindex="0"></canvas>
+  <div id="overlay"><h1>MED SCHOOL</h1><div class="msg">Loading…</div></div>
+</div>
+<div id="bar">
+  <button id="fsbtn" type="button" title="Fullscreen (F)">&#x26F6; Fullscreen (F)</button>
+  <button id="rstbtn" type="button" title="Reset to the title (same as holding Select+Start+A+B for half a second)">Reset</button>
+  <label title="Swap which pad/keyboard button is A and which is B"><input type="checkbox" id="swapab"> Swap A/B</label>
+</div>
+<div id="legend">
+  <span></span><b>Player 1</b><b>Player 2</b>
+  <span>Move</span><span>Arrow keys</span><span>I J K L</span>
+  <span>Rotate A / B</span><span id="k1ab">X / Z</span><span id="k2ab">H / G</span>
+  <span>Start</span><span>Enter</span><span>Y</span>
+  <span>Select</span><span>Shift / Space</span><span>T</span>
+  <span>Reset to title (hold)</span><span>X+Z+Shift+Enter</span><span>H+G+T+Y</span>
+</div>
+<div class="note" id="padnote">Gamepads: first connected = P1, second = P2 (by connection, not raw index). Right face button = A, bottom face button = B (like the NES pad). Start, Select, d-pad or left stick. Soft reset on any pad: hold Select+Start+A+B (Switch: Minus+Plus+A+B) for half a second, or use the Reset button / keyboard chord above. VS matches are first to 3 wins. Click the game if keys do nothing in an embed. F = fullscreen, ` or F2 toggles stats.</div>
+<div id="debug" class="hidden"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
