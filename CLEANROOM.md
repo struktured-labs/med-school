@@ -89,7 +89,7 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - Designed from general NES layout practice and our own screens only. No commercial game screen or art was viewed or referenced.
 
 ## Dec 2026 held-DOWN fix
-- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.
+- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends, including in the attract demo. `ref/medsim.py` matches. The recorded demo input stream still plays back identically after the gate was removed. Med School design choice; not from any spec.
 
 ## Dec 2026 battle polish (trophies)
 - Match-win trophies on the VS screen: a 16x16 gold cup with a medical-cross emblem (tiles $B4-$B7) and an outline empty slot ($B8-$BB), hand-drawn as ASCII in `tools/mkassets.py` (`TROPHY`, `TROPHY_EMPTY`). Original art in the gold title-frame palette (BG palette 3). Two slots per player, because a match is first to 2 wins, shown between the HUD cards. They are driven by the existing `wins` counters, and `hud_vs` rewrites one row per frame. Our own UI design; no commercial game screen or art was viewed or referenced.

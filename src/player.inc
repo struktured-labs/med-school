@@ -19,7 +19,7 @@ cur_id: .res 1
 nxt_id: .res 1
 pidx: .res 1
 throw_t: .res 1     ; frames left of the throw into the bottle
-down_ok: .res 1     ; 0 until DOWN has been released once since spawn
+down_ok: .res 1     ; 1 at spawn so held DOWN soft-drops the new capsule
 cur_a: .res 1
 cur_b: .res 1
 level: .res 1
@@ -428,12 +428,8 @@ st_spawn:
 @ok:
   lda #THROW_F
   sta throw_t
-  ldx #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
-  lda demo                 ; it soft-drops as soon as the throw ends. Only the recorded
-  beq @dg                  ; attract demo keeps the old release-once gate (inputs recorded with it).
-  dex
-@dg:
-  stx down_ok
+  lda #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
+  sta down_ok              ; soft-drops as soon as the throw ends, including the attract demo
   ldx pidx
   lda pills,x
   sta cur_id
@@ -487,8 +483,8 @@ st_fall:
 @gi: tax
   lda gravity_tab,x
   sta grav_g
-  lda btn                  ; a DOWN held over from the previous capsule must be
-  and #BTN_DOWN            ; released once before it soft-drops this one
+  lda btn                  ; releasing DOWN also sets down_ok (already 1 at spawn)
+  and #BTN_DOWN
   bne @dh
   lda #1
   sta down_ok
