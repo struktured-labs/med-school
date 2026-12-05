@@ -18,7 +18,6 @@ const dbg = $('debug');
 // ------------------------------------------------------------------ input
 // Pad byte: A=$80 B=$40 Select=$20 Start=$10 Up=$08 Down=$04 Left=$02 Right=$01
 const keys = createKeyTracker();
-const keyState = keys.keyState;
 const padSlots = createPadSlots();
 let resetHold = 0;          // page Reset button: inject the NES soft-reset chord, then release
 
@@ -31,19 +30,38 @@ function pollGamepads() {
   return padSlots.update(list);
 }
 
-function readPads() {
-  let pads = combinePads(keyState, pollGamepads(), swapAB);
+// Soft-reset chord (Select+Start+A+B): SR_HOLD is 30 frames, plus a 5-frame
+// bounce grace. After the ROM hits the threshold it blanks the PPU and spins
+// until both ports read 0; that wait happens inside the same step_frame whose
+// pads are still the chord, so we must then hold a clean release for several
+// frames (not just one) or the screen can stay black until another click.
+const RESET_HOLD = 42;
+const RESET_RELEASE = 12;
+
+function readPads(consumeKeys = true) {
+  const ks = consumeKeys ? keys.consume() : keys.snapshot();
+  let pads = combinePads(ks, pollGamepads(), swapAB);
   if (resetHold > 0) {
-    // hold the chord, then release so the cart can leave its "wait for release" loop
-    pads = resetHold > 1 ? [pads[0] | COMBO, pads[1]] : [0, 0];
+    pads = resetHold > RESET_RELEASE ? [pads[0] | COMBO, pads[1]] : [0, 0];
     resetHold--;
   }
   return pads;
 }
 
 function requestReset() {
-  resetHold = 40;           // ~0.66 s held + the last frame a release
-  canvas && canvas.focus();
+  // Prefer the wasm console reset: it jumps to the reset vector immediately,
+  // re-enables the PPU through the game's enter_title/screen_on path, and
+  // avoids the in-ROM "wait for every button released" spin that can hang a
+  // frame (and show a black canvas) when pads still hold the chord.
+  if (X && typeof X.reset === 'function') {
+    resetHold = 0;
+    X.reset();
+    for (let i = 0; i < 8; i++) emulateFrame([0, 0]);
+    try { draw(); } catch { /* emulator not fully booted */ }
+  } else {
+    resetHold = RESET_HOLD + RESET_RELEASE;
+  }
+  focusGame();
 }
 
 // ------------------------------------------------------------------ audio
@@ -112,7 +130,7 @@ async function boot() {
   const rc = X.load_rom(p, rom.length);
   if (rc !== 0) throw new Error(`load_rom failed (${rc})`);
   // debugging aid (console): msDebug.ram(0x14), msDebug.frame()
-  window.msDebug = { ram: a => X.ram_read(a), frame: () => X.frame_count(), running: () => running, keys: () => keys.keyState.slice() };
+  window.msDebug = { ram: a => X.ram_read(a), frame: () => X.frame_count(), running: () => running, keys: () => keys.snapshot() };
 
   // coprocessor: Web Worker; falls back to a main-thread search if workers are unavailable
   let syncSearch = null;
@@ -183,10 +201,11 @@ async function start() {
   if (running) return;
   running = true;
   overlay.classList.add('hidden');
-  try { audio = await startAudio(X.audio_rate()); } catch (e) { console.warn('audio failed', e); audio = null; }
   last = 0; acc = 0; fpsT0 = performance.now();
   requestAnimationFrame(tick);
   focusGame();
+  // Audio can take a moment (or be blocked); don't leave the canvas black meanwhile.
+  try { audio = await startAudio(X.audio_rate()); } catch (e) { console.warn('audio failed', e); audio = null; }
 }
 
 // ------------------------------------------------------------------ swap A/B + fullscreen UI
@@ -200,7 +219,7 @@ swapBox.addEventListener('change', () => {
   swapAB = swapBox.checked;
   try { localStorage.setItem(SWAP_KEY, swapAB ? '1' : '0'); } catch { /* ignore */ }
   applySwapUI();
-  canvas.focus();
+  focusGame();
 });
 applySwapUI();
 window.msSwapAB = () => swapAB;
@@ -234,14 +253,25 @@ async function toggleFullscreen() {
   } catch (e) {
     console.warn('fullscreen failed (the embedding page may not allow it):', e);
   }
-  canvas.focus();
+  focusGame();
 }
 document.addEventListener('fullscreenchange', layout);
 document.addEventListener('webkitfullscreenchange', layout);
 window.addEventListener('resize', layout);
-$('fsbtn').addEventListener('click', () => { toggleFullscreen(); if (!running && X) start(); });
+$('fsbtn').addEventListener('click', () => {
+  toggleFullscreen();
+  if (!running && X) start();
+  // button takes focus on click; give it back so later keys reach the game
+  queueMicrotask(focusGame);
+  requestAnimationFrame(focusGame);
+});
 const rst = $('rstbtn');
-if (rst) rst.addEventListener('click', () => { if (!running && X) start(); requestReset(); });
+if (rst) rst.addEventListener('click', () => {
+  const go = (!running && X) ? start() : Promise.resolve();
+  Promise.resolve(go).then(() => { requestReset(); focusGame(); });
+  queueMicrotask(focusGame);
+  requestAnimationFrame(focusGame);
+});
 window.msFullscreen = { toggle: toggleFullscreen, active: () => fsElement() === wrap };
 
 // ------------------------------------------------------------------ events
@@ -287,11 +317,23 @@ canvas.addEventListener('keydown', onKeyDown, true);
 canvas.addEventListener('keyup', onKeyUp, true);
 
 window.addEventListener('blur', () => {
-  setTimeout(() => { if (!document.hasFocus()) keys.clear(); }, 80);
+  // In an OOPIF, hasFocus() can be briefly false during in-page focus shifts.
+  // Only drop held keys, and keep a just-tapped latch until the next frame.
+  setTimeout(() => {
+    if (document.hidden) { keys.clearHeld(); return; }
+    if (!document.hasFocus() && document.activeElement === document.body) keys.clearHeld();
+    else if (!document.hasFocus() && document.activeElement !== canvas) {
+      // iframe lost focus to the parent page: release held keys, keep latch
+      keys.clearHeld();
+    }
+  }, 80);
 });
 const onPointer = ev => {
-  // keep focus on the game after chrome clicks (Reset/Fullscreen refocus after they run)
-  if (ev.target && ev.target.closest && ev.target.closest('#bar')) return;
+  // Chrome clicks (Reset/Fullscreen) steal focus; those handlers refocus.
+  // Anything else (canvas, overlay, empty page) focuses the game immediately.
+  if (ev.target && ev.target.closest && ev.target.closest('#bar')) {
+    return;
+  }
   focusGame();
   if (!running && X) start();
 };
@@ -310,7 +352,7 @@ window.addEventListener('keydown', resumeAudio);
 // a gamepad button also dismisses the overlay (audio may need a click/key afterwards)
 function waitForPad() {
   if (running) return;
-  if (X && readPads().some(v => v)) { start(); return; }
+  if (X && readPads(false).some(v => v)) { start(); return; }
   requestAnimationFrame(waitForPad);
 }
 

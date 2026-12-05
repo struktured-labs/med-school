@@ -139,9 +139,14 @@ export function fakePad({ index = 0, id = 'pad', mapping = 'standard', buttons =
 
 /** Dedupe the SAME event object if several listeners see it (document/window/canvas).
  *  Distinct physical presses are never dropped, even if they share a timeStamp of 0
- *  (some embed / iframe paths do that). */
+ *  (some embed / iframe paths do that).
+ *
+ *  Taps latch: a keydown sets a pending bit that stays until the next frame
+ *  consumes it, so a down+up that both happen between two pad samples still
+ *  registers as one press (fast taps in an itch iframe were otherwise lost). */
 export function createKeyTracker() {
-  const keyState = [0, 0];
+  const keyState = [0, 0];  // currently held
+  const pending = [0, 0];   // pressed since last consume()
   const seenDown = new WeakSet();
   const seenUp = new WeakSet();
   function down(e) {
@@ -149,7 +154,10 @@ export function createKeyTracker() {
     if (seenDown.has(e)) return null;
     seenDown.add(e);
     const m = bindingForEvent(e);
-    if (m) keyState[m[0]] |= m[1];
+    if (m) {
+      keyState[m[0]] |= m[1];
+      pending[m[0]] |= m[1];
+    }
     return m;
   }
   function up(e) {
@@ -157,9 +165,20 @@ export function createKeyTracker() {
     if (seenUp.has(e)) return null;
     seenUp.add(e);
     const m = bindingForEvent(e);
+    // pending keeps the bit until consume(), so a tap is not lost
     if (m) keyState[m[0]] &= ~m[1];
     return m;
   }
-  function clear() { keyState[0] = keyState[1] = 0; }
-  return { keyState, down, up, clear };
+  function snapshot() {
+    return [keyState[0] | pending[0], keyState[1] | pending[1]];
+  }
+  function consume() {
+    const pads = snapshot();
+    pending[0] = pending[1] = 0;
+    return pads;
+  }
+  /** Release held keys (e.g. window blur) but keep a just-tapped latch for one frame. */
+  function clearHeld() { keyState[0] = keyState[1] = 0; }
+  function clear() { keyState[0] = keyState[1] = pending[0] = pending[1] = 0; }
+  return { keyState, pending, down, up, snapshot, consume, clearHeld, clear };
 }
