@@ -134,3 +134,33 @@ export function fakePad({ index = 0, id = 'pad', mapping = 'standard', buttons =
   const btns = Array.from({ length: n }, (_, i) => ({ pressed: !!buttons[i], value: buttons[i] ? 1 : 0 }));
   return { index, id, mapping, connected, buttons: btns, axes: axes.slice() };
 }
+
+/** One physical key event is applied once, even if the browser delivers it
+ *  to several listeners (document capture + window + canvas) or the embed
+ *  forwards a second copy. keyup always releases the matching bit. */
+export function createKeyTracker() {
+  const keyState = [0, 0];
+  const seenDown = new Map();
+  const seenUp = new Map();
+  const evId = e => `${e && (e.code || e.key) || ''}\0${e && e.timeStamp}`;
+  function down(e) {
+    if (!e) return null;
+    const id = evId(e);
+    if (seenDown.get(id)) return null;
+    seenDown.set(id, true);
+    const m = bindingForEvent(e);
+    if (m) keyState[m[0]] |= m[1];
+    return m;
+  }
+  function up(e) {
+    if (!e) return null;
+    const id = evId(e);
+    if (seenUp.get(id)) return null;
+    seenUp.set(id, true);
+    const m = bindingForEvent(e);
+    if (m) keyState[m[0]] &= ~m[1];
+    return m;
+  }
+  function clear() { keyState[0] = keyState[1] = 0; }
+  return { keyState, down, up, clear };
+}

@@ -1,7 +1,7 @@
 // Med School web player: nes.wasm (emulator) + copro-worker.js (ms_copro.wasm AI) + bridge.js.
 // All asset paths are relative so the folder works from a zip root / any static host.
 import { CoproBridge, makeCoproSearch } from './bridge.js';
-import { COMBO, bindingForEvent, createPadSlots, combinePads } from './input.js';
+import { COMBO, bindingForEvent, createPadSlots, combinePads, createKeyTracker } from './input.js';
 
 const FPS = 60.0988;                 // NTSC frame rate
 const FRAME_MS = 1000 / FPS;
@@ -17,7 +17,8 @@ const dbg = $('debug');
 
 // ------------------------------------------------------------------ input
 // Pad byte: A=$80 B=$40 Select=$20 Start=$10 Up=$08 Down=$04 Left=$02 Right=$01
-const keyState = [0, 0];
+const keys = createKeyTracker();
+const keyState = keys.keyState;
 const padSlots = createPadSlots();
 let resetHold = 0;          // page Reset button: inject the NES soft-reset chord, then release
 
@@ -266,22 +267,21 @@ function onKeyDown(e) {
     return;
   }
   if (!running && X) { start(); }
-  const m = bindingForEvent(e);
-  if (m) { keyState[m[0]] |= m[1]; e.preventDefault(); }
+  const m = keys.down(e);
+  if (m) e.preventDefault();
 }
 function onKeyUp(e) {
-  const m = bindingForEvent(e);
-  if (m) { keyState[m[0]] &= ~m[1]; e.preventDefault(); }
+  const m = keys.up(e);
+  if (m) e.preventDefault();
 }
 
+// Single capture listener only. inc5 registered this on document, window AND
+// canvas, so one physical key was applied 2-3 times (title Enter skipped the
+// menu; the cursor jumped extra rows).
 document.addEventListener('keydown', onKeyDown, true);
 document.addEventListener('keyup', onKeyUp, true);
-window.addEventListener('keydown', onKeyDown);
-window.addEventListener('keyup', onKeyUp);
-canvas.addEventListener('keydown', onKeyDown);
-canvas.addEventListener('keyup', onKeyUp);
 
-window.addEventListener('blur', () => { keyState[0] = keyState[1] = 0; });
+window.addEventListener('blur', () => { keys.clear(); });
 const onPointer = ev => {
   // keep focus on the game after chrome clicks (Reset/Fullscreen refocus after they run)
   if (ev.target && ev.target.closest && ev.target.closest('#bar')) return;
