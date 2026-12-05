@@ -338,7 +338,16 @@ legal:
   lda board,y
   bne @no
   lda ly
+  bne @v1
+  ; row 0: the top half would sit at row -1 (the lid). Only the neck
+  ; opening (columns 3 and 4) is open; anywhere else is out of bounds.
+  lda lx
+  cmp #3
   beq @yes
+  cmp #4
+  beq @yes
+  bne @no
+@v1:
   lda board-8,y
   bne @no
 @yes:
@@ -484,10 +493,18 @@ st_fall:
   lda #1
   sta down_ok
 @dh:
-  lda throw_t              ; in flight: no gravity, but left/right/rotate already work
+  ; Lateral move / rotation first, then gravity. A landed capsule only
+  ; locks on a gravity tick after that input is applied, so a single tap
+  ; throughout the gravity period at the tuck row still tucks. If gravity
+  ; then drops the capsule, retry the same press once so a tap "as it
+  ; reaches" the tuck row is not applied only on the row above.
+  lda #0
+  sta tmp5                 ; 1 = already moved/rotated this frame
+  jsr fall_input
+  lda throw_t              ; in flight: no gravity
   beq @thr0
   dec throw_t
-  jmp @lateral
+  rts
 @thr0:
   lda gframe
   and #1
@@ -503,8 +520,8 @@ st_fall:
   inc pcnt
   lda pcnt
   cmp grav_g
-  beq @lateral
-  bcc @lateral
+  beq @gdn
+  bcc @gdn
 @try_drop:
   jsr set_l_from_p
   inc ly
@@ -513,12 +530,92 @@ st_fall:
   inc py
   lda #0
   sta pcnt
-  jmp @lateral
+  lda tmp5
+  bne @gdn
+  jsr fall_retry           ; one shift/rotate on the new row; never touches pdas
+@gdn:
+  rts
 @lock:
   jsr lock_pill
   lda #1
   jmp audio_sfx
-@lateral:
+fall_retry:
+  ; Only a fresh press (padnew) is retried after a drop, so a tap as the
+  ; capsule reaches the tuck row still counts. A held direction must not get
+  ; a free extra shift here or DAS 16/6 would fire early on gravity frames.
+  lda new
+  and #(BTN_LEFT|BTN_RIGHT|BTN_A|BTN_B)
+  beq @rdone
+  lda new
+  and #BTN_LEFT
+  beq @rr
+  lda #$FF
+  sta tmp0
+  jsr shift
+  jmp @rrot
+@rr:
+  lda new
+  and #BTN_RIGHT
+  beq @rrot
+  lda #1
+  sta tmp0
+  jsr shift
+@rrot:
+  lda new
+  and #BTN_A
+  beq @rrb
+  lda po
+  sec
+  sbc #1
+  jmp @rtryo
+@rrb:
+  lda new
+  and #BTN_B
+  beq @rdone
+  lda po
+  clc
+  adc #1
+@rtryo:
+  and #3
+  sta tmp1
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
+  jsr legal
+  bcc @rkick
+  lda tmp1
+  sta po
+@rdone:
+  rts
+@rkick:
+  lda px
+  beq @rrtry
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
+  dec lx
+  jsr legal
+  bcc @rrtry
+  dec px
+  lda tmp1
+  sta po
+  rts
+@rrtry:
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
+  inc lx
+  lda lx
+  cmp #8
+  bcs @rdone
+  jsr legal
+  bcc @rdone
+  inc px
+  lda tmp1
+  sta po
+  rts
+
+fall_input:
   lda btn
   and #BTN_LEFT
   beq @tryright
@@ -541,6 +638,7 @@ st_fall:
   sta pdas
   jsr shift
   bcc @rotate
+  inc tmp5
   lda #4                   ; move tick, only when a cell was actually moved
   jsr audio_sfx
   jmp @rotate
@@ -551,6 +649,7 @@ st_fall:
   bcc @rotate
   jsr shift
   bcc @blocked
+  inc tmp5
   lda #4
   jsr audio_sfx
   lda #10
@@ -588,13 +687,11 @@ st_fall:
   bcc @kick
   lda tmp1
   sta po
+  inc tmp5
   jmp @rotsfx
 @kick:
-  lda tmp1
-  and #1
-  bne @done                ; vertical fits in one column; no kick
   lda px
-  beq @rtry                ; left wall: try +1
+  beq @rtry                ; left wall or illegal vertical-at-lid: try +1
   jsr set_l_from_p
   lda tmp1
   sta lo_
@@ -604,6 +701,7 @@ st_fall:
   dec px
   lda tmp1
   sta po
+  inc tmp5
   jmp @rotsfx
 @rtry:
   jsr set_l_from_p
@@ -618,9 +716,10 @@ st_fall:
   inc px
   lda tmp1
   sta po
+  inc tmp5
 @rotsfx:
   lda #0
-  jmp audio_sfx
+  jsr audio_sfx
 @done:
   rts
 
@@ -1448,7 +1547,10 @@ build_masks:               ; rows max(py-1,0)..15 (rows above are never consulte
   cpx #0
   beq @v0
   and PL_EM-1,x
+  jmp @sv
 @v0:
+  and #$18                 ; row 0 vertical only in the neck (cols 3-4)
+@sv:
   sta PL_LV,x
   tya
   clc
@@ -1512,6 +1614,7 @@ build_row:
   rts
 @t:
   lda PL_EM,x
+  and #$18                 ; row 0 vertical only in the neck (cols 3-4)
   sta PL_LV,x
   rts
 
@@ -2634,12 +2737,17 @@ rot_result:
   jsr in_sc_legal_l
   bcs @y
   bne @n                   ; legal but not in pl_sc
-  lda tmp5
-  and #1
-  bne @n                   ; vertical: no kick
   lda tmp4
-  beq @n
+  beq @rk
   dec tmp4
+  jsr in_sc_legal
+  bcs @y
+  inc tmp4
+@rk:
+  inc tmp4
+  lda tmp4
+  cmp #8
+  bcs @n
   jmp in_sc_legal
 @y: rts
 @n: clc

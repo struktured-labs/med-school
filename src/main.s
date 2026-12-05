@@ -143,6 +143,7 @@ rng_mode: .res 1         ; 0 CLASSIC 1 FAIR (latched from cfg_rng at match start
 boards: .res 1
 paused: .res 1
 pause_last: .res 1
+pause_nmi: .res 1         ; nmi_count saved on pause so unpause can restore it
 demo: .res 1
 sr_hold: .res 1     ; frames the soft-reset chord has been held
 sr_gap:  .res 1     ; consecutive unheld frames (bounce grace)
@@ -1638,8 +1639,12 @@ game_tick:
   lda paused
   eor #1
   sta paused
-  bne @np
-  jsr hide_sprites
+  beq @unp                 ; Start unpause: restore time, redraw, do not tick
+  jmp pause_frame          ; pause_nmi already saved at the last build_frame
+@unp:
+  lda pause_nmi
+  sta nmi_count
+  jmp build_frame
 @np:
   lda paused
   beq @run
@@ -1757,74 +1762,34 @@ game_tick:
 @bf:
   jmp build_frame
 
-; paused: logic frozen; sprites show PAUSE / SEED / hhhh (bottle rows stay as they are)
+; paused: logic and animation frozen; every play sprite stays (pills, next,
+; portraits, neck). A 5-tile PAUSE sits in OAM slots 24-28 on a free
+; scanline below the bottles so it never covers a bottle cell, the next
+; piece, portraits, or trophies, and cannot blow the 8-sprite cap.
 pause_frame:
-  jsr hide_sprites
-  lda #0
-  ldx layout
-  bne @pv
-  lda #76                  ; 1P: text goes in the right panel, clear of the bottle
-@pv:
-  sta pl_k
   ldx #0
   ldy #0
 @l:
   lda pause_txt,y
-  beq @dig
-  sta oam+1,x
-  lda pause_y,y
-  sta oam,x
+  beq @fin
+  sta oam+24*4+1,x
+  lda #216                 ; scanlines 217-224, under the bottle rim
+  sta oam+24*4,x
   lda #1
-  sta oam+2,x
+  sta oam+24*4+2,x
   lda pause_x,y
-  clc
-  adc pl_k
-  sta oam+3,x
+  sta oam+24*4+3,x
   inx
   inx
   inx
   inx
   iny
   jmp @l
-@dig:
-  lda seed_s0
-  jsr @hx2
-  lda seed_s1
-  jsr @hx2
+@fin:
   lda #0
   sta hudbuf
   lda #2
   sta nmi_ready
-  rts
-@hx2:
-  pha
-  lsr a
-  lsr a
-  lsr a
-  lsr a
-  jsr @one
-  pla
-  and #15
-@one:
-  jsr hexch
-  sta oam+1,x
-  lda #119
-  sta oam,x
-  lda #1
-  sta oam+2,x
-  txa
-  sec
-  sbc #36                  ; 9 sprites before the digits; x = 112 + 8*digit
-  asl a
-  clc
-  adc #112
-  clc
-  adc pl_k
-  sta oam+3,x
-  inx
-  inx
-  inx
-  inx
   rts
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
@@ -2003,7 +1968,14 @@ round_over_tick:
 
 ; ------------------------------------------------------------- display build
 build_frame:
+  lda #$FF
+  sta oam+24*4
+  sta oam+25*4
+  sta oam+26*4
+  sta oam+27*4
+  sta oam+28*4
   lda nmi_count
+  sta pause_nmi            ; last play visual, restored on unpause
   lsr a
   lsr a
   lsr a
@@ -2040,18 +2012,34 @@ build_frame:
   lda #BOARD_XB
   sta tmp0
   jsr P2::build_sprites
+  lda P1::throw_t          ; hide this side's NEXT while the capsule is on
+  beq @n1                  ; the throw arc so portrait rows stay <= 8 sprites
+  lda #$FF
+  sta oam+16
+  sta oam+20
+  jmp @n2
+@n1:
   ldy P1::nxt_id
   ldx #16
   lda #55                  ; right above P1's bottle neck
   sta tmp1
   lda #56
   jsr next_sprite
+@n2:
+  lda P2::throw_t
+  beq @n3
+  lda #$FF
+  sta oam+24
+  sta oam+28
+  jmp @n4
+@n3:
   ldy P2::nxt_id
   ldx #24
   lda #55
   sta tmp1
   lda #184
   jsr next_sprite
+@n4:
   jsr hud_vs
   lda #80                  ; beside each bottle neck, right of the NEXT preview
   sta tmp2
@@ -2749,9 +2737,8 @@ cur_row_tab: .byte 7*8-1, 9*8-1, 10*8-1, 11*8-1, 12*8-1, 14*8-1, 15*8-1, 16*8-1,
 cur_col_tab: .byte 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 15*8, 17*8, 19*8, 21*8
 val_hi: .byte >($2000+7*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+16), >($2000+12*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+19*32+16), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16)
 val_lo: .byte <($2000+7*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+16), <($2000+12*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+19*32+16), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16)
-pause_txt: .byte "PAUSESEED", 0
-pause_y:   .byte 95,95,95,95,95, 111,111,111,111
-pause_x:   .byte 108,116,124,132,140, 112,120,128,136
+pause_txt: .byte "PAUSE", 0
+pause_x:   .byte 108,116,124,132,140
 word6:
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
