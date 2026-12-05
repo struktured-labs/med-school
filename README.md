@@ -25,6 +25,11 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   The sim mirrors it in `ref/medsim.py: fair_sequence`.
 - **Held soft drop**: DOWN held from the previous capsule keeps working; the new capsule
   soft-drops as soon as its throw ends, including in the attract demo (Dec 2026).
+- **Human-style CPU tucks** (`k_sdt`, MEDIUM/HARD; EASY off): when the row plan needs a tuck or sidestep
+  further down, the CPU soft-drops to just above that row, releases DOWN, then taps the move with the full
+  gravity period on the tuck row. It also plans against the current row (input is applied before gravity),
+  so the tuck is no longer pressed a row early. `test/tuck_ai.py` A/B-plays `k_sdt` 0 vs 3 per side;
+  `test/sdt_ai.py` is the regression.
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
   It is weaker than the copro.

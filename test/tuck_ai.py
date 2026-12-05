@@ -116,11 +116,12 @@ if __name__ == "__main__":
     diffs = [int(x) for x in os.environ.get("DIFFS", "1,2").split(",")]
     lvs = [int(x) for x in os.environ.get("LVS", "8,14").split(",")]
     sps = [int(x) for x in os.environ.get("SPS", "0,1,2").split(",")]
+    AVS = [int(x) for x in os.environ.get("AVS", "0,1,2,3,4").split(",")]
     KN = [int(x) for x in os.environ.get("KNOBS", "0,3").split(",")]
     jobs = []; gid = 0; sid = 0
     for lv in lvs:
         for sp in sps:
-            for a in range(5):
+            for a in AVS:
                 for d in diffs:
                     for k in range(n):
                         sid += 1; rng = random.Random(sid * 7 + 1); s0, s1 = rng.randrange(256), rng.randrange(1, 256)
@@ -143,7 +144,7 @@ if __name__ == "__main__":
     sides = []; gid = 0
     for lv in lvs:
         for sp in sps:
-            for a in range(5):
+            for a in AVS:
                 for d in diffs:
                     for k in range(n):
                         if kind == "ref":
