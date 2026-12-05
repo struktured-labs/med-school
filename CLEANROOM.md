@@ -112,3 +112,9 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 
 ## Dec 2026 soft reset (real pads)
 - The Select+Start+A+B hold is accepted in any order from every mode (title, menu, game, paused, round/game-over): `soft_reset_chk` already ran at the top of the main loop. A one-to-five-frame bounce of any button in the chord no longer zeroes the 0.5 s counter. The web page also offers a Reset button (and the existing keyboard chord) because some browsers / Tesla's in-car browser may swallow a controller's Plus/Minus so the pad chord never reaches the game.
+
+## Dec 2026 stage-select cursor
+- The gold cursor-row underline introduced in the menu restyle was drawn with 16 sprites on one scanline. The NES only shows 8, so the bar, the '>' cursor and the character previews flickered, dropped, or looked like a leftover highlight on the wrong row. The underline is now two sprites after the '>' (plus the cursor), which stays within the 8-sprite budget even on the LEVEL/SPEED rows that share a scanline with the 16x16 avatar. Original tile; no commercial menu was referenced.
+
+## Dec 2026 capsule feel
+- During the 24-frame throw into the bottle the capsule ignored left/right/rotate; players could not steer until it had already dropped into the neck. Lateral moves and rotation (including a left or right wall kick when rotating to horizontal) now work from the first throw frame; gravity still waits until the throw ends. The copro/built-in AI uses the same window. Held-Down carry-over is unchanged. Medium gravity used speed_base 25 (~20 frames/row at 0 speedups); it is now 20 (~30 frames/row). DAS was already 16 frames initial / 6 frames repeat and is unchanged.
