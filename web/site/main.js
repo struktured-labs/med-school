@@ -1,6 +1,7 @@
 // Med School web player: nes.wasm (emulator) + copro-worker.js (ms_copro.wasm AI) + bridge.js.
 // All asset paths are relative so the folder works from a zip root / any static host.
 import { CoproBridge, makeCoproSearch } from './bridge.js';
+import { COMBO, bindingForEvent, createPadSlots, combinePads } from './input.js';
 
 const FPS = 60.0988;                 // NTSC frame rate
 const FRAME_MS = 1000 / FPS;
@@ -16,48 +17,32 @@ const dbg = $('debug');
 
 // ------------------------------------------------------------------ input
 // Pad byte: A=$80 B=$40 Select=$20 Start=$10 Up=$08 Down=$04 Left=$02 Right=$01
-const BTN = { A: 0x80, B: 0x40, SELECT: 0x20, START: 0x10, UP: 0x08, DOWN: 0x04, LEFT: 0x02, RIGHT: 0x01 };
-const KEYMAP = {
-  // P1
-  ArrowUp: [0, BTN.UP], ArrowDown: [0, BTN.DOWN], ArrowLeft: [0, BTN.LEFT], ArrowRight: [0, BTN.RIGHT],
-  KeyX: [0, BTN.A], KeyZ: [0, BTN.B], Enter: [0, BTN.START], NumpadEnter: [0, BTN.START],
-  ShiftLeft: [0, BTN.SELECT], ShiftRight: [0, BTN.SELECT], Space: [0, BTN.SELECT],
-  // P2
-  KeyI: [1, BTN.UP], KeyK: [1, BTN.DOWN], KeyJ: [1, BTN.LEFT], KeyL: [1, BTN.RIGHT],
-  KeyH: [1, BTN.A], KeyG: [1, BTN.B], KeyY: [1, BTN.START], KeyT: [1, BTN.SELECT],
-};
 const keyState = [0, 0];
+const padSlots = createPadSlots();
+let resetHold = 0;          // page Reset button: inject the NES soft-reset chord, then release
 
-// A/B swap option (saved). Default = NES feel: B on the bottom/left face button, A on the right.
 const SWAP_KEY = 'medschool.swapAB';
 let swapAB = false;
 try { swapAB = localStorage.getItem(SWAP_KEY) === '1'; } catch { /* storage blocked (e.g. sandboxed iframe) */ }
-const swapBits = v => swapAB ? ((v & ~0xC0) | ((v & 0x80) >> 1) | ((v & 0x40) << 1)) : v;
 
-function padFromGamepad(gp) {
-  if (!gp) return 0;
-  const b = i => gp.buttons[i] && gp.buttons[i].pressed;
-  let v = 0;
-  // W3C standard mapping: 0 = bottom, 1 = right, 2 = left, 3 = top face button.
-  // NES pad has B on the left and A on the right, so right/top -> A, bottom/left -> B.
-  if (b(1) || b(3)) v |= BTN.A;
-  if (b(0) || b(2)) v |= BTN.B;
-  if (b(8)) v |= BTN.SELECT;
-  if (b(9)) v |= BTN.START;
-  const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, dz = 0.5;
-  if (b(12) || ay < -dz) v |= BTN.UP;
-  if (b(13) || ay > dz) v |= BTN.DOWN;
-  if (b(14) || ax < -dz) v |= BTN.LEFT;
-  if (b(15) || ax > dz) v |= BTN.RIGHT;
-  // the cart treats opposite directions as noise; drop them like a real d-pad can't send them
-  if ((v & 0x0C) === 0x0C) v &= ~0x0C;
-  if ((v & 0x03) === 0x03) v &= ~0x03;
-  return v;
+function pollGamepads() {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  return padSlots.update(list);
 }
 
 function readPads() {
-  const pads = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter(g => g && g.connected);
-  return [swapBits(keyState[0] | padFromGamepad(pads[0])), swapBits(keyState[1] | padFromGamepad(pads[1]))];
+  let pads = combinePads(keyState, pollGamepads(), swapAB);
+  if (resetHold > 0) {
+    // hold the chord, then release so the cart can leave its "wait for release" loop
+    pads = resetHold > 1 ? [pads[0] | COMBO, pads[1]] : [0, 0];
+    resetHold--;
+  }
+  return pads;
+}
+
+function requestReset() {
+  resetHold = 40;           // ~0.66 s held + the last frame a release
+  canvas && canvas.focus();
 }
 
 // ------------------------------------------------------------------ audio
@@ -200,7 +185,7 @@ async function start() {
   try { audio = await startAudio(X.audio_rate()); } catch (e) { console.warn('audio failed', e); audio = null; }
   last = 0; acc = 0; fpsT0 = performance.now();
   requestAnimationFrame(tick);
-  canvas.focus();
+  focusGame();
 }
 
 // ------------------------------------------------------------------ swap A/B + fullscreen UI
@@ -218,6 +203,7 @@ swapBox.addEventListener('change', () => {
 });
 applySwapUI();
 window.msSwapAB = () => swapAB;
+window.msRequestReset = requestReset;
 
 const wrap = $('wrap');
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
@@ -253,10 +239,20 @@ document.addEventListener('fullscreenchange', layout);
 document.addEventListener('webkitfullscreenchange', layout);
 window.addEventListener('resize', layout);
 $('fsbtn').addEventListener('click', () => { toggleFullscreen(); if (!running && X) start(); });
+const rst = $('rstbtn');
+if (rst) rst.addEventListener('click', () => { if (!running && X) start(); requestReset(); });
 window.msFullscreen = { toggle: toggleFullscreen, active: () => fsElement() === wrap };
 
 // ------------------------------------------------------------------ events
-window.addEventListener('keydown', e => {
+// Itch embeds (and some in-car browsers) often deliver keys only after the iframe /
+// canvas actually has focus. Capture on document, focus the canvas on any pointer
+// down inside the page, and accept both e.code and e.key (Enter included).
+function focusGame() {
+  try { window.focus(); } catch { /* ignore */ }
+  if (canvas) canvas.focus();
+}
+
+function onKeyDown(e) {
   if (e.code === 'Backquote' || e.code === 'F2') {
     showDebug = !showDebug;
     dbg.classList.toggle('hidden', !showDebug);
@@ -270,16 +266,31 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (!running && X) { start(); }
-  const m = KEYMAP[e.code];
+  const m = bindingForEvent(e);
   if (m) { keyState[m[0]] |= m[1]; e.preventDefault(); }
-});
-window.addEventListener('keyup', e => {
-  const m = KEYMAP[e.code];
+}
+function onKeyUp(e) {
+  const m = bindingForEvent(e);
   if (m) { keyState[m[0]] &= ~m[1]; e.preventDefault(); }
-});
+}
+
+document.addEventListener('keydown', onKeyDown, true);
+document.addEventListener('keyup', onKeyUp, true);
+window.addEventListener('keydown', onKeyDown);
+window.addEventListener('keyup', onKeyUp);
+canvas.addEventListener('keydown', onKeyDown);
+canvas.addEventListener('keyup', onKeyUp);
+
 window.addEventListener('blur', () => { keyState[0] = keyState[1] = 0; });
-overlay.addEventListener('click', () => X && start());
-canvas.addEventListener('click', () => X && start());
+const onPointer = ev => {
+  // keep focus on the game after chrome clicks (Reset/Fullscreen refocus after they run)
+  if (ev.target && ev.target.closest && ev.target.closest('#bar')) return;
+  focusGame();
+  if (!running && X) start();
+};
+document.addEventListener('pointerdown', onPointer, true);
+overlay.addEventListener('click', () => { focusGame(); X && start(); });
+canvas.addEventListener('click', () => { focusGame(); X && start(); });
 window.addEventListener('gamepadconnected', e => console.log('gamepad', e.gamepad.index, e.gamepad.id));
 document.addEventListener('visibilitychange', () => {
   if (audio && audio.ctx) (document.hidden ? audio.ctx.suspend() : audio.ctx.resume()).catch(() => {});
