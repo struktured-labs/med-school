@@ -85,3 +85,10 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 
 ## Dec 2026 held-DOWN fix
 - Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.
+
+## Art pass v2 (Dec 2026)
+All v2 tiles in `tools/mkassets.py` (shaded capsule halves, per-colour germ designs and wiggle
+frames, pop burst, bevelled bottle with shoulders/lip/glints, bevelled HUD frames, wall-panel
+wallpaper $B2-$B5, keylined title wordmark) were hand-authored pixel by pixel as text masks at
+native 8x8 resolution. No commercial game ROM, tile, sprite or screenshot was opened, traced or
+used as a reference.

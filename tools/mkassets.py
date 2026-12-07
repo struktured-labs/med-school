@@ -104,21 +104,82 @@ VFR = [
 for f, rows in enumerate(VFR):
     for color in (1, 2, 3):
         art(0x60 + f * 4 + color, [r.replace('1', str(color)) for r in rows])
+# ---------------------------------------------------------------- Dec 2026 art pass v2
+# Hand-pixeled at native 8x8. Palette 0 holds only black + red/yellow/blue, and the attribute
+# grid is 16x16, so a board cell cannot get its own light/mid/dark ramp. Shading is done
+# with backdrop dithering instead, and the dither pattern differs per colour so colour is
+# also readable by texture (colourblind cue):
+#   red   = checker,  yellow = horizontal lines,  blue = vertical lines.
+# Mask: '#' body, ' ' backdrop, 's' shaded body (dithered per colour).
+def _shade(c, x, y):
+    if c == 1: return (x + y) % 2 == 0
+    if c == 2: return y % 2 == 1
+    return x % 2 == 0
+def art_mask(t, rows, c):
+    out = []
+    for y, row in enumerate(rows):
+        r = ""
+        for x, ch in enumerate(row):
+            if ch == '#': r += str(c)
+            elif ch == 's': r += str(c) if _shade(c, x, y) else ' '
+            else: r += ' '
+        out.append(r)
+    art(t, out)
+
+PILL2 = {
+ 0: ["        ","  ####  "," #  ### "," ###### "," ###ss# "," ##sss# ","  ####  ","        "],  # single / orphan
+ 1: ["        ","  ######"," #  ### "," ###### "," ####ss "," ##ssss ","  ######","        "],  # left half: groove col 7
+ 2: ["        ","######  ","####### ","####### ","####ss# ","#ssss## ","######  ","        "],  # right half: seam col 0
+ 3: ["        ","  ####  "," #  ### "," # #### "," ####s# "," ###ss# "," ##sss# "," #    # "],  # top half: groove row 7
+ 4: [" ###### "," # #### "," # ###s "[:7]+" "," ####s# "," ###ss# "," ##sss# ","  ####  ","        "],  # bottom half: seam row 0
+}
+for shape, rows in PILL2.items():
+    for c in (1, 2, 3):
+        art_mask(0x80 + shape * 4 + c, rows, c)
+
+# Germs: one silhouette per colour (shape cue), 3 wiggle frames + a pop burst.
+# eyes / mouths are backdrop holes.
+GERM2 = {
+ 1: [  # red: horned imp, angry brow, fangs
+  ["#      #","##    ##","########","#  ##  #","########","#      #","# #### #"," ##  ## "],
+  ["        ","#      #","##    ##","#  ##  #","########","#      #","# #### #","##    ##"],
+  ["#      #"," #    # ","########","## ## ##","########","##    ##","# #  # #"," #    # "],
+ ],
+ 2: [  # yellow: round grinning blob with a bobbing antenna
+  ["   ##   ","    #   ","  ####  "," ###### ","## ## ##","########"," #    # ","  ####  "],
+  ["  ##    ","   #    ","  ####  "," ###### ","## ## ##","# #### #"," ###### "," #    # "],
+  ["    ##  ","    #   ","  ####  "," ###### ","##  # ##","########","##    ##"," ##  ## "],
+ ],
+ 3: [  # blue: droopy jelly with tentacles
+  ["  ####  "," ###### ","########","#  ##  #","## ## ##","########","## ## ##","# #  # #"],
+  ["        ","  ####  "," ###### ","#  ##  #","## ## ##","########"," # ## # ","#  ##  #"],
+  ["  ####  "," ###### ","########","#  ##  #","## ## ##","########","# ## ## "," #  #  #"],
+ ],
+}
+for c, frames in GERM2.items():
+    for f, rows in enumerate(frames):
+        tile = (0x94, 0x60, 0x64)[f] + c
+        art_mask(tile, rows, c)
+POP2 = ["#  ##  #"," #    # ","   ##   ","# #  # #","# #  # #","   ##   "," #    # ","#  ##  #"]
+for c in (1, 2, 3):
+    art_mask(0x98 + c, POP2, c)
+
 # wallpaper (palette 2, colour 1): sparse medical crosses on a diagonal lattice
 art(0x68, ["1       ","        ","  1     ","        ","    1   ","        ","      1 ","        "])   # dotted lattice
 art(0x69, ["        ","      1 ","        ","    1   ","        ","  1     ","        ","1       "])
 art(0x5E, ["   1    ","  121   ","   1    ","        ","        ","        ","        ","        "])   # lattice node: small cross
 # bold 2px "!" for the spawn-blocked warning sprite in the bottle neck (sprite palette 0, colour 1 = red)
 art(0x72, ["  1111  ","  1111  ","  1111  ","   11   ","   11   ","        ","   11   ","   11   "])
-# panel frame (colour 3 outer line, colour 2 inner line)
-art(0x6A, ["        ","        ","  333333","  322222","  32    ","  32    ","  32    ","  32    "])
-art(0x6B, ["        ","        ","33333333","22222222","        ","        ","        ","        "])
-art(0x6C, ["        ","        ","333333  ","222223  ","    23  ","    23  ","    23  ","    23  "])
-art(0x6D, ["  32    "]*8)
+# panel frame, bevelled: colour 3 outer line, colour 1 lit inner edge on top/left,
+# colour 2 shaded inner edge on bottom/right, rivet in each corner (Dec 2026 v2)
+art(0x6A, ["        ","        ","  333333","  311111","  31 2  ","  31    ","  31    ","  31    "])
+art(0x6B, ["        ","        ","33333333","11111111","        ","        ","        ","        "])
+art(0x6C, ["        ","        ","333333  ","111123  ","  2 23  ","    23  ","    23  ","    23  "])
+art(0x6D, ["  31    "]*8)
 art(0x6E, ["    23  "]*8)
-art(0x6F, ["  32    ","  32    ","  32    ","  32    ","  322222","  333333","        ","        "])
+art(0x6F, ["  31    ","  31    ","  31    ","  31 2  ","  312222","  333333","        ","        "])
 art(0x70, ["        ","        ","        ","        ","22222222","33333333","        ","        "])
-art(0x71, ["    23  ","    23  ","    23  ","    23  ","222223  ","333333  ","        ","        "])
+art(0x71, ["    23  ","    23  ","    23  ","  2 23  ","222223  ","333333  ","        ","        "])
 
 # --------------------------------------------------------------- avatars (16x16, original)
 # 0 = transparent, 1 red, 2 yellow, 3 blue (sprite palette 0).  Tiles $E0 + 4*n: TL TR BL BR.
@@ -211,15 +272,47 @@ for n, (name, win, lose) in enumerate(POSES):
         for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
             art(base + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
 
-# bottle: glass tube (palette 1: 1 white highlight, 2 grey, 3 light-blue rim)
-# sharper 1px white highlight (was a 2px white band)
-V = "  3122  "
-art(0xA0, [V]*8)
-art(0xA1, ["        ","        ","33333333","11111111","22222222","22222222","        ","        "])
-art(0xA2, ["        ","        ","  333333","  311111","  312222","  312222",V,V])
-art(0xA3, ["        ","        ","333333  ","111113  ","222213  ","222213  ",V,V])
-art(0xA4, [V,V,"  333333","  311111","  322222","  222222","        ","        "])
-art(0xA5, [V,V,"333333  ","111113  ","222222  ","222222  ","        ","        "])
+# bottle: bevelled glass (palette 1: 1 white shine, 2 grey edge, 3 light-blue glass).
+# Dec 2026 v2: left/right walls are mirrored tiles, rounded shoulders, a flared neck lip,
+# separate floor and neck-base tiles, and a brighter glint segment on each wall.
+def mirror(rows): return [r[::-1] for r in rows]
+WALL_L = ["  23132 "]*8
+GLINT_L = ["  23132 ","  21132 ","  21112 ","  21112 ","  21132 ","  23132 ","  23132 ","  23132 "]
+SHOULDER_L = ["        ","        ","        ","    2222","   23333","  231111","  231333","  231322"]
+RIM = ["        ","        ","        ","22222222","33333333","11111111","33333333","22222222"]
+NECKBASE_L = ["  23132 ","  23132 ","  23132 ","2222132 ","3333132 ","1111132 ","3333332 ","2222222 "]
+LIP_L = [" 222222 "," 311132 "," 223132 ","  23132 ","  23132 ","  23132 ","  23132 ","  23132 "]
+art(0xA0, WALL_L);             art(0xA6, mirror(WALL_L))
+art(0xB0, GLINT_L);            art(0xB1, mirror(GLINT_L))
+art(0xA1, RIM);                art(0x9D, RIM[::-1])
+art(0xA2, SHOULDER_L);         art(0xA3, mirror(SHOULDER_L))
+art(0xA4, SHOULDER_L[::-1]);   art(0xA5, mirror(SHOULDER_L[::-1]))
+art(0xA7, NECKBASE_L);         art(0x9C, mirror(NECKBASE_L))
+art(0x9E, LIP_L);              art(0x9F, mirror(LIP_L))
+
+# wallpaper v2 (palette 2): bevelled 16x16 wall panels with a small embossed cross, 4 tiles $B2-$B5
+def _panel():
+    # subtle: a 1px mid-blue groove line with a dark shadow line under/right of it, a tiny dark
+    # plus emblem with a mid-blue centre, and four sparse dark dither dots; interior stays black
+    g = [[0]*16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            if y == 0 or x == 0:
+                g[y][x] = 2
+            elif y == 1 or x == 1:
+                g[y][x] = 1
+            elif (x, y) in ((8, 6), (8, 7), (6, 8), (7, 8), (9, 8), (10, 8), (8, 9), (8, 10)):
+                g[y][x] = 1
+            elif (x, y) == (8, 8):
+                g[y][x] = 2
+            elif (x, y) in ((4, 4), (12, 4), (4, 12), (12, 12)):
+                g[y][x] = 1
+    return g
+_pg = _panel()
+for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+    for y in range(8):
+        for x in range(8):
+            tiles[0xB2 + q][y][x] = _pg[oy + y][ox + x]
 
 # big 2x title letters with red drop-shadow, colour 2 face
 BIG = "MEDSCHOL"
@@ -235,6 +328,17 @@ for i, ch in enumerate(BIG):
                         if yy+1 < 16 and xx+1 < 16 and canvas[yy+1][xx+1] == 0:
                             canvas[yy+1][xx+1] = 1
                         canvas[yy][xx] = 2
+    # Dec 2026 v2: 1px colour-3 (blue) outline around face + shadow, so the wordmark has a
+    # dark keyline, yellow face and red extrusion (all three palette-0 colours)
+    ol = [[0]*16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            if canvas[y][x] == 0 and any(0 <= y+dy < 16 and 0 <= x+dx < 16 and canvas[y+dy][x+dx]
+                                         for dy, dx in ((-1,0),(1,0),(0,-1),(0,1))):
+                ol[y][x] = 3
+    for y in range(16):
+        for x in range(16):
+            if ol[y][x]: canvas[y][x] = 3
     base = 0xC0 + i * 4
     for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
         for y in range(8):
@@ -290,15 +394,16 @@ def bottle(nt, x0, y0):
     nt.tile(x0 - 1, y0 - 1, 0xA2); nt.tile(x0 + 8, y0 - 1, 0xA3)
     for c in range(8):
         nt.tile(x0 + c, y0 - 1, 0xA1 if c not in (3, 4) else 0x20)
-    nt.tile(x0 + 2, y0 - 1, 0xA5); nt.tile(x0 + 5, y0 - 1, 0xA4)
-    nt.tile(x0 + 2, y0 - 2, 0xA0); nt.tile(x0 + 5, y0 - 2, 0xA0)
+    nt.tile(x0 + 2, y0 - 1, 0xA7); nt.tile(x0 + 5, y0 - 1, 0x9C)    # neck base
+    nt.tile(x0 + 2, y0 - 2, 0x9E); nt.tile(x0 + 5, y0 - 2, 0x9F)    # flared lip
     for r in range(16):
-        nt.tile(x0 - 1, y0 + r, 0xA0); nt.tile(x0 + 8, y0 + r, 0xA0)
+        nt.tile(x0 - 1, y0 + r, 0xB0 if r in (1, 9) else 0xA0)
+        nt.tile(x0 + 8, y0 + r, 0xB1 if r == 5 else 0xA6)
         for c in range(8):
             nt.tile(x0 + c, y0 + r, 0x80)
     nt.tile(x0 - 1, y0 + 16, 0xA4); nt.tile(x0 + 8, y0 + 16, 0xA5)
     for c in range(8):
-        nt.tile(x0 + c, y0 + 16, 0xA1)
+        nt.tile(x0 + c, y0 + 16, 0x9D)
 
 def box(nt, x0, y0, x1, y1, pal=1):
     nt.tile(x0, y0, 0x6A, pal); nt.tile(x1, y0, 0x6C, pal)
@@ -313,7 +418,7 @@ def wallpaper(nt):
     for y in range(30):
         for x in range(32):
             if nt.t[y * 32 + x] == 0x20 and nt.pal[(y // 2) * 2][(x // 2) * 2] == 2:
-                nt.t[y * 32 + x] = 0x5E if (x % 4 == 0 and y % 4 == 0) else (0x68 if (x + y) % 2 == 0 else 0x69)
+                nt.t[y * 32 + x] = 0xB2 + (y % 2) * 2 + (x % 2)   # v2 bevelled panels
 
 def screen():
     nt = NT()
