@@ -124,6 +124,7 @@ lo_: .res 1
 grav_g: .res 1
 menu_row: .res 1
 menu_arm: .res 1     ; 1 after Start has been released since entering the menu
+menu_grace: .res 1   ; frames of ignored menu input after a game ends (stray taps must not change MODE)
 menu_ph: .res 1
 any: .res 1
 moved: .res 1
@@ -844,7 +845,16 @@ demo_next:
   rts
 
 ; ------------------------------------------------------------- menu
+; back to the menu from a finished game: the cursor starts on MODE, so ignore the pad for
+; ~0.5 s -- a d-pad tap still in flight from the game must not flip VS CPU back to 1 PLAYER
+enter_menu_game:
+  lda #30
+  sta menu_grace
+  jmp enter_menu_k
 enter_menu:
+  lda #0
+  sta menu_grace
+enter_menu_k:
   jsr screen_off
   lda #<nt_menu
   sta ptr
@@ -863,6 +873,12 @@ enter_menu:
   jmp screen_on
 
 menu_tick:
+  lda menu_grace
+  beq @live
+  dec menu_grace
+  lda #0
+  sta padnew
+@live:
   lda menu_row
   sta tmp4                 ; previous cursor (for move SFX)
   lda #0
@@ -1954,7 +1970,7 @@ round_over_tick:
   sta cfg_level
   jmp start_round
 @menu:
-  jmp enter_menu
+  jmp enter_menu_game
 @vs:
   lda mstate
   cmp #2
