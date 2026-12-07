@@ -67,6 +67,7 @@ react_t: .res 1
 pflags: .res 1      ; this capsule: bit0 soft-drop ok, bit1 use built-in, bit2 mistake
 mist_n: .res 2
 k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
+                    ; bit2: latency-aware (live-answer soft drop stays above the stack; late tucks fall back to straight)
 
 .segment "CODE"
 
@@ -2408,7 +2409,13 @@ drive_core:
   bcs @nt
   lda WIN+$88
   sta ai_ty
-  jmp @pl
+  lda k_sdt                ; latency-aware (bit2): a tuck whose trigger row the capsule has
+  and #4                   ; already passed (the answer came late) cannot be executed any more;
+  beq @pl                  ; take the straight drop to the answer's column instead
+  lda ai_ty
+  cmp py
+  bcs @pl
+  jmp @nt
 @nt:
   jsr straight_row
 @pl:
@@ -2494,6 +2501,11 @@ drive_core:
   beq @dk                  ; (unless the personality takes that risk: k_live)
   lda k_live
   beq @idle
+  lda k_sdt                ; latency-aware (bit2): on a live answer, soft-drop only while the
+  and #4                   ; capsule is well above the stack, so a late DONE tuck stays reachable
+  beq @dk
+  jsr live_drop_ok
+  bcc @idle
 @dk:
   lda pflags
   and #1
@@ -2637,6 +2649,29 @@ drive_core:
   bne @rel
   lda tmp0
   sta btn
+  rts
+
+; C=1 if the capsule (anchor row py) is at least 3 rows above the highest occupied cell
+live_drop_ok:
+  ldy #0
+@s:
+  lda board,y
+  bne @f
+  iny
+  cpy #128
+  bne @s
+@f:
+  tya
+  lsr a
+  lsr a
+  lsr a                    ; top occupied row (16 = empty board)
+  sec
+  sbc #3
+  bcc @no
+  cmp py                   ; C = (top - 3) >= py
+  rts
+@no:
+  clc
   rts
 
 ; rotation of cur to orientation A at row pl_yy: C=1 if the result is legal and in pl_sc
