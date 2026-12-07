@@ -141,3 +141,11 @@ ca65/ld65 (cc65 2.19), cynes (headless emulator used for verification), fceux 2.
 - Effect for a person: the single-tap tuck window is exactly P = gravity value + 1 frames, counted from the frame the capsule drops onto the tuck row (that frame counts, because lateral runs after the drop) until the failed drop that locks it. inc7-inc9 allowed P + 1 (a tap on the lock frame also tucked). The test is `test/tuck_window.py`; `test/capsule_bounds.py` now also checks every lateral/rotation result against the spec kick rule.
 - CPU: the planner always assumed this order (it predicts whether gravity moves the capsule this frame and plans on that row), so the inc9 "plan on the current row" fix (`k_sdt` bit1) is removed. The soft-drop-to-just-above-the-tuck driver (`k_sdt` bit0) was re-tested under NES order rather than assumed: CPU vs CPU, same avatar both sides, paired seeds, 480 matches at copro latency 3 frames, soft drop on beat off with a match score of 58.9% (95% CI 54.9-62.7, bootstrapped over matches), +0.79 viruses/min, 22% fewer frames per placement, and the same tuck success (98.2%). It stays on for MEDIUM/HARD (`k_sdt` = 1); EASY keeps it off.
 - `ref/medsim.py` already used this order and kick rule; it is unchanged. The attract demo was re-recorded because the old input stream desynced under the new order (see test/attract_demo.py).
+- Playtest bug: DOWN held while a capsule locked did not soft-drop the next capsule until DOWN was released and pressed again (the Oct 2026 release gate). Held DOWN now carries over: the next capsule soft-drops as soon as its 24-frame throw ends. `ref/medsim.py` matches. The recorded attract demo keeps the old gate because its inputs were recorded with it. Med School design choice; not from any spec.
+
+## Art pass v2 (Dec 2026)
+All v2 tiles in `tools/mkassets.py` (shaded capsule halves, per-colour germ designs and wiggle
+frames, pop burst, bevelled bottle with shoulders/lip/glints, bevelled HUD frames, wall-panel
+wallpaper $F4-$F7, keylined title wordmark) were hand-authored pixel by pixel as text masks at
+native 8x8 resolution. No commercial game ROM, tile, sprite or screenshot was opened, traced or
+used as a reference.
