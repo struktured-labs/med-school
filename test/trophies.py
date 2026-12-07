@@ -26,6 +26,9 @@ ok = True
 for w1, w2 in ((0,0),(1,0),(0,1),(1,1),(2,0),(0,2),(2,1),(3,0),(0,3),(3,2),(2,3)):
     r.w(r.L["P1::wins"], w1); r.w(r.L["P2::wins"], w2)
     run(8)
+    for _ in range(60):          # a capsule thrown from the centre preview can fly over the shelf
+        if r.r("P1::throw_t") == 0 and r.r("P2::throw_t") == 0: break
+        run(1)
     got = cups(); good = got == [w1, w2]; ok &= good
     print(f"wins {w1}-{w2} -> trophies {got} {chr(79)+chr(75) if good else chr(70)+chr(65)+chr(73)+chr(76)}")
     Image.fromarray(r.frame).save(f"shots/trophy_{w1}{w2}.png")
