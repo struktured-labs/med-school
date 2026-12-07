@@ -1228,11 +1228,34 @@ neck_warn:
   jmp @place
 
 ; sprites: falling pill at OAM+OAMOFF; tmp0 = screen board x (tiles)
+; The falling capsule is two sprites; once it locks it becomes BG tiles, but the NMI uploads the
+; bottle in halves (1P: every 2nd frame) or quarters (VS: every 4th), so for up to 1 (1P) / 3 (VS)
+; frames after the lock the BG still shows the old cells and the capsule would vanish for those
+; frames. HOLD keeps the last sprite pair on screen over the not-yet-uploaded cells (identical
+; pixels to the tiles that replace it). Not held when the lock starts a clear (flash tiles).
+HOLDB = $03E4 + PNUM*9      ; 8 OAM bytes, then the frames left ($03E4-$03F5 is free)
+HOLDN = HOLDB + 8
 build_sprites:
   jsr neck_warn
   lda state
   cmp #ST_FALL
   beq @pill
+  ldx HOLDN
+  beq @hide
+  dec HOLDN
+  lda state
+  cmp #ST_CLEARWAIT
+  bcs @hide
+  ldx #7
+@hr:
+  lda HOLDB,x
+  sta oam+OAMOFF,x
+  dex
+  bpl @hr
+  rts
+@hide:
+  lda #0
+  sta HOLDN
   lda #$FF
   sta oam+OAMOFF
   sta oam+OAMOFF+4
@@ -1326,6 +1349,25 @@ build_sprites:
   lda #0
   sta oam+OAMOFF+2
   sta oam+OAMOFF+6
+  lda throw_t
+  bne @nh                  ; in flight: nothing to hold
+  ldx #7
+@hs:
+  lda oam+OAMOFF,x
+  sta HOLDB,x
+  dex
+  bpl @hs
+  lda layout
+  beq @h1
+  lda #3
+  .byte $2C                ; bit abs: skip the next lda
+@h1:
+  lda #1
+  sta HOLDN
+  rts
+@nh:
+  lda #0
+  sta HOLDN
   rts
 
 ; ------------------------------------------------------------- copro (mailbox WIN)

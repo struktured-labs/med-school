@@ -1,0 +1,88 @@
+"""Render regression (Dec 2026, item 7): the capsule is always on screen.
+
+ 1. Slides: hold LEFT to the wall, then RIGHT to the other wall (1P, VS P1, VS P2). Every frame
+    shows exactly the capsule's 2 cells outside the board RAM (viruses/locked cells masked out),
+    its column is the RAM column of the previous frame (constant 1-frame display delay), and it
+    never moves backwards or skips a frame.
+ 2. Locks: the falling capsule is sprites, the locked one is BG tiles uploaded half (1P) / quarter
+    (VS) per frame. In the frames after a lock the capsule must not vanish (the sprite pair is held
+    until the BG has caught up).
+
+  .venv/bin/python test/lock_visible.py [rom labels]
+"""
+import sys; sys.path[:0] = ["test", "ref"]
+from emu import Rom
+ROMF = sys.argv[1] if len(sys.argv) > 1 else "build/medschool.nes"
+LABF = sys.argv[2] if len(sys.argv) > 2 else ROMF.replace(".nes", ".labels")
+LAYOUTS = (("1P", 0, 12, "P1::", 0x400), ("VS_P1", 2, 4, "P1::", 0x400), ("VS_P2", 2, 20, "P2::", 0x500))
+checks = []
+def check(name, ok, info=""):
+    checks.append(bool(ok)); print(("PASS" if ok else "FAIL") + "  " + name + " " + info)
+
+def extra_cells(r, fr, bx, bbase):
+    board = r.ram(bbase, 128); out = []
+    for rr in range(16):
+        for c in range(8):
+            if board[rr * 8 + c]: continue
+            if fr[(10 + rr) * 8 + 2:(10 + rr) * 8 + 6, (bx + c) * 8 + 2:(bx + c) * 8 + 6].max() > 60: out.append((rr, c))
+    return out
+
+def start(mode, pfx):
+    r = Rom(ROMF, LABF); r.start_game(0, 1, 0x12, 0x34, mode=mode, level2=0, speed2=1, nocopro=True)
+    for _ in range(400):
+        r.step(0)
+        if r.r(pfx + "state") == 1 and r.r(pfx + "throw_t") == 0: break
+    return r
+
+def step(r, pfx, b):
+    return r.step(b) if pfx == "P1::" else r.step(0, btn2=b)
+
+for name, mode, bx, pfx, bbase in LAYOUTS:
+    r = start(mode, pfx)
+    prev_px = r.r(pfx + "px"); bad_cnt = bad_lag = back = skipped = n = 0
+    for direction, btn, frames in (("L", 0x02, 36), ("R", 0x01, 48)):
+        last_col = None
+        for _ in range(frames):
+            fr = step(r, pfx, btn)
+            if r.r(pfx + "state") != 1 or r.r(pfx + "throw_t"): break
+            ex = extra_cells(r, fr, bx, bbase); n += 1
+            if len(ex) != 2: bad_cnt += 1
+            else:
+                col = min(c for _, c in ex); po = r.r(pfx + "po")
+                # sprite is built from the logic of the previous frame (1-frame display delay)
+                if col != prev_px: bad_lag += 1
+                if last_col is not None and ((direction == "L" and col > last_col) or (direction == "R" and col < last_col)): back += 1
+                if last_col is not None and abs(col - last_col) > 1: skipped += 1
+                last_col = col
+            prev_px = r.r(pfx + "px")
+    check(f"{name} slide: capsule drawn on {n}/{n} frames (2 cells, viruses masked)", bad_cnt == 0 and n > 40, f"bad={bad_cnt}")
+    check(f"{name} slide: screen column == RAM column one frame earlier", bad_lag == 0, f"bad={bad_lag}")
+    check(f"{name} slide: monotonic, no skipped columns", back == 0 and skipped == 0, f"back={back} skipped={skipped}")
+
+for name, mode, bx, pfx, bbase in LAYOUTS:
+    r = start(mode, pfx)  # raw lit cells (BG + sprite) around each lock
+    prev = None; raw = []; locks = 0; f = 0
+    def lit(fr):
+        c = 0
+        for rr in range(16):
+            for cc in range(8):
+                if fr[(10 + rr) * 8 + 2:(10 + rr) * 8 + 6, (bx + cc) * 8 + 2:(bx + cc) * 8 + 6].max() > 60: c += 1
+        return c
+    while locks < 16 and f < 30000 and r.r("mstate") == 0:
+        f += 1; st = r.r(pfx + "state"); k = locks % 6
+        btn = ([0x02, 0x01, 0x00, 0x02, 0x01, 0x00][k]) | 0x04
+        if st != 1 or r.r(pfx + "throw_t"): btn = 0
+        fr = step(r, pfx, btn); st2 = r.r(pfx + "state")
+        raw.append((st2, lit(fr), prev == 1 and st2 != 1))
+        if prev == 1 and st2 != 1: locks += 1
+        prev = st2
+    gaps = 0; tot = 0
+    for i, (s, n, lk) in enumerate(raw):
+        if lk and i > 1 and i + 5 < len(raw):
+            tot += 1; base = raw[i - 1][1]
+            if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
+    check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
+
+ok = all(checks)
+print("%d/%d lock/slide render checks passed" % (sum(checks), len(checks)) if ok else "LOCK/SLIDE RENDER CHECKS FAILED")
+sys.exit(0 if ok else 1)
