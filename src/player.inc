@@ -55,7 +55,7 @@ k_wc: .res 1        ; eval: completing a 4-run (clear)
 k_tp: .res 1        ; eval: rows from the top that count as danger (-24)
 k_nz: .res 1        ; eval: seeded noise mask added to each score
 k_pace: .res 1      ; min idle frames between move/rotate presses
-k_react: .res 1     ; frames after the throw before the first input
+k_react: .res 1     ; reaction: extra frames before the first input (from the spawn, on top of HUM_REACT)
 k_soft: .res 1      ; 0 never soft-drop, 1 always when aligned, 2 coin-flip per capsule
 k_tuck: .res 1      ; 1 = execute copro tucks
 k_mist: .res 1      ; per-capsule deliberate-mistake chance (/256)
@@ -468,13 +468,21 @@ st_spawn:
   and #3                   ; (CPU-local seeded LFSR: deterministic), clamped to the planner's tlat
   clc
   adc k_react
-  bcs @rmax
+  bcs @rsat
+  ldx k_react
+  cpx #HUM_SLOW
+  bcs @rslow
   adc #HUM_REACT
-  bcs @rmax
   cmp #HUM_REACT_MAX+1
   bcc @rk
-@rmax:
   lda #HUM_REACT_MAX
+  bne @rk
+@rslow:                    ; EASY (k_react >= HUM_SLOW): keep its old wait (throw + k_react), not
+  clc                      ; clamped: it plans no tucks, and a difficulty may only be slower
+  adc #THROW_F
+  bcc @rk
+@rsat:
+  lda #255
 @rk:
   sta react_t
   lda #0
@@ -2391,6 +2399,7 @@ HUM_REP       = 4
 HUM_GAP       = 2
 HUM_REACT     = 12
 HUM_REACT_MAX = 19          ; copro cfg tlat (first move the reach mask assumes)
+HUM_SLOW      = 24          ; k_react from here on (EASY) is not clamped to tlat
 HB    = $0170 + PNUM*8      ; free stack-page bytes above the planner scratch (PL_RCH ends $016F)
 H_LAST = HB+0               ; buttons sent last frame
 H_ANY  = HB+1               ; frames since the last new press (any button)
