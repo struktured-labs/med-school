@@ -1036,7 +1036,7 @@ menu_tick:
   jsr menu_highlight
   ; avatar previews (P1 beside the 1P rows, P2 beside the 2P rows)
   lda cfg_char1
-  ldx #9*8-1
+  ldx #8*8-1
   ldy #0
   jsr avatar_at_208
   lda cfg_char2
@@ -2749,10 +2749,10 @@ mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU"
 menu_max:    .byte 3, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
-cur_row_tab: .byte 7*8-1, 9*8-1, 10*8-1, 11*8-1, 12*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1, 19*8-1, 20*8-1, 21*8-1, 22*8-1, 23*8-1, 23*8-1, 23*8-1, 23*8-1
+cur_row_tab: .byte 5*8-1, 8*8-1, 9*8-1, 10*8-1, 11*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1, 20*8-1, 21*8-1, 22*8-1, 23*8-1, 24*8-1, 24*8-1, 24*8-1, 24*8-1
 cur_col_tab: .byte 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 15*8, 17*8, 19*8, 21*8
-val_hi: .byte >($2000+7*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+16), >($2000+12*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+19*32+16), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16)
-val_lo: .byte <($2000+7*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+16), <($2000+12*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+19*32+16), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16)
+val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
+val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
 pause_txt: .byte "PAUSE", 0
 pause_x:   .byte 108,116,124,132,140
 word6:
@@ -2762,7 +2762,7 @@ char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
 music_names:  .byte "ROUNDSPULSE VITALSOFF   "
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
-diff_names:   .byte "EASY  MEDIUMHARD  "
+diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt
