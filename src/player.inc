@@ -463,9 +463,23 @@ st_spawn:
   lda #0
   sta bi_best
   sta pace_t
-  lda k_react
-  sta react_t
   jsr cpu_roll
+  jsr cpu_rand             ; human reaction: HUM_REACT floor + personality/difficulty + 0..3 jitter
+  and #3                   ; (CPU-local seeded LFSR: deterministic), clamped to the planner's tlat
+  clc
+  adc k_react
+  bcs @rmax
+  adc #HUM_REACT
+  bcs @rmax
+  cmp #HUM_REACT_MAX+1
+  bcc @rk
+@rmax:
+  lda #HUM_REACT_MAX
+@rk:
+  sta react_t
+  lda #0
+  sta H_VT
+  sta H_VPY
   lda cpu
   beq @h
   jsr copro_publish
@@ -1397,7 +1411,12 @@ copro_publish:
   ora pill_a,y
   sec
   sbc #1
-  ora #$08                 ; tap period low bits (pp = 2)
+  sta WIN+$82
+  jsr hum_pp               ; tap period the reach mask assumes: pp = max(HUM_REP, HUM_GAP+k_pace)
+  and #3
+  asl a
+  asl a
+  ora WIN+$82              ; pp bits 0-1 -> na bits 2-3
   sta WIN+$82
   lda speed
   clc
@@ -1419,6 +1438,10 @@ copro_publish:
   ora pill_b,y
   sec
   sbc #1
+  sta WIN+$83
+  jsr hum_pp               ; pp bits 2-3 -> nb bits 2-3
+  and #$0C
+  ora WIN+$83
   sta WIN+$83
   lda avatar               ; DRSTYLES: copro personality register = $A0|style, style = avatar+1
   clc                      ; (1 METHODICAL .. 5 AGGRESSIVE); one-shot, so written before EVERY GO.
@@ -2338,26 +2361,148 @@ mistake:                   ; nudge the chosen target: wrong rotation or column +
 @x:
   rts
 
-drive:                     ; pace limiter around the planner/driver
-  jsr drive_core
-  lda btn
-  and #(BTN_A|BTN_B|BTN_LEFT|BTN_RIGHT)
-  beq @np
-  lda pace_t
-  beq @ok
-  lda btn
-  and #BTN_DOWN
-  sta btn
-  dec pace_t
-  rts
-@ok:
+hum_pp:
   lda k_pace
-  sta pace_t
+  clc
+  adc #HUM_GAP
+  cmp #HUM_REP
+  bcs @c
+  lda #HUM_REP
+@c:
+  cmp #16
+  bcc @r
+  lda #15
+@r:
   rts
-@np:
-  lda pace_t
-  beq @r
-  dec pace_t
+
+; ---------------------------------------------------------------- human input limits (Dec 2026)
+; Carmelo 2026-12-07: the CPU gets the same inputs, reaction windows and rules as a human, only
+; more precision (replaces the 2026-09-25 allowance for 1 press / 2 frames). One cap for every
+; difficulty; a difficulty may be slower (k_pace), never faster:
+;  - same button (LEFT/RIGHT as one d-pad thumb, A/B as one, DOWN) re-pressed >= HUM_REP frames
+;    apart (4 f = 15 Hz, the top of elite NES hyper-tapping, ~10-15 Hz sustained);
+;  - any two presses of different buttons >= HUM_GAP (+k_pace) frames apart, at most one new
+;    button per frame (two thumbs alternating: 2 f = 33 ms);
+;  - holding is always allowed (DAS 16/6 and soft drop come from the game rules, as for a human);
+;  - first input >= HUM_REACT frames after the spawn (+personality, +0..3 jitter), clamped to the
+;    copro reach model's first-move frame (tlat) so the planner never assumes a later start.
+; The copro is told the same tap period (pp = max(HUM_REP, HUM_GAP + k_pace)) in copro_publish.
+HUM_REP       = 4
+HUM_GAP       = 2
+HUM_REACT     = 12
+HUM_REACT_MAX = 19          ; copro cfg tlat (first move the reach mask assumes)
+HB    = $0170 + PNUM*8      ; free stack-page bytes above the planner scratch (PL_RCH ends $016F)
+H_LAST = HB+0               ; buttons sent last frame
+H_ANY  = HB+1               ; frames since the last new press (any button)
+H_LR   = HB+2               ; ... LEFT/RIGHT
+H_AB   = HB+3               ; ... A/B
+H_DN   = HB+4               ; ... DOWN
+H_VPY  = HB+5               ; last row seen (gravity is judged from visible drops, not the counter)
+H_VT   = HB+6               ; frames since the capsule was last seen to drop (or the throw ended)
+H_NEW  = HB+7
+drive:
+  lda py                   ; what a human sees: did the capsule drop since last frame?
+  cmp H_VPY
+  beq @seen
+  sta H_VPY
+  lda #0
+  sta H_VT
+@seen:
+  jsr drive_core
+  ldx #3                   ; age the press timers (saturating)
+@age:
+  inc H_ANY,x
+  bne @an
+  dec H_ANY,x
+@an:
+  dex
+  bpl @age
+  lda btn
+  eor H_LAST
+  and btn
+  bne @hn
+  jmp @fin                 ; no new press this frame
+@hn:
+  sta H_NEW
+  jmp @chk
+@blk:
+  jmp @block
+@chk:
+  lda H_ANY                ; any new press: >= HUM_GAP + k_pace since the last one
+  sec
+  sbc k_pace
+  bcc @blk
+  cmp #HUM_GAP
+  bcc @blk
+  lda H_NEW                ; one new button per frame: rotation, then lateral, then DOWN
+  and #(BTN_A|BTN_B)
+  beq @nab
+  lda H_AB
+  cmp #HUM_REP
+  bcc @blk
+  lda H_NEW
+  and #(BTN_A|BTN_B)
+  sta H_NEW
+  jmp @apply
+@nab:
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @nlr
+  lda H_LR
+  cmp #HUM_REP
+  bcc @blk
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  sta H_NEW
+  jmp @apply
+@nlr:
+  lda H_NEW
+  and #BTN_DOWN
+  bne @dnn
+  jmp @fin
+@dnn:
+  lda H_DN
+  cmp #HUM_REP
+  bcc @blk
+  lda #BTN_DOWN
+  sta H_NEW
+@apply:                    ; send held buttons + the one allowed new press
+  lda btn
+  and H_LAST
+  ora H_NEW
+  sta btn
+  lda #0
+  sta H_ANY
+  lda H_NEW
+  and #(BTN_A|BTN_B)
+  beq @r1
+  lda #0
+  sta H_AB
+@r1:
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @r2
+  lda #0
+  sta H_LR
+@r2:
+  lda H_NEW
+  and #BTN_DOWN
+  beq @fin
+  lda #0
+  sta H_DN
+  jmp @fin
+@block:                    ; too soon: keep holding what was held, no new press
+  lda btn
+  and H_LAST
+  sta btn
+@fin:
+  lda btn
+  sta H_LAST
+  lda throw_t              ; gravity ticks this frame unless the capsule is still in flight
+  bne @r
+  inc H_VT
+  bne @r
+  dec H_VT
 @r:
   rts
 
@@ -2369,11 +2514,9 @@ drive_core:
   beq @f
   rts
 @f:
-  lda throw_t
-  bne @f2
-  lda react_t
+  lda react_t              ; reaction delay from the spawn (the throw counts): no input yet
   beq @f2
-  dec react_t              ; reaction delay: no input yet
+  dec react_t
   rts
 @f2:
   lda ai_have
@@ -2479,8 +2622,8 @@ drive_core:
   lda #80
 @gi:
   tax
-  lda gravity_tab,x
-  cmp pcnt
+  lda gravity_tab,x        ; period is the visible speed; elapsed = frames since the last
+  cmp H_VT                 ; drop the player saw (H_VT), not the hidden gravity counter
   beq @dn
   bcs @nodrop
 @dn:
