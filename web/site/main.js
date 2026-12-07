@@ -1,11 +1,11 @@
 // Med School web player: nes.wasm (emulator) + copro-worker.js (ms_copro.wasm AI) + bridge.js.
 // All asset paths are relative so the folder works from a zip root / any static host.
 import { CoproBridge, makeCoproSearch } from './bridge.js';
+import { createPacer } from './pacing.js';
 import { COMBO, bindingForEvent, createPadSlots, combinePads, createKeyTracker } from './input.js';
 
-const FPS = 60.0988;                 // NTSC frame rate
-const FRAME_MS = 1000 / FPS;
-const MAX_CATCHUP = 4;               // frames per animation tick before we drop time
+const pacer = createPacer();         // NTSC 60.0988 Hz emulation locked to the display refresh when it matches (pacing.js)
+let pacerHz = 0;
 const W = 256, H = 240;
 
 const $ = id => document.getElementById(id);
@@ -72,9 +72,12 @@ async function startAudio(rate) {
   let ac;
   try { ac = new AC({ sampleRate: rate, latencyHint: 'interactive' }); } catch { ac = new AC(); }
   // resample (linear) if the browser refused the emulator's rate
-  const ratio = rate / ac.sampleRate;
+  const baseRatio = rate / ac.sampleRate;
+  let speed = 1;                      // emulated frames/s over 60.0988: when video is locked to a 60.00 Hz display the
+                                      // emulator makes 0.16% fewer samples; stretch them so the queue never starves
   let phase = 0, prev = 0;
   const resample = src => {
+    const ratio = baseRatio * speed;
     if (ratio === 1) return src;
     const out = [];
     while (phase < src.length) {
@@ -92,7 +95,7 @@ async function startAudio(rate) {
       const node = new AudioWorkletNode(ac, 'emu-sink', { numberOfInputs: 0, outputChannelCount: [1] });
       node.connect(ac.destination);
       await ac.resume();
-      return { ctx: ac, kind: 'worklet', push: s => { const r = resample(s); node.port.postMessage(r, [r.buffer]); } };
+      return { ctx: ac, kind: 'worklet', setSpeed: v => { speed = v; }, push: s => { const r = resample(s); node.port.postMessage(r, [r.buffer]); } };
     } catch (e) { console.warn('AudioWorklet unavailable, using ScriptProcessor', e); }
   }
   // fallback: ScriptProcessor (deprecated but universal)
@@ -107,7 +110,7 @@ async function startAudio(rate) {
   };
   sp.connect(ac.destination);
   await ac.resume();
-  return { ctx: ac, kind: 'scriptprocessor', push: s => { q.push(resample(s)); while (q.length > 8) q.shift(); } };
+  return { ctx: ac, kind: 'scriptprocessor', setSpeed: v => { speed = v; }, push: s => { q.push(resample(s)); while (q.length > 8) q.shift(); } };
 }
 
 // ------------------------------------------------------------------ boot
@@ -130,7 +133,7 @@ async function boot() {
   const rc = X.load_rom(p, rom.length);
   if (rc !== 0) throw new Error(`load_rom failed (${rc})`);
   // debugging aid (console): msDebug.ram(0x14), msDebug.frame()
-  window.msDebug = { ram: a => X.ram_read(a), frame: () => X.frame_count(), running: () => running, keys: () => keys.snapshot() };
+  window.msDebug = { pacer: () => pacer.mode + ' ' + pacer.stepHz().toFixed(3), ram: a => X.ram_read(a), frame: () => X.frame_count(), running: () => running, keys: () => keys.snapshot() };
 
   // coprocessor: Web Worker; falls back to a main-thread search if workers are unavailable
   let syncSearch = null;
@@ -172,20 +175,14 @@ function draw() {
   ctx.putImageData(image, 0, 0);
 }
 
-let last = 0, acc = 0, fpsFrames = 0, fpsT0 = 0, fps = 0;
+let fpsFrames = 0, fpsT0 = 0, fps = 0;
 function tick(now) {
   if (!running) return;
   requestAnimationFrame(tick);
-  if (!last) last = now;
-  acc += now - last;
-  last = now;
-  if (acc > FRAME_MS * MAX_CATCHUP) acc = FRAME_MS;   // tab was hidden / long stall: don't fast-forward
-  let stepped = 0;
-  while (acc >= FRAME_MS) {
-    emulateFrame(readPads());
-    acc -= FRAME_MS;
-    stepped++;
-  }
+  const stepped = pacer.tick(now);
+  for (let i = 0; i < stepped; i++) emulateFrame(readPads());
+  const hz = pacer.stepHz();
+  if (audio && audio.setSpeed && Math.abs(hz - pacerHz) > 0.01) { pacerHz = hz; audio.setSpeed(hz / 60.0988); }
   if (stepped) draw();
   fpsFrames += stepped;
   if (now - fpsT0 >= 1000) { fps = fpsFrames * 1000 / (now - fpsT0); fpsFrames = 0; fpsT0 = now; }
@@ -201,7 +198,7 @@ async function start() {
   if (running) return;
   running = true;
   overlay.classList.add('hidden');
-  last = 0; acc = 0; fpsT0 = performance.now();
+  pacer.reset(); pacerHz = 0; fpsT0 = performance.now();
   requestAnimationFrame(tick);
   focusGame();
   // Audio can take a moment (or be blocked); don't leave the canvas black meanwhile.
