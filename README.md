@@ -64,7 +64,7 @@ Difficulty is set per CPU (EASY/MEDIUM/HARD, default MEDIUM).
 - no input for at least 12 frames after a capsule spawns, the throw included, plus the style's reaction delay and 0-3 frames of jitter from the CPU's own LFSR; MEDIUM/HARD are capped at 19 frames, the first move the copro's reach model assumes; EASY keeps its old wait (throw + 30);
 - the copro is told the same tap period (max(4, 2 + pace)), so it only plans moves those taps can make;
 - gravity is judged from what is on screen (frames since the capsule was last seen to drop), not the hidden gravity counter.
-Test: .
+Test: `test/cpu_input_timing.py`.
 
 The CPU's randomness comes from its own 8-bit LFSR, seeded from the match seed. It never touches the game RNG, so seeded games stay identical.
 
