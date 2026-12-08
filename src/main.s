@@ -75,7 +75,7 @@ board1  = $0400
 mask1   = $0480
 board2  = $0500
 mask2   = $0580
-hudbuf  = $06B0
+hudbuf  = $06A8           ; [88] $06A8-$06FF (free after BSS end $06A7; VS trophies queue 6 rows = up to +82)
 PL_EM   = $0100        ; [16] CPU planner scratch (bottom of the stack page)
 PL_LH   = $0110        ; [16]
 PL_LV   = $0120        ; [16]
@@ -2268,12 +2268,13 @@ hud_vs:
   ; match-win trophies (cols 14-17, rows 1-6): 4 tiles per nametable row
   ; [P1 L, P1 R, P2 L, P2 R]; slot k (0..2) is a gold cup once that player has more than k wins.
   ; Normally one row per frame, cycling the 6 rows in order (6-frame refresh, no row sent twice).
-  ; When either win count changes, all 6 rows go out over the next 2 frames (3 rows per frame),
-  ; so the new shelf is on screen 2 frames after the change (was up to 9).
-TRO_W1   = $06A8           ; win counts the shelf was last built for ($06A8-$06AB: free between BSS end $06A7 and hudbuf $06B0)
-TRO_W2   = $06A9
-TRO_NEXT = $06AA           ; next shelf row (0..5) to queue
-TRO_LEFT = $06AB           ; rows of the burst still to queue (0 = idle refresh)
+  ; When either win count changes, all 6 rows are queued in this frame, so the new shelf is on
+  ; screen on the next frame (was up to 9). The 6 entries need hudbuf+40..+82, hence hudbuf at $06A8.
+TRO_W1   = $FA             ; win counts the shelf was last built for (free zero-page bytes $FA-$FF)
+TRO_W2   = $FB
+TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
+  lda #1
+  sta tmp3                 ; rows to queue this frame (idle: 1)
   lda P1::wins
   cmp TRO_W1
   bne @tchg
@@ -2288,17 +2289,8 @@ TRO_LEFT = $06AB           ; rows of the burst still to queue (0 = idle refresh)
   lda #0
   sta TRO_NEXT
   lda #6
-  sta TRO_LEFT
+  sta tmp3
 @tsame:
-  lda #1
-  ldx TRO_LEFT
-  beq @tn
-  lda #3                   ; burst: 3 rows per frame
-  cpx #3
-  bcs @tn
-  txa
-@tn:
-  sta tmp3                 ; rows to queue this frame
   ldy #40
 @trow:
   ldx TRO_NEXT
@@ -2335,10 +2327,6 @@ TRO_LEFT = $06AB           ; rows of the burst still to queue (0 = idle refresh)
   ldx #0
 @tw:
   stx TRO_NEXT
-  lda TRO_LEFT
-  beq @tl
-  dec TRO_LEFT
-@tl:
   dec tmp3
   bne @trow
   lda #0
