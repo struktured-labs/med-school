@@ -60,9 +60,9 @@ Difficulty is set per CPU (EASY/MEDIUM/HARD, default MEDIUM).
 - HARD: no mistakes or extra delays (human limits only), tucks always allowed, half noise.
 
 **Human input limits (Dec 2026).** The CPU gets the same inputs, reaction window and information as a human, only more precision. One cap for every style and difficulty (a difficulty can only add to it):
-- the same button (LEFT/RIGHT count as one d-pad, A/B as one, DOWN) is pressed again at most every 4 frames (15 Hz, the top of fast NES tapping); any two presses are at least 2 frames apart and at most one new button goes down per frame; holding (DAS 16/6, soft drop) is free, as for a person;
+- the same button (LEFT/RIGHT count as one d-pad, A/B as one, DOWN) is pressed again at most every 4 frames (15 Hz, the top of fast NES tapping); any two new presses, whatever the buttons, are at least 4 frames (+k_pace) apart and at most one new button goes down per frame; holding (DAS 16/6, soft drop) is free, as for a person;
 - no input for at least 12 frames after a capsule spawns, the throw included, plus the style's reaction delay and 0-3 frames of jitter from the CPU's own LFSR; MEDIUM/HARD are capped at 19 frames, the first move the copro's reach model assumes; EASY keeps its old wait (throw + 30);
-- the copro is told the same tap period (max(4, 2 + pace)), so it only plans moves those taps can make;
+- the copro is told the same tap period (4 + pace), so it only plans moves those taps can make;
 - gravity is judged from what is on screen (frames since the capsule was last seen to drop), not the hidden gravity counter.
 Test: `test/cpu_input_timing.py`.
 
