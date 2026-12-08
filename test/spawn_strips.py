@@ -28,9 +28,9 @@ def go(name, script, tight):
         frames.append((i, t, r.r("px"), r.r("po"), fr.copy())); i += 1
         if t == 0 and end is None: end = len(frames) - 1
         if end is not None and len(frames) - 1 >= end + 5: break
-    sel = frames[max(0, end - 7):end + 6]
-    W, H, S = 150, 84, 3
-    cols = 7; rows = (len(sel) + cols - 1) // cols
+    sel = frames[max(0, end - 4):end + 6]
+    W, H, S = 150, 84, 4
+    cols = 5; rows = (len(sel) + cols - 1) // cols
     img = Image.new("RGB", (cols * W * S // 2 * 1, rows * H * S // 2 + rows * 14), (20, 20, 20))
     d = ImageDraw.Draw(img)
     for k, (i, t, px, po, fr) in enumerate(sel):
