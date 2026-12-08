@@ -2265,37 +2265,84 @@ hud_vs:
   inx
   cpx #8
   bne @mb
-  ; match-win trophies (cols 14-17, rows 1-6): one nametable row per frame, 4 tiles
+  ; match-win trophies (cols 14-17, rows 1-6): 4 tiles per nametable row
   ; [P1 L, P1 R, P2 L, P2 R]; slot k (0..2) is a gold cup once that player has more than k wins.
-  lda nmi_count
-  and #7
-  cmp #6
-  bcc @ti
-  sbc #6
-@ti:
-  tax
+  ; Normally one row per frame, cycling the 6 rows in order (6-frame refresh, no row sent twice).
+  ; When either win count changes, all 6 rows go out over the next 2 frames (3 rows per frame),
+  ; so the new shelf is on screen 2 frames after the change (was up to 9).
+TRO_W1   = $06A8           ; win counts the shelf was last built for ($06A8-$06AB: free between BSS end $06A7 and hudbuf $06B0)
+TRO_W2   = $06A9
+TRO_NEXT = $06AA           ; next shelf row (0..5) to queue
+TRO_LEFT = $06AB           ; rows of the burst still to queue (0 = idle refresh)
+  lda P1::wins
+  cmp TRO_W1
+  bne @tchg
+  lda P2::wins
+  cmp TRO_W2
+  beq @tsame
+@tchg:
+  lda P1::wins
+  sta TRO_W1
+  lda P2::wins
+  sta TRO_W2
+  lda #0
+  sta TRO_NEXT
+  lda #6
+  sta TRO_LEFT
+@tsame:
+  lda #1
+  ldx TRO_LEFT
+  beq @tn
+  lda #3                   ; burst: 3 rows per frame
+  cpx #3
+  bcs @tn
+  txa
+@tn:
+  sta tmp3                 ; rows to queue this frame
+  ldy #40
+@trow:
+  ldx TRO_NEXT
   lda #4
-  sta hudbuf+40
+  sta hudbuf,y
+  iny
   lda #$20
-  sta hudbuf+41
+  sta hudbuf,y
+  iny
   lda tro_lo,x
-  sta hudbuf+42
+  sta hudbuf,y
+  iny
   lda tro_half,x
   sta tmp1
   lda tro_slot,x
   sta tmp2
   lda P1::wins
   jsr tro_base
-  sta hudbuf+43
+  sta hudbuf,y
+  iny
   ora #1
-  sta hudbuf+44
+  sta hudbuf,y
+  iny
   lda P2::wins
   jsr tro_base
-  sta hudbuf+45
+  sta hudbuf,y
+  iny
   ora #1
-  sta hudbuf+46
+  sta hudbuf,y
+  iny
+  inx
+  cpx #6
+  bcc @tw
+  ldx #0
+@tw:
+  stx TRO_NEXT
+  lda TRO_LEFT
+  beq @tl
+  dec TRO_LEFT
+@tl:
+  dec tmp3
+  bne @trow
   lda #0
-  sta hudbuf+47
+  sta hudbuf,y             ; end of hudbuf list
   rts
 tro_base:                  ; A = wins -> A = left tile of this half (full $B4/$B6 or empty $B8/$BA)
   cmp tmp2
