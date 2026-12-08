@@ -7,7 +7,9 @@ built-in CPU without copro), read each side's per-frame button byte (P?::dbg_inp
   - at most one new button per frame;
   - no input (press or hold) in the first HUM_REACT frames after a capsule spawns (throw included).
 Prints the first-input reaction distribution per difficulty.
-  .venv/bin/python test/cpu_input_timing.py [frames_per_game] [seeds]
+  .venv/bin/python test/cpu_input_timing.py [frames_per_game] [seeds] [lats=3] [diffs=0,1,2] [workers=1]
+Gaps are frames between consecutive new presses of one side (dbg_inp rising bits). Gaps within one
+capsule and gaps straddling two capsules are both asserted >= HUM_GAP (4); histograms are printed.
 """
 import sys, statistics as S
 sys.path[:0] = ["test", "ref"]
