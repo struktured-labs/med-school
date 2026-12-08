@@ -341,14 +341,8 @@ legal:
   bne @no
   lda ly
   bne @v1
-  ; row 0: the top half would sit at row -1 (the lid). Only the neck
-  ; opening (columns 3 and 4) is open; anywhere else is out of bounds.
-  lda lx
-  cmp #3
-  beq @yes
-  cmp #4
-  beq @yes
-  bne @no
+  beq @yes                 ; row 0: the top half is off the field and clipped away, legal in
+                           ; every column (spec: tuck_enum _legal_table, vertical at y == 0)
 @v1:
   lda board-8,y
   bne @no
@@ -1292,12 +1286,45 @@ build_sprites:
   sta tmp2
   lda thr_y_1p,y
   sta tmp1
-  jmp @pos
+  jmp @thr_off
 @tv:
   lda thr_x_vs+PNUM*THROW_F,y
   sta tmp2
   lda thr_y_vs,y
   sta tmp1
+@thr_off:                  ; the player may already move the capsule while it is thrown in: slide
+  lda px                   ; the arc by (px - 3) columns, ramped in over the throw (thr_w), so it
+  sec                      ; lands on its logical cell without a teleport at the hand-off
+  sbc #3
+  beq @pos
+  sta tmp3
+  bpl @tp
+  eor #$FF
+  clc
+  adc #1
+@tp:
+  sta tmp4                 ; |columns|
+  lda #0
+@tm:
+  clc
+  adc thr_w,y
+  dec tmp4
+  bne @tm
+  lsr a
+  lsr a                    ; |columns| * thr_w / 4 = pixels
+  sta tmp4
+  lda tmp3
+  bmi @tl
+  lda tmp2
+  clc
+  adc tmp4
+  jmp @tu
+@tl:
+  lda tmp2
+  sec
+  sbc tmp4
+@tu:
+  sta tmp2
   jmp @pos
 @inb:
   lda px
@@ -1367,6 +1394,18 @@ build_sprites:
   tya
   ora #$8C
   sta oam+OAMOFF+5
+  lda throw_t
+  bne @vok                 ; in flight: the arc is above the bottle, show the whole capsule
+  lda py
+  bne @vok
+  lda px                   ; vertical in row 0: the top half is off the field (clipped). It is only
+  cmp #3                   ; visible in the neck opening (cols 3-4); elsewhere it would poke through
+  beq @vok                 ; the shoulder, so hide it
+  cmp #4
+  beq @vok
+  lda #$FF
+  sta oam+OAMOFF+4
+@vok:
 @attr:
   lda #0
   sta oam+OAMOFF+2
@@ -1521,7 +1560,7 @@ build_masks:               ; rows max(py-1,0)..15 (rows above are never consulte
   and PL_EM-1,x
   jmp @sv
 @v0:
-  and #$18                 ; row 0 vertical only in the neck (cols 3-4)
+                           ; row 0 vertical: any empty column (top half clipped, as legal())
 @sv:
   sta PL_LV,x
   tya
@@ -1585,8 +1624,7 @@ build_row:
   sta PL_LV,x
   rts
 @t:
-  lda PL_EM,x
-  and #$18                 ; row 0 vertical only in the neck (cols 3-4)
+  lda PL_EM,x              ; row 0 vertical: any empty column (top half clipped, as legal())
   sta PL_LV,x
   rts
 

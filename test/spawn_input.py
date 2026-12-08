@@ -41,14 +41,14 @@ def test_throw_input():
         r.step(BTN_L)
     px1 = r.r("px")
     ok_m = px1 != px0
-    # bounds: horizontal at px=2 in row 0 -> vertical would leave the neck. There is no right
-    # kick (spec: one left kick, horizontal results only), so the rotation is rejected.
+    # row 0 is a legal vertical spot in every column (top half clipped, spec): rotating at px=2 works
+    # in place, with no kick and no change of column.
     po2 = r.r("po"); pxk = r.r("px")
     r.step(0, 2); r.step(BTN_A, 2); r.step(0, 2)
-    ok_b = r.r("po") == po2 and r.r("px") == pxk and r.r("py") == 0
+    ok_b = r.r("po") != po2 and r.r("px") == pxk and r.r("py") == 0
     print(f"throw input: throw_t {t0} rotate po {po0}->{po1} {'OK' if ok_r else 'FAIL'}; "
           f"move px {px0}->{px1} {'OK' if ok_m else 'FAIL'}; "
-          f"lid: rotate at px={pxk} rejected (po {po2}->{r.r('po')}, px {r.r('px')}) {'OK' if ok_b else 'FAIL'}")
+          f"row 0: rotate at px={pxk} accepted in place (po {po2}->{r.r('po')}, px {r.r('px')}) {'OK' if ok_b else 'FAIL'}")
     return ok_r and ok_m and ok_b
 
 def test_das():

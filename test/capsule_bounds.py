@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Exhaustive in-bounds check: a capsule half never occupies a cell outside
-the 8x16 bottle, and never sits above row 0 except in the neck (cols 3-4)
-when vertical at row 0. Every column, row 0..15, both orientations, both
+the 8x16 bottle, and never sits above row 0 except as the clipped top half of a
+vertical capsule at row 0 (legal in every column, spec tuck_enum _legal_table). Every column, row 0..15, both orientations, both
 rotation directions, empty / walled / occupied neighbors, and the throw window.
 
 Also checks every move against the spec rules exactly (owner's MECHANICS_NES.md +
 dr-mario-te tuck_enum): a lateral tap moves one column if legal; a rotation lands
 in place if legal, else -- only when the result is horizontal -- ONE left kick
-(x-1), else it is rejected. No right kick, no kick for vertical results. Med School
-keeps its lid: a vertical capsule in row 0 is legal only in the neck (cols 3-4).
+(x-1), else it is rejected. No right kick, no kick for vertical results. A vertical
+capsule in row 0 is legal in every column (top half off the field, clipped; Dec 2026 spawn fix
+removed the old "lid" that allowed it only in the neck, cols 3-4).
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -27,7 +28,7 @@ def legal_cells(cells):
     for x, y in cells:
         if x < 0 or x > 7 or y > 15:
             return False
-        if y < 0 and not (y == -1 and x in NECK):
+        if y < 0 and y != -1:
             return False
     return True
 
