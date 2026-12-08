@@ -34,7 +34,7 @@ def run(args):
     cop = Copro(r, LAT if copro else 0) if copro else None
     st = {s: dict(prev=0, last_any=-99, last=dict(LR=-99, AB=-99, DN=-99), spawn=None, first=None, pst=None,
                   pill=-99, lpill=-99) for s in ("P1::", "P2::")}
-    out = dict(viol=[], react=[], npress=0, gaps=[], mixed=[], within=[])
+    out = dict(viol=[], react=[], npress=0, gaps=[], mixed=[], within=[], lat=(LAT if copro else "builtin"))
     for f in range(FR):
         if r.r("mode") != 2: break
         r.step(0)
@@ -88,6 +88,15 @@ print("gap histogram (mixed-class):  ", hist(mixed))
 if cross: print(f"cross-capsule gaps: min {min(cross)}, histogram {hist(cross)}")
 print("violations:", len(viol))
 for x in viol[:20]: print("  VIOLATION", x)
+for lat in LATS + ["builtin"]:
+    rr = [o for o in res if o["lat"] == lat]
+    if not rr: continue
+    g = [x for o in rr for x in o["gaps"]]; m = [x for o in rr for x in o["mixed"]]; c = [x for o in rr for x in o["within"]]
+    v = [x for o in rr for x in o["viol"]]
+    print(f"LAT {lat}: presses {sum(o['npress'] for o in rr)}, gaps within capsule {len(g)} (mixed {len(m)}), "
+          f"min gap {min(g) if g else '-'}, mixed min {min(m) if m else '-'}, cross-capsule min {min(c) if c else '-'}, violations {len(v)}")
+    print(f"   all-class histogram:   {hist(g)}")
+    print(f"   mixed-class histogram: {hist(m)}")
 ok = not viol and npress > 500
 print("PASS  CPU input timing within human limits" if ok else "FAIL  CPU input timing")
 sys.exit(0 if ok else 1)
