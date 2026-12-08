@@ -29,7 +29,14 @@ for w1, w2 in ((0,0),(1,0),(0,1),(1,1),(2,0),(0,2),(2,1),(3,0),(0,3),(3,2),(2,3)
     for _ in range(60):          # a capsule thrown from the centre preview can fly over the shelf
         if r.r("P1::throw_t") == 0 and r.r("P2::throw_t") == 0: break
         run(1)
-    got = cups(); good = got == [w1, w2]; ok &= good
+    # The VS trophy shelf is uploaded one nametable row per frame, cycling all 6 rows every 8
+    # frames, and an upload shows one frame later. So a poked win count can take up to 9 frames
+    # to be fully on screen. Wait for the shelf to settle (up to 12 frames) before judging it.
+    for _ in range(12):
+        got = cups()
+        if got == [w1, w2]: break
+        run(1)
+    good = got == [w1, w2]; ok &= good
     print(f"wins {w1}-{w2} -> trophies {got} {chr(79)+chr(75) if good else chr(70)+chr(65)+chr(73)+chr(76)}")
     Image.fromarray(r.frame).save(f"shots/trophy_{w1}{w2}.png")
 # 2-1 and 3-2 screenshots (best of 5)
