@@ -2389,14 +2389,14 @@ hum_pp:
 ; difficulty; a difficulty may be slower (k_pace), never faster:
 ;  - same button (LEFT/RIGHT as one d-pad thumb, A/B as one, DOWN) re-pressed >= HUM_REP frames
 ;    apart (4 f = 15 Hz, the top of elite NES hyper-tapping, ~10-15 Hz sustained);
-;  - any two presses of different buttons >= HUM_GAP (+k_pace) frames apart, at most one new
+;  - any two new presses, whatever the buttons, >= HUM_GAP (+k_pace) frames apart, at most one new
 ;    button per frame (two thumbs alternating: 2 f = 33 ms);
 ;  - holding is always allowed (DAS 16/6 and soft drop come from the game rules, as for a human);
 ;  - first input >= HUM_REACT frames after the spawn (+personality, +0..3 jitter), clamped to the
 ;    copro reach model's first-move frame (tlat) so the planner never assumes a later start.
 ; The copro is told the same tap period (pp = max(HUM_REP, HUM_GAP + k_pace)) in copro_publish.
 HUM_REP       = 4
-HUM_GAP       = 2
+HUM_GAP       = 4           ; Carmelo 2026-12-07 19:37: ANY two new presses >= 4 f (+k_pace), whatever the buttons
 HUM_REACT     = 12
 HUM_REACT_MAX = 19          ; copro cfg tlat (first move the reach mask assumes)
 HUM_SLOW      = 24          ; k_react from here on (EASY) is not clamped to tlat
