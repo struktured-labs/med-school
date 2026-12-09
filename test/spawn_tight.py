@@ -192,6 +192,47 @@ for seed in (0x12, 0x57):
         if r.r("mode") != 2: break
 check(f"CPU vs CPU: handoff x-jump <= 2px over {n['P1']}+{n['P2']} spawns (VS arc ends moving 0px)", n["P1"] > 10 and max(worst.values()) <= 2, f"worst={worst}")
 
+
+# ---- E. Throw lock (Carmelo 2026-12-08, OG behaviour): no moves / rotations / drops are accepted
+# while the capsule is thrown into the bottle; a button still HELD when it lands is a fresh press
+# on the first frame control starts; a press released before that is ignored. Human and CPU.
+BTN_DOWN = 0x04
+    # tapped LEFT/RIGHT/A/B/DOWN during the throw, all released again before it ends
+    taps = {2: BTN_L, 3: 0, 5: BTN_R, 6: 0, 8: BTN_A, 9: 0, 11: BTN_B, 12: 0, 14: BTN_DOWN}
+    r = start(mode, pfx); assert wait_throw_start(r, pfx)
+    log, _ = run_throw(r, pfx, off, bx, taps, frames_after=0)
+    end = next(k for k, l in enumerate(log) if l["t"] == 0)
+    inflight = log[:end + 1]
+    moved = [(l["i"], l["px"], l["po"]) for l in inflight if (l["px"], l["po"], l["py"]) != (3, 0, 0)]
+    check(f"{name} throw lock: taps during the throw are ignored (pose stays spawn 3,0,0)", not moved, f"moved={moved[:3]}")
+    # held LEFT from the start of the throw through the landing
+    r = start(mode, pfx); assert wait_throw_start(r, pfx)
+    log, _ = run_throw(r, pfx, off, bx, {i: BTN_L for i in range(40)}, frames_after=4)
+    end = next(k for k, l in enumerate(log) if l["t"] == 0)
+    inflight = [(l["px"], l["po"]) for l in log[:end + 1] if (l["px"], l["po"]) != (3, 0)]
+    after = [l["px"] for l in log[end + 1:end + 4]]
+    check(f"{name} throw lock: held LEFT ignored in flight, acts on the first free frame after landing", not inflight and after and after[0] == 2, f"in-flight moved={inflight[:2]} px after landing={after}")
+    # held rotate
+    r = start(mode, pfx); assert wait_throw_start(r, pfx)
+    log, _ = run_throw(r, pfx, off, bx, {i: BTN_A for i in range(40)}, frames_after=4)
+    end = next(k for k, l in enumerate(log) if l["t"] == 0)
+    inflight = [l["po"] for l in log[:end + 1] if l["po"] != 0]
+    after = [l["po"] for l in log[end + 1:end + 4]]
+    check(f"{name} throw lock: held A (rotate) ignored in flight, acts after landing", not inflight and after and after[0] == 3, f"in-flight rotated={inflight[:2]} po after landing={after}")
+
+# CPU vs CPU (built-in CPU): no CPU input reaches the game while the capsule is thrown
+bad = 0; n = 0
+for seed in (0x12, 0x57, 0x9c):
+    r = Rom(ROMF, LABF); r.start_game(8, 1, seed, 0x34, mode=3, level2=8, speed2=1, boards=0, nocopro=True)
+    for f in range(3000):
+        r.step(0, 1)
+        for p in ("P1", "P2"):
+            if r.r(p + "::state") == 1 and r.r(p + "::throw_t"):
+                n += 1
+                if (r.r(p + "::px"), r.r(p + "::po")) != (3, 0) or r.r(p + "::btn") != 0: bad += 1
+        if r.r("mode") != 2: break
+check(f"CPU vs CPU throw lock: CPU never moves / rotates / presses while thrown ({n} in-flight frames)", n > 100 and bad == 0, f"bad={bad}")
+
 ok = all(checks)
 print("%d/%d spawn checks passed" % (sum(checks), len(checks)) if ok else "SPAWN CHECKS FAILED (%d/%d passed)" % (sum(checks), len(checks)))
 sys.exit(0 if ok else 1)
