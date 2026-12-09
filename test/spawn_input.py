@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Input is accepted during the neck-entry throw, and DAS is 16f initial / 6f repeat."""
+"""Input is NOT accepted during the neck-entry throw (throw lock, OG behaviour), and DAS is 16f initial / 6f repeat."""
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
@@ -28,28 +28,33 @@ def wait_throw():
     assert r.r("throw_t") > 0, "never saw a throw"
     return r
 
+def landed(r):
+    for _ in range(80):
+        if r.r("throw_t") == 0 and r.r("state") == 1:
+            break
+        r.step(0)
+    assert r.r("throw_t") == 0
+
 def test_throw_input():
-    # rotation during the throw, at the spawn column (neck, col 3): vertical is legal in row 0
+    # Throw lock (Carmelo 2026-12-08, OG behaviour): nothing is accepted while the capsule is thrown
+    # into the bottle; it works from the first frame after it lands.
     r = wait_throw()
-    t0, px0, po0 = r.r("throw_t"), r.r("px"), r.r("po")
-    r.step(BTN_A, 2); r.step(0, 2)
-    po1 = r.r("po")
-    ok_r = po1 != po0 and r.r("px") == px0
-    # lateral during the throw (horizontal can travel along row 0)
-    r = wait_throw()
-    for _ in range(4):
+    t0 = r.r("throw_t")
+    for _ in range(6):
+        r.step(BTN_A, 1); r.step(0, 1)
+    ok_r = r.r("po") == 0 and r.r("px") == 3
+    for _ in range(6):
         r.step(BTN_L)
-    px1 = r.r("px")
-    ok_m = px1 != px0
-    # row 0 is a legal vertical spot in every column (top half clipped, spec): rotating at px=2 works
-    # in place, with no kick and no change of column.
-    po2 = r.r("po"); pxk = r.r("px")
-    r.step(0, 2); r.step(BTN_A, 2); r.step(0, 2)
-    ok_b = r.r("po") != po2 and r.r("px") == pxk and r.r("py") == 0
-    print(f"throw input: throw_t {t0} rotate po {po0}->{po1} {'OK' if ok_r else 'FAIL'}; "
-          f"move px {px0}->{px1} {'OK' if ok_m else 'FAIL'}; "
-          f"row 0: rotate at px={pxk} accepted in place (po {po2}->{r.r('po')}, px {r.r('px')}) {'OK' if ok_b else 'FAIL'}")
-    return ok_r and ok_m and ok_b
+    ok_m = r.r("px") == 3 and r.r("throw_t") > 0
+    landed(r)
+    r.step(0, 1)
+    r.step(BTN_A, 1); r.step(0, 2)
+    ok_a = r.r("po") == 3 and r.r("px") == 3 and r.r("py") == 0
+    r.step(BTN_L, 1); r.step(0, 2)
+    ok_l = r.r("px") == 2 and r.r("po") == 3
+    print(f"throw lock: in-flight rotate ignored={ok_r} move ignored={ok_m} (throw_t {t0}); "
+          f"after landing rotate ok={ok_a}; move ok={ok_l} (px {r.r('px')}, po {r.r('po')})")
+    return ok_r and ok_m and ok_a and ok_l
 
 def test_das():
     r = boot()
