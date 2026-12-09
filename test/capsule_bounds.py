@@ -143,6 +143,8 @@ def run():
                             if not check_pose(nx, ny, no, ctx):
                                 fails += 1
                             exp = expected(px, py, po, btn, set(occupied))
+                            if throw:
+                                exp = (px, py, po)       # throw lock (Carmelo 2026-12-08): no input while thrown
                             if (nx, ny, no) != exp:
                                 print(f"FAIL rule {ctx} expected {exp}")
                                 fails += 1

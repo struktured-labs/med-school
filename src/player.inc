@@ -399,10 +399,22 @@ throw_lock:
   lda #0
   sta btn
   sta prev
+@r:
+  rts
+
+; after the CPU driver ran (still in flight): a press it wanted was never delivered, so forget it
+; (H_LAST / press-age timers), or the next capsule's first real press looks like a repeat.
+throw_lock_cpu:
+  lda state
+  cmp #ST_FALL
+  bne @r
+  lda throw_t
+  beq @r
   lda cpu
   beq @r
-  sta H_LAST               ; the CPU driver: a press it wanted in flight was never delivered, so
-  lda #255                 ; forget it and hold the reaction floor until control starts
+  lda #0
+  sta H_LAST
+  lda #255
   sta H_ANY
   sta H_LR
   sta H_AB

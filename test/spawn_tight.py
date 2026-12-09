@@ -197,6 +197,7 @@ check(f"CPU vs CPU: handoff x-jump <= 2px over {n['P1']}+{n['P2']} spawns (VS ar
 # while the capsule is thrown into the bottle; a button still HELD when it lands is a fresh press
 # on the first frame control starts; a press released before that is ignored. Human and CPU.
 BTN_DOWN = 0x04
+for name, mode, bx, pfx, bbase, off in LAYOUTS:
     # tapped LEFT/RIGHT/A/B/DOWN during the throw, all released again before it ends
     taps = {2: BTN_L, 3: 0, 5: BTN_R, 6: 0, 8: BTN_A, 9: 0, 11: BTN_B, 12: 0, 14: BTN_DOWN}
     r = start(mode, pfx); assert wait_throw_start(r, pfx)
