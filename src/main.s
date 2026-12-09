@@ -1689,6 +1689,7 @@ game_tick:
 @h1p:
   sta P1::btn
 @t1:
+  jsr P1::throw_lock       ; neck throw: no moves/rotations/drops until the capsule lands
   jsr P1::tick
   lda vs_mode
   beq @end1p
@@ -1704,6 +1705,7 @@ game_tick:
 @h2p:
   sta P2::btn
 @t2:
+  jsr P2::throw_lock
   jsr P2::tick
   inc gframe
   bne @g2

@@ -384,6 +384,32 @@ state_tab:
 st_idle:
   rts
 
+; Carmelo 2026-12-08: controls are locked while the capsule is thrown into the bottle (OG behaviour).
+; Runs for humans and the CPU alike, after the pad / drive wrote btn and before tick derives
+; `new`: the input of a throw frame is dropped and prev is cleared, so a button still held when the
+; capsule lands is a fresh press on the first frame it can act.
+; throw_t is the number of frames left counting this one, so the frame that lands (1 -> 0) is still
+; in flight and locked; the first free frame is the next one.
+throw_lock:
+  lda state
+  cmp #ST_FALL
+  bne @r
+  lda throw_t
+  beq @r
+  lda #0
+  sta btn
+  sta prev
+  lda cpu
+  beq @r
+  sta H_LAST               ; the CPU driver: a press it wanted in flight was never delivered, so
+  lda #255                 ; forget it and hold the reaction floor until control starts
+  sta H_ANY
+  sta H_LR
+  sta H_AB
+  sta H_DN
+@r:
+  rts
+
 st_spawn:
   ; pending garbage drops first (versus only)
   ldx #PNUM
@@ -510,7 +536,7 @@ st_fall:
   ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
   ; then rotation. A failed drop locks at once (the lock timer is the gravity
   ; timer), so nothing moves on the lock frame.
-  lda throw_t              ; in flight: no gravity, but left/right/rotate already work
+  lda throw_t              ; in flight: no gravity and no input (controls locked, throw_lock)
   beq @thr0
   dec throw_t
   jmp fall_input
