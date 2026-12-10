@@ -12,27 +12,27 @@ from emu import Rom
 def bhash(b):
     return hashlib.md5(bytes(b)).hexdigest()[:16]
 
-# Re-recorded Dec 8 2026 after the throw lock (tools/mkdemo.py, seed 5219, capped at 780 logic frames so the title
+# Re-recorded Dec 10 2026 after MED speed base 20 -> 25 (spec); earlier Dec 8 2026 after the throw lock (tools/mkdemo.py, seed 5219, capped at 780 logic frames so the title
 # returns after ~13 s instead of a full ~7000-frame round).
 START_FRAME = 1025
 DEMO_LEN = 801           # frames from demo start until back on the title (capped demo, ~13 s)
 CHECKPOINTS = [
     ('demo_start', 1025, 'f09f35a563783945', 'f09f35a563783945', 0, 0),
-    ('t+60', 1085, 'c2c3b72e80c88cb5', 'c2c3b72e80c88cb5', 22, 3),
+    ('t+60', 1085, 'c2c3b72e80c88cb5', 'c2c3b72e80c88cb5', 22, 2),
     ('t+120', 1145, 'a4d5d23e0fdb071f', 'a4d5d23e0fdb071f', 24, 4),
     ('t+180', 1205, '64577b83c40b62c7', '64577b83c40b62c7', 26, 5),
     ('t+240', 1265, 'b4867061f1ff57a3', 'b4867061f1ff57a3', 28, 6),
     ('t+300', 1325, 'ffede6ca4be743ba', 'ffede6ca4be743ba', 30, 7),
     ('t+360', 1385, 'dbbd96d7f031f880', 'dbbd96d7f031f880', 32, 8),
     ('t+420', 1445, '1140d120f6387050', '1140d120f6387050', 34, 9),
-    ('t+480', 1505, '9565fcd70ea00f12', '9565fcd70ea00f12', 34, 10),
+    ('t+480', 1505, 'b2d11adbd46efe0d', 'b2d11adbd46efe0d', 36, 10),
     ('t+540', 1565, '602f84d2d6afa0b4', '602f84d2d6afa0b4', 30, 10),
-    ('t+600', 1625, 'd7192cf79d8c1644', 'd7192cf79d8c1644', 30, 10),
-    ('t+660', 1685, 'bf44919f6c6ed85a', 'bf44919f6c6ed85a', 26, 10),
-    ('t+720', 1745, 'd23c701c084996a9', 'd23c701c084996a9', 26, 10),
-    ('t+780', 1805, '11648eb3fb0f6d25', '266924cc74ccd0da', 29, 10),
+    ('t+600', 1625, '94ba695fa467751b', '94ba695fa467751b', 30, 10),
+    ('t+660', 1685, '4142d64e04c24b9c', '4142d64e04c24b9c', 26, 10),
+    ('t+720', 1745, 'effff4c33d903c81', 'effff4c33d903c81', 26, 10),
+    ('t+780', 1805, '852604d20e8e5ea4', '2120005c3f4bb5a9', 29, 10),
 ]
-FINAL = ('bb7f1db02ad7bea0', '306d50035ea8a3f0')
+FINAL = ('11648eb3fb0f6d25', '266924cc74ccd0da')
 
 def main():
     r = Rom("build/medschool.nes", "build/medschool.labels")
