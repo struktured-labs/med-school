@@ -2821,7 +2821,7 @@ vs_msgs:
 pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
-speed_base:  .byte 15, 20, 31    ; LOW / MED / HI  (MED was 25; 20 = ~30f/row at 0 speedups)
+speed_base:  .byte 15, 25, 31    ; LOW / MED / HI (spec: MECHANICS_NES.md §4 / tuck_enum SPEED_BASE)
 ; gravity: counter value that must be exceeded to drop one row, indexed by
 ; speed_base + speedups (0..80).  Timing parameters taken from the rule spec.
 gravity_tab:

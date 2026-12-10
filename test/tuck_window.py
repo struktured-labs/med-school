@@ -27,7 +27,7 @@ from emu import Rom
 ROM, LAB = os.environ.get("ROM", "build/medschool.nes"), os.environ.get("LAB", "build/medschool.labels")
 BTN_R = 0x01
 
-# gravity_tab[speed_base[s] + ups], speed_base = 15,20,31
+# gravity_tab[speed_base[s] + ups], speed_base = 15,25,31
 GRAV_TAB = (
     [69,67,65,63,61,59,57,55,53,51,49,47,45,43,41,39,37,35,33,31]
     + [29,27,25,23,21,19,18,17,16,15,14,13,12,11,10, 9, 9, 8, 8, 7]
@@ -35,7 +35,7 @@ GRAV_TAB = (
     + [3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
     + [0]
 )
-SPEED_BASE = (15, 20, 31)
+SPEED_BASE = (15, 25, 31)
 SPEED_NAME = ("LOW", "MED", "HI")
 
 # Windows on earlier ROMs under this measurement (frames, arrival frame included):
