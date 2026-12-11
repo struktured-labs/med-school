@@ -3,7 +3,7 @@
 Poke P?::k_sdt per side (0 = ride gravity to the tuck, 1 = soft-drop to just above the tuck row,
 release DOWN, tuck). NES frame order (gravity, lateral, rotation) since Dec 2026.  Over fixed seeds, the new driver must be
 clearly faster per placement and must not tuck less reliably than the old one.  Also checks
-EASY never gets the behaviour and that setup_cpu defaults MEDIUM/HARD to 1.
+EASY never gets the behaviour and that setup_cpu defaults MEDIUM/HARD to 5 (1 | 4).
 
   .venv/bin/python test/sdt_ai.py
 """
@@ -17,8 +17,8 @@ checks = []
 def check(name, ok, info=""):
     checks.append(ok); print(("PASS" if ok else "FAIL") + f"  {name} {info}")
 
-# defaults: MEDIUM/HARD = 1, EASY = 0
-for d, want in ((0, 0), (1, 1), (2, 1)):
+# defaults: MEDIUM/HARD = 5 (bit0 soft-drop tuck + bit2 latency-aware, Dec 10 evening), EASY = 0
+for d, want in ((0, 0), (1, 5), (2, 5)):
     r = Rom(T.ROM, T.LAB)
     r.start_game(8, 1, 0x31, 0x77, mode=3, level2=8, speed2=1, boards=0, chars=(0, 0), diff=(d, d))
     got = (r.r("P1::k_sdt"), r.r("P2::k_sdt"))
