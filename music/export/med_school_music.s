@@ -232,7 +232,7 @@ music_data_med_school:
 @song0ref559:
 	.byte $85, $00, $95
 @song0ref562:
-	.byte $90, $1e, $95, $00, $95, $1e, $95, $00, $95, $1e, $95, $00, $95, $1e
+	.byte $94, $1e, $95, $00, $95, $1e, $95, $00, $95, $1e, $95, $00, $95, $1e
 @song0ref576:
 	.byte $8f
 @song0ref577:
@@ -242,27 +242,27 @@ music_data_med_school:
 @song0ref599:
 	.byte $20, $95, $00, $95, $20, $95, $00, $95, $20, $95, $00, $95, $20, $8f, $85, $00, $95
 @song0ref616:
-	.byte $8c, $25, $95
+	.byte $90, $25, $95
 @song0ref619:
 	.byte $00, $95, $25, $95, $00, $95, $25, $95, $00, $95, $25, $8f
 	.byte $41, $14
 	.word @song0ref559
 @song0ref634:
-	.byte $8c, $22, $95, $00, $95, $22, $95, $00, $95, $22, $95, $00, $95, $22
+	.byte $90, $22, $95, $00, $95, $22, $95, $00, $95, $22, $95, $00, $95, $22
 	.byte $41, $15
 	.word @song0ref576
 	.byte $41, $0e
 	.word @song0ref616
 	.byte $85, $00, $95
 @song0ref657:
-	.byte $90
+	.byte $94
 @song0ref658:
 	.byte $23, $95, $00, $95, $23, $95, $00, $95, $23, $95, $00, $95, $23, $8f, $85, $00, $95, $98
 	.byte $41, $11
 	.word @song0ref658
 	.byte $41, $11
 	.word @song0ref562
-	.byte $8c
+	.byte $90
 	.byte $41, $30
 	.word @song0ref581
 	.byte $41, $14
@@ -289,7 +289,7 @@ music_data_med_school:
 	.word @song0ch1loop
 @song0ch2:
 @song0ch2loop:
-	.byte $8e
+	.byte $92
 @song0ref725:
 	.byte $12, $a1, $00, $89, $16, $a1, $00, $89, $19
 @song0ref734:
@@ -582,7 +582,7 @@ music_data_med_school:
 	.word @song1ch1loop
 @song1ch2:
 @song1ch2loop:
-	.byte $8e
+	.byte $92
 @song1ref901:
 	.byte $14, $87, $00, $8b, $20, $87, $00, $83, $14, $87, $00, $8b, $20, $87, $00, $83
 	.byte $41, $10
@@ -1054,7 +1054,7 @@ music_data_med_school:
 	.byte $00, $ff, $9d, $42
 	.word @song4ch1loop
 @song4ch2:
-	.byte $8e, $12, $a5, $16, $a5, $19, $a5, $1d, $a5, $1e, $91, $00, $91, $19, $91, $00, $91, $12, $cd
+	.byte $92, $12, $a5, $16, $a5, $19, $a5, $1d, $a5, $1e, $91, $00, $91, $19, $91, $00, $91, $12, $cd
 @song4ch2loop:
 	.byte $00, $ff, $9d, $42
 	.word @song4ch2loop
@@ -1094,7 +1094,7 @@ music_data_med_school:
 	.byte $00, $ff, $ff, $9d, $42
 	.word @song5ch1loop
 @song5ch2:
-	.byte $8e, $1b, $fb, $00, $8f, $17, $fb, $00, $8f, $14, $c5, $16, $e9, $00, $a1, $0f, $c5
+	.byte $92, $1b, $fb, $00, $8f, $17, $fb, $00, $8f, $14, $c5, $16, $e9, $00, $a1, $0f, $c5
 @song5ch2loop:
 	.byte $00, $ff, $ff, $9d, $42
 	.word @song5ch2loop
@@ -1125,7 +1125,7 @@ music_data_med_school:
 	.word @song6ch1loop
 @song6ch2:
 @song6ch2loop:
-	.byte $8e
+	.byte $92
 @song6ref191:
 	.byte $17, $a1, $00, $89, $1b, $a1, $00, $89, $1e, $a1, $00, $89, $11, $a1, $00, $89, $12, $a1, $00, $89, $19, $a1, $00, $89
 	.byte $1e, $a1, $00, $89, $13, $a1, $00, $89, $14, $a1, $00, $89
