@@ -7,7 +7,7 @@ A clean-room falling-capsule puzzle for real NES hardware (NROM-256). See CLEANR
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
 
-Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues.
+Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 
@@ -23,8 +23,15 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   dealt into the same 128-slot buffer (index 127 down to 0). It is deterministic per seed,
   so FIXED seeds replay. The buffer is shared, so both players get the same sequence.
   The sim mirrors it in `ref/medsim.py: fair_sequence`.
-- **Soft drop gate**: if DOWN is still held from the previous capsule, it does nothing for
-  the new capsule until it has been released once.
+- **Held soft drop**: DOWN held from the previous capsule keeps working; the new capsule
+  soft-drops as soon as its throw ends, including in the attract demo (Dec 2026).
+- **NES frame order** (Dec 2026): each frame runs gravity, then left/right, then rotation; a capsule
+  locks on the first drop that fails; a rotation that does not fit gets one left kick (horizontal
+  results only) or is rejected. A single-tap tuck has exactly gravity+1 frames from the frame the
+  capsule reaches the tuck row (`test/tuck_window.py`).
+- **Human-style CPU tucks** (`k_sdt` bit0): when the row plan needs a tuck or sidestep further down,
+  the CPU soft-drops to just above that row, releases DOWN, then taps the move. The soft-drop-to-just-above-the-tuck driver (`k_sdt` bit0) was re-tested under NES order rather than assumed: CPU vs CPU, same avatar both sides, paired seeds, 480 matches at copro latency 3 frames, soft drop on beat off with a match score of 58.9% (95% CI 54.9-62.7, bootstrapped over matches), +0.79 viruses/min, 22% fewer frames per placement, and the same tuck success (98.2%). It stays on for MEDIUM/HARD (`k_sdt` = 1); EASY keeps it off.
+  `test/tuck_ai.py` A/B-plays `k_sdt` 0 vs 1 per side; `test/sdt_ai.py` is the regression.
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
   It is weaker than the copro.
@@ -46,11 +53,18 @@ Each avatar has a play style that applies only when a CPU is controlling it. Whe
 | MONITR | DEFENSIVE | heavy top-of-stack penalty, low stacks preferred |
 | PILL | GREEDY | high germ/match weights, soft-drops live answers |
 | BANDGE | CHAOTIC | noisy eval, 40/256 capsules use built-in CPU instead of copro, most mistakes |
-| PETRI | AGGRESSIVE | instant reaction, no pace limit, combo-weighted |
+| PETRI | AGGRESSIVE | fastest reaction and pace a human allows (see below), combo-weighted |
 
 Difficulty is set per CPU (EASY/MEDIUM/HARD, default MEDIUM).
 - EASY: about 25% mistakes, +30 frames reaction, +6 frames pace, no tucks, no soft drop, extra noise.
-- HARD: no mistakes or delays, tucks always allowed, half noise.
+- HARD: no mistakes or extra delays (human limits only), tucks always allowed, half noise.
+
+**Human input limits (Dec 2026).** The CPU gets the same inputs, reaction window and information as a human, only more precision. One cap for every style and difficulty (a difficulty can only add to it):
+- the same button (LEFT/RIGHT count as one d-pad, A/B as one, DOWN) is pressed again at most every 4 frames (15 Hz, the top of fast NES tapping); any two new presses, whatever the buttons, are at least 4 frames (+k_pace) apart and at most one new button goes down per frame; holding (DAS 16/6, soft drop) is free, as for a person;
+- no input for at least 12 frames after a capsule spawns, the throw included, plus the style's reaction delay and 0-3 frames of jitter from the CPU's own LFSR; MEDIUM/HARD are capped at 19 frames, the first move the copro's reach model assumes; EASY keeps its old wait (throw + 30);
+- the copro is told the same tap period (4 + pace), so it only plans moves those taps can make;
+- gravity is judged from what is on screen (frames since the capsule was last seen to drop), not the hidden gravity counter.
+Test: `test/cpu_input_timing.py`.
 
 The CPU's randomness comes from its own 8-bit LFSR, seeded from the match seed. It never touches the game RNG, so seeded games stay identical.
 
@@ -82,3 +96,14 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec. The attract demo was re-recorded.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.
+
+## Readability and top-out clarity (Dec 2026)
+- Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.
+- Top-out rule (unchanged): a player loses when the next capsule spawns while row 0, column 3 or 4 is occupied.
+  The loss is decided at spawn, before the throw, so the next capsule never leaves the preview. One column reaching the
+  top is enough, even if the rest of the bottle is empty. In versus, garbage that lands on a column filled to row 1
+  can be the piece that blocks the spawn. A loser's "LOSE" can also mean the opponent cleared their bottle first.
+- New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
+  occupied. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
+  Sprites 8-11 (OAM $20-$2F) are used for this.
+- The title plays its own looping Title Theme (song 3). The attract demo keeps it. In-game songs are unchanged.

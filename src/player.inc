@@ -19,7 +19,7 @@ cur_id: .res 1
 nxt_id: .res 1
 pidx: .res 1
 throw_t: .res 1     ; frames left of the throw into the bottle
-down_ok: .res 1     ; 0 until DOWN has been released once since spawn
+down_ok: .res 1     ; 1 at spawn so held DOWN soft-drops the new capsule
 cur_a: .res 1
 cur_b: .res 1
 level: .res 1
@@ -55,7 +55,7 @@ k_wc: .res 1        ; eval: completing a 4-run (clear)
 k_tp: .res 1        ; eval: rows from the top that count as danger (-24)
 k_nz: .res 1        ; eval: seeded noise mask added to each score
 k_pace: .res 1      ; min idle frames between move/rotate presses
-k_react: .res 1     ; frames after the throw before the first input
+k_react: .res 1     ; reaction: extra frames before the first input (from the spawn, on top of HUM_REACT)
 k_soft: .res 1      ; 0 never soft-drop, 1 always when aligned, 2 coin-flip per capsule
 k_tuck: .res 1      ; 1 = execute copro tucks
 k_mist: .res 1      ; per-capsule deliberate-mistake chance (/256)
@@ -66,6 +66,8 @@ pace_t: .res 1
 react_t: .res 1
 pflags: .res 1      ; this capsule: bit0 soft-drop ok, bit1 use built-in, bit2 mistake
 mist_n: .res 2
+k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
+                    ; bit2: latency-aware (live-answer soft drop stays above the stack; late tucks fall back to straight)
 
 .segment "CODE"
 
@@ -338,7 +340,10 @@ legal:
   lda board,y
   bne @no
   lda ly
-  beq @yes
+  bne @v1
+  beq @yes                 ; row 0: the top half is off the field and clipped away, legal in
+                           ; every column (spec: tuck_enum _legal_table, vertical at y == 0)
+@v1:
   lda board-8,y
   bne @no
 @yes:
@@ -377,6 +382,44 @@ tick:
 state_tab:
   .word st_spawn-1, st_fall-1, st_check-1, st_clearwait-1, st_grav-1, st_idle-1, st_idle-1
 st_idle:
+  rts
+
+; Carmelo 2026-12-08: controls are locked while the capsule is thrown into the bottle (OG behaviour).
+; Runs for humans and the CPU alike, after the pad / drive wrote btn and before tick derives
+; `new`: the input of a throw frame is dropped and prev is cleared, so a button still held when the
+; capsule lands is a fresh press on the first frame it can act.
+; throw_t is the number of frames left counting this one, so the frame that lands (1 -> 0) is still
+; in flight and locked; the first free frame is the next one.
+throw_lock:
+  lda state
+  cmp #ST_FALL
+  bne @r
+  lda throw_t
+  beq @r
+  lda #0
+  sta btn
+  sta prev
+@r:
+  rts
+
+; after the CPU driver ran (still in flight): a press it wanted was never delivered, so forget it
+; (H_LAST / press-age timers), or the next capsule's first real press looks like a repeat.
+throw_lock_cpu:
+  lda state
+  cmp #ST_FALL
+  bne @r
+  lda throw_t
+  beq @r
+  lda cpu
+  beq @r
+  lda #0
+  sta H_LAST
+  lda #255
+  sta H_ANY
+  sta H_LR
+  sta H_AB
+  sta H_DN
+@r:
   rts
 
 st_spawn:
@@ -419,8 +462,8 @@ st_spawn:
 @ok:
   lda #THROW_F
   sta throw_t
-  lda #0
-  sta down_ok
+  lda #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
+  sta down_ok              ; soft-drops as soon as the throw ends, including the attract demo
   ldx pidx
   lda pills,x
   sta cur_id
@@ -452,9 +495,31 @@ st_spawn:
   lda #0
   sta bi_best
   sta pace_t
-  lda k_react
-  sta react_t
   jsr cpu_roll
+  jsr cpu_rand             ; human reaction: HUM_REACT floor + personality/difficulty + 0..3 jitter
+  and #3                   ; (CPU-local seeded LFSR: deterministic), clamped to the planner's tlat
+  clc
+  adc k_react
+  bcs @rsat
+  ldx k_react
+  cpx #HUM_SLOW
+  bcs @rslow
+  adc #HUM_REACT
+  cmp #HUM_REACT_MAX+1
+  bcc @rk
+  lda #HUM_REACT_MAX
+  bne @rk
+@rslow:                    ; EASY (k_react >= HUM_SLOW): keep its old wait (throw + k_react), not
+  clc                      ; clamped: it plans no tucks, and a difficulty may only be slower
+  adc #THROW_F
+  bcc @rk
+@rsat:
+  lda #255
+@rk:
+  sta react_t
+  lda #0
+  sta H_VT
+  sta H_VPY
   lda cpu
   beq @h
   jsr copro_publish
@@ -474,16 +539,19 @@ st_fall:
 @gi: tax
   lda gravity_tab,x
   sta grav_g
-  lda btn                  ; a DOWN held over from the previous capsule must be
-  and #BTN_DOWN            ; released once before it soft-drops this one
+  lda btn                  ; releasing DOWN also sets down_ok (already 1 at spawn)
+  and #BTN_DOWN
   bne @dh
   lda #1
   sta down_ok
 @dh:
-  lda throw_t              ; capsule still in flight from the thrower: no gravity/moves
+  ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
+  ; then rotation. A failed drop locks at once (the lock timer is the gravity
+  ; timer), so nothing moves on the lock frame.
+  lda throw_t              ; in flight: no gravity and no input (controls locked, throw_lock)
   beq @thr0
   dec throw_t
-  rts
+  jmp fall_input
 @thr0:
   lda gframe
   and #1
@@ -499,8 +567,8 @@ st_fall:
   inc pcnt
   lda pcnt
   cmp grav_g
-  beq @lateral
-  bcc @lateral
+  beq @lat
+  bcc @lat
 @try_drop:
   jsr set_l_from_p
   inc ly
@@ -509,12 +577,14 @@ st_fall:
   inc py
   lda #0
   sta pcnt
-  jmp @lateral
+@lat:
+  jmp fall_input
 @lock:
   jsr lock_pill
   lda #1
   jmp audio_sfx
-@lateral:
+
+fall_input:
   lda btn
   and #BTN_LEFT
   beq @tryright
@@ -586,11 +656,14 @@ st_fall:
   sta po
   jmp @rotsfx
 @kick:
-  lda tmp1
+  lda tmp1                 ; vertical result: in place only (no kick)
   and #1
   bne @done
-  lda px
+  lda px                   ; horizontal result: ONE left kick (x-1), else revert
   beq @done
+  jsr set_l_from_p
+  lda tmp1
+  sta lo_
   dec lx
   jsr legal
   bcc @done
@@ -599,7 +672,7 @@ st_fall:
   sta po
 @rotsfx:
   lda #0
-  jmp audio_sfx
+  jsr audio_sfx
 @done:
   rts
 
@@ -1148,11 +1221,95 @@ build_tiles:
   bpl @pop
   rts
 
+; Spawn-cell warning in the bottle neck (2 sprites at OAM+NECKOFF; display only, no rule change).
+; The top-out rule is "lose at spawn if row 0 col 3 or 4 is occupied", so:
+;  - while either spawn cell or the cell right under it (row 1, cols 3/4) is occupied, a red bold
+;    "!!" (tile $72) blinks in the neck opening, just above the spawn cells;
+;  - after a top-out (ST_LOSE) the capsule that could not get in (nxt_id) is shown stuck in the
+;    neck, alternating with the "!!", so the loss never looks like it came "before the pill".
+; tmp0 = screen board x (tiles); uses A/X/Y only.
+NECKOFF = 32 + PNUM*8
+NECK_Y  = (BOARD_Y - 1) * 8 - 1
+neck_warn:
+  lda #$FF
+  sta oam+NECKOFF
+  sta oam+NECKOFF+4
+  lda state
+  cmp #ST_LOSE
+  beq @lose
+  lda board+3
+  ora board+4
+  ora board+11
+  ora board+12
+  beq @r
+  lda nmi_count
+  and #8
+  beq @r
+@bang:
+  lda #$72                 ; bold "!" tile
+  sta oam+NECKOFF+1
+  sta oam+NECKOFF+5
+@place:
+  lda #NECK_Y
+  sta oam+NECKOFF
+  sta oam+NECKOFF+4
+  lda #0
+  sta oam+NECKOFF+2
+  sta oam+NECKOFF+6
+  lda tmp0
+  clc
+  adc #3
+  asl a
+  asl a
+  asl a
+  sta oam+NECKOFF+3
+  clc
+  adc #8
+  sta oam+NECKOFF+7
+@r:
+  rts
+@lose:
+  lda nmi_count
+  and #16
+  beq @bang
+  ldy nxt_id
+  lda pill_a,y
+  ora #$84
+  sta oam+NECKOFF+1
+  lda pill_b,y
+  ora #$88
+  sta oam+NECKOFF+5
+  jmp @place
+
 ; sprites: falling pill at OAM+OAMOFF; tmp0 = screen board x (tiles)
+; The falling capsule is two sprites; once it locks it becomes BG tiles, but the NMI uploads the
+; bottle in halves (1P: every 2nd frame) or quarters (VS: every 4th), so for up to 1 (1P) / 3 (VS)
+; frames after the lock the BG still shows the old cells and the capsule would vanish for those
+; frames. HOLD keeps the last sprite pair on screen over the not-yet-uploaded cells (identical
+; pixels to the tiles that replace it). Not held when the lock starts a clear (flash tiles).
+HOLDB = $03E4 + PNUM*9      ; 8 OAM bytes, then the frames left ($03E4-$03F5 is free)
+HOLDN = HOLDB + 8
 build_sprites:
+  jsr neck_warn
   lda state
   cmp #ST_FALL
   beq @pill
+  ldx HOLDN
+  beq @hide
+  dec HOLDN
+  lda state
+  cmp #ST_CLEARWAIT
+  bcs @hide
+  ldx #7
+@hr:
+  lda HOLDB,x
+  sta oam+OAMOFF,x
+  dex
+  bpl @hr
+  rts
+@hide:
+  lda #0
+  sta HOLDN
   lda #$FF
   sta oam+OAMOFF
   sta oam+OAMOFF+4
@@ -1167,12 +1324,45 @@ build_sprites:
   sta tmp2
   lda thr_y_1p,y
   sta tmp1
-  jmp @pos
+  jmp @thr_off
 @tv:
   lda thr_x_vs+PNUM*THROW_F,y
   sta tmp2
   lda thr_y_vs,y
   sta tmp1
+@thr_off:                  ; the player may already move the capsule while it is thrown in: slide
+  lda px                   ; the arc by (px - 3) columns, ramped in over the throw (thr_w), so it
+  sec                      ; lands on its logical cell without a teleport at the hand-off
+  sbc #3
+  beq @pos
+  sta tmp3
+  bpl @tp
+  eor #$FF
+  clc
+  adc #1
+@tp:
+  sta tmp4                 ; |columns|
+  lda #0
+@tm:
+  clc
+  adc thr_w,y
+  dec tmp4
+  bne @tm
+  lsr a
+  lsr a                    ; |columns| * thr_w / 4 = pixels
+  sta tmp4
+  lda tmp3
+  bmi @tl
+  lda tmp2
+  clc
+  adc tmp4
+  jmp @tu
+@tl:
+  lda tmp2
+  sec
+  sbc tmp4
+@tu:
+  sta tmp2
   jmp @pos
 @inb:
   lda px
@@ -1242,10 +1432,41 @@ build_sprites:
   tya
   ora #$8C
   sta oam+OAMOFF+5
+  lda throw_t
+  bne @vok                 ; in flight: the arc is above the bottle, show the whole capsule
+  lda py
+  bne @vok
+  lda px                   ; vertical in row 0: the top half is off the field (clipped). It is only
+  cmp #3                   ; visible in the neck opening (cols 3-4); elsewhere it would poke through
+  beq @vok                 ; the shoulder, so hide it
+  cmp #4
+  beq @vok
+  lda #$FF
+  sta oam+OAMOFF+4
+@vok:
 @attr:
   lda #0
   sta oam+OAMOFF+2
   sta oam+OAMOFF+6
+  lda throw_t
+  bne @nh                  ; in flight: nothing to hold
+  ldx #7
+@hs:
+  lda oam+OAMOFF,x
+  sta HOLDB,x
+  dex
+  bpl @hs
+  lda layout
+  beq @h1
+  lda #3
+  .byte $2C                ; bit abs: skip the next lda
+@h1:
+  lda #1
+  sta HOLDN
+  rts
+@nh:
+  lda #0
+  sta HOLDN
   rts
 
 ; ------------------------------------------------------------- copro (mailbox WIN)
@@ -1275,7 +1496,12 @@ copro_publish:
   ora pill_a,y
   sec
   sbc #1
-  ora #$08                 ; tap period low bits (pp = 2)
+  sta WIN+$82
+  jsr hum_pp               ; tap period the reach mask assumes: pp = max(HUM_REP, HUM_GAP+k_pace)
+  and #3
+  asl a
+  asl a
+  ora WIN+$82              ; pp bits 0-1 -> na bits 2-3
   sta WIN+$82
   lda speed
   clc
@@ -1298,6 +1524,14 @@ copro_publish:
   sec
   sbc #1
   sta WIN+$83
+  jsr hum_pp               ; pp bits 2-3 -> nb bits 2-3
+  and #$0C
+  ora WIN+$83
+  sta WIN+$83
+  lda avatar               ; DRSTYLES: copro personality register = $A0|style, style = avatar+1
+  clc                      ; (1 METHODICAL .. 5 AGGRESSIVE); one-shot, so written before EVERY GO.
+  adc #$A1                 ; A DRDANGER/TE core ignores it (scratch cell) -> exact DRDANGER search.
+  sta WIN+$89
   lda #1
   sta WIN+$84              ; GO
   rts
@@ -1309,8 +1543,8 @@ copro_publish:
 ; Forward: reachable (x,o) sets per row under the frame rules (lateral, A/B rotation with
 ; left kick, then descend).  Backward: for each row, the state the pill must hold when
 ; gravity carries it to the next row (fewest in-row moves to the next row's state).
-; Every frame: predict whether gravity drops the pill THIS frame (lateral/rotation run
-; after gravity in the same frame), take the row it will be on, and press the first move
+; Every frame: predict whether gravity drops the pill THIS frame (st_fall runs gravity,
+; then lateral, then rotation), take the row it will be on, and press the first move
 ; of a shortest in-row path to that row's planned state (new presses only: release if the
 ; same button was held last frame).  Soft-drop only when no further move is planned.
 PLAN = $03C0 + PNUM * 16
@@ -1362,7 +1596,10 @@ build_masks:               ; rows max(py-1,0)..15 (rows above are never consulte
   cpx #0
   beq @v0
   and PL_EM-1,x
+  jmp @sv
 @v0:
+                           ; row 0 vertical: any empty column (top half clipped, as legal())
+@sv:
   sta PL_LV,x
   tya
   clc
@@ -1425,7 +1662,7 @@ build_row:
   sta PL_LV,x
   rts
 @t:
-  lda PL_EM,x
+  lda PL_EM,x              ; row 0 vertical: any empty column (top half clipped, as legal())
   sta PL_LV,x
   rts
 
@@ -2050,6 +2287,8 @@ setup_cpu:
   iny
   cpy #13
   bne @cp
+  lda #1                   ; human-style tucks (see k_sdt); EASY turns it off below
+  sta k_sdt
   lda cfg_diff1+PNUM
   beq @easy
   cmp #2
@@ -2098,6 +2337,7 @@ setup_cpu:
   sta k_tuck
   sta k_soft
   sta k_live
+  sta k_sdt
   lda k_nz
   ora #7
   sta k_nz
@@ -2205,26 +2445,149 @@ mistake:                   ; nudge the chosen target: wrong rotation or column +
 @x:
   rts
 
-drive:                     ; pace limiter around the planner/driver
-  jsr drive_core
-  lda btn
-  and #(BTN_A|BTN_B|BTN_LEFT|BTN_RIGHT)
-  beq @np
-  lda pace_t
-  beq @ok
-  lda btn
-  and #BTN_DOWN
-  sta btn
-  dec pace_t
-  rts
-@ok:
+hum_pp:
   lda k_pace
-  sta pace_t
+  clc
+  adc #HUM_GAP
+  cmp #HUM_REP
+  bcs @c
+  lda #HUM_REP
+@c:
+  cmp #16
+  bcc @r
+  lda #15
+@r:
   rts
-@np:
-  lda pace_t
-  beq @r
-  dec pace_t
+
+; ---------------------------------------------------------------- human input limits (Dec 2026)
+; Carmelo 2026-12-07: the CPU gets the same inputs, reaction windows and rules as a human, only
+; more precision (replaces the 2026-09-25 allowance for 1 press / 2 frames). One cap for every
+; difficulty; a difficulty may be slower (k_pace), never faster:
+;  - same button (LEFT/RIGHT as one d-pad thumb, A/B as one, DOWN) re-pressed >= HUM_REP frames
+;    apart (4 f = 15 Hz, the top of elite NES hyper-tapping, ~10-15 Hz sustained);
+;  - any two new presses, whatever the buttons, >= HUM_GAP (+k_pace) frames apart, at most one new
+;    button per frame (two thumbs alternating: 2 f = 33 ms);
+;  - holding is always allowed (DAS 16/6 and soft drop come from the game rules, as for a human);
+;  - first input >= HUM_REACT frames after the spawn (+personality, +0..3 jitter), clamped to the
+;    copro reach model's first-move frame (tlat) so the planner never assumes a later start.
+; The copro is told the same tap period (pp = max(HUM_REP, HUM_GAP + k_pace)) in copro_publish.
+HUM_REP       = 4
+HUM_GAP       = 4           ; Carmelo 2026-12-07 19:37: ANY two new presses >= 4 f (+k_pace), whatever the buttons
+HUM_REACT     = 12
+HUM_REACT_MAX = 19          ; copro cfg tlat (first move the reach mask assumes)
+HUM_SLOW      = 24          ; k_react from here on (EASY) is not clamped to tlat
+HB    = $0170 + PNUM*8      ; free stack-page bytes above the planner scratch (PL_RCH ends $016F)
+H_LAST = HB+0               ; buttons sent last frame
+H_ANY  = HB+1               ; frames since the last new press (any button)
+H_LR   = HB+2               ; ... LEFT/RIGHT
+H_AB   = HB+3               ; ... A/B
+H_DN   = HB+4               ; ... DOWN
+H_VPY  = HB+5               ; last row seen (gravity is judged from visible drops, not the counter)
+H_VT   = HB+6               ; frames since the capsule was last seen to drop (or the throw ended)
+H_NEW  = HB+7
+drive:
+  lda py                   ; what a human sees: did the capsule drop since last frame?
+  cmp H_VPY
+  beq @seen
+  sta H_VPY
+  lda #0
+  sta H_VT
+@seen:
+  jsr drive_core
+  ldx #3                   ; age the press timers (saturating)
+@age:
+  inc H_ANY,x
+  bne @an
+  dec H_ANY,x
+@an:
+  dex
+  bpl @age
+  lda btn
+  eor H_LAST
+  and btn
+  bne @hn
+  jmp @fin                 ; no new press this frame
+@hn:
+  sta H_NEW
+  jmp @chk
+@blk:
+  jmp @block
+@chk:
+  lda H_ANY                ; any new press: >= HUM_GAP + k_pace since the last one
+  sec
+  sbc k_pace
+  bcc @blk
+  cmp #HUM_GAP
+  bcc @blk
+  lda H_NEW                ; one new button per frame: rotation, then lateral, then DOWN
+  and #(BTN_A|BTN_B)
+  beq @nab
+  lda H_AB
+  cmp #HUM_REP
+  bcc @blk
+  lda H_NEW
+  and #(BTN_A|BTN_B)
+  sta H_NEW
+  jmp @apply
+@nab:
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @nlr
+  lda H_LR
+  cmp #HUM_REP
+  bcc @blk
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  sta H_NEW
+  jmp @apply
+@nlr:
+  lda H_NEW
+  and #BTN_DOWN
+  bne @dnn
+  jmp @fin
+@dnn:
+  lda H_DN
+  cmp #HUM_REP
+  bcc @blk
+  lda #BTN_DOWN
+  sta H_NEW
+@apply:                    ; send held buttons + the one allowed new press
+  lda btn
+  and H_LAST
+  ora H_NEW
+  sta btn
+  lda #0
+  sta H_ANY
+  lda H_NEW
+  and #(BTN_A|BTN_B)
+  beq @r1
+  lda #0
+  sta H_AB
+@r1:
+  lda H_NEW
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @r2
+  lda #0
+  sta H_LR
+@r2:
+  lda H_NEW
+  and #BTN_DOWN
+  beq @fin
+  lda #0
+  sta H_DN
+  jmp @fin
+@block:                    ; too soon: keep holding what was held, no new press
+  lda btn
+  and H_LAST
+  sta btn
+@fin:
+  lda btn
+  sta H_LAST
+  lda throw_t              ; gravity ticks this frame unless the capsule is still in flight
+  bne @r
+  inc H_VT
+  bne @r
+  dec H_VT
 @r:
   rts
 
@@ -2236,11 +2599,9 @@ drive_core:
   beq @f
   rts
 @f:
-  lda throw_t
-  bne @f2
-  lda react_t
+  lda react_t              ; reaction delay from the spawn (the throw counts): no input yet
   beq @f2
-  dec react_t              ; reaction delay: no input yet
+  dec react_t
   rts
 @f2:
   lda ai_have
@@ -2318,7 +2679,13 @@ drive_core:
   bcs @nt
   lda WIN+$88
   sta ai_ty
-  jmp @pl
+  lda k_sdt                ; latency-aware (bit2): a tuck whose trigger row the capsule has
+  and #4                   ; already passed (the answer came late) cannot be executed any more;
+  beq @pl                  ; take the straight drop to the answer's column instead
+  lda ai_ty
+  cmp py
+  bcs @pl
+  jmp @nt
 @nt:
   jsr straight_row
 @pl:
@@ -2326,9 +2693,7 @@ drive_core:
   lda #2
   sta ai_have
 @have:
-  lda throw_t
-  beq @hv
-  rts                      ; capsule in flight: plan is ready, wait for it to arrive
+  ; also steer during the throw so the AI gets the same neck-entry window as a human
 @hv:
   ; will gravity move the pill down this frame?  (pcnt+1 > g and the cell below is free)
   lda py
@@ -2342,8 +2707,8 @@ drive_core:
   lda #80
 @gi:
   tax
-  lda gravity_tab,x
-  cmp pcnt
+  lda gravity_tab,x        ; period is the visible speed; elapsed = frames since the last
+  cmp H_VT                 ; drop the player saw (H_VT), not the hidden gravity counter
   beq @dn
   bcs @nodrop
 @dn:
@@ -2388,15 +2753,29 @@ drive_core:
 @sc1:
   lda PLAN,x
   cmp pl_cur
-  bne @idle
+  bne @chg
   inx
   jmp @sc
+@chg:                      ; X = first row where the plan changes state (a tuck / sidestep)
+  lda k_sdt                ; human-style tuck: soft-drop to just above that row (a drop is at
+  and #1                   ; most one row per frame, so >= 2 rows of clearance keeps us above it),
+  beq @idle
+  txa                      ; then release DOWN so gravity brings the capsule onto the tuck row
+  sec                      ; with its full gravity period for the lateral tap
+  sbc pl_yy
+  cmp #2
+  bcc @idle
 @down:
   lda ai_have              ; live (not yet DONE) target: steer only, never soft-drop --
   cmp #2                   ; the final answer may be a tuck under an overhang
   beq @dk                  ; (unless the personality takes that risk: k_live)
   lda k_live
   beq @idle
+  lda k_sdt                ; latency-aware (bit2): on a live answer, soft-drop only while the
+  and #4                   ; capsule is well above the stack, so a late DONE tuck stays reachable
+  beq @dk
+  jsr live_drop_ok
+  bcc @idle
 @dk:
   lda pflags
   and #1
@@ -2542,6 +2921,29 @@ drive_core:
   sta btn
   rts
 
+; C=1 if the capsule (anchor row py) is at least 3 rows above the highest occupied cell
+live_drop_ok:
+  ldy #0
+@s:
+  lda board,y
+  bne @f
+  iny
+  cpy #128
+  bne @s
+@f:
+  tya
+  lsr a
+  lsr a
+  lsr a                    ; top occupied row (16 = empty board)
+  sec
+  sbc #3
+  bcc @no
+  cmp py                   ; C = (top - 3) >= py
+  rts
+@no:
+  clc
+  rts
+
 ; rotation of cur to orientation A at row pl_yy: C=1 if the result is legal and in pl_sc
 rot_result:
   sta tmp5
@@ -2555,7 +2957,7 @@ rot_result:
   bne @n                   ; vertical: no kick
   lda tmp4
   beq @n
-  dec tmp4
+  dec tmp4                 ; horizontal: one left kick
   jmp in_sc_legal
 @y: rts
 @n: clc

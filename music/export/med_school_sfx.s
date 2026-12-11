@@ -15,6 +15,10 @@ sounds:
 	.word @sfx_ntsc_combo_p2
 	.word @sfx_ntsc_fall
 	.word @sfx_ntsc_speed_up
+	.word @sfx_ntsc_menu_cursor
+	.word @sfx_ntsc_menu_value
+	.word @sfx_ntsc_menu_confirm
+	.word @sfx_ntsc_menu_bump
 
 @sfx_ntsc_rotate:
 	.byte $81,$3f,$82,$00,$80,$7c,$89,$f0,$01,$81,$27,$80,$7a,$01,$81,$19
@@ -91,5 +95,17 @@ sounds:
 	.byte $46,$83,$7b,$01,$84,$43,$01,$84,$3d,$83,$ba,$01,$84,$34,$83,$b9
 	.byte $01,$84,$28,$83,$78,$01,$84,$19,$83,$76,$01,$84,$07,$83,$b4,$01
 	.byte $84,$00,$83,$b2,$01,$00
+@sfx_ntsc_menu_cursor:
+	.byte $81,$54,$82,$00,$80,$ba,$89,$f0,$01,$80,$b7,$01,$80,$b4,$01,$80
+	.byte $b2,$01,$00
+@sfx_ntsc_menu_value:
+	.byte $81,$34,$82,$00,$80,$3b,$89,$f0,$01,$80,$38,$01,$80,$34,$01,$81
+	.byte $29,$80,$3b,$01,$80,$38,$01,$80,$34,$01,$00
+@sfx_ntsc_menu_confirm:
+	.byte $81,$6a,$82,$00,$80,$7c,$89,$f0,$01,$80,$7a,$01,$80,$78,$01,$80
+	.byte $76,$01,$80,$74,$01,$80,$72,$01,$81,$46,$80,$7c,$01,$80,$7a,$01
+	.byte $80,$78,$01,$80,$76,$01,$80,$74,$01,$80,$72,$01,$00
+@sfx_ntsc_menu_bump:
+	.byte $8a,$01,$89,$3a,$01,$89,$36,$01,$89,$33,$01,$89,$31,$01,$00
 
 .export sounds

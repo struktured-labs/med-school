@@ -35,6 +35,7 @@ ST_CLEARWAIT = 3
 ST_GRAV  = 4
 ST_WIN   = 5
 ST_LOSE  = 6
+WIN_TARGET = 3             ; first to 3 wins (best of 5)
 
 CLEAR_FRAMES = 16
 GRAV_FRAMES  = 16           ; loose pieces / garbage fall one row per 16 frames (owner's measured settle gravity)
@@ -74,7 +75,7 @@ board1  = $0400
 mask1   = $0480
 board2  = $0500
 mask2   = $0580
-hudbuf  = $06B0
+hudbuf  = $06A8           ; [88] $06A8-$06FF (free after BSS end $06A7; VS trophies queue 6 rows = up to +82)
 PL_EM   = $0100        ; [16] CPU planner scratch (bottom of the stack page)
 PL_LH   = $0110        ; [16]
 PL_LV   = $0120        ; [16]
@@ -122,6 +123,8 @@ ly: .res 1
 lo_: .res 1
 grav_g: .res 1
 menu_row: .res 1
+menu_arm: .res 1     ; 1 after Start has been released since entering the menu
+menu_grace: .res 1   ; frames of ignored menu input after a game ends (stray taps must not change MODE)
 menu_ph: .res 1
 any: .res 1
 moved: .res 1
@@ -141,7 +144,10 @@ rng_mode: .res 1         ; 0 CLASSIC 1 FAIR (latched from cfg_rng at match start
 boards: .res 1
 paused: .res 1
 pause_last: .res 1
+pause_nmi: .res 1         ; nmi_count saved on pause so unpause can restore it
 demo: .res 1
+sr_hold: .res 1     ; frames the soft-reset chord has been held
+sr_gap:  .res 1     ; consecutive unheld frames (bounce grace)
 dptr: .res 2
 dcnt: .res 1
 demo_b1: .res 1
@@ -282,21 +288,42 @@ main_loop:
   jsr menu_tick
   jmp main_loop
 
-; soft reset: P1 holds Down+Start+Select+A+B (port 1; in 1P / VS CPU either port,
-; matching the P1 drive mapping).  Silence the APU, blank the screen, wait for every
-; button on both ports to be released (so the held Start can't fall through to the
-; title), then restart through the cold-boot path (RAM clear, audio_init, title).
-SR_COMBO = BTN_DOWN|BTN_START|BTN_SELECT|BTN_A|BTN_B
+; soft reset: Select+Start+A+B held together on EITHER pad for SR_HOLD frames (~0.5 s, so a
+; stray chord can't trigger it). Silence the APU, blank the screen, wait for every button on
+; both ports to be released (so the held Start can't fall through to the title), then restart
+; through the cold-boot path (RAM clear, copro re-probe, audio_init, title + title theme).
+SR_COMBO = BTN_START|BTN_SELECT|BTN_A|BTN_B
+SR_HOLD  = 30
+SR_GRACE = 5               ; tolerate a 1-5 frame bounce of any button in the chord
 soft_reset_chk:
   lda pad1
-  ldx game_mode
-  cpx #2
-  bcs @p
-  ora pad2
-@p:
   and #SR_COMBO
   cmp #SR_COMBO
-  beq soft_reset
+  beq @held
+  lda pad2
+  and #SR_COMBO
+  cmp #SR_COMBO
+  beq @held
+  ; not held this frame: decay after a short grace so a bounce doesn't restart the 0.5 s
+  lda sr_hold
+  beq @z
+  inc sr_gap
+  lda sr_gap
+  cmp #SR_GRACE
+  bcc @out
+@z:
+  lda #0
+  sta sr_hold
+  sta sr_gap
+@out:
+  rts
+@held:
+  lda #0
+  sta sr_gap
+  inc sr_hold
+  lda sr_hold
+  cmp #SR_HOLD
+  bcs soft_reset
   rts
 soft_reset:
   sei
@@ -424,12 +451,44 @@ screen_on:
 @w: bit PPUSTATUS
   bpl @w
   lda #0
-  sta PPUSCROLL
+  sta OAMADDR
+  lda #>oam
+  sta OAMDMA               ; present the OAM we just built; otherwise the first
+  lda #0                   ; visible frame would use stale PPU OAM (stray sprites
+  sta PPUSCROLL            ; on the P2 bottle, portraits a frame late).
   sta PPUSCROLL
   lda #%10000000
   sta PPUCTRL
   lda #%00011110
   sta PPUMASK
+  rts
+
+; Battle backdrop (quilt tiles $B0-$B3, BG palette 2): pick one of five original colour sets
+; per stage, stage = (round_no + cfg_level) mod 5. Writes $3F09-$3F0B; call with rendering off.
+stage_palette:
+  lda round_no
+  clc
+  adc cfg_level
+@m5:
+  cmp #5
+  bcc @ok
+  sbc #5
+  jmp @m5
+@ok:
+  sta tmp1
+  asl a
+  adc tmp1                 ; x3 (carry clear: tmp1 < 5)
+  tax
+  lda #$3F
+  sta PPUADDR
+  lda #$09
+  sta PPUADDR
+  lda stage_pals,x
+  sta PPUDATA
+  lda stage_pals+1,x
+  sta PPUDATA
+  lda stage_pals+2,x
+  sta PPUDATA
   rts
 
 load_palette:
@@ -446,21 +505,95 @@ load_palette:
   bne @l
   rts
 
-draw_nt:
+load_menu_palette:
+  lda #$3F
+  sta PPUADDR
+  lda #$00
+  sta PPUADDR
+  ldx #0
+@l:
+  lda menu_palette,x
+  sta PPUDATA
+  inx
+  cpx #32
+  bne @l
+  rts
+
+draw_nt:                   ; expand packed nametable at ptr (exactly 1024 PPU bytes)
   lda #$20
   sta PPUADDR
   lda #$00
   sta PPUADDR
+  lda #0
+  sta tmp0
+  lda #4
+  sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
+@cmd:
+  lda tmp1
+  ora tmp0
+  beq @done
   ldy #0
-  ldx #4
-@l:
   lda (ptr),y
-  sta PPUDATA
-  iny
-  bne @l
-  inc ptr+1
+  jsr @inc
+  cmp #$80
+  bcs @lit
+  cmp #$40
+  bcs @pair
+  tax
+  inx                      ; X = 1..64 repeats of the next byte
+  lda (ptr),y
+  jsr @inc
+  sta tmp4
+@r1:
+  lda tmp4
+  jsr @put
   dex
-  bne @l
+  bne @r1
+  jmp @cmd
+@pair:
+  and #$3F
+  tax
+  inx                      ; X = 1..64 repeats of the next 2-byte pair
+  lda (ptr),y
+  sta tmp2
+  jsr @inc
+  lda (ptr),y
+  sta tmp3
+  jsr @inc
+@r2:
+  lda tmp2
+  jsr @put
+  lda tmp3
+  jsr @put
+  dex
+  bne @r2
+  jmp @cmd
+@lit:
+  and #$7F
+  tax
+  inx                      ; X = 1..64 literal bytes
+@r3:
+  lda (ptr),y
+  jsr @inc
+  jsr @put
+  dex
+  bne @r3
+  jmp @cmd
+@put:
+  sta PPUDATA
+  lda tmp0
+  bne @p1
+  dec tmp1
+@p1:
+  dec tmp0
+  rts
+@inc:
+  inc ptr
+  bne @i1
+  inc ptr+1
+@i1:
+  rts
+@done:
   rts
 
 hide_sprites:
@@ -582,6 +715,7 @@ enter_title:
   lda #>nt_title
   sta ptr+1
   jsr draw_nt
+  jsr load_palette         ; undo any stage backdrop colours
   jsr hide_sprites
   lda #0
   sta mode
@@ -590,7 +724,7 @@ enter_title:
   sta paused
   sta title_idle
   sta title_idle+1
-  lda #3
+  lda #3                   ; Title Theme (own looping tune; shares nothing with the in-game songs)
   jsr audio_song
   jmp screen_on
 
@@ -711,23 +845,44 @@ demo_next:
   rts
 
 ; ------------------------------------------------------------- menu
+; back to the menu from a finished game: the cursor starts on MODE, so ignore the pad for
+; ~0.5 s -- a d-pad tap still in flight from the game must not flip VS CPU back to 1 PLAYER
+enter_menu_game:
+  lda #30
+  sta menu_grace
+  jmp enter_menu_k
 enter_menu:
+  lda #0
+  sta menu_grace
+enter_menu_k:
   jsr screen_off
   lda #<nt_menu
   sta ptr
   lda #>nt_menu
   sta ptr+1
   jsr draw_nt
+  jsr load_menu_palette    ; section colours (title gold, 1P cyan, 2P white, options cream)
   jsr hide_sprites
   lda #1
   sta mode
   lda #0
   sta menu_row
+  sta menu_arm              ; need a fresh Start (release, then press) to begin
   lda #6
   jsr audio_song
   jmp screen_on
 
 menu_tick:
+  lda menu_grace
+  beq @live
+  dec menu_grace
+  lda #0
+  sta padnew
+@live:
+  lda menu_row
+  sta tmp4                 ; previous cursor (for move SFX)
+  lda #0
+  sta tmp5                 ; 0 = no value SFX, 1 = value tick, 2 = bump
   lda padnew
   and #BTN_DOWN
   beq @nu
@@ -772,7 +927,11 @@ menu_tick:
   beq @dl
   lda menu_row
   cmp #MR_DIG+3
-  bcs @dl
+  bcc @dri
+  lda #2
+  sta tmp5                 ; bump: already on the last digit
+  jmp @dl
+@dri:
   inc menu_row
 @dl:
   lda padnew
@@ -780,7 +939,11 @@ menu_tick:
   beq @da
   lda menu_row
   cmp #MR_DIG+1
-  bcc @da
+  bcs @dle
+  lda #2
+  sta tmp5
+  jmp @da
+@dle:
   dec menu_row
 @da:
   ldx menu_row
@@ -794,10 +957,11 @@ menu_tick:
   sta cfg_sd-MR_DIG,x
   lda #1
   sta cfg_seedm            ; editing the code implies FIXED
+  sta tmp5
 @db:
   lda padnew
   and #BTN_B
-  beq @nol
+  beq @sfx
   lda cfg_sd-MR_DIG,x
   sec
   sbc #1
@@ -805,7 +969,8 @@ menu_tick:
   sta cfg_sd-MR_DIG,x
   lda #1
   sta cfg_seedm
-  jmp @nol
+  sta tmp5
+  jmp @sfx
 @val:
   ldx menu_row
   ldy menu_addr,x
@@ -814,34 +979,64 @@ menu_tick:
   beq @nor
   lda $0300,y
   cmp menu_max,x
-  bcs @nor
+  bcc @rinc
+  lda #2
+  sta tmp5                 ; already at max
+  jmp @sfx
+@rinc:
   clc
   adc #1
   sta $0300,y
-  jmp @nol
+  lda #1
+  sta tmp5
+  jmp @sfx
 @nor:
   lda padnew
   and #BTN_LEFT
-  beq @nol
+  beq @sfx
   lda $0300,y
-  beq @nol
+  bne @ldec
+  lda #2
+  sta tmp5                 ; already at min
+  jmp @sfx
+@ldec:
   sec
   sbc #1
   sta $0300,y
+  lda #1
+  sta tmp5
+@sfx:
+  lda tmp5
+  beq @row
+  cmp #1
+  bne @bump
+  lda #10                  ; value tick
+  jsr audio_sfx
+  jmp @row
+@bump:
+  lda #12                  ; soft bump at the end of a range
+  jsr audio_sfx
+@row:
+  lda menu_row
+  cmp tmp4
+  beq @nol
+  lda #9                   ; cursor move blip
+  jsr audio_sfx
 @nol:
-  ; cursor sprite (slot 63)
+  ; cursor sprite (slot 63) — white (sprite pal 1), not the pill palette
   ldx menu_row
   lda cur_row_tab,x
   sta oam+252
   lda #'>'
   sta oam+253
-  lda #0
+  lda #1
   sta oam+254
   lda cur_col_tab,x
   sta oam+255
+  jsr menu_highlight
   ; avatar previews (P1 beside the 1P rows, P2 beside the 2P rows)
   lda cfg_char1
-  ldx #9*8-1
+  ldx #8*8-1
   ldy #0
   jsr avatar_at_208
   lda cfg_char2
@@ -970,11 +1165,24 @@ menu_tick:
   sta hudbuf,x
   lda #2
   sta nmi_ready
+  lda pad1
+  ora pad2
+  and #BTN_START
+  bne @sheld
+  lda #1
+  sta menu_arm
+  rts
+@sheld:
+  lda menu_arm
+  beq @sno                  ; still the title Start hold: ignore
   lda padnew
   and #BTN_START
   bne @go
+@sno:
   rts
 @go:
+  lda #11                  ; confirm
+  jsr audio_sfx
   lda seed_lock
   cmp #$A5
   beq @keep                ; harness-supplied seed
@@ -1068,6 +1276,46 @@ menu_is_cpu:
   lda #1
   rts
 ; C=1 if the cursor sits on a CPU row whose player is human (skip it)
+; Gold bar behind the selected row (sprites in slots 24-39, priority behind
+; background so colour-0 holes in the font show the bar and the glyphs stay on top).
+; Short gold underline (2 tiles after the '>' cursor). A 16-sprite bar on one
+; scanline blew the 8-sprite limit, so the bar, cursor and avatars flickered
+; or were left behind. Two sprites + '>' + the 4 avatar tiles stay at 7.
+menu_highlight:
+  ldx menu_row
+  lda cur_row_tab,x
+  sta tmp0
+  ldx #0
+@h:
+  txa
+  asl a
+  asl a
+  tay                      ; Y = slot*4, slots 24-39
+  cpx #2
+  bcs @hid
+  lda tmp0
+  sta oam+24*4,y
+  lda #$74                 ; 2px gold bar at the bottom of the tile
+  sta oam+24*4+1,y
+  lda #%00100011           ; behind BG, sprite pal 3
+  sta oam+24*4+2,y
+  txa
+  clc
+  adc #6                   ; cols 6-7, just after '>' at col 5
+  asl a
+  asl a
+  asl a
+  sta oam+24*4+3,y
+  jmp @n
+@hid:
+  lda #$FF                 ; park unused old-bar slots off-screen
+  sta oam+24*4,y
+@n:
+  inx
+  cpx #16
+  bne @h
+  rts
+
 menu_skip:
   lda menu_row
   cmp #4
@@ -1279,6 +1527,10 @@ start_match:
   ; fall through
 start_round:
   jsr screen_off
+  lda ctp_lo               ; cell->tile pointer must be valid before new_round
+  sta ctp                  ; builds the playfield. Leaving it unset uploaded
+  lda ctp_hi               ; garbage tiles, which then "scanned in" over the
+  sta ctp+1                ; first few visible frames (especially the P2 bottle).
   lda s0
   ora s1
   bne @seedok
@@ -1366,9 +1618,15 @@ start_round:
   jsr draw_nt
   jsr upload_full_vs
 @hud:
+  jsr load_palette         ; restore game palettes (menu used a different set)
+  jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
   jsr build_frame
   ldx cfg_music            ; in-game song (calm variant) per the MUSIC row; OFF = stop
   lda music_calm,x
+  ldy attract              ; attract / demo off the title keeps the title theme
+  beq @song
+  lda #3                   ; song 3 = Title Theme
+@song:
   jsr audio_song
   jmp screen_on
 
@@ -1397,8 +1655,12 @@ game_tick:
   lda paused
   eor #1
   sta paused
-  bne @np
-  jsr hide_sprites
+  beq @unp                 ; Start unpause: restore time, redraw, do not tick
+  jmp pause_frame          ; pause_nmi already saved at the last build_frame
+@unp:
+  lda pause_nmi
+  sta nmi_count
+  jmp build_frame
 @np:
   lda paused
   beq @run
@@ -1413,6 +1675,7 @@ game_tick:
   lda P1::cpu
   beq @h1
   jsr P1::drive
+  jsr P1::throw_lock_cpu
   jmp @t1
 @h1:
   lda pad1
@@ -1427,12 +1690,14 @@ game_tick:
 @h1p:
   sta P1::btn
 @t1:
+  jsr P1::throw_lock       ; neck throw: no moves/rotations/drops until the capsule lands
   jsr P1::tick
   lda vs_mode
   beq @end1p
   lda P2::cpu
   beq @h2
   jsr P2::drive
+  jsr P2::throw_lock_cpu
   jmp @t2
 @h2:
   lda pad2
@@ -1442,6 +1707,7 @@ game_tick:
 @h2p:
   sta P2::btn
 @t2:
+  jsr P2::throw_lock
   jsr P2::tick
   inc gframe
   bne @g2
@@ -1474,10 +1740,10 @@ game_tick:
   lda #1
   sta mstate
   lda P1::wins
-  cmp #2
+  cmp #WIN_TARGET
   bcs @mo
   lda P2::wins
-  cmp #2
+  cmp #WIN_TARGET
   bcc @so
 @mo:
   lda #2
@@ -1516,74 +1782,34 @@ game_tick:
 @bf:
   jmp build_frame
 
-; paused: logic frozen; sprites show PAUSE / SEED / hhhh (bottle rows stay as they are)
+; paused: logic and animation frozen; every play sprite stays (pills, next,
+; portraits, neck). A 5-tile PAUSE sits in OAM slots 24-28 on a free
+; scanline below the bottles so it never covers a bottle cell, the next
+; piece, portraits, or trophies, and cannot blow the 8-sprite cap.
 pause_frame:
-  jsr hide_sprites
-  lda #0
-  ldx layout
-  bne @pv
-  lda #76                  ; 1P: text goes in the right panel, clear of the bottle
-@pv:
-  sta pl_k
   ldx #0
   ldy #0
 @l:
   lda pause_txt,y
-  beq @dig
-  sta oam+1,x
-  lda pause_y,y
-  sta oam,x
+  beq @fin
+  sta oam+24*4+1,x
+  lda #216                 ; scanlines 217-224, under the bottle rim
+  sta oam+24*4,x
   lda #1
-  sta oam+2,x
+  sta oam+24*4+2,x
   lda pause_x,y
-  clc
-  adc pl_k
-  sta oam+3,x
+  sta oam+24*4+3,x
   inx
   inx
   inx
   inx
   iny
   jmp @l
-@dig:
-  lda seed_s0
-  jsr @hx2
-  lda seed_s1
-  jsr @hx2
+@fin:
   lda #0
   sta hudbuf
   lda #2
   sta nmi_ready
-  rts
-@hx2:
-  pha
-  lsr a
-  lsr a
-  lsr a
-  lsr a
-  jsr @one
-  pla
-  and #15
-@one:
-  jsr hexch
-  sta oam+1,x
-  lda #119
-  sta oam,x
-  lda #1
-  sta oam+2,x
-  txa
-  sec
-  sbc #36                  ; 9 sprites before the digits; x = 112 + 8*digit
-  asl a
-  clc
-  adc #112
-  clc
-  adc pl_k
-  sta oam+3,x
-  inx
-  inx
-  inx
-  inx
   rts
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
@@ -1627,7 +1853,7 @@ title_parade:
 @m:
   cmp tmp5
   bne @nh
-  ldx #177
+  ldx #167                 ; 16px hop: bottom (175-182) stays above the others (183+)
 @nh:
   ldy tmp4
   lda tmp5
@@ -1688,6 +1914,10 @@ avatar_draw_t:             ; A = first tile of a 2x2 block
   clc
   adc tmp2
   sta oam+3,y
+  bcc @xok
+  lda #$FF                  ; X wrapped: hide this half so the metasprite doesn't split
+  sta oam,y
+@xok:
   iny
   iny
   iny
@@ -1744,7 +1974,7 @@ round_over_tick:
   sta cfg_level
   jmp start_round
 @menu:
-  jmp enter_menu
+  jmp enter_menu_game
 @vs:
   lda mstate
   cmp #2
@@ -1758,7 +1988,14 @@ round_over_tick:
 
 ; ------------------------------------------------------------- display build
 build_frame:
+  lda #$FF
+  sta oam+24*4
+  sta oam+25*4
+  sta oam+26*4
+  sta oam+27*4
+  sta oam+28*4
   lda nmi_count
+  sta pause_nmi            ; last play visual, restored on unpause
   lsr a
   lsr a
   lsr a
@@ -1795,18 +2032,34 @@ build_frame:
   lda #BOARD_XB
   sta tmp0
   jsr P2::build_sprites
+  lda P1::throw_t          ; hide this side's NEXT while the capsule is on
+  beq @n1                  ; the throw arc so portrait rows stay <= 8 sprites
+  lda #$FF
+  sta oam+16
+  sta oam+20
+  jmp @n2
+@n1:
   ldy P1::nxt_id
   ldx #16
   lda #55                  ; right above P1's bottle neck
   sta tmp1
   lda #56
   jsr next_sprite
+@n2:
+  lda P2::throw_t
+  beq @n3
+  lda #$FF
+  sta oam+24
+  sta oam+28
+  jmp @n4
+@n3:
   ldy P2::nxt_id
   ldx #24
   lda #55
   sta tmp1
   lda #184
   jsr next_sprite
+@n4:
   jsr hud_vs
   lda #80                  ; beside each bottle neck, right of the NEXT preview
   sta tmp2
@@ -2016,9 +2269,87 @@ hud_vs:
   inx
   cpx #8
   bne @mb
+  ; match-win trophies (cols 14-17, rows 1-6): 4 tiles per nametable row
+  ; [P1 L, P1 R, P2 L, P2 R]; slot k (0..2) is a gold cup once that player has more than k wins.
+  ; Normally one row per frame, cycling the 6 rows in order (6-frame refresh, no row sent twice).
+  ; When either win count changes, all 6 rows are queued in this frame, so the new shelf is on
+  ; screen on the next frame (was up to 9). The 6 entries need hudbuf+40..+82, hence hudbuf at $06A8.
+TRO_W1   = $FA             ; win counts the shelf was last built for (free zero-page bytes $FA-$FF)
+TRO_W2   = $FB
+TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
+  lda #1
+  sta tmp3                 ; rows to queue this frame (idle: 1)
+  lda P1::wins
+  cmp TRO_W1
+  bne @tchg
+  lda P2::wins
+  cmp TRO_W2
+  beq @tsame
+@tchg:
+  lda P1::wins
+  sta TRO_W1
+  lda P2::wins
+  sta TRO_W2
   lda #0
-  sta hudbuf+40
+  sta TRO_NEXT
+  lda #6
+  sta tmp3
+@tsame:
+  ldy #40
+@trow:
+  ldx TRO_NEXT
+  lda #4
+  sta hudbuf,y
+  iny
+  lda #$20
+  sta hudbuf,y
+  iny
+  lda tro_lo,x
+  sta hudbuf,y
+  iny
+  lda tro_half,x
+  sta tmp1
+  lda tro_slot,x
+  sta tmp2
+  lda P1::wins
+  jsr tro_base
+  sta hudbuf,y
+  iny
+  ora #1
+  sta hudbuf,y
+  iny
+  lda P2::wins
+  jsr tro_base
+  sta hudbuf,y
+  iny
+  ora #1
+  sta hudbuf,y
+  iny
+  inx
+  cpx #6
+  bcc @tw
+  ldx #0
+@tw:
+  stx TRO_NEXT
+  dec tmp3
+  bne @trow
+  lda #0
+  sta hudbuf,y             ; end of hudbuf list
   rts
+tro_base:                  ; A = wins -> A = left tile of this half (full $B4/$B6 or empty $B8/$BA)
+  cmp tmp2
+  beq @e
+  bcc @e
+  lda #$B4
+  ora tmp1
+  rts
+@e:
+  lda #$B8
+  ora tmp1
+  rts
+tro_lo:   .byte 1*32+14, 2*32+14, 3*32+14, 4*32+14, 5*32+14, 6*32+14
+tro_half: .byte 0, 2, 0, 2, 0, 2
+tro_slot: .byte 0, 0, 1, 1, 2, 2
 
 score_digits:
   lda P1::score
@@ -2058,13 +2389,27 @@ score_digits:
   sta digits+7
   rts
 
-; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle)
+; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle).
+; Only settled cells count: while a bottle is in ST_GRAV (garbage drop or chain
+; gravity) the previous calm/danger choice is kept, then we re-evaluate once
+; every loose piece has landed. Falling capsules in ST_FALL are sprites and are
+; not written to the board, so they never tripped this check.
 music_logic:
   lda mstate
   bne @r
   lda P1::state
   cmp #ST_WIN
   bcs @r
+  cmp #ST_GRAV
+  beq @r
+  lda vs_mode
+  beq @go
+  lda P2::state
+  cmp #ST_WIN
+  bcs @r
+  cmp #ST_GRAV
+  beq @r
+@go:
   ldx #0
   ldy #0
 @l:
@@ -2085,10 +2430,6 @@ music_logic:
   tax
   cpx #32
   bne @l
-  lda vs_mode
-  bne @v
-  lda #0                   ; 1P: board2 is unused but cleared
-@v:
   ldx cfg_music
   cpx #3
   bcs @r                   ; music OFF
@@ -2435,18 +2776,24 @@ palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$30,$27,$38
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$30,$10,$21
 .endif
+; stage-select menu: 0 1P (cyan text + teal frame), 1 2P / help (white), 2 wallpaper, 3 title+options (cream/gold)
+; sprite 3 colour 1 = gold highlight bar
+menu_palette:
+  .byte $0F,$31,$1C,$2C, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$38,$27,$30
+  .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$17,$27,$38
+; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
+stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
 mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU"
 menu_max:    .byte 3, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
-cur_row_tab: .byte 7*8-1, 9*8-1, 10*8-1, 11*8-1, 12*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1, 19*8-1, 20*8-1, 21*8-1, 22*8-1, 23*8-1, 23*8-1, 23*8-1, 23*8-1
+cur_row_tab: .byte 5*8-1, 8*8-1, 9*8-1, 10*8-1, 11*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1, 20*8-1, 21*8-1, 22*8-1, 23*8-1, 24*8-1, 24*8-1, 24*8-1, 24*8-1
 cur_col_tab: .byte 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 15*8, 17*8, 19*8, 21*8
-val_hi: .byte >($2000+7*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+16), >($2000+12*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+19*32+16), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16)
-val_lo: .byte <($2000+7*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+16), <($2000+12*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+19*32+16), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16)
-pause_txt: .byte "PAUSESEED", 0
-pause_y:   .byte 95,95,95,95,95, 111,111,111,111
-pause_x:   .byte 108,116,124,132,140, 112,120,128,136
+val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
+val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
+pause_txt: .byte "PAUSE", 0
+pause_x:   .byte 108,116,124,132,140
 word6:
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
@@ -2454,7 +2801,7 @@ char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
 music_names:  .byte "ROUNDSPULSE VITALSOFF   "
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
-diff_names:   .byte "EASY  MEDIUMHARD  "
+diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt
@@ -2474,7 +2821,7 @@ vs_msgs:
 pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
-speed_base:  .byte 15, 25, 31
+speed_base:  .byte 15, 25, 31    ; LOW / MED / HI (spec: MECHANICS_NES.md §4 / tuck_enum SPEED_BASE)
 ; gravity: counter value that must be exceeded to drop one row, indexed by
 ; speed_base + speedups (0..80).  Timing parameters taken from the rule spec.
 gravity_tab:
