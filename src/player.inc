@@ -2287,7 +2287,7 @@ setup_cpu:
   iny
   cpy #13
   bne @cp
-  lda #1                   ; human-style tucks (see k_sdt); EASY turns it off below
+  lda #5                   ; human-style tucks, latency-aware (k_sdt bit0+bit2); EASY turns it off below
   sta k_sdt
   lda cfg_diff1+PNUM
   beq @easy
