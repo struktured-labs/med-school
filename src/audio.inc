@@ -10,6 +10,8 @@ song_pend: .res 1
 sfx_q: .res 1
 sfx_q2: .res 1
 bar_timer: .res 1
+sfx_last: .res 1           ; last audio_sfx id (RAM probe for tests / debug)
+mute_shadow: .res 1        ; last forced APU pulse volume (pause mute probe)
 .segment "CODE"
 SONG_STOP = $7F
 audio_song:            ; immediate song change (A = song)
@@ -25,7 +27,8 @@ audio_song_bar:        ; change between Rounds/Code Blue on a bar boundary
   lda #$FF
   sta song_pend
   rts
-audio_sfx:             ; A = sfx id 0..8 (bitmask queues: 0..7 sfx_q, 8.. sfx_q2)
+audio_sfx:             ; A = sfx id 0..12 (bitmask queues: 0..7 sfx_q, 8.. sfx_q2)
+  sta sfx_last
   cmp #8
   bcs @hi
   tax
@@ -58,12 +61,40 @@ audio_init:
   jsr famistudio_sfx_init
   rts
 audio_nmi:
-  lda paused               ; pause/unpause music (engine mutes all channels while paused)
+  ; On a pause edge: freeze the FamiStudio sequencer (speed bit 7), mute BGM
+  ; envelopes, and drop any in-flight SFX. While paused we still call
+  ; famistudio_update so the muted output is written to the APU (and a short
+  ; pause blip can finish), but we do not tick bar_timer or start new game SFX
+  ; — otherwise a pending calm/danger switch would call music_play and clear
+  ; the pause flag. Unpause restores speed (including the fast/danger tempo)
+  ; and the track continues from the frozen position.
+  lda paused
   cmp pause_last
   beq @pp
   sta pause_last
   jsr famistudio_music_pause
+  lda #0
+  sta famistudio_sfx_ptr_hi+FAMISTUDIO_SFX_CH0
+  sta famistudio_sfx_ptr_hi+FAMISTUDIO_SFX_CH1
+  sta sfx_q
+  sta sfx_q2
+  lda #9                   ; short original menu-cursor blip as pause/unpause click
+  ldx #FAMISTUDIO_SFX_CH0
+  jsr famistudio_sfx_play
 @pp:
+  lda paused
+  beq @run
+  jsr famistudio_update    ; keeps the sequencer frozen; may still rewrite volumes
+  lda #$30                 ; so force BGM/noise silent. Triangle linear=0 (bit7 clear).
+  sta $4000
+  sta $4004
+  sta $400C
+  lda #$80
+  sta $4008
+  lda #$30
+  sta mute_shadow
+  rts
+@run:
   lda song_req
   bpl @bar
   and #$7F
@@ -158,6 +189,30 @@ audio_nmi:
   ldx #FAMISTUDIO_SFX_CH1
   jsr famistudio_sfx_play
 @s9:
+  lsr sfx_q2               ; 9 menu cursor (CH0, short square; leaves triangle to the menu theme)
+  bcc @s10
+  lda #9
+  ldx #FAMISTUDIO_SFX_CH0
+  jsr famistudio_sfx_play
+@s10:
+  lsr sfx_q2               ; 10 menu value tick (CH0)
+  bcc @s11
+  lda #10
+  ldx #FAMISTUDIO_SFX_CH0
+  jsr famistudio_sfx_play
+@s11:
+  lsr sfx_q2               ; 11 menu confirm (CH0)
+  bcc @s12
+  lda #11
+  ldx #FAMISTUDIO_SFX_CH0
+  jsr famistudio_sfx_play
+@s12:
+  lsr sfx_q2               ; 12 menu bump at min/max (CH1 noise, so it does not steal the melody square)
+  bcc @sdone
+  lda #12
+  ldx #FAMISTUDIO_SFX_CH1
+  jsr famistudio_sfx_play
+@sdone:
   lda #0
   sta sfx_q2
   sta sfx_q

@@ -110,6 +110,9 @@ art(0x69, ["        ","      1 ","        ","    1   ","        ","  1     ","  
 art(0x5E, ["   1    ","  121   ","   1    ","        ","        ","        ","        ","        "])   # lattice node: small cross
 # bold 2px "!" for the spawn-blocked warning sprite in the bottle neck (sprite palette 0, colour 1 = red)
 art(0x72, ["  1111  ","  1111  ","  1111  ","   11   ","   11   ","        ","   11   ","   11   "])
+# menu: thin section rule + solid fill for the cursor-row highlight sprite (colour 1)
+art(0x73, ["        ","        ","        ","22222222","33333333","        ","        ","        "])
+art(0x74, ["        ","        ","        ","        ","        ","        ","11111111","11111111"])
 # panel frame (colour 3 outer line, colour 2 inner line)
 art(0x6A, ["        ","        ","  333333","  322222","  32    ","  32    ","  32    ","  32    "])
 art(0x6B, ["        ","        ","33333333","22222222","        ","        ","        ","        "])
@@ -241,6 +244,75 @@ for i, ch in enumerate(BIG):
             for x in range(8):
                 tiles[base + q][y][x] = canvas[oy + y][ox + x]
 
+# Dec 2026 battle polish: quilted-diamond backdrop for the battle screens (original, hand-drawn).
+# One 16x16 metatile = tiles $B0 (TL) $B1 (TR) $B2 (BL) $B3 (BR), drawn in BG palette 2:
+# colour 1 = field, 0 = dark seam (backdrop), 2 = soft bevel under each seam, 3 = small cross in every diamond.
+# Palette 2 is swapped per stage at round start (stage_palette in src/main.s), so the same tiles
+# come out navy / teal / indigo / forest / umber. The bottle interior and the HUD panels stay plain.
+QUILT = [
+  ".211111333111111",
+  "2.1111113111111.",
+  "11.11111111111.2",
+  "111.111111111.21",
+  "1111.1111111.211",
+  "11111.11111.2111",
+  "111111.111.21111",
+  "1111111.1.211111",
+  "11111111.2111111",
+  "1111111.2.111111",
+  "111111.211.11111",
+  "11111.21111.1111",
+  "1111.2111111.111",
+  "111.211111111.11",
+  "11.21111111111.1",
+  "1.2111113111111.",
+]
+for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+    art(0xB0 + q, [QUILT[oy + y][ox:ox + 8] for y in range(8)])
+
+# Dec 2026 battle polish: match-win trophies beside the VS cards (original, hand-drawn).
+# 16x16 gold cup with a medical-cross emblem, BG palette 3 (1 white glint, 2 orange shade/cross,
+# 3 pale-gold body). TROPHY = $B4-$B7 (TL TR BL BR), TROPHY_EMPTY (outline slot) = $B8-$BB.
+TROPHY = [
+  "................",
+  "..113333333332..",
+  ".22313333333222.",
+  "2..3133223332..2",
+  "2..3132222332..2",
+  "2..3132222332..2",
+  ".22313322333222.",
+  "....31322332....",
+  ".....333332.....",
+  "......3332......",
+  ".......32.......",
+  ".......32.......",
+  ".....133332.....",
+  "....22222222....",
+  "................",
+  "................",
+]
+TROPHY_EMPTY = [
+  "................",
+  "..222222222222..",
+  ".22..........22.",
+  "2..2........2..2",
+  "2..2........2..2",
+  "2..2........2..2",
+  ".222........222.",
+  "....2......2....",
+  ".....2....2.....",
+  "......2..2......",
+  ".......22.......",
+  ".......22.......",
+  ".....22..22.....",
+  "....22222222....",
+  "................",
+  "................",
+]
+for base, rows in ((0xB4, TROPHY), (0xB8, TROPHY_EMPTY)):
+    for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+        art(base + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
+
 def chr_bytes():
     out = bytearray()
     for t in tiles:
@@ -249,6 +321,36 @@ def chr_bytes():
         out += lo + hi
     out += bytes(4096)  # second pattern table unused
     return out
+
+
+def pack_nt(data):
+    assert len(data) == 1024
+    out = bytearray(); i = 0; n = 1024
+    while i < n:
+        if i + 3 < n and data[i:i+2] == data[i+2:i+4]:
+            pat = data[i:i+2]; k = 0
+            while i + 2 * (k + 1) <= n and data[i+2*k:i+2*k+2] == pat and k < 64:
+                k += 1
+            if k >= 2:
+                out.append(0x40 + (k - 1)); out.extend(pat); i += 2 * k
+                continue
+        j = i + 1
+        while j < n and data[j] == data[i] and (j - i) < 64:
+            j += 1
+        if j - i >= 2:
+            out.append(j - i - 1); out.append(data[i]); i = j
+            continue
+        j = i
+        while j < n and (j - i) < 64:
+            if j + 1 < n and data[j] == data[j + 1]:
+                break
+            if j + 3 < n and data[j:j+2] == data[j+2:j+4]:
+                break
+            j += 1
+        if j == i:
+            j = i + 1
+        out.append(0x80 + (j - i - 1)); out.extend(data[i:j]); i = j
+    return bytes(out)
 
 open(f"{OUT}/chr.bin", "wb").write(chr_bytes())
 
@@ -315,6 +417,13 @@ def wallpaper(nt):
             if nt.t[y * 32 + x] == 0x20 and nt.pal[(y // 2) * 2][(x // 2) * 2] == 2:
                 nt.t[y * 32 + x] = 0x5E if (x % 4 == 0 and y % 4 == 0) else (0x68 if (x + y) % 2 == 0 else 0x69)
 
+def quilt(nt):
+    """battle screens: every blank palette-2 tile becomes the quilted backdrop (16x16 metatile)"""
+    for y in range(30):
+        for x in range(32):
+            if nt.t[y * 32 + x] == 0x20 and nt.pal[(y // 2) * 2][(x // 2) * 2] == 2:
+                nt.t[y * 32 + x] = 0xB0 + (x & 1) + (y & 1) * 2
+
 def screen():
     nt = NT()
     nt.pal = [[2] * 32 for _ in range(30)]
@@ -336,29 +445,54 @@ title.region(2, 18, 29, 29, 1)
 title.text(10, 19, "PRESS START")
 title.text(5, 25, "2026 STRUKTURED LABS")
 wallpaper(title)
-open(f"{OUT}/nt_title.bin", "wb").write(title.bytes())
+open(f"{OUT}/nt_title.bin", "wb").write(pack_nt(title.bytes()))
 
 menu = screen()
-menu.region(2, 2, 29, 27, 1); box(menu, 2, 2, 29, 27)
-menu.text(11, 3, "MED SCHOOL")
-menu.text(10, 5, "PRESCRIPTION")
-menu.text(7, 7, "MODE")
-menu.text(7, 9, "1P LEVEL")
-menu.text(7, 10, "1P SPEED")
-menu.text(7, 11, "1P CHAR")
-menu.text(7, 14, "2P LEVEL")
-menu.text(7, 15, "2P SPEED")
-menu.text(7, 16, "2P CHAR")
-menu.text(7, 19, "BOARDS")
-menu.text(7, 20, "RNG")
-menu.text(7, 21, "SEED")
-menu.text(7, 22, "MUSIC")
-menu.text(7, 23, "CODE")
-menu.text(5, 24, "UP/DOWN SELECT  L/R SET")
-menu.text(5, 25, "A/B     CODE DIGIT")
-menu.text(5, 26, "START   BEGIN")
+# one outer framed panel (rows 1-28); colour bands are attribute-aligned (2-row groups).
+# Every section header has a blank row above it so the header rule never touches the row
+# before it (the old 1-row-per-line layout read as overlapping text).
+menu.region(2, 1, 29, 28, 1); box(menu, 2, 1, 29, 28)
+# title (rows 0-3 pal 3 gold/cream, shared with the top of the frame)
+menu.region(2, 1, 29, 3, 3)
+menu.text(11, 2, "MED SCHOOL")
+menu.text(10, 3, "STAGE SELECT")
+# MODE (rows 4-5, pal 1 white) with a divider above it
+menu.region(3, 4, 28, 5, 1)
+for x in range(3, 29):
+    menu.tile(x, 4, 0x73, 1)
+menu.text(7, 5, "MODE")
+# PLAYER 1 (rows 6-11 pal 0 cyan): blank, header, LEVEL, SPEED, CHAR, CPU
+menu.region(3, 6, 28, 11, 0)
+for x in range(3, 29):
+    menu.tile(x, 7, 0x73, 0)
+menu.text(7, 7, "PLAYER 1")
+menu.text(7, 8, "LEVEL")
+menu.text(7, 9, "SPEED")
+menu.text(7, 10, "CHAR")
+# PLAYER 2 (rows 12-17 pal 1 white): blank, header, LEVEL, SPEED, CHAR, CPU
+menu.region(3, 12, 28, 17, 1)
+for x in range(3, 29):
+    menu.tile(x, 13, 0x73, 1)
+menu.text(7, 13, "PLAYER 2")
+menu.text(7, 14, "LEVEL")
+menu.text(7, 15, "SPEED")
+menu.text(7, 16, "CHAR")
+# OPTIONS (rows 18-25 pal 3 cream/gold): blank, header, five options, blank
+menu.region(3, 18, 28, 25, 3)
+for x in range(3, 29):
+    menu.tile(x, 19, 0x73, 3)
+menu.text(7, 19, "OPTIONS")
+menu.text(7, 20, "BOARDS")
+menu.text(7, 21, "RNG")
+menu.text(7, 22, "SEED")
+menu.text(7, 23, "MUSIC")
+menu.text(7, 24, "CODE")
+# help (rows 26-27 pal 1)
+menu.region(3, 26, 28, 27, 1)
+menu.text(4, 26, "UP/DOWN MOVE   L/R SET")
+menu.text(4, 27, "A/B DIGIT    START BEGIN")
 wallpaper(menu)
-open(f"{OUT}/nt_menu.bin", "wb").write(menu.bytes())
+open(f"{OUT}/nt_menu.bin", "wb").write(pack_nt(menu.bytes()))
 
 vs = screen()
 for x0, lab in ((4, "1P"), (20, "2P")):
@@ -366,10 +500,16 @@ for x0, lab in ((4, "1P"), (20, "2P")):
     vs.text(x0, 2, lab); vs.text(x0, 3, "VIRUS"); vs.text(x0, 4, "WINS")
     bottle_regions(vs, x0)
     bottle(vs, x0, 10)
+# trophy shelf between the cards: 3 slots per player (first to 3 wins / best of 5), P1 cols 14-15, P2 cols 16-17
+vs.region(14, 0, 17, 7, 3)
+for slot in range(3):
+    for x in (14, 16):
+        y = 1 + slot * 2
+        vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
 vs.region(10, 28, 21, 29, 1)
 vs.text(11, 28, "MED SCHOOL")
-wallpaper(vs)
-open(f"{OUT}/nt_vs.bin", "wb").write(vs.bytes())
+quilt(vs)
+open(f"{OUT}/nt_vs.bin", "wb").write(pack_nt(vs.bytes()))
 
 game = screen()
 game.region(0, 2, 10, 23, 1); box(game, 0, 2, 10, 23)
@@ -381,6 +521,6 @@ game.text(2, 4, "LEVEL"); game.text(2, 7, "SPEED"); game.text(2, 10, "VIRUS")
 game.text(2, 13, "SCORE"); game.text(23, 4, "NEXT")
 game.text(23, 24, "MED")
 game.text(23, 25, "SCHOOL")
-wallpaper(game)
-open(f"{OUT}/nt_game.bin", "wb").write(game.bytes())
+quilt(game)
+open(f"{OUT}/nt_game.bin", "wb").write(pack_nt(game.bytes()))
 print("assets ok")

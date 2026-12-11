@@ -1042,6 +1042,7 @@ famistudio_ptr1_hi = famistudio_ptr1+1
 .export famistudio_music_pause
 .export famistudio_music_stop
 .export famistudio_update
+.export famistudio_song_speed, famistudio_tempo_env_idx, famistudio_tempo_env_counter
 .if FAMISTUDIO_CFG_SFX_SUPPORT
 .if FAMISTUDIO_CFG_DPCM_SUPPORT
 .export famistudio_sfx_sample_play
