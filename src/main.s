@@ -2455,13 +2455,24 @@ nmi:
   and #3
   asl a
   tax
+  lda hudbuf+47
+  bne @vstrophy
   lda vs_up+1,x
   pha
   lda vs_up,x
   pha
   rts                      ; -> upload routine, which returns to nmi_hud via @after
+@vstrophy:
+  ; Full trophy refresh: keep the board upload and defer the other HUD
+  ; entries, which are rebuilt and sent again on the following frame.
+  lda vs_up_trophy+1,x
+  pha
+  lda vs_up_trophy,x
+  pha
+  rts
 nmi_hud:
   ldx #0
+nmi_hud_x:
 @he:
   ldy hudbuf,x
   beq @hdone
@@ -2514,6 +2525,20 @@ vs_up_b_bot: jsr upload_b_bot
   jmp nmi_hud_entry
 nmi_hud_entry = nmi_hud
 vs_up: .word vs_up_a_top-1, vs_up_b_top-1, vs_up_a_bot-1, vs_up_b_bot-1
+vs_trophy_a_top: jsr upload_a_top
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_b_top: jsr upload_b_top
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_a_bot: jsr upload_a_bot
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_b_bot: jsr upload_b_bot
+  ldx #40
+  jmp nmi_hud_x
+vs_up_trophy: .word vs_trophy_a_top-1, vs_trophy_b_top-1, vs_trophy_a_bot-1, vs_trophy_b_bot-1
+
 
 upload_1p_top:
   ldx #0
