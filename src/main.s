@@ -520,102 +520,81 @@ load_menu_palette:
   bne @l
   rts
 
-draw_nt:                   ; expand LZ-packed nametable at ptr (exactly 1024 PPU bytes)
-  ; Flag byte, LSB first: 0 = literal, 1 = back-reference.
-  ; Back-reference: m0 = (length code << 3) | distance high, m1 = distance low.
+draw_nt:                   ; expand packed nametable at ptr (exactly 1024 PPU bytes)
   lda #$20
   sta PPUADDR
-  sta tmp1
   lda #$00
   sta PPUADDR
+  lda #0
   sta tmp0
-  sta tmp3                 ; no flag bits left
-@loop:
+  lda #4
+  sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
+@cmd:
   lda tmp1
-  cmp #$24
-  bne @next
-  rts
-@next:
-  lda tmp3
-  bne @have
-  jsr @get
-  sta tmp2
-  lda #8
-  sta tmp3
-@have:
-  dec tmp3
-  lsr tmp2
-  bcs @match
-  jsr @get
-  sta PPUDATA
-  jsr @adv
-  jmp @loop
-
-@match:
-  jsr @get
-  pha
-  jsr @get
-  sta tmp4
-  pla
-  pha
-  and #7
-  sta tmp5
-  lda tmp0
-  sec
-  sbc tmp4
-  sta tmp4
-  lda tmp1
-  sbc tmp5
-  sta tmp5
-  pla
-  lsr a
-  lsr a
-  lsr a
-  tax
-  inx
-  inx
-  cpx #33
-  bne @copy
-  jsr @get
-  clc
-  adc #33
-  tax
-@copy:
-  lda tmp5
-  sta PPUADDR
-  lda tmp4
-  sta PPUADDR
-  lda PPUDATA              ; buffered PPU read
-  lda PPUDATA
-  pha
-  lda tmp1
-  sta PPUADDR
-  lda tmp0
-  sta PPUADDR
-  pla
-  sta PPUDATA
-  jsr @adv
-  inc tmp4
-  bne @c1
-  inc tmp5
-@c1:
-  dex
-  bne @copy
-  jmp @loop
-
-@adv:
-  inc tmp0
-  bne @a1
-  inc tmp1
-@a1:
-  rts
-@get:
+  ora tmp0
+  beq @done
   ldy #0
   lda (ptr),y
+  jsr @inc
+  cmp #$80
+  bcs @lit
+  cmp #$40
+  bcs @pair
+  tax
+  inx                      ; X = 1..64 repeats of the next byte
+  lda (ptr),y
+  jsr @inc
+  sta tmp4
+@r1:
+  lda tmp4
+  jsr @put
+  dex
+  bne @r1
+  jmp @cmd
+@pair:
+  and #$3F
+  tax
+  inx                      ; X = 1..64 repeats of the next 2-byte pair
+  lda (ptr),y
+  sta tmp2
+  jsr @inc
+  lda (ptr),y
+  sta tmp3
+  jsr @inc
+@r2:
+  lda tmp2
+  jsr @put
+  lda tmp3
+  jsr @put
+  dex
+  bne @r2
+  jmp @cmd
+@lit:
+  and #$7F
+  tax
+  inx                      ; X = 1..64 literal bytes
+@r3:
+  lda (ptr),y
+  jsr @inc
+  jsr @put
+  dex
+  bne @r3
+  jmp @cmd
+@put:
+  sta PPUDATA
+  lda tmp0
+  bne @p1
+  dec tmp1
+@p1:
+  dec tmp0
+  rts
+@inc:
   inc ptr
-  bne @g1
+  bne @i1
   inc ptr+1
-@g1:
+@i1:
+  rts
+@done:
   rts
 
 hide_sprites:
@@ -2536,44 +2515,68 @@ vs_up_b_bot: jsr upload_b_bot
 nmi_hud_entry = nmi_hud
 vs_up: .word vs_up_a_top-1, vs_up_b_top-1, vs_up_a_bot-1, vs_up_b_bot-1
 
-.macro UPROW buf, bx, r
-  .local addr
-  addr = $2000 + (BOARD_Y + r)*32 + bx
-  lda #>addr
+upload_1p_top:
+  ldx #0
+  ldy #0
+  jmp upload_tile1_loop
+upload_1p_bot:
+  ldx #64
+  ldy #8
+  jmp upload_tile1_loop
+upload_a_top:
+  ldx #0
+  ldy #16
+  jmp upload_tile1_loop
+upload_a_bot:
+  ldx #64
+  ldy #24
+  jmp upload_tile1_loop
+upload_b_top:
+  ldx #0
+  ldy #32
+  jmp upload_tile2_loop
+upload_b_bot:
+  ldx #64
+  ldy #40
+  jmp upload_tile2_loop
+upload_tile1_loop:
+  lda upload_hi,y
   sta PPUADDR
-  lda #<addr
+  lda upload_lo,y
   sta PPUADDR
-  .if buf = tile1
-    jsr .ident(.sprintf("upload_tile1_row_%d", r))
-  .else
-    .repeat 8, i
-      lda buf + r*8 + i
-      sta PPUDATA
-    .endrepeat
-  .endif
-.endmacro
-.macro UPHALF buf, bx, first
-  .repeat 8, r
-    UPROW buf, bx, (r+first)
-  .endrepeat
-  rts
-.endmacro
-upload_1p_top: UPHALF tile1, BOARD_X, 0
-upload_1p_bot: UPHALF tile1, BOARD_X, 8
-upload_a_top:  UPHALF tile1, BOARD_XA, 0
-upload_a_bot:  UPHALF tile1, BOARD_XA, 8
-upload_b_top:  UPHALF tile2, BOARD_XB, 0
-upload_b_bot:  UPHALF tile2, BOARD_XB, 8
-
-; 1P and the left VS bottle upload the same tile buffer.
-.repeat 16, r
-.ident(.sprintf("upload_tile1_row_%d", r)):
   .repeat 8, i
-    lda tile1 + r*8 + i
+    lda tile1+i,x
     sta PPUDATA
   .endrepeat
+  txa
+  clc
+  adc #8
+  tax
+  iny
+  tya
+  and #7
+  bne upload_tile1_loop
   rts
-.endrepeat
+upload_tile2_loop:
+  lda upload_hi,y
+  sta PPUADDR
+  lda upload_lo,y
+  sta PPUADDR
+  .repeat 8, i
+    lda tile2+i,x
+    sta PPUDATA
+  .endrepeat
+  txa
+  clc
+  adc #8
+  tax
+  iny
+  tya
+  and #7
+  bne upload_tile2_loop
+  rts
+upload_hi: .byte $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23
+upload_lo: .byte $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $44, $64, $84, $A4, $C4, $E4, $04, $24, $44, $64, $84, $A4, $C4, $E4, $04, $24, $54, $74, $94, $B4, $D4, $F4, $14, $34, $54, $74, $94, $B4, $D4, $F4, $14, $34
 
 ; ------------------------------------------------------------- CPU planner (shared)
 ; A = legal-anchor mask of row X for orientation Y  (preserves X, Y)
