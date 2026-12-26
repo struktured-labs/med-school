@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""MUSIC selector: RANDOM default, per-round non-repeating tracks, matching
+danger variants, and unchanged fixed-track / OFF behaviour."""
+import sys
+from collections import Counter
+sys.path[:0] = ["test", "ref"]
+from emu import Rom
+import numpy as np
+
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+CFG_MUSIC = 0x03E2
+CALM = [0, 2, 7]
+DANGER = [1, 8, 9]
+NAMES = {4: "RANDOM", 0: "ROUNDS", 1: "PULSE", 2: "VITALS", 3: "OFF"}
+
+rom = open(ROM, "rb").read()
+chr0 = rom[16 + 32768:16 + 32768 + 4096]
+
+def glyph(c):
+    t = chr0[c*16:c*16+16]
+    return np.array([[((t[y] | t[y+8]) >> (7-x)) & 1 for x in range(8)]
+                     for y in range(8)], dtype=bool)
+
+GLYPHS = {ch: glyph(ord(ch)) for ch in " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}
+
+def music_text(r):
+    """Decode the rendered MUSIC value, whether or not its row is highlighted."""
+    out = ""
+    for col in range(16, 22):
+        tile = r.frame[23*8:24*8, col*8:col*8+8, :3]
+        gold = np.all(tile == (160, 170, 0), axis=2)
+        if gold.sum() > 20:
+            mask = ~gold
+        else:
+            mask = np.any(tile != 0, axis=2)
+        matches = [ch for ch, g in GLYPHS.items() if np.array_equal(mask, g)]
+        assert len(matches) == 1, (col, matches, tile.tolist())
+        out += matches[0]
+    return out.strip()
+
+def menu(delay=0):
+    r = Rom(ROM, LAB)
+    r.step(0, 30 + delay)
+    r.press(0x10)
+    r.step(0, 12)
+    assert r.r("mode") == 1
+    return r
+
+def goto_music(r):
+    for _ in range(20):
+        if r.r("menu_row") == 12:
+            r.step(0, 8)
+            return
+        r.press(0x04)
+    raise AssertionError("MUSIC row not reached")
+
+def wait_round(r, previous):
+    for _ in range(120):
+        r.step(0)
+        if r.r("mode") == 2 and r.r("mstate") == 0 and r.r("round_no") != previous:
+            r.step(0, 8)
+            return
+    raise AssertionError("next round did not start")
+
+def next_round(r):
+    previous = r.r("round_no")
+    r.w(r.L["P1::state"], 5)  # ST_WIN
+    for _ in range(120):
+        r.step(0)
+        if r.r("mstate") != 0:
+            break
+    assert r.r("mstate") != 0
+    r.step(0, 10)
+    r.press(0x10)
+    wait_round(r, previous)
+
+def check_danger(r, choice):
+    # Clear the danger zone, then fill it, and verify the matching tempo variants.
+    for i in range(128):
+        r.w(0x400+i, 0)
+        r.w(0x500+i, 0)
+    r.w(r.L["P1::state"], 1)
+    r.w(r.L["P2::state"], 1)
+    r.step(0, 2)
+    if choice == 3:
+        assert r.r("song_cur") == 0x7F, r.r("song_cur")
+    else:
+        track = r.nes[0x03F6] if choice == 4 else choice
+        assert r.r("song_cur") == CALM[track], (choice, track, r.r("song_cur"))
+
+    r.w(0x400+2, 1)
+    r.step(0, 2)
+    if choice == 3:
+        assert r.r("song_cur") == 0x7F
+    else:
+        assert r.r("song_pend") == DANGER[track] or r.r("song_cur") == DANGER[track], (
+            choice, track, r.r("song_cur"), r.r("song_pend"))
+    r.w(0x400+2, 0)
+    r.step(0, 2)
+    if choice != 3:
+        assert r.r("song_pend") == CALM[track] or r.r("song_cur") == CALM[track]
+
+def main():
+    r = menu()
+    assert r.nes[CFG_MUSIC] == 4
+    goto_music(r)
+    order = [4, 0, 1, 2, 3]
+    for i, choice in enumerate(order):
+        assert r.nes[CFG_MUSIC] == choice, (i, r.nes[CFG_MUSIC])
+        assert music_text(r) == NAMES[choice], (music_text(r), NAMES[choice])
+        if i < len(order)-1:
+            r.press(0x01)
+            r.step(0, 8)
+    r.press(0x01)  # upper bound
+    assert r.nes[CFG_MUSIC] == 3
+    for choice in reversed(order[:-1]):
+        r.press(0x02)
+        r.step(0, 8)
+        assert r.nes[CFG_MUSIC] == choice
+        assert music_text(r) == NAMES[choice]
+    r.press(0x02)  # lower bound
+    assert r.nes[CFG_MUSIC] == 4
+    print("PASS selector order, displayed text, default and bounds")
+
+    first = Counter()
+    transitions = Counter()
+    for mode in (0, 1, 2):
+        for delay in (0, 3, 7, 11):
+            r = Rom(ROM, LAB)
+            r.step(0, delay)
+            r.start_game(0, 1, 0x12 + delay, 0x34, mode=mode)
+            r.step(0, 8)
+            assert r.nes[CFG_MUSIC] == 4
+            prev = None
+            for n in range(3):
+                if n:
+                    next_round(r)
+                track = r.nes[0x03F6]
+                assert track in range(3), track
+                assert r.r("song_cur") == CALM[track], (mode, n, track, r.r("song_cur"))
+                assert track != prev, ("repeated track", mode, n, track)
+                if n == 0:
+                    first[track] += 1
+                else:
+                    transitions[(prev, track)] += 1
+                check_danger(r, 4)
+                prev = track
+
+    # More first-round samples with different start times.
+    for delay in range(18):
+        r = Rom(ROM, LAB)
+        r.step(0, delay)
+        r.start_game(0, 1, 0x21 + delay, 0x43, mode=0)
+        r.step(0, 4)
+        first[r.nes[0x03F6]] += 1
+    assert set(first) == {0, 1, 2}, first
+    print("PASS random rounds", dict(first), "transitions", dict(transitions))
+
+    for choice in range(4):
+        for mode in (0, 2):
+            r = Rom(ROM, LAB)
+            r.step(0, 5)
+            r.w(CFG_MUSIC, choice)
+            r.start_game(0, 1, 0x12, 0x34, mode=mode)
+            r.step(0, 8)
+            for n in range(2):
+                if n:
+                    next_round(r)
+                want = CALM[choice] if choice < 3 else 0x7F
+                assert r.r("song_cur") == want, (choice, mode, n, r.r("song_cur"))
+                check_danger(r, choice)
+            assert r.nes[CFG_MUSIC] == choice
+    print("PASS fixed tracks and OFF across rounds, including danger variants")
+
+    # Returning to the menu preserves the chosen setting.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 1, 0x12, 0x34, mode=0)
+    r.w(CFG_MUSIC, 2)
+    r.w(r.L["P1::state"], 6)  # ST_LOSE
+    r.step(0, 20)
+    r.press(0x10)
+    for _ in range(120):
+        if r.r("mode") == 1:
+            break
+        r.step(0)
+    assert r.r("mode") == 1
+    r.step(0, 40)
+    goto_music(r)
+    assert music_text(r) == "VITALS", music_text(r)
+    print("PASS selection persists on returning to menu")
+
+    # Attract demo keeps its title music.
+    r = Rom(ROM, LAB)
+    r.step(0, 5)
+    r.w(r.L["copro_ok"], 0)
+    for _ in range(1300):
+        r.step(0)
+        if r.r("demo") and r.r("mode") == 2:
+            break
+    r.step(0, 8)
+    assert r.r("demo") == 1
+    assert r.r("song_cur") == 3, r.r("song_cur")
+    print("PASS attract title music")
+    print("PASS")
+
+if __name__ == "__main__":
+    main()

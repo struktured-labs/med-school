@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Stage-select cursor: exactly one highlight on the logical row, no leftover
-bar, no sprite-per-scanline overflow, SFX only when the row actually moves.
-Walks every row up/down and nudges each value left/right, 1P and VS-CPU.
+"""Stage-select cursor: exactly one full-width highlight on the logical row,
+no leftover bar and no sprite-per-scanline overflow.
+Walks every row up/down and nudges each value left/right, 1P, VS-CPU and 2P.
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -14,11 +14,10 @@ OUT = os.environ.get("MENU_OUT", "shots/menu_cursor")
 os.makedirs(OUT, exist_ok=True)
 ASSERT = os.environ.get("MENU_ASSERT", "1") != "0"
 OAM = 0x200
-# sprite slots 24-39 are the gold bar (tile $74); slot 63 is '>'
-BAR_TILE = 0x74
-# cur_row_tab in ROM — keep in sync with src/main.s
+# Selected row: a gold background bar, exactly eight pixels high.
 CUR_Y = [5*8-1, 8*8-1, 9*8-1, 10*8-1, 11*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1,
-         20*8-1, 21*8-1, 22*8-1, 23*8-1, 24*8-1, 24*8-1, 24*8-1, 24*8-1]   # Dec 2026 spaced layout
+         20*8-1, 21*8-1, 22*8-1, 23*8-1, 24*8-1, 24*8-1, 24*8-1, 24*8-1]
+GOLD = (160, 170, 0)
 
 def oam(r):
     raw = r.ram(OAM, 256)
@@ -37,24 +36,31 @@ def check_frame(r, tag, fails):
     row = r.r("menu_row")
     want_y = CUR_Y[row] if row < len(CUR_Y) else None
     spr = oam(r)
-    bars = [(y, x, i) for y, tile, attr, x, i in spr if tile == BAR_TILE and y < 0xEF and 24 <= i <= 39]
-    cursor = [s for s in spr if s[4] == 63 and s[0] < 0xEF]
     ov = overflow_lines(spr)
     ok = True
     if ov:
         fails.append(f"{tag} overflow {ov[:4]}")
         ok = False
-    ys = set(y for y, x, i in bars)
-    if want_y is not None:
-        if bars and ys != {want_y}:
-            fails.append(f"{tag} bar Y={sorted(ys)} want {want_y} row={row}")
+    gold = np.all(r.frame[:, 32:232, :3] == GOLD, axis=2)
+    highlighted = [y for y in range(240) if gold[y].sum() >= 60]
+    want = list(range(want_y + 1, want_y + 9)) if want_y is not None else []
+    if highlighted != want:
+        fails.append(f"{tag} highlighted scanlines={highlighted} want={want} row={row}")
+        ok = False
+    # The bar must span the row, and must stay inside the panel.
+    if want:
+        y = want[0]
+        if not (gold[y, 4] and gold[y, 232-32-5]):
+            fails.append(f"{tag} incomplete highlight row={row}")
             ok = False
-        if cursor and cursor[0][0] != want_y:
-            fails.append(f"{tag} '>' Y={cursor[0][0]} want {want_y} row={row}")
-            ok = False
-        if not cursor:
-            fails.append(f"{tag} missing '>' row={row}")
-            ok = False
+    outside = np.all(r.frame[:, :32, :3] == GOLD, axis=2).any() or np.all(r.frame[:, 232:, :3] == GOLD, axis=2).any()
+    if outside:
+        fails.append(f"{tag} highlight outside panel row={row}")
+        ok = False
+    avatars = [s for s in spr if 16 <= s[4] <= 23 and s[0] < 0xEF]
+    if len(avatars) != 8:
+        fails.append(f"{tag} missing avatar previews")
+        ok = False
     return ok, spr, row, want_y
 
 def to_menu(r):
@@ -143,7 +149,7 @@ def strip(frames, path, band=(40, 200)):
 def main():
     all_fails = []
     all_frames = []
-    for mode, name in ((0, "1p"), (1, "vs_cpu")):
+    for mode, name in ((0, "1p"), (1, "vs_cpu"), (2, "2p")):
         r = Rom(ROM, LAB)
         to_menu(r)
         r.w(0x305, mode)  # cfg_mode

@@ -313,13 +313,131 @@ for base, rows in ((0xB4, TROPHY), (0xB8, TROPHY_EMPTY)):
     for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
         art(base + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
 
+# The setup screen uses pattern table 1 for its background (sprites stay in table 0).
+# This gives every menu character an exact one-row highlighted counterpart without
+# changing gameplay graphics or spilling 16x16 attribute colours into adjacent rows.
+MENU_LEFT, MENU_RIGHT, MENU_CURSOR = 0x80, 0x81, 0x82
+MENU_LARROW, MENU_RARROW, MENU_DIGIT = 0x83, 0x84, 0x85
+MENU_RULE, MENU_DIAMOND, MENU_END = 0x73, 0x75, 0x76
+MENU_HEADERS = ("MED SCHOOL", "STAGE SELECT", "PLAYER 1", "PLAYER 2", "OPTIONS")
+MENU_HEAD_CHARS = "".join(dict.fromkeys(c for h in MENU_HEADERS for c in h if c != " "))
+assert len(MENU_HEAD_CHARS) <= 32
+
+def menu_chr():
+    mt = [[row[:] for row in t] for t in tiles]
+    def put(t, rows):
+        assert len(rows) == 8 and all(len(r) == 8 for r in rows), (hex(t), rows)
+        mt[t] = [[0 if c in " ." else int(c) for c in row] for row in rows]
+
+    for c in range(0x80, 0x100):
+        put(c, ["22222222"] * 8)
+    for ch in FONT:
+        c = ord(ch)
+        mt[c | 0x80] = [[0 if tiles[c][y][x] else 2 for x in range(8)] for y in range(8)]
+
+    put(MENU_LEFT, [
+        "   22222",
+        "  222222",
+        " 2222222",
+        " 2222222",
+        " 2222222",
+        " 2222222",
+        "  222222",
+        "   22222"])
+    put(MENU_RIGHT, [r[::-1] for r in [
+        "   22222",
+        "  222222",
+        " 2222222",
+        " 2222222",
+        " 2222222",
+        " 2222222",
+        "  222222",
+        "   22222"]])
+    put(MENU_CURSOR, [
+        "22022222",
+        "22002222",
+        "22000222",
+        "22000022",
+        "22000222",
+        "22002222",
+        "22022222",
+        "22222222"])
+    put(MENU_LARROW, [
+        "22222222",
+        "22202222",
+        "22002222",
+        "20002222",
+        "22002222",
+        "22202222",
+        "22222222",
+        "22222222"])
+    put(MENU_RARROW, [
+        "22222222",
+        "22220222",
+        "22220022",
+        "22220002",
+        "22220022",
+        "22220222",
+        "22222222",
+        "22222222"])
+    for i, ch in enumerate("0123456789ABCDEF"):
+        c = ord(ch)
+        # Selected seed digit: gold character on black, cut out of the gold bar.
+        mt[MENU_DIGIT + i] = [[2 if tiles[c][y][x] else 0 for x in range(8)] for y in range(8)]
+
+    for i, ch in enumerate(MENU_HEAD_CHARS):
+        mt[i] = [[2 if v else 0 for v in row] for row in tiles[ord(ch)]]
+
+    put(MENU_RULE, [
+        "        ",
+        "        ",
+        "        ",
+        "33333333",
+        "        ",
+        "        ",
+        "        ",
+        "        "])
+    put(MENU_DIAMOND, [
+        "        ",
+        "   2    ",
+        "  222   ",
+        " 22222  ",
+        "  222   ",
+        "   2    ",
+        "        ",
+        "        "])
+    put(MENU_END, [
+        "        ",
+        "        ",
+        "        ",
+        "33332   ",
+        "        ",
+        "        ",
+        "        ",
+        "        "])
+
+    # Uniform blue frame with a quieter inner edge; menu-only copies.
+    frame = {
+      0x6A: ["        ","        ","   33333","  3     ","  3     ","  3     ","  3     ","  3     "],
+      0x6B: ["        ","        ","33333333","        ","        ","        ","        ","        "],
+      0x6C: ["        ","        ","33333   ","     3  ","     3  ","     3  ","     3  ","     3  "],
+      0x6D: ["  3     "]*8,
+      0x6E: ["     3  "]*8,
+      0x6F: ["  3     ","  3     ","  3     ","  3     ","  3     ","   33333","        ","        "],
+      0x70: ["        ","        ","        ","        ","        ","33333333","        ","        "],
+      0x71: ["     3  ","     3  ","     3  ","     3  ","     3  ","33333   ","        ","        "],
+    }
+    for t, rows in frame.items():
+        put(t, rows)
+    return mt
+
 def chr_bytes():
     out = bytearray()
-    for t in tiles:
-        lo = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
-        hi = bytes(sum((((t[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
-        out += lo + hi
-    out += bytes(4096)  # second pattern table unused
+    for bank in (tiles, menu_chr()):
+        for t in bank:
+            lo = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
+            hi = bytes(sum((((t[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
+            out += lo + hi
     return out
 
 
@@ -443,54 +561,65 @@ for i, x in enumerate(range(7, 25, 3)):
 title.region(6, 6, 25, 15, 0)
 title.region(2, 18, 29, 29, 1)
 title.text(10, 19, "PRESS START")
+# Small hand-drawn rules frame the single title action; the title has no row cursor.
+for x in (7, 8, 23, 24):
+    title.tile(x, 19, 0x70, 1)
 title.text(5, 25, "2026 STRUKTURED LABS")
 wallpaper(title)
 open(f"{OUT}/nt_title.bin", "wb").write(pack_nt(title.bytes()))
 
 menu = screen()
-# one outer framed panel (rows 1-28); colour bands are attribute-aligned (2-row groups).
-# Every section header has a blank row above it so the header rule never touches the row
-# before it (the old 1-row-per-line layout read as overlapping text).
+# Attribute-aligned colour bands; selection itself is drawn with one-row tiles.
 menu.region(2, 1, 29, 28, 1); box(menu, 2, 1, 29, 28)
-# title (rows 0-3 pal 3 gold/cream, shared with the top of the frame)
+
+def menu_heading(x, y, text):
+    for i, ch in enumerate(text):
+        menu.tile(x + i, y, 0x20 if ch == " " else MENU_HEAD_CHARS.index(ch))
+
 menu.region(2, 1, 29, 3, 3)
-menu.text(11, 2, "MED SCHOOL")
+menu_heading(11, 2, "MED SCHOOL")
 menu.text(10, 3, "STAGE SELECT")
-# MODE (rows 4-5, pal 1 white) with a divider above it
+menu.tile(8, 2, MENU_DIAMOND)
+menu.tile(23, 2, MENU_DIAMOND)
+
 menu.region(3, 4, 28, 5, 1)
-for x in range(3, 29):
-    menu.tile(x, 4, 0x73, 1)
+for x in range(4, 28):
+    menu.tile(x, 4, MENU_RULE, 1)
 menu.text(7, 5, "MODE")
-# PLAYER 1 (rows 6-11 pal 0 cyan): blank, header, LEVEL, SPEED, CHAR, CPU
-menu.region(3, 6, 28, 11, 0)
-for x in range(3, 29):
-    menu.tile(x, 7, 0x73, 0)
-menu.text(7, 7, "PLAYER 1")
+
+def menu_section(y0, y1, pal, heading):
+    menu.region(3, y0, 28, y1, pal)
+    y = y0 + 1
+    menu.tile(5, y, MENU_DIAMOND, pal)
+    menu_heading(7, y, heading)
+    end = 27 if heading == "OPTIONS" else 24
+    for x in range(7 + len(heading) + 1, end):
+        menu.tile(x, y, MENU_RULE, pal)
+    menu.tile(end, y, MENU_END, pal)
+
+menu_section(6, 11, 0, "PLAYER 1")
 menu.text(7, 8, "LEVEL")
 menu.text(7, 9, "SPEED")
 menu.text(7, 10, "CHAR")
-# PLAYER 2 (rows 12-17 pal 1 white): blank, header, LEVEL, SPEED, CHAR, CPU
-menu.region(3, 12, 28, 17, 1)
-for x in range(3, 29):
-    menu.tile(x, 13, 0x73, 1)
-menu.text(7, 13, "PLAYER 2")
+
+menu_section(12, 17, 1, "PLAYER 2")
 menu.text(7, 14, "LEVEL")
 menu.text(7, 15, "SPEED")
 menu.text(7, 16, "CHAR")
-# OPTIONS (rows 18-25 pal 3 cream/gold): blank, header, five options, blank
-menu.region(3, 18, 28, 25, 3)
-for x in range(3, 29):
-    menu.tile(x, 19, 0x73, 3)
-menu.text(7, 19, "OPTIONS")
+
+menu_section(18, 25, 3, "OPTIONS")
 menu.text(7, 20, "BOARDS")
 menu.text(7, 21, "RNG")
 menu.text(7, 22, "SEED")
 menu.text(7, 23, "MUSIC")
 menu.text(7, 24, "CODE")
-# help (rows 26-27 pal 1)
+
+# Footer divider sits in the otherwise blank row 25.
+for x in range(4, 28):
+    menu.tile(x, 25, MENU_RULE, 3)
 menu.region(3, 26, 28, 27, 1)
-menu.text(4, 26, "UP/DOWN MOVE   L/R SET")
-menu.text(4, 27, "A/B DIGIT    START BEGIN")
+menu.text(4, 26, "UP/DOWN MOVE  L/R SET")
+menu.text(4, 27, "A/B DIGIT     START BEGIN")
 wallpaper(menu)
 open(f"{OUT}/nt_menu.bin", "wb").write(pack_nt(menu.bytes()))
 
