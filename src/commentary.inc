@@ -123,6 +123,9 @@ pc_start:
   sta nmi_ready
   sta hudbuf
 
+  jsr pc_load_pal
+
+  lda #0
   ldx #PC_SIZE-1
 @clr:
   sta PC,x
@@ -150,43 +153,15 @@ pc_start:
   bne @c2                  ; +192 = 960
   ldx #0
 @attr:
-  lda #$55
-  cpx #8
-  bcs @a1
-  lda #$FF                 ; rows 0-3: gold
-@a1:
+  lda pc_attr,x
   sta PPUDATA
   inx
   cpx #64
   bne @attr
 
-  ; static header, rules and footer
-  lda #2
-  jsr pc_setaddr0
-  ldx #0
-@hd:
-  lda pc_header,x
-  beq @rules
-  sta PPUDATA
-  inx
-  bne @hd
-@rules:
-  lda #3
-  jsr pc_rule
-  lda #8
-  jsr pc_rule
-  lda #25
-  jsr pc_rule
-  lda #26
-  jsr pc_setaddr0
-  ldx #0
-@ft:
-  lda pc_footer,x
-  beq @an
-  sta PPUDATA
-  inx
-  bne @ft
-@an:
+  jsr pc_draw_static
+
+  ; "READING THE CHART..." while the analysis runs
   lda #5
   jsr pc_setaddr0
   ldx #0
@@ -207,11 +182,13 @@ pc_start:
   lda #0
   sta PPUSCROLL
   sta PPUSCROLL
-  lda #$81
+  lda #$91                 ; nametable $2400, BG pattern table 1
   sta PPUCTRL
   lda #%00001110           ; background only
   sta PPUMASK
-  rts
+  jmp read_pads            ; the styled screen takes longer to draw with NMI off;
+                           ; refresh the pad state so a released START is seen
+                           ; on the next frame, as before
 
 upload_full_1p_or_vs:
   lda layout
@@ -254,6 +231,9 @@ pc_rule:
   rts
 
 pc_stop:
+  lda #0
+  sta PPUMASK              ; rendering off: the pause palette can be undone now,
+  jsr pc_restore_pal       ; outside the NMI upload budget
   ldx #PC_SIZE-1
   lda #$FF
 @l:
@@ -298,6 +278,20 @@ pc_tick:
   dec pc_delay
   jmp @out
 @run:
+  lda pc_state
+  cmp #5
+  bcc @disp
+  lda pc_meter_stage
+  cmp #3
+  bcs @disp
+  cmp #2
+  bcs @dang
+  jsr pc_meters
+  jmp @out
+@dang:
+  jsr pc_danger_attr
+  jmp @out
+@disp:
   jsr pc_dispatch
 @out:
   lda pc_save
@@ -794,6 +788,8 @@ pc_after:
 
 ; ---- stage 4: verdict
 pc_verdict:
+  lda #0
+  sta pc_meter_stage
   lda pc_rec+F_TOTAL
   clc
   adc pc_rec+F_DANGER
@@ -1412,7 +1408,6 @@ pc_cnames:
   .byte "YELLOW",0,0
   .byte "BLUE",0,0,0,0
 
-pc_header:    .byte "PAUSE - WARD ROUNDS",0
 pc_footer:    .byte "START: RESUME GAME",0
 pc_analyzing: .byte "READING THE CHART...",0
 
@@ -1530,3 +1525,439 @@ pcstr_ADV_CHAIN: .byte "RX: ", T_WHO, " CAN TRIGGER A CHAIN", 0
 pcstr_ADV_CLEAR: .byte "RX: ", T_WHO, " HAS A CLEAR READY", 0
 pcstr_ADV_BUILD: .byte "RX: GROUP MATCHING COLORS", 0
 .segment "CODE"
+
+; ------------------------------------------------------------- styled chart
+; Pause screen art lives in BG pattern table 1 (see tools/pause_chr.py).
+PT_TL = $22
+PT_TR = $23
+PT_BL = $24
+PT_BR = $25
+PT_H  = $26
+PT_V  = $27
+PT_ML = $2A
+PT_MR = $2B
+PT_SOLID = $12
+PT_BAR_R = $3B
+PT_BAR_Y = $3C
+PT_BAR_B = $3D
+PT_EMPTY = $3F
+PT_VIR_R = $5D
+PT_VIR_Y = $5F
+PT_VIR_B = $60
+PT_PILL = $5C
+
+; A = row, Y = column -> PPU address in nametable $2400
+pc_addr:
+  sta pc_t7
+  lda #0
+  sta pc_t6
+  lda pc_t7
+  asl a
+  asl a
+  asl a
+  asl a
+  rol pc_t6
+  asl a
+  rol pc_t6
+  sta pc_t7
+  tya
+  clc
+  adc pc_t7
+  pha
+  lda pc_t6
+  adc #$24
+  sta PPUADDR
+  pla
+  sta PPUADDR
+  rts
+
+; A = row, Y = column, pc_ptr = zero-terminated tiles
+pc_puts:
+  jsr pc_addr
+  ldy #0
+@l:
+  lda (pc_ptr),y
+  beq @done
+  sta PPUDATA
+  iny
+  bne @l
+@done:
+  rts
+
+; A = row: divider across the frame (columns 1..30)
+pc_divider:
+  ldy #1
+  jsr pc_addr
+  lda #PT_ML
+  sta PPUDATA
+  ldx #28
+  lda #PT_H
+@l:
+  sta PPUDATA
+  dex
+  bne @l
+  lda #PT_MR
+  sta PPUDATA
+  rts
+
+pc_draw_static:
+  ; outer frame
+  lda #1
+  ldy #1
+  jsr pc_addr
+  lda #PT_TL
+  sta PPUDATA
+  ldx #28
+  lda #PT_H
+@top:
+  sta PPUDATA
+  dex
+  bne @top
+  lda #PT_TR
+  sta PPUDATA
+  lda #28
+  ldy #1
+  jsr pc_addr
+  lda #PT_BL
+  sta PPUDATA
+  ldx #28
+  lda #PT_H
+@bot:
+  sta PPUDATA
+  dex
+  bne @bot
+  lda #PT_BR
+  sta PPUDATA
+  lda #$04                 ; vertical PPU increment
+  sta PPUCTRL
+  lda #2
+  ldy #1
+  jsr pc_addr
+  ldx #26
+  lda #PT_V
+@lv:
+  sta PPUDATA
+  dex
+  bne @lv
+  lda #2
+  ldy #30
+  jsr pc_addr
+  ldx #26
+  lda #PT_V
+@rv:
+  sta PPUDATA
+  dex
+  bne @rv
+  lda #0
+  sta PPUCTRL
+
+  ; gold banner, rows 2-3
+  lda #2
+  jsr @banner
+  lda #3
+  jsr @banner
+  lda #<pc_title
+  sta pc_ptr
+  lda #>pc_title
+  sta pc_ptr+1
+  lda #2
+  ldy #6
+  jsr pc_puts
+
+  ; section labels (bold font)
+  lda #<pc_lbl_vitals
+  sta pc_ptr
+  lda #>pc_lbl_vitals
+  sta pc_ptr+1
+  lda #4
+  ldy #3
+  jsr pc_puts
+  lda #<pc_lbl_p1
+  sta pc_ptr
+  lda #>pc_lbl_p1
+  sta pc_ptr+1
+  lda #14
+  ldy #3
+  jsr pc_puts
+  lda vs_mode
+  beq @novs
+  lda game_mode
+  cmp #1
+  bne @p2
+  lda #<pc_lbl_cpu
+  ldx #>pc_lbl_cpu
+  bne @set2
+@p2:
+  lda #<pc_lbl_p2
+  ldx #>pc_lbl_p2
+@set2:
+  sta pc_ptr
+  stx pc_ptr+1
+  lda #15
+  ldy #3
+  jsr pc_puts
+@novs:
+  lda #<pc_lbl_rx
+  sta pc_ptr
+  lda #>pc_lbl_rx
+  sta pc_ptr+1
+  lda #21
+  ldy #3
+  jsr pc_puts
+
+  lda #8
+  jsr pc_divider
+  lda #20
+  jsr pc_divider
+  lda #25
+  jsr pc_divider
+
+  ; footer with a pill icon
+  lda #26
+  ldy #3
+  jsr pc_addr
+  lda #PT_PILL
+  sta PPUDATA
+  lda #26
+  ldy #6
+  jsr pc_addr
+  ldx #0
+@ft:
+  lda pc_footer,x
+  beq @done
+  sta PPUDATA
+  inx
+  bne @ft
+@done:
+  rts
+@banner:
+  ldy #2
+  jsr pc_addr
+  ldx #28
+  lda #PT_SOLID
+@b:
+  sta PPUDATA
+  dex
+  bne @b
+  rts
+
+; pause palette (rendering off)
+pc_load_pal:
+  bit PPUSTATUS
+  lda #$3F
+  sta PPUADDR
+  lda #0
+  sta PPUADDR
+  ldx #0
+@l:
+  lda pc_palette,x
+  sta PPUDATA
+  inx
+  cpx #16
+  bne @l
+  rts
+
+; ---- virus colour meters, queued through the HUD upload queue
+; pc_meter_stage: 0 not yet, 1 P1 queued, 2 done
+pc_meter_stage = pc_org      ; analysis-only scratch, free once the chart is drawn
+PC_CELLS = 5
+
+pc_meters:
+  lda pc_meter_stage
+  bne @second
+  lda #0
+  sta pc_who
+  lda #14
+  sta pc_row
+  jsr pc_meter_row
+  lda #1
+  sta pc_meter_stage
+  rts
+@second:
+  lda vs_mode
+  beq @done
+  lda #1
+  sta pc_who
+  lda #15
+  sta pc_row
+  jsr pc_meter_row
+@done:
+  lda #2
+  sta pc_meter_stage
+  rts
+
+; stage 3: if the chart shows danger, the VITALS band turns red
+pc_danger_attr:
+  lda #3
+  sta pc_meter_stage
+  ldx #0                   ; player 0
+  jsr @danger
+  bcs @yes
+  lda vs_mode
+  beq @no
+  ldx #16
+  jsr @danger
+  bcs @yes
+@no:
+  rts
+@yes:
+  lda #$C8                 ; attribute table $27C0 + 8 (tile rows 4-7)
+  sta hudbuf+2
+  lda #$27
+  sta hudbuf+1
+  lda #$11
+  sta hudbuf+3
+  lda #0
+  sta hudbuf+4
+  sta hudbuf+5
+  sta hudbuf+6
+  sta hudbuf+7
+  sta hudbuf+8
+  lda #$44
+  sta hudbuf+9
+  lda #7
+  sta hudbuf
+  lda #0
+  sta hudbuf+10
+  lda #2
+  sta nmi_ready
+  rts
+; X = record base. Carry set if that bottle is in danger.
+@danger:
+  lda pc_rec+F_NECK,x
+  bne @d
+  lda pc_rec+F_DANGER,x
+  cmp #12
+  bcs @d
+  lda pc_rec+F_WTYPE,x
+  cmp #2                   ; choked, neck danger, neck blocked
+  bcs @d
+  clc
+  rts
+@d:
+  sec
+  rts
+
+; one meter row: pc_who = player, pc_row = screen row
+; layout from column 10: [virus][5 cells] gap [virus][5 cells] gap [virus][5 cells]
+pc_meter_row:
+  lda pc_who
+  asl a
+  asl a
+  asl a
+  asl a
+  sta pc_base
+  lda #0
+  sta pc_t6
+  lda pc_row
+  asl a
+  asl a
+  asl a
+  asl a
+  rol pc_t6
+  asl a
+  rol pc_t6
+  clc
+  adc #10
+  sta hudbuf+2
+  lda pc_t6
+  adc #$24
+  sta hudbuf+1
+  ; scale: the largest colour count fills the meter
+  ldx pc_base
+  lda pc_rec+F_C,x
+  sta pc_t0
+  lda pc_rec+F_C+1,x
+  cmp pc_t0
+  bcc @m1
+  sta pc_t0
+@m1:
+  lda pc_rec+F_C+2,x
+  cmp pc_t0
+  bcc @m2
+  sta pc_t0
+@m2:
+  ldy #0                   ; output index
+  ldx #0                   ; colour 0..2
+@colour:
+  stx pc_c
+  lda pc_icons,x
+  sta hudbuf+3,y
+  iny
+  txa
+  clc
+  adc pc_base
+  tax
+  lda pc_rec+F_C,x
+  sta pc_t1                ; count
+  ; filled cells = count, capped at PC_CELLS (exact counts are in the text)
+  lda pc_t1
+  cmp #PC_CELLS+1
+  bcc @cap
+  lda #PC_CELLS
+@cap:
+  sta pc_t2
+@cells:
+  ldx pc_c
+  lda #PC_CELLS
+  sta pc_t5
+@cell:
+  lda pc_t2
+  beq @empty
+  dec pc_t2
+  lda pc_bars,x
+  bne @put
+@empty:
+  lda #PT_EMPTY
+@put:
+  sta hudbuf+3,y
+  iny
+  dec pc_t5
+  bne @cell
+  inx
+  cpx #3
+  beq @end
+  lda #' '
+  sta hudbuf+3,y
+  iny
+  jmp @colour
+@end:
+  sty hudbuf
+  lda #0
+  sta hudbuf+3,y
+  lda #2
+  sta nmi_ready
+  rts
+
+pc_icons: .byte PT_VIR_R, PT_VIR_Y, PT_VIR_B
+pc_bars:  .byte PT_BAR_R, PT_BAR_Y, PT_BAR_B
+
+.segment "RODATA"
+; inverted banner font: P A U S E _ - _ W A R D _ R O U N D S
+pc_title: .byte $7C,$77,$7F,$7E,$79,$12,$74,$12,$72,$77,$7D,$78,$12,$7D,$7B,$7F,$7A,$78,$7E,0
+; bold label font
+pc_lbl_vitals: .byte $63,$19,$61,$13,$1A,$1F,0
+pc_lbl_p1:     .byte $1D,"1",0
+pc_lbl_p2:     .byte $1D,"2",0
+pc_lbl_cpu:    .byte $15,$1D,$62,0
+pc_lbl_rx:     .byte $1E,$64,0
+; pause BG palettes: 0 virus colours (meters), 1 white text + cyan frames,
+; 2 RX card (white text, green frames), 3 gold banner
+pc_palette:
+  .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$30,$1A,$2A, $0F,$27,$38,$28
+pc_attr:
+  .byte $D5, $F5, $F5, $F5, $F5, $F5, $F5, $75
+  .byte $55, $55, $55, $55, $55, $55, $55, $55
+  .byte $55, $55, $55, $55, $55, $55, $55, $55
+  .byte $55, $55, $55, $05, $05, $05, $05, $45
+  .byte $55, $55, $55, $55, $55, $55, $55, $55
+  .byte $99, $AA, $AA, $AA, $AA, $AA, $AA, $66
+  .byte $55, $55, $55, $55, $55, $55, $55, $55
+  .byte $55, $55, $55, $55, $55, $55, $55, $55
+.segment "CODE"
+
+; Called from NMI on the frame the play screen comes back (vblank, rendering
+; still off): undo the pause palette.
+pc_restore_pal:
+  jsr load_palette
+  jmp stage_palette

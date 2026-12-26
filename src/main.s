@@ -2499,7 +2499,7 @@ nmi_skip:
   sta PPUSCROLL
   lda pc_view
   beq @pcnormal
-  lda #%10000001           ; pause commentary nametable $2400
+  lda #%10010001           ; pause commentary nametable $2400, BG pattern table 1
   bne @pcset
 @pcnormal:
   lda #%10000000

@@ -30,9 +30,29 @@ class Board:
 def nt(r, base=NT1):
     return bytes(r.nes.save())[base:base + 1024]
 
+# Styled pause screen: frames, banner, bold labels, icons and meters use
+# dedicated tiles in BG pattern table 1. Map them back so the content checks
+# still compare the commentary text itself.
+FRAME = {0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2A, 0x2B}
+DECOR = {0x12, 0x3B, 0x3C, 0x3D, 0x3F, 0x5C, 0x5D, 0x5F, 0x60}
+INV = {0x77: "A", 0x78: "D", 0x79: "E", 0x7A: "N", 0x7B: "O", 0x7C: "P",
+       0x7D: "R", 0x7E: "S", 0x7F: "U", 0x72: "W", 0x74: "-"}
+BOLD = {0x13: "A", 0x14: "B", 0x15: "C", 0x16: "D", 0x17: "E", 0x18: "G",
+        0x19: "I", 0x1A: "L", 0x1B: "N", 0x1C: "O", 0x1D: "P", 0x1E: "R",
+        0x1F: "S", 0x61: "T", 0x62: "U", 0x63: "V", 0x64: "X"}
+
+def decode(c):
+    if c in FRAME or c in DECOR:
+        return " "
+    if c in INV:
+        return INV[c]
+    if c in BOLD:
+        return BOLD[c]
+    return chr(c) if 32 <= c < 127 else "."
+
 def text(r):
     b = nt(r)
-    return ["".join(chr(c) if 32 <= c < 127 else "." for c in b[y*32:(y+1)*32]).strip()
+    return ["".join(decode(c) for c in b[y*32:(y+1)*32]).strip()
             for y in range(30)]
 
 def boot(mode=0):
@@ -201,6 +221,11 @@ def run_scenario(name, mode, b1, b2, expected):
     play_nt = nt(r, NT0)     # entering pause flushes any pending board upload
     initial = text(r)
     assert "READING THE CHART..." in initial, (name, initial)
+    raw = nt(r)
+    assert "PAUSE - WARD ROUNDS" in initial, (name, initial)
+    assert raw[2*32 + 6] == 0x7C and raw[2*32 + 2] == 0x12, f"{name}: banner title not in the inverted font"
+    assert raw[1*32 + 1] == 0x22 and raw[28*32 + 30] == 0x25, f"{name}: outer frame missing"
+    assert raw[4*32 + 3] == 0x63, f"{name}: VITALS label not in the bold font"
     seen = wait_done(r)
     lines = text(r)
     print(f"== {name}: states {seen}")
@@ -209,6 +234,17 @@ def run_scenario(name, mode, b1, b2, expected):
             print("   ", lines[y])
     for e in expected:
         assert e in lines, f"{name}: missing {e!r}\n" + "\n".join(lines)
+    raw = nt(r)
+    # colour-coded virus meters: one small virus icon per colour on the meter rows
+    meter_rows = [14] + ([15] if mode else [])
+    for y in meter_rows:
+        row = raw[y*32:(y+1)*32]
+        assert row[10] == 0x5D and row[17] == 0x5F and row[24] == 0x60, f"{name}: virus meter missing on row {y}"
+    attr = raw[0x3C0:]
+    danger = name in ("1p_choked", "vs_cpu_neck", "2p_blocked")
+    want = [0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x44] if danger else [0x55]*7
+    assert list(attr[8:15]) == want, f"{name}: VITALS band colour {list(attr[8:15])} != {want}"
+    assert attr[0] == 0xD5 and attr[41] == 0xAA, f"{name}: banner/RX colour zones wrong"
     assert 2 in seen and 3 in seen and 4 in seen and 6 in seen
     d = diff(before, protected(r))
     assert not d, f"{name}: RAM changed while paused: {d}"

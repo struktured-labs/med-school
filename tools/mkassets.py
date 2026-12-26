@@ -319,7 +319,11 @@ def chr_bytes():
         lo = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
         hi = bytes(sum((((t[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
         out += lo + hi
-    out += bytes(4096)  # second pattern table unused
+    # second pattern table: pause commentary screen only (BG pattern table 1
+    # is selected while paused). Starts as a copy of table 0 so the text
+    # keeps the normal font, plus frames, meters, icons and two extra fonts.
+    from pause_chr import pause_chr, tile_bytes
+    out += tile_bytes(pause_chr(tiles))
     return out
 
 

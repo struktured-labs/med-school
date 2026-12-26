@@ -82,7 +82,9 @@ def run_mode(mode, name):
         fail(f"gameplay ticked during pause px/py/pcnt/state {before['px'], before['py'], before['pcnt'], before['state']} -> {mid['px'], mid['py'], mid['pcnt'], mid['state']}")
     # Commentary overlay is displayed on the second nametable.
     overlay = bytes(r.nes.save())[10210:10210 + 960]
-    if r.r("pc_view") != 1 or b"PAUSE - WARD ROUNDS" not in overlay:
+    # Styled banner: "PAUSE - WARD ROUNDS" in the inverted banner font (pattern table 1).
+    banner = bytes([0x7C,0x77,0x7F,0x7E,0x79,0x12,0x74,0x12,0x72,0x77,0x7D,0x78,0x12,0x7D,0x7B,0x7F,0x7A,0x78,0x7E])
+    if r.r("pc_view") != 1 or banner not in overlay:
         fail("pause commentary overlay missing")
     # unpause: snapshot on the unpause frame itself (no extra play ticks)
     r.step(BTN_START, 1)
