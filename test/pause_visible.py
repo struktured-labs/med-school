@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Pause keeps the playfield visible (1P and VS): nametable/OAM besides the
-PAUSE label are identical before and during pause; unpause restores exactly
-and does not tick gameplay.
+"""Pause shows the commentary overlay (1P and VS), preserving the play
+nametable and play sprites; unpause restores exactly and does not tick gameplay.
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -81,12 +80,10 @@ def run_mode(mode, name):
     # nmi_count is allowed to tick (the main loop waits on it); it is restored on unpause
     if (mid["px"], mid["py"], mid["pcnt"], mid["state"]) != (before["px"], before["py"], before["pcnt"], before["state"]):
         fail(f"gameplay ticked during pause px/py/pcnt/state {before['px'], before['py'], before['pcnt'], before['state']} -> {mid['px'], mid['py'], mid['pcnt'], mid['state']}")
-    # PAUSE label present: 5 sprites spelling PAUSE at Y=216
-    want = [ord(c) for c in "PAUSE"]
-    got = [t[1] for t in letters]
-    ys = [t[0] for t in letters]
-    if got != want or any(y != 216 for y in ys):
-        fail(f"PAUSE label {letters} (want tiles {want} at Y=216)")
+    # Commentary overlay is displayed on the second nametable.
+    overlay = bytes(r.nes.save())[10210:10210 + 960]
+    if r.r("pc_view") != 1 or b"PAUSE - WARD ROUNDS" not in overlay:
+        fail("pause commentary overlay missing")
     # unpause: snapshot on the unpause frame itself (no extra play ticks)
     r.step(BTN_START, 1)
     after = snap(r)

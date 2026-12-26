@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate Med School CHR + nametables. All art is original, drawn here as ASCII."""
-import sys, os
+import sys, os, collections
 OUT = sys.argv[1] if len(sys.argv) > 1 else "build"
 os.makedirs(OUT, exist_ok=True)
 
@@ -323,34 +323,64 @@ def chr_bytes():
     return out
 
 
+# LZ compression for nametables; decoded by draw_nt using PPU readback.
+def _lz_encode(data, minlen=2, maxd=2047):
+ n=len(data)
+ pos=collections.defaultdict(list)
+ dp=[10**9]*(n+1); ch=[None]*(n+1)
+ dp[n]=0
+ for i in range(n-1):
+   pos[bytes(data[i:i+2])].append(i)
+
+ # reverse iteration: only use earlier positions
+ for i in range(n-1,-1,-1):
+   dp[i]=dp[i+1]+9 # 8 bits + 1 flag
+   ch[i]=('l',1,0)
+   if i+1<n:
+    best=0
+    for j in reversed(pos[bytes(data[i:i+2])]):
+      if j>=i: continue
+      d=i-j
+      if d>maxd: break
+      k=0
+      while i+k<n and k<255 and data[j+k]==data[i+k]:
+        k+=1
+      if k>best:
+        for L in range(max(minlen,best+1),k+1):
+          cost=(17 if L<=32 else 25)
+          if dp[i+L]+cost<dp[i]:
+            dp[i]=dp[i+L]+cost
+            ch[i]=('m',L,d)
+        best=k
+ return dp[0]/8, ch
+
 def pack_nt(data):
-    assert len(data) == 1024
-    out = bytearray(); i = 0; n = 1024
-    while i < n:
-        if i + 3 < n and data[i:i+2] == data[i+2:i+4]:
-            pat = data[i:i+2]; k = 0
-            while i + 2 * (k + 1) <= n and data[i+2*k:i+2*k+2] == pat and k < 64:
-                k += 1
-            if k >= 2:
-                out.append(0x40 + (k - 1)); out.extend(pat); i += 2 * k
-                continue
-        j = i + 1
-        while j < n and data[j] == data[i] and (j - i) < 64:
-            j += 1
-        if j - i >= 2:
-            out.append(j - i - 1); out.append(data[i]); i = j
-            continue
-        j = i
-        while j < n and (j - i) < 64:
-            if j + 1 < n and data[j] == data[j + 1]:
-                break
-            if j + 3 < n and data[j:j+2] == data[j+2:j+4]:
-                break
-            j += 1
-        if j == i:
-            j = i + 1
-        out.append(0x80 + (j - i - 1)); out.extend(data[i:j]); i = j
-    return bytes(out)
+ assert len(data) == 1024
+ data = bytes(data)
+ _,ch=_lz_encode(data)
+ tokens=[]
+ i=0
+ while i<len(data):
+   t=ch[i]; tokens.append((t,data[i])); i+=t[1]
+ out=bytearray()
+ for g in range(0,len(tokens),8):
+   group=tokens[g:g+8]
+   flags=0
+   body=bytearray()
+   for bit,((t,L,d),b) in enumerate(group):
+     if t=='l':
+       body.append(b)
+     else:
+       flags |= 1<<bit
+       dd=d
+       if L<=32:
+         code=L-2
+         body += bytes([(code<<3)|(dd>>8), dd&255])
+       else:
+         body += bytes([(31<<3)|(dd>>8), dd&255, L-33])
+   out.append(flags);out += body
+ return bytes(out)
+
 
 open(f"{OUT}/chr.bin", "wb").write(chr_bytes())
 

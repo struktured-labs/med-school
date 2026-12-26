@@ -82,6 +82,7 @@ PL_LV   = $0120        ; [16]
 PL_RCH  = $0130        ; [64] reach sets, row*4+o
 tile1   = $0700
 tile2   = $0780
+pc_view = $FF              ; pause overlay: 0 play, 1 shown, 2 restore pending
 
 .segment "HEADER"
   .byte "NES", $1A, 2, 1, $01, $00
@@ -519,81 +520,102 @@ load_menu_palette:
   bne @l
   rts
 
-draw_nt:                   ; expand packed nametable at ptr (exactly 1024 PPU bytes)
+draw_nt:                   ; expand LZ-packed nametable at ptr (exactly 1024 PPU bytes)
+  ; Flag byte, LSB first: 0 = literal, 1 = back-reference.
+  ; Back-reference: m0 = (length code << 3) | distance high, m1 = distance low.
   lda #$20
   sta PPUADDR
+  sta tmp1
   lda #$00
   sta PPUADDR
-  lda #0
   sta tmp0
-  lda #4
-  sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
-@cmd:
+  sta tmp3                 ; no flag bits left
+@loop:
   lda tmp1
-  ora tmp0
-  beq @done
+  cmp #$24
+  bne @next
+  rts
+@next:
+  lda tmp3
+  bne @have
+  jsr @get
+  sta tmp2
+  lda #8
+  sta tmp3
+@have:
+  dec tmp3
+  lsr tmp2
+  bcs @match
+  jsr @get
+  sta PPUDATA
+  jsr @adv
+  jmp @loop
+
+@match:
+  jsr @get
+  pha
+  jsr @get
+  sta tmp4
+  pla
+  pha
+  and #7
+  sta tmp5
+  lda tmp0
+  sec
+  sbc tmp4
+  sta tmp4
+  lda tmp1
+  sbc tmp5
+  sta tmp5
+  pla
+  lsr a
+  lsr a
+  lsr a
+  tax
+  inx
+  inx
+  cpx #33
+  bne @copy
+  jsr @get
+  clc
+  adc #33
+  tax
+@copy:
+  lda tmp5
+  sta PPUADDR
+  lda tmp4
+  sta PPUADDR
+  lda PPUDATA              ; buffered PPU read
+  lda PPUDATA
+  pha
+  lda tmp1
+  sta PPUADDR
+  lda tmp0
+  sta PPUADDR
+  pla
+  sta PPUDATA
+  jsr @adv
+  inc tmp4
+  bne @c1
+  inc tmp5
+@c1:
+  dex
+  bne @copy
+  jmp @loop
+
+@adv:
+  inc tmp0
+  bne @a1
+  inc tmp1
+@a1:
+  rts
+@get:
   ldy #0
   lda (ptr),y
-  jsr @inc
-  cmp #$80
-  bcs @lit
-  cmp #$40
-  bcs @pair
-  tax
-  inx                      ; X = 1..64 repeats of the next byte
-  lda (ptr),y
-  jsr @inc
-  sta tmp4
-@r1:
-  lda tmp4
-  jsr @put
-  dex
-  bne @r1
-  jmp @cmd
-@pair:
-  and #$3F
-  tax
-  inx                      ; X = 1..64 repeats of the next 2-byte pair
-  lda (ptr),y
-  sta tmp2
-  jsr @inc
-  lda (ptr),y
-  sta tmp3
-  jsr @inc
-@r2:
-  lda tmp2
-  jsr @put
-  lda tmp3
-  jsr @put
-  dex
-  bne @r2
-  jmp @cmd
-@lit:
-  and #$7F
-  tax
-  inx                      ; X = 1..64 literal bytes
-@r3:
-  lda (ptr),y
-  jsr @inc
-  jsr @put
-  dex
-  bne @r3
-  jmp @cmd
-@put:
-  sta PPUDATA
-  lda tmp0
-  bne @p1
-  dec tmp1
-@p1:
-  dec tmp0
-  rts
-@inc:
   inc ptr
-  bne @i1
+  bne @g1
   inc ptr+1
-@i1:
-  rts
-@done:
+@g1:
   rts
 
 hide_sprites:
@@ -1656,15 +1678,13 @@ game_tick:
   eor #1
   sta paused
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
-  jmp pause_frame          ; pause_nmi already saved at the last build_frame
+  jmp pc_start             ; pause_nmi already saved at the last build_frame
 @unp:
-  lda pause_nmi
-  sta nmi_count
-  jmp build_frame
+  jmp pc_stop
 @np:
   lda paused
   beq @run
-  jmp pause_frame
+  jmp pc_tick
 @run:
   lda demo
   beq @nodemo
@@ -1781,36 +1801,6 @@ game_tick:
   sta mstate
 @bf:
   jmp build_frame
-
-; paused: logic and animation frozen; every play sprite stays (pills, next,
-; portraits, neck). A 5-tile PAUSE sits in OAM slots 24-28 on a free
-; scanline below the bottles so it never covers a bottle cell, the next
-; piece, portraits, or trophies, and cannot blow the 8-sprite cap.
-pause_frame:
-  ldx #0
-  ldy #0
-@l:
-  lda pause_txt,y
-  beq @fin
-  sta oam+24*4+1,x
-  lda #216                 ; scanlines 217-224, under the bottle rim
-  sta oam+24*4,x
-  lda #1
-  sta oam+24*4+2,x
-  lda pause_x,y
-  sta oam+24*4+3,x
-  inx
-  inx
-  inx
-  inx
-  iny
-  jmp @l
-@fin:
-  lda #0
-  sta hudbuf
-  lda #2
-  sta nmi_ready
-  rts
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
 title_parade:
@@ -2451,6 +2441,17 @@ nmi:
   pha
   tya
   pha
+  lda pc_view
+  cmp #2
+  bne @pcview
+  lda nmi_ready
+  and #1
+  beq @pcview
+  lda #0
+  sta pc_view              ; restored play frame uploads in this NMI
+  lda #%00011110
+  sta PPUMASK
+@pcview:
   lda nmi_ready
   beq nmi_skip
   lda #0
@@ -2506,7 +2507,13 @@ nmi_skip:
   lda #0
   sta PPUSCROLL
   sta PPUSCROLL
+  lda pc_view
+  beq @pcnormal
+  lda #%10000001           ; pause commentary nametable $2400
+  bne @pcset
+@pcnormal:
   lda #%10000000
+@pcset:
   sta PPUCTRL
   jsr audio_nmi
   inc nmi_count
@@ -2536,10 +2543,14 @@ vs_up: .word vs_up_a_top-1, vs_up_b_top-1, vs_up_a_bot-1, vs_up_b_bot-1
   sta PPUADDR
   lda #<addr
   sta PPUADDR
-  .repeat 8, i
-    lda buf + r*8 + i
-    sta PPUDATA
-  .endrepeat
+  .if buf = tile1
+    jsr .ident(.sprintf("upload_tile1_row_%d", r))
+  .else
+    .repeat 8, i
+      lda buf + r*8 + i
+      sta PPUDATA
+    .endrepeat
+  .endif
 .endmacro
 .macro UPHALF buf, bx, first
   .repeat 8, r
@@ -2553,6 +2564,16 @@ upload_a_top:  UPHALF tile1, BOARD_XA, 0
 upload_a_bot:  UPHALF tile1, BOARD_XA, 8
 upload_b_top:  UPHALF tile2, BOARD_XB, 0
 upload_b_bot:  UPHALF tile2, BOARD_XB, 8
+
+; 1P and the left VS bottle upload the same tile buffer.
+.repeat 16, r
+.ident(.sprintf("upload_tile1_row_%d", r)):
+  .repeat 8, i
+    lda tile1 + r*8 + i
+    sta PPUDATA
+  .endrepeat
+  rts
+.endrepeat
 
 ; ------------------------------------------------------------- CPU planner (shared)
 ; A = legal-anchor mask of row X for orientation Y  (preserves X, Y)
@@ -2792,8 +2813,6 @@ cur_row_tab: .byte 5*8-1, 8*8-1, 9*8-1, 10*8-1, 11*8-1, 14*8-1, 15*8-1, 16*8-1, 
 cur_col_tab: .byte 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 15*8, 17*8, 19*8, 21*8
 val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
 val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
-pause_txt: .byte "PAUSE", 0
-pause_x:   .byte 108,116,124,132,140
 word6:
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
@@ -2921,6 +2940,8 @@ nt_title: .incbin "build/nt_title.bin"
 nt_menu:  .incbin "build/nt_menu.bin"
 nt_game:  .incbin "build/nt_game.bin"
 nt_vs:    .incbin "build/nt_vs.bin"
+
+.include "commentary.inc"
 
 .segment "VECTORS"
   .word nmi, reset, irq
