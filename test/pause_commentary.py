@@ -261,6 +261,9 @@ def test_cancel_and_determinism():
             original_nt = nt(a, NT0)
             original_frame = np.array(a.frame).copy()
             pause(a)
+            # Entering pause flushes any board upload that was still pending.
+            # The restored screen must match that latest paused playfield.
+            original_nt = nt(a, NT0)
             a.step(0, delay) if delay else None
             pause(a)
             assert a.r("paused") == 0, (mode, delay)
