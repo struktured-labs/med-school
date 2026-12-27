@@ -987,7 +987,7 @@ str_rec_1p:    .byte "1P HIGH SCORES",0
 str_rec_empty: .byte "--------  ---  --   -",0
 str_rec_res:   .byte "RESIDENCY TRAINING",0
 str_rec_clr:   .byte "CLEARED: ",0
-str_rec_stars: .byte "  STARS: ",0
+str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
 str_rec_puz:   .byte "CASE FILES PUZZLES",0
 str_rec_solv:  .byte "SOLVED: ",0
 str_rec_strk:  .byte "  STREAK: ",0
