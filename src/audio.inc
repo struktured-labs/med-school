@@ -47,26 +47,20 @@ sfx_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 .if AUDIO
 .import famistudio_init, famistudio_update, famistudio_music_play, famistudio_sfx_init, famistudio_sfx_play, famistudio_music_pause, famistudio_music_stop
 .import music_data_med_school, sounds, famistudio_sfx_ptr_hi
-MUSIC_BANK = 1         ; switchable bank holding music_data_med_school
+MUSIC_BANK = 0         ; music data starts at the top of bank 0 and continues into the fixed bank
 audio_saved_bank = $03FF   ; bank to restore after the NMI audio update (spare byte, no BSS growth)
 FAMISTUDIO_SFX_CH0 = 0
 FAMISTUDIO_SFX_CH1 = 15
 audio_init:
   lda #$FF
   sta song_pend
-  lda mmc1_bank            ; music data is in bank 1
-  pha
-  lda #MUSIC_BANK
-  jsr mmc1_set_bank
   ldx #<music_data_med_school
   ldy #>music_data_med_school
   lda #1
   jsr famistudio_init
-  ldx #<sounds             ; SFX data sits in bank 1 too
+  ldx #<sounds
   ldy #>sounds
   jsr famistudio_sfx_init
-  pla
-  jsr mmc1_set_bank
   rts
 audio_nmi:
   ; On a pause edge: freeze the FamiStudio sequencer (speed bit 7), mute BGM
@@ -236,9 +230,11 @@ audio_nmi:
   rts
 .endif
 .if AUDIO
-; The FamiStudio engine reads song data through plain pointers, so bank 1 must be
-; mapped while it runs. audio_nmi is the only engine entry after boot and runs in
-; NMI, so map bank 1 around it and put back the bank the main thread had.
+; The FamiStudio engine reads song data through plain pointers. The data starts in
+; bank 0 and continues into the fixed bank, so bank 0 must be mapped while it runs.
+; Gameplay already runs with bank 0 mapped, so the common case does not switch.
+; audio_nmi is the only engine entry after boot and runs in NMI, so map bank 0
+; around it when needed and put back the bank the main thread had.
 ; If NMI interrupted a main-thread bank switch (mmc1_busy), the hardware bank is
 ; indeterminate: leave the mapper alone and skip this frame of audio (the queued
 ; song/SFX requests stay queued for the next frame).
