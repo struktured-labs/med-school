@@ -60,8 +60,11 @@ cfg_seedm = $0309        ; 0 RANDOM 1 FIXED
 cfg_sd    = $030A        ; [4] seed hex digits (s0 hi, s0 lo, s1 hi, s1 lo)
 cfg_char1 = $030E        ; avatar per player (0 = grad-cap virus)
 cfg_char2 = $030F
-cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM 2 HARD
-cfg_diff2 = $03E1
+cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM 2 HARD 3 RANDOM (default)
+cfg_diff2 = $03E1        ; the menu keeps RANDOM; the rolled pick lives in cpu_pick1/2
+cpu_pick1 = $783A        ; SRAM work RAM: difficulty actually played this match (0..2),
+cpu_pick2 = $783B        ;   rolled once per CPU player at start_match, kept for the best-of-5
+cpu_rng   = $783C        ; [2] SRAM work RAM: CPU-pick LFSR, independent of the game RNG
 cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF 4 RANDOM (default; persists until power-off/reset)
 cfg_rng   = $03A2        ; 0 CLASSIC (faithful 128-pill loop) 1 FAIR (9-combo bag)
 NCHARS    = 5
@@ -225,7 +228,8 @@ reset:
   lda #1
   sta cfg_speed
   sta cfg_speed2
-  sta cfg_diff1            ; CPU difficulty MEDIUM
+  lda #3
+  sta cfg_diff1            ; CPU difficulty RANDOM by default
   sta cfg_diff2
   lda #11
   sta cfg_level
@@ -254,6 +258,10 @@ reset:
   stx copro_ok
   jsr sram_boot
   jsr exp_init_ram
+  lda #$3D                 ; after exp_init_ram, which clears $7810-$784F
+  sta cpu_rng
+  lda #$A6
+  sta cpu_rng+1
   jsr audio_init
   jsr enter_title
 main_loop:
@@ -972,6 +980,15 @@ menu_tick:
   jmp @sfx
 @val:
   ldx menu_row
+  cpx #4
+  beq @cpudiff
+  cpx #8
+  bne @notcpu
+@cpudiff:
+  jsr cpu_diff_menu_change ; CPU row: RANDOM / EASY / MED / HARD
+  sta tmp5
+  jmp @sfx
+@notcpu:
   cpx #12
   bne @generic
   jsr music_menu_change
@@ -1341,6 +1358,58 @@ put_speed:                ; A = speed, X = hudbuf offset
   sta hudbuf+2,x
   rts
 
+; RANDOM CPU difficulty (cfg_diff 3): choose EASY/MED/HARD once at the start of a
+; match and keep it in cpu_pick1/2 for every round of that best-of-5.  Explicit
+; picks are copied through unchanged.  Uses its own LFSR, never the game RNG.
+cpu_roll_match:
+  ldx #1
+@p:
+  lda cfg_diff1,x
+  cmp #3
+  bne @keep
+  jsr cpu_pick_rand
+@keep:
+  sta cpu_pick1,x
+  dex
+  bpl @p
+  rts
+
+cpu_pick_rand:
+  ; Mix in the free-running counters.  nmi_count and title_idle advance together
+  ; while the menu waits, so they are added (carries ripple) rather than XORed,
+  ; which would cancel the change from one start delay to the next.
+  lda cpu_rng
+  eor ticks
+  clc
+  adc nmi_count
+  sta cpu_rng
+  lda cpu_rng+1
+  adc title_idle
+  adc gframe
+  eor title_idle+1
+  sta cpu_rng+1
+  ora cpu_rng
+  bne @seeded
+  inc cpu_rng
+@seeded:
+  ldy #16
+@step:
+  lsr cpu_rng+1
+  ror cpu_rng
+  bcc @no
+  lda cpu_rng+1
+  eor #$B4
+  sta cpu_rng+1
+@no:
+  dey
+  bne @step
+  lda cpu_rng
+  eor cpu_rng+1
+  and #3
+  cmp #3                   ; reject 3 so EASY/MED/HARD are equally likely
+  beq @seeded
+  rts
+
 ; ------------------------------------------------------------- match / round
 start_match:
   lda #0
@@ -1370,6 +1439,7 @@ start_match:
   lda #1
   sta P2::cpu
 @nc:
+  jsr cpu_roll_match       ; RANDOM CPU difficulty: roll once per match, lock for the best-of-5
   jsr P1::setup_cpu
   jsr P2::setup_cpu
   ; fall through
@@ -2859,7 +2929,7 @@ char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
 music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOM"
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
-diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
+diff_names:   .byte "EASY  MED   HARD  RANDOM"   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt
