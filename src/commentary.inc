@@ -252,7 +252,79 @@ pc_stop:
 ; ------------------------------------------------------------- state machine
 ; 1 colors, 2 columns (one/frame), 3 combos (one/frame),
 ; 4 verdict, 5 compose line, 6 typewrite, 7 done
+pc_toggle:
+  lda #0
+  sta PPUCTRL
+  bit PPUSTATUS
+@tw1:
+  bit PPUSTATUS
+  bpl @tw1
+  lda #0
+  sta PPUMASK
+  lda pc_view
+  cmp #1
+  bne @to_chart
+  ; Switch commentary chart ($2400) -> paused game board ($2000)
+  jsr pc_restore_pal
+  ; Upload frozen play sprites (0..28) and hide scratch slots (29..63) in PPU OAM
+  ; without touching PC scratch in RAM.
+  lda #0
+  sta OAMADDR
+  tax
+@o1:
+  lda oam,x
+  sta OAMDATA
+  inx
+  cpx #29*4
+  bne @o1
+  lda #$FF
+@o2:
+  sta OAMDATA
+  inx
+  bne @o2
+  lda #3
+  sta pc_view
+  bit PPUSTATUS
+@tw2:
+  bit PPUSTATUS
+  bpl @tw2
+  lda #0
+  sta PPUSCROLL
+  sta PPUSCROLL
+  lda #%10000000           ; nametable $2000, BG pattern table 0
+  sta PPUCTRL
+  lda #%00011110           ; background + sprites
+  sta PPUMASK
+  jmp read_pads
+@to_chart:
+  ; Switch paused game board ($2000) -> commentary chart ($2400)
+  jsr pc_load_pal
+  lda #1
+  sta pc_view
+  bit PPUSTATUS
+@tw3:
+  bit PPUSTATUS
+  bpl @tw3
+  lda #0
+  sta PPUSCROLL
+  sta PPUSCROLL
+  lda #$91                 ; nametable $2400, BG pattern table 1
+  sta PPUCTRL
+  lda #%00001110           ; background only
+  sta PPUMASK
+  jmp read_pads
+
 pc_tick:
+  lda padnew
+  and #BTN_SELECT
+  beq @nosel
+  jmp pc_toggle
+@nosel:
+  lda pc_view
+  cmp #1
+  beq @is_chart
+  rts                      ; board view (pc_view == 3): stay frozen
+@is_chart:
   lda nmi_ready
   beq @go
   rts                      ; previous upload still pending
@@ -1408,7 +1480,7 @@ pc_cnames:
   .byte "YELLOW",0,0
   .byte "BLUE",0,0,0,0
 
-pc_footer:    .byte "START: RESUME GAME",0
+pc_footer:    .byte "START:RESUME  SEL:BOARD",0
 pc_analyzing: .byte "READING THE CHART...",0
 
 .segment "RODATA"

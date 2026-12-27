@@ -332,6 +332,52 @@ def test_cancel_and_determinism():
             assert gameplay(a) == gameplay(b)
         print(f"== cancel/determinism mode {mode}: 13 interruption points OK")
 
+def test_oam_clean_and_board_toggle():
+    BTN_SELECT = 0x20
+    for mode in (0, 1):
+        r = boot(mode)
+        # Regression: draw_nt LZSS window in OAM must be cleared so slots 29..63 are $FF
+        stray = [(i, r.nes[0x0200 + i*4]) for i in range(29, 64) if r.nes[0x0200 + i*4] < 0xEF]
+        assert not stray, f"mode {mode}: stray OAM sprites after start_round: {stray[:8]}"
+        play_frame = np.array(r.frame).copy()
+        gp0 = gameplay(r)
+        # Pause -> commentary chart (pc_view == 1)
+        pause(r)
+        assert r.r("paused") == 1 and r.r("pc_view") == 1
+        r.step(0, 20)
+        st_before = r.r("pc_state")
+        # SELECT -> paused board view (pc_view == 3)
+        r.step(BTN_SELECT, 1)
+        r.step(0, 4)
+        assert r.r("paused") == 1 and r.r("pc_view") == 3, f"mode {mode}: SELECT did not enter board view ({r.r('pc_view')})"
+        board_fr = np.array(r.frame)
+        assert np.array_equal(board_fr[0, 0], play_frame[0, 0]), f"mode {mode}: board view backdrop mismatch"
+        diff_px = int(np.any(board_fr != play_frame, axis=2).sum())
+        assert diff_px < 1200, f"mode {mode}: board view differs from playfield ({diff_px} px)"
+        assert gameplay(r) == gp0, f"mode {mode}: gameplay ticked during board view"
+        assert r.r("pc_state") == st_before, f"mode {mode}: commentary state mutated during board view"
+        # SELECT again -> back to commentary chart (pc_view == 1), commentary continues cleanly
+        r.step(BTN_SELECT, 1)
+        r.step(0, 4)
+        assert r.r("paused") == 1 and r.r("pc_view") == 1, f"mode {mode}: second SELECT did not return to chart"
+        for _ in range(420):
+            r.step(0, 1)
+            if r.r("pc_state") == 7 and r.r("nmi_ready") == 0:
+                break
+        assert r.r("pc_state") == 7, f"mode {mode}: commentary did not finish after returning from board view (state={r.r('pc_state')})"
+        # SELECT -> board view, then START directly from board view -> clean unpause
+        r.step(BTN_SELECT, 1)
+        r.step(0, 4)
+        assert r.r("paused") == 1 and r.r("pc_view") == 3
+        pause(r)
+        assert r.r("paused") == 0 and r.r("pc_view") in (0, 2)
+        assert all(r.nes[x] == 0xFF for x in range(0x0200 + 29*4, 0x0300)), f"mode {mode}: unused OAM not $FF after unpause from board view"
+        r.step(0, 2)
+        assert r.r("pc_view") == 0
+        resumed_fr = np.array(r.frame)
+        assert np.array_equal(resumed_fr[0, 0], play_frame[0, 0]), f"mode {mode}: resumed backdrop mismatch"
+    print("== OAM clean + SELECT board-view toggle OK")
+
 def test_soft_reset():
     r = boot(0)
     pause(r)
@@ -353,6 +399,7 @@ if __name__ == "__main__":
             failures.append(str(e))
             print("FAIL", e)
     if not selected:
+        test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
         test_soft_reset()
     if failures:

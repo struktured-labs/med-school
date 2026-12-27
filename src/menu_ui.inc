@@ -22,7 +22,8 @@ music_rng   = $03F8        ; [2], independent of the gameplay RNG
 
 set_ppu_ctrl:
   lda pc_view
-  beq @notpause
+  cmp #1
+  bne @notpause
   lda #%10010001           ; pause commentary nametable $2400, BG pattern table 1
   sta PPUCTRL
   rts
