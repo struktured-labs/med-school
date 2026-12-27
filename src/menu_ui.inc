@@ -18,7 +18,7 @@ music_track = $03F6
 music_prev  = $03F7        ; previous random track + 1, 0 before the first pick
 music_rng   = $03F8        ; [2], independent of the gameplay RNG
 
-.segment "CODE"
+.segment "BANK0"
 
 set_ppu_ctrl:
   lda pc_view
@@ -353,6 +353,7 @@ menu_flush:
   sta MQ_END
   rts
 
+.segment "CODE"
 menu_nmi:
   jsr menu_flush
   lda #0
@@ -455,7 +456,7 @@ music_round_song:
   lda music_calm,x
   rts
 
-.segment "RODATA"
+.segment "BANK0_RO"
 music_order: .byte 4, 0, 1, 2, 3
 music_pos:   .byte 1, 2, 3, 4, 0   ; stored ID -> display position
 

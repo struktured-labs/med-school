@@ -69,7 +69,7 @@ mist_n: .res 2
 k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck row, release DOWN, then tuck.
                     ; bit2: latency-aware (live-answer soft drop stays above the stack; late tucks fall back to straight)
 
-.segment "CODE"
+.segment "BANK0"
 
 ; ------------------------------------------------------------- setup
 ; clear board, place viruses for `level` (shared LFSR), reset play state

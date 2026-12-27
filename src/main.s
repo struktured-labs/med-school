@@ -85,8 +85,7 @@ tile2   = $0780
 pc_view = $FF              ; pause overlay: 0 play, 1 shown, 2 restore pending
 
 .segment "HEADER"
-  .byte "NES", $1A, 2, 1, $01, $00
-  .res 8, 0
+  .byte "NES", $1A, 4, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
 
 .segment "ZEROPAGE"
 tmp0: .res 1
@@ -165,7 +164,7 @@ pl_cur: .res 1
 pl_row: .res 1
 pl_ry: .res 1
 
-.segment "CODE"
+.segment "BANK0"
 ; ------------------------------------------------------------- players
 .scope P1
   PNUM = 0
@@ -190,31 +189,7 @@ pl_ry: .res 1
 reset:
   sei
   cld
-  ; MMC1 (mapper-100 copro build): control = $0E (vertical mirroring, PRG mode 3 = 16K
-  ; at $8000 + last 16K fixed = the NROM layout, 8K CHR).  Harmless writes on NROM.
-  lda #$80
-  sta $8000
-  lda #$0E
-  sta $8000
-  lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lda #0
-  sta $E000
-  sta $E000
-  sta $E000
-  sta $E000
-  sta $E000
-  sta $A000
-  sta $A000
-  sta $A000
-  sta $A000
-  sta $A000
+  jsr mmc1_init
   sei
   cld
   ldx #$40
@@ -274,6 +249,7 @@ reset:
   inx
 @cp:
   stx copro_ok
+  jsr sram_boot
   jsr audio_init
   jsr enter_title
 main_loop:
@@ -742,6 +718,7 @@ enter_title:
   jsr audio_song
   jmp screen_on
 
+.segment "BANK0"
 title_tick:
   lda #8                   ; live controller bytes (diagnostic): "1P xx 2P yy" row 27
   sta hudbuf
@@ -861,6 +838,7 @@ demo_next:
 ; ------------------------------------------------------------- menu
 ; back to the menu from a finished game: the cursor starts on MODE, so ignore the pad for
 ; ~0.5 s -- a d-pad tap still in flight from the game must not flip VS CPU back to 1 PLAYER
+.segment "CODE"
 enter_menu_game:
   lda #30
   sta menu_grace
@@ -887,6 +865,7 @@ enter_menu_k:
   jsr audio_song
   jmp screen_on
 
+.segment "BANK0"
 menu_tick:
   lda menu_grace
   beq @live
@@ -1194,6 +1173,7 @@ menu_skip:
   clc
   rts
 ; CPU row: "CPU      STYLE  DIFF  " for CPU players, blanks for humans.  A = player, Y = row
+.segment "CODE"
 hud_cpu:
   sta tmp3
   lda #22
@@ -1507,13 +1487,13 @@ game_tick:
   eor #1
   sta paused
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
-  jmp pc_start             ; pause_nmi already saved at the last build_frame
+  jmp call_pc_start        ; Bank 1 trampoline (pause_nmi already saved)
 @unp:
-  jmp pc_stop
+  jmp call_pc_stop
 @np:
   lda paused
   beq @run
-  jmp pc_tick
+  jmp call_pc_tick
 @run:
   lda demo
   beq @nodemo
@@ -1632,6 +1612,7 @@ game_tick:
   jmp build_frame
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
+.segment "BANK0"
 title_parade:
   lda #0
   sta tmp5
@@ -1806,6 +1787,7 @@ round_over_tick:
   jmp start_match           ; CPU vs CPU loops for shows
 
 ; ------------------------------------------------------------- display build
+.segment "CODE"
 build_frame:
   lda #$FF
   sta oam+24*4
@@ -2276,6 +2258,13 @@ nmi:
   pha
   tya
   pha
+  lda mmc1_busy
+  beq @mmc1_nmi_ok
+  lda #$80
+  sta $8000                ; NMI interrupted 5-write MMC1 sequence: reset shift reg
+  lda #1
+  sta mmc1_nmi_hit         ; main thread will retry atomically
+@mmc1_nmi_ok:
   lda pc_view
   cmp #2
   bne @pcview
@@ -2659,7 +2648,7 @@ pred_step:
   rts
 
 .include "menu_ui.inc"
-.segment "CODE"
+.segment "BANK0"
 menu_values_build:
   ; ---- values -> hudbuf (len, hi, lo, bytes...); a third of the rows per frame
   ldx #0
@@ -2784,7 +2773,9 @@ menu_values_build:
   rts
 
 .include "audio.inc"
-.segment "RODATA"
+.include "mmc1.inc"
+.include "sram.inc"
+.segment "BANK0_RO"
 .include "demo_data.inc"
 .segment "CODE"
 
@@ -2922,6 +2913,7 @@ cell_tile2:
 ; germ wiggle: phase 0,1,0,2 every 8 frames
 ctp_lo: .byte <cell_tile, <cell_tile1, <cell_tile, <cell_tile2
 ctp_hi: .byte >cell_tile, >cell_tile1, >cell_tile, >cell_tile2
+.segment "BANK0_RO"
 .include "throw_tab.inc"
 copro_enc:
   .repeat 80, v

@@ -14,7 +14,8 @@ DANGER = [1, 8, 9]
 NAMES = {4: "RANDOM", 0: "ROUNDS", 1: "PULSE", 2: "VITALS", 3: "OFF"}
 
 rom = open(ROM, "rb").read()
-chr0 = rom[16 + 32768:16 + 32768 + 4096]
+prg_sz = rom[4] * 16384
+chr0 = rom[16 + prg_sz:16 + prg_sz + 4096]
 
 def glyph(c):
     t = chr0[c*16:c*16+16]

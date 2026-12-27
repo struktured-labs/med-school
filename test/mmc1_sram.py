@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Verify 64 KB MMC1 banking (NMI-safe stress) and 8 KB battery-backed SRAM driver."""
+import os, sys, struct
+sys.path[:0] = ["test", "ref"]
+from emu import Rom
+
+VARIANTS = [
+    ("build/medschool.nes",        1),
+    ("build/medschool_pastel.nes", 1),
+    ("build/medschool_silent.nes", 1),
+    ("build/medschool_copro.nes",  100),
+]
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+
+SLOT_A = 0x6000
+SLOT_B = 0x6C00
+SLOT_SIZE = 0x0C00
+PAYLOAD_LEN = 0x0BF0
+
+def crc16_ccitt_false(data: bytes) -> int:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= (b << 8)
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = ((crc << 1) ^ 0x1021) & 0xFFFF
+            else:
+                crc = (crc << 1) & 0xFFFF
+    return crc
+
+def read_sram(r, addr, n):
+    return bytes(r.nes[addr + i] for i in range(n))
+
+def write_sram(r, addr, data: bytes):
+    for i, b in enumerate(data):
+        r.nes[addr + i] = b
+
+def slot_crc_python(r, base):
+    hdr = read_sram(r, base, 10)
+    pay = read_sram(r, base + 0x10, PAYLOAD_LEN)
+    return crc16_ccitt_false(hdr + pay)
+
+def verify_slot(r, base, expect_gen=None):
+    hdr = read_sram(r, base, 16)
+    assert hdr[0:4] == b"MSAV", f"bad magic at {base:#x}: {hdr[0:4]!r}"
+    assert hdr[4] == 1, f"bad version: {hdr[4]}"
+    gen = hdr[6] | (hdr[7] << 8)
+    plen = hdr[8] | (hdr[9] << 8)
+    stored_crc = hdr[10] | (hdr[11] << 8)
+    commit = hdr[12:16]
+    assert plen == PAYLOAD_LEN, f"bad len: {plen:#x}"
+    assert commit == b"OK!\x00", f"bad commit: {commit!r}"
+    calc_crc = slot_crc_python(r, base)
+    assert stored_crc == calc_crc, f"CRC mismatch at {base:#x}: stored={stored_crc:#06x} calc={calc_crc:#06x}"
+    if expect_gen is not None:
+        assert gen == expect_gen, f"gen mismatch at {base:#x}: got {gen} expected {expect_gen}"
+    return gen, stored_crc
+
+def test_headers():
+    for path, want_mapper in VARIANTS:
+        assert os.path.exists(path), f"missing {path}"
+        data = open(path, "rb").read()
+        assert len(data) == 16 + 65536 + 8192, f"{path}: bad size {len(data)}"
+        h = data[:16]
+        assert h[0:4] == b"NES\x1a", f"{path}: bad magic"
+        assert h[4] == 4, f"{path}: PRG banks={h[4]} expected 4 (64KB)"
+        assert h[5] == 1, f"{path}: CHR banks={h[5]} expected 1 (8KB)"
+        assert (h[6] & 0x01) == 0x01, f"{path}: vertical mirroring not set"
+        assert (h[6] & 0x02) == 0x02, f"{path}: battery bit not set"
+        assert (h[7] & 0x0C) == 0x08, f"{path}: not NES 2.0 header (byte7={h[7]:#x})"
+        mapper = (h[6] >> 4) | (h[7] & 0xF0) | ((h[8] & 0x0F) << 8)
+        assert mapper == want_mapper, f"{path}: mapper={mapper} expected {want_mapper}"
+        nvram_shift = (h[10] >> 4) & 0x0F
+        assert nvram_shift == 7, f"{path}: PRG-NVRAM shift={nvram_shift} expected 7 (8KB)"
+        assert (64 << nvram_shift) == 8192
+    print("OK  NES 2.0 headers (all 4 variants: 64KB PRG, 8KB CHR, 8KB battery PRG-RAM, M1/M100)")
+
+def run_6502_in_workram(r, code_bytes, frames=4):
+    """Run a small 6502 routine placed at $7A00 by temporarily hijacking the main_loop hook
+    via a JSR-style trampoline? Simpler: we patch a single-shot call or run from a clean
+    reset? Even cleaner: write a small routine at $7A00 ending in JMP main_loop, or since
+    cynes doesn't expose PC directly, we test via a dedicated reset-free helper!
+    Wait: we CAN test MMC1 bank switching and SRAM save/commit directly by building a tiny
+    6502 driver ROM or by calling them cleanly! Let's check: does cynes expose PC? No, so
+    we can either assemble a tiny test harness linked with src/mmc1.inc + src/sram.inc OR
+    verify live ROM behavior directly! Let's do BOTH:
+    1) Live ROM verification of boot, reset, corruption recovery, wrap-around, pause Bank 1 switch.
+    2) Dedicated 6502 stress ROM assembled from the EXACT same src/mmc1.inc + src/sram.inc + src/mmc1.cfg
+       that runs 120 frames of tight Bank 0/1/2 switching under live NMI + sram_begin_save/sram_commit_save!
+    """
+    pass
+
+def test_live_rom_sram_and_banking():
+    r = Rom(ROM, LAB)
+    # 1. Cold boot on blank SRAM -> auto-init both slots with gen=1
+    r.step(0, 25)
+    st = r.nes[0x7800]
+    act = r.nes[0x7801]
+    gen = r.nes[0x7802] | (r.nes[0x7803] << 8)
+    assert st == 0x84, f"cold boot sram_status={st:#x} expected 0x84"
+    assert act == 0, f"cold boot active={act} expected 0"
+    assert gen == 1, f"cold boot gen={gen} expected 1"
+    verify_slot(r, SLOT_A, expect_gen=1)
+    verify_slot(r, SLOT_B, expect_gen=1)
+    print("OK  cold boot auto-init (Slot A & Slot B valid, gen=1, CRC-16/CCITT-FALSE verified)")
+
+    # 2. Reset preserves valid SRAM (both slots valid -> status 0x83)
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x83, f"warm reset status={r.nes[0x7800]:#x} expected 0x83"
+    assert r.nes[0x7801] == 0
+    assert (r.nes[0x7802] | (r.nes[0x7803] << 8)) == 1
+    print("OK  reset preserves valid SRAM (status=0x83)")
+
+    # 3. Simulate a committed save in Slot B (gen=2) with custom payload, reset -> selects Slot B
+    write_sram(r, SLOT_B + 0x10, b"CARMELO_TEST_SAVE_V2")
+    write_sram(r, SLOT_B + 0xBFF, bytes([0x5A]))
+    write_sram(r, SLOT_B + 6, bytes([2, 0]))  # gen = 2
+    c_b = slot_crc_python(r, SLOT_B)
+    write_sram(r, SLOT_B + 10, bytes([c_b & 0xFF, c_b >> 8]))
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x83
+    assert r.nes[0x7801] == 1, f"expected Slot B active, got {r.nes[0x7801]}"
+    assert (r.nes[0x7802] | (r.nes[0x7803] << 8)) == 2
+    assert read_sram(r, SLOT_B + 0x10, 20) == b"CARMELO_TEST_SAVE_V2"
+    assert r.nes[SLOT_B + 0xBFF] == 0x5A
+    print("OK  dual-slot newest-generation selection across reset (Slot B gen=2)")
+
+    # 4. Corrupt Slot B payload (1-bit flip) -> boot recovers Slot A (gen=1)
+    r.nes[SLOT_B + 0x200] ^= 0x01
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x81, f"expected only Slot A valid (0x81), got {r.nes[0x7800]:#x}"
+    assert r.nes[0x7801] == 0
+    assert (r.nes[0x7802] | (r.nes[0x7803] << 8)) == 1
+    print("OK  1-bit payload corruption in Slot B falls back cleanly to Slot A")
+
+    # 5. Restore Slot B, corrupt Slot A commit marker (mid-write power-fail) -> falls back to Slot B
+    r.nes[SLOT_B + 0x200] ^= 0x01
+    write_sram(r, SLOT_A + 12, b"\x00\x00\x00\x00")
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x82, f"expected only Slot B valid (0x82), got {r.nes[0x7800]:#x}"
+    assert r.nes[0x7801] == 1
+    assert (r.nes[0x7802] | (r.nes[0x7803] << 8)) == 2
+    print("OK  invalid commit marker in Slot A falls back cleanly to Slot B")
+
+    # 6. Wrap-safe 16-bit generation comparison: Slot A = 0xFFFF, Slot B = 0x0000 -> Slot B is newer
+    write_sram(r, SLOT_A + 6, bytes([0xFF, 0xFF]))
+    c_a = slot_crc_python(r, SLOT_A)
+    write_sram(r, SLOT_A + 10, bytes([c_a & 0xFF, c_a >> 8]))
+    write_sram(r, SLOT_A + 12, b"OK!\x00")
+    write_sram(r, SLOT_B + 6, bytes([0x00, 0x00]))
+    c_b = slot_crc_python(r, SLOT_B)
+    write_sram(r, SLOT_B + 10, bytes([c_b & 0xFF, c_b >> 8]))
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x83
+    assert r.nes[0x7801] == 1, f"wrap-safe gen failed: expected Slot B (0x0000 > 0xFFFF), got {r.nes[0x7801]}"
+    assert (r.nes[0x7802] | (r.nes[0x7803] << 8)) == 0
+    print("OK  wrap-safe 16-bit generation comparison (0x0000 newer than 0xFFFF)")
+
+    # 7. Corrupt BOTH slots -> auto-reinit both cleanly
+    r.nes[SLOT_A + 0] = 0x00
+    r.nes[SLOT_B + 10] ^= 0xFF
+    r.nes.reset()
+    r.step(0, 25)
+    assert r.nes[0x7800] == 0x84, f"both corrupt should auto-init (0x84), got {r.nes[0x7800]:#x}"
+    verify_slot(r, SLOT_A, expect_gen=1)
+    verify_slot(r, SLOT_B, expect_gen=1)
+    print("OK  both-slots-corrupt auto-recovery")
+
+    # 8. Working RAM ($7810-$7FFF) read/write without touching persistent slots
+    r.nes[0x7810] = 0xDE
+    r.nes[0x7FFF] = 0xAD
+    assert r.nes[0x7810] == 0xDE and r.nes[0x7FFF] == 0xAD
+    verify_slot(r, SLOT_A, expect_gen=1)
+    verify_slot(r, SLOT_B, expect_gen=1)
+    print("OK  working RAM ($7810-$7FFF) isolated from persistent slots")
+
+def test_nmi_stress_and_save_driver_6502():
+    """Assemble a standalone 6502 stress ROM that directly includes src/mmc1.inc, src/sram.inc,
+    and links with src/mmc1.cfg to test:
+      - Tight Bank 0/1/2 switching under active NMI (proving mmc1_nmi_retries > 0 & 0 corruption!)
+      - Live 6502 execution of sram_boot, sram_begin_save, payload writes, and sram_commit_save!
+    """
+    import subprocess, tempfile
+    stress_s = """
+PPUCTRL   = $2000
+PPUMASK   = $2001
+PPUSTATUS = $2002
+.segment "HEADER"
+  .byte "NES", $1A, 4, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
+.segment "ZEROPAGE"
+tmp0: .res 1
+tmp1: .res 1
+tmp2: .res 1
+tmp3: .res 1
+ptr:  .res 2
+nmi_count: .res 1
+err_code: .res 1
+switches_lo: .res 1
+switches_hi: .res 1
+save_done: .res 1
+
+.segment "BANK0"
+bank0_sig: .byte "BNK0"
+.segment "BANK1"
+pc_start:
+pc_tick:
+pc_stop:
+  rts
+.segment "CODE"
+build_frame:
+  rts
+.include "mmc1.inc"
+.include "sram.inc"
+
+.segment "CODE"
+reset:
+  sei
+  cld
+  ldx #$FF
+  txs
+  lda #0
+  sta PPUCTRL
+  sta PPUMASK
+  jsr mmc1_init
+  bit PPUSTATUS
+@v1: bit PPUSTATUS
+  bpl @v1
+  lda #0
+  tax
+@clr:
+  sta $00,x
+  sta $0300,x
+  inx
+  bne @clr
+  jsr mmc1_init
+  jsr sram_boot
+  ; Test 6502 atomic save: sram_begin_save -> write signature to target+$10 & target+$BFF -> sram_commit_save
+  jsr sram_begin_save
+  lda sram_target_ptr
+  sta ptr
+  lda sram_target_ptr+1
+  sta ptr+1
+  ldy #$10
+  lda #'M'
+  sta (ptr),y
+  iny
+  lda #'S'
+  sta (ptr),y
+  iny
+  lda #'6'
+  sta (ptr),y
+  iny
+  lda #'4'
+  sta (ptr),y
+  ; Also write last payload byte (+$BFF = page +11, offset $FF)
+  lda ptr+1
+  clc
+  adc #11
+  sta ptr+1
+  ldy #$FF
+  lda #$C3
+  sta (ptr),y
+  jsr sram_commit_save
+  lda #1
+  sta save_done
+  ; Enable NMI for bank-switch stress loop!
+  lda #$80
+  sta PPUCTRL
+@stress:
+  ; Switch to Bank 1, verify stub + sig
+  jsr call_bank1_stub
+  cmp #1
+  bne @err1
+  cpx #'T'
+  bne @err1
+  cpy #'R'
+  bne @err1
+  ; Switch to Bank 2, verify stub + sig
+  jsr call_bank2_stub
+  cmp #2
+  bne @err2
+  cpx #'P'
+  bne @err2
+  cpy #'Z'
+  bne @err2
+  ; Verify Bank 0 was restored cleanly
+  lda mmc1_bank
+  bne @err3
+  lda bank0_sig
+  cmp #'B'
+  bne @err3
+  lda bank0_sig+3
+  cmp #'0'
+  bne @err3
+  inc switches_lo
+  bne @stress
+  inc switches_hi
+  jmp @stress
+@err1:
+  lda #1
+  sta err_code
+  jmp @halt
+@err2:
+  lda #2
+  sta err_code
+  jmp @halt
+@err3:
+  lda #3
+  sta err_code
+@halt:
+  jmp @halt
+
+nmi:
+  pha
+  txa
+  pha
+  tya
+  pha
+  lda mmc1_busy
+  beq @ok
+  lda #$80
+  sta $8000
+  lda #1
+  sta mmc1_nmi_hit
+@ok:
+  inc nmi_count
+  pla
+  tay
+  pla
+  tax
+  pla
+irq:
+  rti
+
+.segment "VECTORS"
+  .word nmi, reset, irq
+.segment "CHARS"
+  .res 8192, 0
+"""
+    with tempfile.TemporaryDirectory() as td:
+        s_path = os.path.join(td, "stress.s")
+        o_path = os.path.join(td, "stress.o")
+        nes_path = os.path.join(td, "stress.nes")
+        lab_path = os.path.join(td, "stress.labels")
+        open(s_path, "w").write(stress_s)
+        subprocess.check_call(["ca65", "-g", "-I", "src", s_path, "-o", o_path])
+        subprocess.check_call(["ld65", "-C", "src/mmc1.cfg", o_path, "-o", nes_path, "-Ln", lab_path])
+        r = Rom(nes_path, lab_path)
+        r.step(0, 120)
+        err = r.r("err_code")
+        assert err == 0, f"NMI bank-switch stress error code {err}!"
+        nmi_c = r.r("nmi_count")
+        sw = r.r("switches_lo") | (r.r("switches_hi") << 8)
+        retries = r.nes[0x03FE]  # mmc1_nmi_retries
+        assert r.r("save_done") == 1, "6502 sram_begin_save/commit did not finish"
+        assert nmi_c > 80, f"NMI not running ({nmi_c})"
+        assert sw > 5000, f"too few bank switches ({sw})"
+        assert retries > 0, f"expected NMI to interrupt >=1 MMC1 write sequence, got {retries}"
+        # Verify 6502-committed Slot B save (gen=2) and untouched Slot A (gen=1)
+        assert r.nes[0x7801] == 1, f"expected Slot B active after commit, got {r.nes[0x7801]}"
+        verify_slot(r, SLOT_A, expect_gen=1)
+        verify_slot(r, SLOT_B, expect_gen=2)
+        assert read_sram(r, SLOT_B + 0x10, 4) == b"MS64"
+        assert r.nes[SLOT_B + 0xBFF] == 0xC3
+        # Reset -> runs sram_boot (sees gen=2 in Slot B) -> commits gen=3 into Slot A!
+        r.nes.reset()
+        r.step(0, 30)
+        assert r.r("err_code") == 0
+        assert r.nes[0x7801] == 0, f"expected Slot A active (gen=3) after reset+commit, got {r.nes[0x7801]}"
+        verify_slot(r, SLOT_A, expect_gen=3)
+        verify_slot(r, SLOT_B, expect_gen=2)
+        assert read_sram(r, SLOT_A + 0x10, 4) == b"MS64"
+        assert r.nes[SLOT_A + 0xBFF] == 0xC3
+        print(f"OK  NMI stress + 6502 atomic save (switches={sw}, nmis={nmi_c}, nmi_retries={retries}, gen 1->2->3 verified)")
+
+if __name__ == "__main__":
+    test_headers()
+    test_live_rom_sram_and_banking()
+    test_nmi_stress_and_save_driver_6502()
+    print("PASS test/mmc1_sram.py")
