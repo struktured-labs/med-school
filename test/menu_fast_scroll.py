@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Headless Mesen test for menu Left/Right hold-to-repeat and fast scrolling.
+Usage: test/menu_fast_scroll.py [rom [labels]]
+Set MESEN to override the Mesen 2 executable.
+"""
+import json, os, re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+
+LUA = r"""
+local M = emu.memType.nesMemory
+local function rd(a) return emu.read(a, M) end
+local function wr(a,v) emu.write(a,v,M) end
+local f = 0
+local input, input2 = {}, {}
+local events = {}
+local sounds = {}
+local out = io.open(OUT, "w")
+local function log(s) out:write(s .. "\n"); out:flush() end
+
+local function finish(ok, msg)
+  log((ok and "PASS " or "FAIL ") .. msg)
+  out:close()
+  emu.stop(ok and 0 or 1)
+end
+local function check(cond, msg)
+  if not cond then error(msg, 2) end
+end
+
+emu.addEventCallback(function()
+  emu.setInput(input, 0)
+  emu.setInput(input2, 1)
+end, emu.eventType.inputPolled)
+
+local function watch(addr)
+  emu.addMemoryCallback(function(a, v)
+    if rd(MODE) == 1 or rd(MODE) == 3 then
+      events[#events+1] = {f=f, a=a, old=rd(a), v=v}
+    end
+  end, emu.callbackType.write, addr)
+end
+watch(0x0300)
+watch(0x0306)
+watch(0x7816)
+
+emu.addMemoryCallback(function()
+  local s = emu.getState()
+  local id = s["cpu.a"]
+  if id == 10 or id == 12 then sounds[#sounds+1] = {f=f, id=id} end
+end, emu.callbackType.exec, AUDIO_SFX)
+
+local function buttons(spec)
+  local t = {}
+  if spec then
+    for k in string.gmatch(spec, "[^+]+") do t[k] = true end
+  end
+  return t
+end
+local function run(n, spec, spec2)
+  input = buttons(spec)
+  input2 = buttons(spec2)
+  for i=1,n do coroutine.yield() end
+end
+local function idle(n) run(n or 4, nil) end
+local function tap(k, hold)
+  run(hold or 1, k)
+  idle(4)
+end
+local function changes(addr)
+  local t = {}
+  for _,e in ipairs(events) do
+    if e.a == addr and e.old ~= e.v then t[#t+1] = e end
+  end
+  return t
+end
+local function clear() events = {}; sounds = {} end
+
+-- Hold a direction on a clamped level, resetting the level between frames when
+-- it reaches an endpoint so the entire hold can be measured without clamping.
+local function hold_level(n, dir, port)
+  local addr = port == 2 and 0x0306 or 0x0300
+  clear()
+  local start = f
+  local steps = {}
+  for i=1,n do
+    if dir == "right" and rd(addr) >= 20 then wr(addr, 0) end
+    if dir == "left" and rd(addr) <= 0 then wr(addr, 20) end
+    local before = rd(addr)
+    if port == 2 then run(1, nil, dir) else run(1, dir) end
+    local after = rd(addr)
+    if after ~= before then
+      check(math.abs(after-before) == 1, "level changed by more than one step")
+      steps[#steps+1] = i-1
+    end
+  end
+  return steps
+end
+
+local function str(t)
+  local a={}
+  for i,v in ipairs(t) do a[#a+1]=tostring(v) end
+  return table.concat(a, ",")
+end
+
+local function verify_schedule(steps, n, name)
+  local expected={}
+  for t=0,n-1 do
+    if t == 0 or (t >= 18 and t < 90 and (t-18)%8 == 0) or (t >= 90 and (t-90)%3 == 0) then
+      expected[#expected+1]=t
+    end
+  end
+  check(str(steps)==str(expected), name .. ": got [" .. str(steps) .. "] expected [" .. str(expected) .. "]")
+end
+
+local function main()
+  idle(60)
+  tap("start", 2)
+  idle(10)
+  check(rd(MODE)==1, "did not reach main menu")
+  tap("down")
+  check(rd(MENU_ROW)==1, "did not reach LEVEL")
+
+  wr(0x0300, 10)
+  for _,hold in ipairs({1,2,5,12}) do
+    local before=rd(0x0300)
+    tap("right",hold)
+    check(rd(0x0300)==before+1, "short Right tap ("..hold.." frames) did not move exactly +1")
+    tap("left",hold)
+    check(rd(0x0300)==before, "short Left tap ("..hold.." frames) did not move exactly -1")
+  end
+  log("OK short Left/Right taps move exactly one step")
+
+  wr(0x0300,0)
+  local medium=hold_level(40,"right")
+  idle()
+  check(#medium>=4 and #medium<=5, "40-frame hold: unexpected step count "..#medium)
+  verify_schedule(medium,40,"40-frame Right hold")
+  log("OK 40-frame Right hold: "..#medium.." steps at "..str(medium))
+
+  wr(0x0300,0)
+  local long=hold_level(160,"right")
+  local first,second=0,0
+  for _,t in ipairs(long) do
+    if t<80 then first=first+1 else second=second+1 end
+  end
+  check(second >= first*2, "second half did not accelerate: "..first.." vs "..second)
+  verify_schedule(long,160,"160-frame Right hold")
+  local fast_sounds=0
+  log("OK 160-frame Right hold: first 80 frames="..first.." steps, second 80="..second.." steps")
+  for _,s in ipairs(sounds) do fast_sounds=fast_sounds+1 end
+  check(fast_sounds > 0 and fast_sounds < #long, "fast-scroll sound was not throttled: "..fast_sounds.." sounds / "..#long.." steps")
+  log("OK sound throttling: "..fast_sounds.." sounds for "..#long.." steps")
+
+  idle(1)
+  check(rd(TIMER)==0, "release did not reset hold timer")
+  idle(4)
+  wr(0x0300,10)
+  tap("right")
+  check(rd(0x0300)==11, "Right tap after release did not move exactly +1")
+  tap("left")
+  check(rd(0x0300)==10, "Left tap after release did not move exactly -1")
+  local again=hold_level(18,"right")
+  check(#again==1, "new hold did not restart the initial delay")
+  idle()
+  log("OK release resets to single-step behavior")
+
+  wr(0x0300,20)
+  local left=hold_level(320,"left")
+  verify_schedule(left,320,"long Left hold")
+  idle()
+  log("OK Left hold repeats and accelerates, including timer wrap")
+
+  -- Reverse directly without a neutral frame.
+  wr(0x0300,0)
+  run(100,"right")
+  wr(0x0300,10)
+  run(1,"left")
+  check(rd(0x0300)==9, "direction reversal did not step immediately")
+  run(17,"left")
+  check(rd(0x0300)==9, "direction reversal retained fast repeat")
+  run(1,"left")
+  check(rd(0x0300)==8, "reversed direction did not start normal repeat")
+  idle()
+  log("OK direction reversal restarts the initial delay")
+
+  -- Changing rows cancels the current hold until a fresh press.
+  wr(0x0300,0)
+  run(100,"right")
+  run(1,"right+down")
+  check(rd(MENU_ROW)==2, "Down did not change menu row")
+  check(rd(TIMER)==0, "row change did not reset hold timer")
+  local speed=rd(0x0301)
+  run(30,"right")
+  check(rd(0x0301)==speed, "held direction continued after changing rows")
+  idle()
+  tap("up")
+  check(rd(MENU_ROW)==1, "Up did not return to LEVEL")
+  log("OK changing rows cancels repeat")
+
+  -- Boundaries clamp and a fresh press still reports a bump.
+  wr(0x0300,20)
+  run(120,"right")
+  check(rd(0x0300)==20, "Right hold exceeded maximum level")
+  idle()
+  wr(0x0300,0)
+  run(120,"left")
+  check(rd(0x0300)==0, "Left hold went below minimum level")
+  idle()
+  log("OK level limits clamp")
+
+  -- Second controller and second player's level.
+  wr(0x0305,2)
+  for _=1,6 do
+    if rd(MENU_ROW)==5 then break end
+    tap("down")
+  end
+  check(rd(MENU_ROW)==5, "did not reach second player LEVEL")
+  wr(0x0306,0)
+  local p2=hold_level(100,"right",2)
+  verify_schedule(p2,100,"controller 2 hold")
+  idle()
+  log("OK controller 2 and player 2 LEVEL")
+
+  -- Leave the menu while holding Right.
+  wr(0x0305,5)
+  run(30,"right")
+  run(1,"right+start")
+  for _=1,30 do
+    if rd(MODE)==3 then break end
+    run(1,"right")
+  end
+  check(rd(MODE)==3 and rd(0x7811)==4, "did not enter puzzle picker")
+  run(30,"right")
+  check(rd(0x7813)==0, "held direction carried into puzzle picker")
+  idle(10)
+
+  tap("down"); idle(4)
+  tap("down"); idle(4)
+  check(rd(0x7825)==2, "did not reach puzzle CASE row")
+  wr(0x7816,0)
+  tap("right")
+  check(rd(0x7816)==1, "puzzle Right tap did not move exactly +1")
+  tap("left")
+  check(rd(0x7816)==0, "puzzle Left tap did not move exactly -1")
+
+  for _,dir in ipairs({"right","left"}) do
+    local steps={}
+    for i=1,160 do
+      local before=rd(0x7816)
+      run(1,dir)
+      local after=rd(0x7816)
+      if after~=before then
+        local want=(before+(dir=="right" and 1 or 5))%6
+        check(after==want,"puzzle selection moved incorrectly")
+        steps[#steps+1]=i-1
+      end
+    end
+    verify_schedule(steps,160,"puzzle "..dir.." hold")
+    idle(4)
+    check(rd(TIMER)==0,"puzzle release did not reset timer")
+  end
+  log("OK puzzle CASE picker repeats and accelerates in both directions")
+
+  -- Verify the partial redraw matches the selected puzzle.
+  idle(4)
+  local function ppu(a) return emu.read(a,emu.memType.nesPpuMemory) end
+  local function rowtext(row)
+    local s=""
+    for c=3,29 do
+      local v=ppu(0x2000+row*32+c)
+      if v>=32 and v<127 then s=s..string.char(v) else s=s.."?" end
+    end
+    return s
+  end
+  local want=string.format("CASE:     %d/6 N%02d",rd(0x7816)+1,rd(0x7815)+1)
+  check(string.find(rowtext(14),want,1,true)~=nil,"puzzle display mismatch: "..rowtext(14).." wanted "..want)
+
+  run(100,"right")
+  run(1,"right+up")
+  check(rd(0x7825)==1,"puzzle row did not change")
+  check(rd(TIMER)==0,"puzzle row change did not reset timer")
+  local diff=rd(0x7814)
+  run(30,"right")
+  check(rd(0x7814)==diff,"puzzle repeat continued after changing rows")
+  idle(4)
+
+  -- Category changes update all selector rows, including variable-length text.
+  tap("up"); idle(4)
+  check(rd(0x7825)==0,"did not reach puzzle category")
+  for _=1,5 do tap("right"); idle(3) end
+  check(rd(0x7813)==5,"did not reach random puzzle category")
+  check(string.find(rowtext(14),"RANDOM / 90",1,true)~=nil,"random category display: "..rowtext(14))
+  check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
+  tap("left"); idle(4)
+  check(rd(0x7813)==4,"did not return from random category")
+  check(string.find(rowtext(11),"MIXED",1,true)==nil,"stale difficulty text: "..rowtext(11))
+  check(string.find(rowtext(14),"RANDOM",1,true)==nil,"stale case text: "..rowtext(14))
+
+  run(30,"right")
+  run(2,"right+b")
+  idle(40)
+  check(rd(MODE)==1,"did not return to main menu")
+  check(rd(TIMER)==0,"leaving puzzle picker did not reset timer")
+  log("OK puzzle display updates and leaving the picker resets repeat")
+
+  -- Training uses Up/Down only; Left/Right must leave its selection unchanged.
+  wr(MENU_ROW,0)
+  wr(0x0305,4)
+  tap("start",2); idle(12)
+  check(rd(MODE)==3 and rd(0x7811)==1,"did not enter training picker")
+  local lesson=rd(0x7812)
+  run(100,"right"); idle()
+  check(rd(0x7812)==lesson,"Left/Right unexpectedly changed training lesson")
+  tap("down")
+  check(rd(0x7812)==(lesson+1)%5 or rd(0x7812)~=lesson,"training Down stopped working")
+  log("OK training picker retains Up/Down navigation")
+end
+
+local co=coroutine.create(main)
+emu.addEventCallback(function()
+  f=f+1
+  local ok,err=coroutine.resume(co)
+  if not ok then
+    finish(false,tostring(err))
+  elseif coroutine.status(co)=="dead" then
+    finish(true,"menu fast scroll")
+  elseif f>4000 then
+    finish(false,"test timed out")
+  end
+end,emu.eventType.endFrame)
+"""
+
+def find_mesen():
+    home = Path.home()
+    candidates = [
+        os.environ.get("MESEN"),
+        shutil.which("Mesen"),
+        shutil.which("mesen"),
+        str(home / "mesen2-vsrules" / "Mesen"),
+        str(home / "tools" / "mesen2-rcr" / "Mesen-src"),
+    ]
+    for c in candidates:
+        if c and Path(c).is_file() and os.access(c, os.X_OK):
+            return c
+    raise SystemExit("Mesen 2 not found; set MESEN to its executable")
+
+def main():
+    rom = Path(sys.argv[1] if len(sys.argv) > 1 else "build/medschool.nes").resolve()
+    lab = Path(sys.argv[2] if len(sys.argv) > 2 else rom.with_suffix(".labels")).resolve()
+    labels = {}
+    for line in lab.read_text().splitlines():
+        m = re.match(r"al ([0-9A-Fa-f]+) \.(\S+)", line)
+        if m:
+            labels.setdefault(m.group(2), int(m.group(1), 16))
+    src = (ROOT / "src" / "menu_repeat.inc").read_text()
+    timer = int(re.search(r"^msr_timer\s*=\s*\$([0-9A-Fa-f]+)", src, re.M).group(1), 16)
+    mesen = find_mesen()
+
+    with tempfile.TemporaryDirectory(prefix="menu-fast-scroll-") as td:
+        tmp = Path(td)
+        cfg = tmp / ".config" / "Mesen2"
+        cfg.mkdir(parents=True)
+        (cfg / "settings.json").write_text(json.dumps({
+            "Preferences": {"PauseWhenInBackground": False, "PauseWhenInMenusAndConfig": False},
+            "ScriptWindow": {"AllowIoOsAccess": True},
+            "Debug": {"ScriptWindow": {"AllowIoOsAccess": True}},
+            "Emulation": {"EmulationSpeed": 0},
+        }))
+        result = tmp / "result.txt"
+        header = (
+            f"local OUT={json.dumps(str(result))}\n"
+            f"local MODE={labels['mode']}\n"
+            f"local MENU_ROW={labels['menu_row']}\n"
+            f"local TIMER={timer}\n"
+            f"local AUDIO_SFX={labels['audio_sfx']}\n"
+        )
+        script = tmp / "test.lua"
+        script.write_text(header + LUA)
+        env = dict(os.environ)
+        env.pop("WAYLAND_DISPLAY", None)
+        env.pop("DISPLAY", None)
+        env["HOME"] = str(tmp)
+        cmd = ["xvfb-run", "-a", mesen, "--testrunner", str(rom), str(script), "--timeout=60"]
+        try:
+            p = subprocess.run(cmd, env=env, text=True, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, timeout=90)
+        except subprocess.TimeoutExpired:
+            if result.exists():
+                print(result.read_text(), end="")
+            raise SystemExit("FAIL Mesen timed out")
+        text = result.read_text() if result.exists() else ""
+        print(f"== {rom.name} ==")
+        print(text, end="")
+        if p.returncode != 0 or "PASS menu fast scroll" not in text:
+            print(p.stdout)
+            return 1
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

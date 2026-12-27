@@ -268,6 +268,7 @@ main_loop:
   lda nmi_count
 @w: cmp nmi_count
   beq @w
+main_loop_now:
   jsr read_pads
   jsr soft_reset_chk
   lda mode
@@ -861,6 +862,7 @@ enter_menu:
   lda #0
   sta menu_grace
 enter_menu_k:
+  jsr msr_reset
   jsr screen_off
   lda #<nt_menu
   sta ptr
@@ -885,7 +887,11 @@ menu_tick:
   dec menu_grace
   lda #0
   sta padnew
+  sta msr_timer
+  jmp @repeat_done
 @live:
+  jsr call_msr_tick
+@repeat_done:
   lda menu_row
   sta tmp4                 ; previous cursor (for move SFX)
   lda #0
@@ -1033,11 +1039,11 @@ menu_tick:
   cmp #1
   bne @bump
   lda #10                  ; value tick
-  jsr audio_sfx
+  jsr msr_main_sfx
   jmp @row
 @bump:
   lda #12                  ; soft bump at the end of a range
-  jsr audio_sfx
+  jsr msr_main_sfx
 @row:
   lda menu_row
   cmp tmp4
@@ -1078,6 +1084,7 @@ menu_tick:
 @sno:
   rts
 @go:
+  jsr msr_reset
   lda #11                  ; confirm
   jsr audio_sfx
   lda seed_lock
@@ -1444,6 +1451,7 @@ start_match:
   jsr P2::setup_cpu
   ; fall through
 start_round:
+  jsr msr_reset
   jsr screen_off
   lda ctp_lo               ; cell->tile pointer must be valid before new_round
   sta ctp                  ; builds the playfield. Leaving it unset uploaded
@@ -2389,7 +2397,16 @@ nmi:
   sta PPUMASK
 @pcview:
   lda nmi_ready
-  beq nmi_skip
+  bne @nmi_pending
+  jmp nmi_skip
+@nmi_pending:
+  cmp #4
+  bne @not_puz_refresh
+  jsr puz_nmi_refresh       ; only queued while the puzzle picker (bank 2) is active
+  lda #0
+  sta nmi_ready
+  jmp nmi_skip
+@not_puz_refresh:
   lda #0
   sta OAMADDR
   lda #>oam
@@ -3056,6 +3073,7 @@ nt_vs:    .incbin "build/nt_vs.bin"
 .include "scoring.inc"
 .include "puzzle_data.inc"
 .include "puzzle.inc"
+.include "menu_repeat.inc"
 
 .segment "VECTORS"
   .word nmi, reset, irq

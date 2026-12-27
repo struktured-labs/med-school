@@ -52,12 +52,12 @@ r.w(r.L["sfx_last"], 0xFF)
 r.press(BTN_R, hold=1, gap=2)
 check("value + (MODE)", SFX_VAL, sfx())
 
-# MODE max is 3; set to 3 and press RIGHT -> bump
-r.w(0x305, 3)
+# MODE max is 6; set to 6 and press RIGHT -> bump
+r.w(0x305, 6)
 r.w(r.L["sfx_last"], 0xFF)
 r.press(BTN_R, hold=1, gap=2)
 check("bump at MODE max", SFX_BUMP, sfx())
-assert r.nes[0x305] == 3, "MODE should stay at max"
+assert r.nes[0x305] == 6, "MODE should stay at max"
 
 # LEFT at 0 -> bump
 r.w(0x305, 0)
