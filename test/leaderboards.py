@@ -5,6 +5,7 @@ RECORDS screen rendering, AND 6-panel Phase 1 Showcase PNG capture!
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
+import numpy as np
 from PIL import Image, ImageDraw
 
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
@@ -25,7 +26,50 @@ def read_1p_entry(r, slot_idx):
     sc = r.nes[base] | (r.nes[base+1] << 8) | (r.nes[base+2] << 16)
     return (sc, r.nes[base+3], r.nes[base+4], r.nes[base+5], r.nes[base+6], r.nes[base+7])
 
+def check_frame_alignment(img, label):
+    """The RECORDS frame must be one straight rectangle.
+
+    Two defects broke it before:
+    * the right-hand corner tiles (UI_TR/UI_BR) and divider tees (UI_MR) drew
+      their vertical stroke 2 px right of the side bars (UI_V), so the right
+      border jogged outward at the top, bottom and every divider;
+    * "  STARS: xx/15" put the last digit on column 30, overwriting the right
+      border tile.
+    Every scanline of the frame must therefore share the same outer left and
+    right edge, both side strokes must be unbroken, and nothing may be drawn
+    outside the right border.
+    """
+    lit = np.asarray(img.convert("RGB")).astype(int).sum(axis=2) > 40
+    rows = [y for y in range(lit.shape[0]) if lit[y, 10] or lit[y, 11]]
+    assert rows, f"{label}: left frame border not found"
+    top, bot = rows[0], rows[-1]
+    frame = range(top, bot + 1)
+    left_gaps = [y for y in frame if not (lit[y, 10] or lit[y, 11])]
+    assert not left_gaps, f"{label}: left border broken at scanlines {left_gaps[:8]}"
+    left = {int(np.where(lit[y])[0].min()) for y in frame}
+    right = {int(np.where(lit[y])[0].max()) for y in frame}
+    assert left == {10}, f"{label}: left border edge wanders across x={sorted(left)}"
+    assert right == {243}, (
+        f"{label}: right border misaligned: outer edge varies across x={sorted(right)} "
+        "(corners/dividers jog, or text spills past the border)")
+    right_gaps = [y for y in frame if not (lit[y, 242] or lit[y, 243])]
+    assert not right_gaps, f"{label}: right border broken/overwritten at scanlines {right_gaps[:8]}"
+    outside = [y for y in frame if lit[y, 244:].any()]
+    assert not outside, f"{label}: pixels drawn outside the right border at scanlines {outside[:8]}"
+    print(f"OK  {label}: frame borders aligned and unbroken (x=10..243, rows {top}..{bot})")
+
+
 def main():
+    # 0. Cold boot with empty SRAM: RECORDS frame alignment
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for _ in range(6):
+        r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=8)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 6, f"expected ESCR_RECORDS, mode={r.r('mode')} scr={r.nes[0x7811]}"
+    r.step(0, 4)
+    check_frame_alignment(Image.fromarray(r.frame.copy()), "RECORDS (cold boot, empty SRAM)")
+
     r = Rom(ROM, LAB)
     # 1. Play 1P with a scored stage clear (score=125 -> 12,500 pts -> Grade S) and top-out (score=35 -> 3,500 pts -> Grade B)
     r.start_game(3, 1, 0x12, 0x34, mode=0)
@@ -100,6 +144,7 @@ def main():
     r.step(0, 4)
     p6_records = Image.fromarray(r.frame.copy())
     print("OK  RECORDS screen rendered cleanly (ESCR_RECORDS)")
+    check_frame_alignment(p6_records, "RECORDS (populated SRAM)")
 
     # Assemble 3x2 showcase grid (796 x 516) with clean dark border + labels
     os.makedirs("shots/expansion", exist_ok=True)
