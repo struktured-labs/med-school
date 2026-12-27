@@ -101,7 +101,12 @@ local cur = rb(0x30F)
 for i=1, (CHAR - cur) % 5 do tap("right") end
 tap("down")
 cur = rb(0x3E1)
-if DIFF > cur then for i=1, DIFF-cur do tap("right") end else for i=1, cur-DIFF do tap("left") end end
+-- CPU difficulty display order is RANDOM, EASY, MED, HARD (stored IDs 3, 0, 1, 2);
+-- the default is RANDOM, so move by display position rather than stored ID.
+local dpos = {[0]=1, [1]=2, [2]=3, [3]=0}
+local cp = dpos[cur] or 0
+local tp = dpos[DIFF] or DIFF
+if tp > cp then for i=1, tp-cp do tap("right") end else for i=1, cp-tp do tap("left") end end
 for i=1,7 do tap("up") end
 cur = rb(0x300)
 for i=1, (LEVEL - cur) % 21 do tap("right") end

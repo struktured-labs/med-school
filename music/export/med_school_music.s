@@ -521,6 +521,9 @@ music_data_med_school:
 	.byte $41, $0c
 	.word @song1ref375
 	.byte $37, $87, $00, $8b, $31, $87, $00, $83, $2e, $87, $00, $8b, $31, $87, $00, $83, $48, $33, $87, $00, $8b, $37, $87, $00
+; Split: bytes before this line live at the top of bank 0 ($B6ED-$BFFF);
+; the rest continues at $C000 in the fixed bank. Contiguous only while bank 0 is mapped.
+.segment "MUSIC_HI"
 	.byte $83
 	.byte $41, $0b
 	.word @song1ref316
@@ -646,9 +649,6 @@ music_data_med_school:
 @song1ref958:
 	.byte $1b, $87, $00, $8b, $27, $87, $00, $83, $1b, $87, $00, $8b, $27, $87, $00, $83
 	.byte $41, $10
-; Split: bytes before this line live at the top of bank 0 ($B510-$BFFF);
-; the rest continues at $C000 in the fixed bank. Contiguous only while bank 0 is mapped.
-.segment "MUSIC_HI"
 	.word @song1ref958
 	.byte $41, $10
 	.word @song1ref901

@@ -69,6 +69,12 @@ sram_crc16_byte:
 ; Uses tmp0 (crc_lo) and tmp1 (crc_hi) in ZP (~31 cycles/byte, ~3.2 frames/slot).
 ; Result stored in sram_crc (lo) and sram_crc+1 (hi).
 sram_compute_slot_crc:
+  sta tmp2                 ; slot argument (A); tmp2 is free until the page loop sets it
+  lda mmc1_bank            ; CRC tables live in bank 1 (fixed bank holds music data)
+  pha
+  lda #1
+  jsr mmc1_set_bank
+  lda tmp2
   jsr sram_set_ptr_slot
   lda #$FF
   sta tmp0                 ; crc_lo
@@ -124,7 +130,8 @@ sram_compute_slot_crc:
   sta sram_crc
   lda tmp1
   sta sram_crc+1
-  rts
+  pla
+  jmp mmc1_set_bank
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
 sram_validate_slot:
@@ -453,6 +460,8 @@ sram_save_slot:
 .segment "RODATA"
 sram_magic:      .byte "MSAV"
 sram_commit_tag: .byte "OK!", $00
+.segment "BANK1_RO"
+; CRC-16/CCITT-FALSE tables, read only by sram_compute_slot_crc with bank 1 mapped.
 sram_crc_lo:
   .byte $00, $21, $42, $63, $84, $A5, $C6, $E7, $08, $29, $4A, $6B, $8C, $AD, $CE, $EF
   .byte $31, $10, $73, $52, $B5, $94, $F7, $D6, $39, $18, $7B, $5A, $BD, $9C, $FF, $DE

@@ -1223,15 +1223,17 @@ build_tiles:
   bpl @l
   rts
 @pop:
+  .repeat 4
   ldy board,x
   lda (ctp),y
   ldy mask,x
-  beq @st
+  beq :+
   tya
   ora #$98
-@st:
+:
   sta tilebuf,x
   inx
+  .endrepeat
   bpl @pop
   rts
 

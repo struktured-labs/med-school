@@ -528,6 +528,12 @@ load_menu_palette:
 ; match window, then cleared back to $FF via hide_sprites on exit.
 LZ_RING = oam
 draw_nt:
+  ; The compressed nametables live in bank 1 (bank 0 tail is reserved for music).
+  ; Screen is off at every call site; restore the caller's bank before returning.
+  lda mmc1_bank
+  pha
+  lda #1
+  jsr mmc1_set_bank
   lda #$20
   sta PPUADDR
   lda #$00
@@ -601,6 +607,8 @@ draw_nt:
 @i1:
   rts
 @done:
+  pla
+  jsr mmc1_set_bank
   ; fall through to hide_sprites so the LZSS window in OAM ($0200-$02FF) is cleared
 hide_sprites:
   lda #$FF
@@ -3071,6 +3079,8 @@ copro_enc:
       .byte $60 + (v & 3) - 1
     .endif
   .endrepeat
+.segment "BANK1_RO"
+; Compressed nametables (read only by draw_nt, which maps bank 1 around the decode).
 nt_title: .incbin "build/nt_title.bin"
 nt_menu:  .incbin "build/nt_menu.bin"
 nt_game:  .incbin "build/nt_game.bin"
