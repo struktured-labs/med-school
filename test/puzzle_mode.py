@@ -6,6 +6,9 @@ Verifies:
      (including 2-move combo, 2x gravity chain, lateral tuck under overhang, neck escape)
   3. Out-of-moves fail detection, streak reset, and SELECT instant retry
   4. SRAM persistence of solved flags, SV_PUZ_SOLVED, and SV_PUZ_BEST_STR across reset
+  5. Phase 2 board density: Easy stays clean/sparse, Medium is moderately filled,
+     Hard is a busy bottle; busy Hard puzzles still solve cleanly in the emulator
+  6. Every one of the 90 records is re-verified offline by tools/gen_puzzles.py physics
 """
 import json, os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -64,6 +67,46 @@ def steer_and_drop(r, target_x, target_o, tuck_entry_x=None, max_frames=900):
         if r.r("mode") != 2 or r.r("P1::state") == 0:
             return
         r.step(0)
+
+def puzzle_records():
+    """Parse src/puzzle_data.inc into {id: {...}}."""
+    import re
+    recs = {}
+    cur = None
+    for line in open("src/puzzle_data.inc"):
+        m = re.search(r"puz_rec_(\d+): ; cat=(\d+) diff=(\d+) par=(\d+)", line)
+        if m:
+            cur = int(m.group(1))
+            recs[cur] = {"cat": int(m.group(2)), "diff": int(m.group(3)), "par": int(m.group(4)), "bytes": []}
+            continue
+        if cur is not None and line.strip().startswith(".byte"):
+            recs[cur]["bytes"] += [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{2})", line)]
+    for rec in recs.values():
+        bs = rec["bytes"]
+        n = bs[5]
+        vals = bs[6 + rec["par"] + 1:]
+        assert len(vals) == n * 2
+        rec["cells"] = [(vals[2*k], vals[2*k+1]) for k in range(n)]
+        rec["queue"] = bs[6:6 + rec["par"] + 1]
+        rec["obj"] = bs[2]
+        rec["obj_param"] = bs[3]
+    return recs
+
+def verify_all_puzzles_offline(recs, sols):
+    sys.path.insert(0, "tools")
+    import gen_puzzles as gp
+    for pid, rec in recs.items():
+        board = [0] * 128
+        for ci, cv in rec["cells"]:
+            board[ci] = cv
+        assert gp.is_board_clean(board), f"puzzle {pid} starts unsettled"
+        sol = [tuple(m) for m in sols[pid]["solution"]]
+        ok, _, _, _, _ = gp.replay_solution(board, rec["queue"], sol, rec["obj"], rec["obj_param"])
+        assert ok, f"puzzle {pid} recorded solution no longer works"
+        if rec["par"] >= 2:
+            assert gp.solve_puzzle(board, rec["queue"], rec["obj"], rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
+        assert gp.solve_puzzle(board, rec["queue"], rec["obj"], rec["obj_param"], rec["par"]) is not None, f"puzzle {pid} unsolvable within par"
+    print("OK  All 90 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def main():
     sols = {s["id"]: s for s in json.load(open("test/puzzle_solutions.json"))}
@@ -162,6 +205,44 @@ def main():
     for pid in (0, 24, 42, 54, 72):
         assert r.nes[base + 0xC0 + pid] & 0x80, f"puzzle {pid} solved bit lost after reset!"
     print(f"OK  SRAM persistence verified across reset (solved={solved}/90, streak={cur_str}, best={best_str})")
+    # Phase 2: Easy clean, Medium moderate, Hard busy
+    recs = puzzle_records()
+    assert len(recs) == 90
+    dens = {0: [], 1: [], 2: []}
+    for rec in recs.values():
+        dens[rec["diff"]].append(len(rec["cells"]))
+    avg = {d: sum(v)/len(v) for d, v in dens.items()}
+    assert max(dens[0]) <= 16, f"Easy puzzles should stay sparse, max cells={max(dens[0])}"
+    assert avg[1] >= avg[0] + 8, f"Medium should be moderately busier than Easy: {avg}"
+    assert avg[2] >= avg[1] + 8 and min(dens[2]) >= 24, f"Hard should be busy: {avg} min={min(dens[2])}"
+    print(f"OK  Board density Easy avg {avg[0]:.1f} (max {max(dens[0])}), Medium avg {avg[1]:.1f}, Hard avg {avg[2]:.1f} (min {min(dens[2])})")
+    verify_all_puzzles_offline(recs, sols)
+
+    # Solve busy Hard puzzles in the emulator: Cat 0 Hard #1 (id 12) and Cat 1 Hard #1 (id 30, par 2)
+    r2 = Rom(ROM, LAB)
+    to_menu(r2)
+    for _ in range(5):
+        r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=3)
+    r2.step(0, 6); r2.press(BTN_START, hold=2, gap=8)
+    assert r2.nes[0x7811] == 4
+    r2.step(0, 6); r2.press(BTN_DOWN, hold=1, gap=4)
+    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)
+    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)  # HARD
+    assert r2.nes[0x7815] == 12, f"expected hard puzzle 12, got {r2.nes[0x7815]}"
+    r2.step(0, 6); r2.press(BTN_A, hold=2, gap=8)
+    assert r2.r("mode") == 2
+    for (tx, ty, to) in sols[12]["solution"]:
+        steer_and_drop(r2, tx, to)
+    assert r2.r("mode") == 3 and r2.nes[0x7811] == 5 and r2.nes[0x781E] == 1, f"busy Hard puzzle 12 failed: res={r2.nes[0x781E]}"
+    print("OK  Busy Hard puzzle #13 (1-MOVE CLEAR) solved in the emulator")
+    r2.step(0, 6); r2.press(BTN_B, hold=2, gap=8)
+    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)
+    assert r2.nes[0x7815] == 30, f"expected hard puzzle 30, got {r2.nes[0x7815]}"
+    r2.step(0, 6); r2.press(BTN_A, hold=2, gap=8)
+    for (tx, ty, to) in sols[30]["solution"]:
+        steer_and_drop(r2, tx, to)
+    assert r2.r("mode") == 3 and r2.nes[0x7811] == 5 and r2.nes[0x781E] == 1, f"busy Hard puzzle 30 failed: res={r2.nes[0x781E]}"
+    print("OK  Busy Hard puzzle #31 (2-MOVE COMBO) solved in the emulator")
     print("PASS test/puzzle_mode.py")
 
 if __name__ == "__main__":

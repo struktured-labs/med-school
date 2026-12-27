@@ -530,6 +530,143 @@ def build_cat4(diff, var):
         q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
         return b, q, 2, OBJ_NECK_CLR, 0, 2
 
+
+import random
+
+def replay_solution(board, queue, sol, obj_type, obj_param):
+    """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
+    b = list(board)
+    mw = ml = 0
+    cleared = set()
+    for depth, (x, y, o) in enumerate(sol):
+        if (x, y, o) not in reachable_locks(b):
+            return False, b, mw, ml, cleared
+        pid = queue[depth]
+        nb = list(b)
+        ca, cb = PILL_A[pid], PILL_B[pid]
+        if o == 0:
+            nb[idx(y, x)] = link_l(ca); nb[idx(y, x + 1)] = link_r(cb)
+        elif o == 2:
+            nb[idx(y, x)] = link_l(cb); nb[idx(y, x + 1)] = link_r(ca)
+        elif o == 1:
+            nb[idx(y, x)] = link_d(ca); nb[idx(y - 1, x)] = link_u(cb)
+        else:
+            nb[idx(y, x)] = link_d(cb); nb[idx(y - 1, x)] = link_u(ca)
+        # settle, tracking cleared cells
+        waves = lines_total = 0
+        while True:
+            mask, lines = find_clears(nb)
+            if lines == 0:
+                break
+            waves += 1
+            lines_total += lines
+            for i, m in enumerate(mask):
+                if m:
+                    cleared.add(i)
+            nb = apply_clear(nb, mask)
+            while True:
+                nb, moved = gravity_step(nb)
+                if not moved:
+                    break
+        mw = max(mw, waves)
+        ml = max(ml, lines_total)
+        b = nb
+        if check_objective(b, mw, ml, obj_type, obj_param):
+            return True, b, mw, ml, cleared
+    return check_objective(b, mw, ml, obj_type, obj_param), b, mw, ml, cleared
+
+def _supported_ok(board):
+    return is_board_clean(board)
+
+def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed, cat):
+    """Add non-interfering clutter for Medium/Hard. Keeps the recorded solution,
+    forbids solutions shorter than par, keeps the board settled, and preserves
+    the tuck-only requirement of tuck puzzles."""
+    rng = random.Random(seed)
+    target = 12 if diff == 1 else 30
+    if diff == 2 and cat == 4:
+        target = 22
+    b = list(board)
+    added = 0
+    attempts = 0
+    # First, turn some singles that the solution clears into viruses (extra viruses
+    # that the verified line still removes).
+    ok, _, _, _, cleared = replay_solution(b, queue, sol, obj_type, obj_param)
+    assert ok
+    singles = [i for i in cleared if b[i] and not (b[i] & 0x04) and (b[i] >> 4) == 0]
+    rng.shuffle(singles)
+    want_v = 1 if diff == 1 else 3
+    for i in singles[:want_v]:
+        nb = list(b)
+        nb[i] = (nb[i] & 3) | 0x04
+        if not is_board_clean(nb):
+            continue
+        ok, _, _, _, _ = replay_solution(nb, queue, sol, obj_type, obj_param)
+        if not ok:
+            continue
+        if par >= 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
+            continue
+        b = nb
+
+    while added < target and attempts < 400:
+        attempts += 1
+        nb = list(b)
+        kind = rng.choice(("single", "single", "vpair", "hpair", "virus"))
+        c = rng.randrange(8)
+        r = rng.randrange(3, 16)
+        color = rng.randrange(1, 4)
+        cells_added = 0
+        if kind == "virus":
+            if nb[idx(r, c)] != 0:
+                continue
+            # virus must rest on something or floor, and not be in the neck top
+            if r < 15 and nb[idx(r + 1, c)] == 0:
+                continue
+            if r <= 3 and c in (3, 4):
+                continue
+            nb[idx(r, c)] = germ(color)
+            cells_added = 1
+        elif kind == "single":
+            if nb[idx(r, c)] != 0:
+                continue
+            if r < 15 and nb[idx(r + 1, c)] == 0:
+                continue
+            nb[idx(r, c)] = single(color)
+            cells_added = 1
+        elif kind == "vpair":
+            if r < 4 or nb[idx(r, c)] != 0 or nb[idx(r - 1, c)] != 0:
+                continue
+            if r < 15 and nb[idx(r + 1, c)] == 0:
+                continue
+            c2 = rng.randrange(1, 4)
+            nb[idx(r, c)] = link_d(color)
+            nb[idx(r - 1, c)] = link_u(c2)
+            cells_added = 2
+        else:
+            if c >= 7 or nb[idx(r, c)] != 0 or nb[idx(r, c + 1)] != 0:
+                continue
+            # horizontal pair needs support under at least one half
+            sup_l = r == 15 or nb[idx(r + 1, c)] != 0
+            sup_r = r == 15 or nb[idx(r + 1, c + 1)] != 0
+            if not (sup_l or sup_r):
+                continue
+            c2 = rng.randrange(1, 4)
+            nb[idx(r, c)] = link_l(color)
+            nb[idx(r, c + 1)] = link_r(c2)
+            cells_added = 2
+        if not is_board_clean(nb):
+            continue
+        ok, _, _, _, _ = replay_solution(nb, queue, sol, obj_type, obj_param)
+        if not ok:
+            continue
+        if par >= 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
+            continue
+        if par == 1 and solve_puzzle(nb, queue, obj_type, obj_param, 1) is None:
+            continue
+        b = nb
+        added += cells_added
+    return b, added
+
 BUILDERS = [build_cat0, build_cat1, build_cat2, build_cat3, build_cat4]
 
 def main():
@@ -547,6 +684,16 @@ def main():
                     assert s1 is None, f"Par-{par} puzzle solvable in 1 move: cat={cat} diff={diff} var={var} -> {s1}"
                 sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 assert sol is not None, f"Unsolvable puzzle! cat={cat} diff={diff} var={var}"
+                if diff >= 1:
+                    board, n_added = add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, 1000 * cat + 100 * diff + var, cat)
+                    assert is_board_clean(board), f"Clutter unsettled cat={cat} diff={diff} var={var}"
+                    ok, _, _, _, _ = replay_solution(board, queue, sol, obj_type, obj_param)
+                    assert ok, f"Recorded solution broken by clutter cat={cat} diff={diff} var={var}"
+                    if par >= 2:
+                        s1 = solve_puzzle(board, queue, obj_type, obj_param, par - 1)
+                        assert s1 is None, f"Clutter created a shortcut cat={cat} diff={diff} var={var} -> {s1}"
+                    sol2 = solve_puzzle(board, queue, obj_type, obj_param, par)
+                    assert sol2 is not None, f"Clutter made puzzle unsolvable cat={cat} diff={diff} var={var}"
                 if cat == 3 and par == 1:
                     tuck_sol = None
                     for (x, y, o) in reachable_locks(board):
