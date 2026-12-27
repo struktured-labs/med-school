@@ -12,6 +12,7 @@ PPUCTRL   = $2000
 PPUMASK   = $2001
 PPUSTATUS = $2002
 OAMADDR   = $2003
+OAMDATA   = $2004
 PPUSCROLL = $2005
 PPUADDR   = $2006
 PPUDATA   = $2007
@@ -82,7 +83,7 @@ PL_LV   = $0120        ; [16]
 PL_RCH  = $0130        ; [64] reach sets, row*4+o
 tile1   = $0700
 tile2   = $0780
-pc_view = $FF              ; pause overlay: 0 play, 1 shown, 2 restore pending
+pc_view = $FF              ; pause overlay: 0 play, 1 chart, 2 restore pending, 3 board view
 
 .include "exp_state.inc"
 
@@ -515,8 +516,7 @@ load_menu_palette:
 ;   flag bit 0: match, two bytes: (distance - 1), length (2..255); copy
 ;               length bytes from distance bytes back in the output.
 ; The last 256 output bytes are kept in the OAM shadow ($0200) as the
-; match window. Every caller rebuilds or hides the sprites before the
-; screen is shown again (rendering and NMI are off while loading).
+; match window, then cleared back to $FF via hide_sprites on exit.
 LZ_RING = oam
 draw_nt:
   lda #$20
@@ -592,8 +592,7 @@ draw_nt:
 @i1:
   rts
 @done:
-  rts
-
+  ; fall through to hide_sprites so the LZSS window in OAM ($0200-$02FF) is cleared
 hide_sprites:
   lda #$FF
   ldx #0
@@ -714,7 +713,6 @@ enter_title:
   sta ptr+1
   jsr draw_nt
   jsr load_palette         ; undo any stage backdrop colours
-  jsr hide_sprites
   lda #0
   sta mode
   sta attract
@@ -862,7 +860,6 @@ enter_menu_k:
   sta ptr+1
   jsr draw_nt
   jsr load_menu_palette    ; section colours (title gold, 1P cyan, 2P white, options cream)
-  jsr hide_sprites
   lda #1
   sta mode
   jsr menu_init
@@ -1456,7 +1453,6 @@ start_round:
   inc round_no
   lda #2
   sta mode
-  jsr hide_sprites
   lda layout
   bne @vsnt
   lda #<nt_game
@@ -1464,7 +1460,6 @@ start_round:
   lda #>nt_game
   sta ptr+1
   jsr draw_nt
-  jsr hide_sprites
   jsr upload_full_1p
   jmp @hud
 @vsnt:
@@ -1473,7 +1468,6 @@ start_round:
   lda #>nt_vs
   sta ptr+1
   jsr draw_nt
-  jsr hide_sprites
   jsr upload_full_vs
 @hud:
   jsr load_palette         ; restore game palettes (menu used a different set)
