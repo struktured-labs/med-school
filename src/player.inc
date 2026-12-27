@@ -494,6 +494,8 @@ st_spawn:
   sta ai_lo
   lda #0
   sta bi_best
+  sta ev_blo
+  sta ev_bhi
   sta pace_t
   jsr cpu_roll
   jsr cpu_rand             ; human reaction: HUM_REACT floor + personality/difficulty + 0..3 jitter
@@ -1914,6 +1916,420 @@ set_single:
   rts
 
 
+
+; =====================================================================
+;  Built-in CPU clear bonus (VS CPU on a machine without the coprocessor).
+;  The original neighbour score is kept. On top of it, each of the 32
+;  straight drops is placed on a scratch copy of the board and the runs
+;  through its two halves are measured:
+;    + 48 per virus in a run of 4 or more, + 12 per run of 4 or more,
+;    + 6 for a 3-run (16 if it contains a virus),
+;    + 2 for a 2-run (6 if it contains a virus).
+;  The board is copied once per think; each candidate restores the cells it
+;  overwrote, so the extra work stays within the frame budget.
+;  Scratch lives in the volatile SRAM work area ($7800-$7FFF), per player.
+; =====================================================================
+AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
+AI_MRK  = $7D80 + PNUM * $100   ; [128] clear marks
+EVB     = $7B00 + PNUM * $40
+ev_vc    = EVB+0
+ev_cc    = EVB+1
+ev_waves = EVB+2
+ev_any   = EVB+3
+ev_t     = EVB+4
+ev_col   = EVB+5
+ev_run   = EVB+6
+ev_st    = EVB+7
+ev_s0    = EVB+8
+ev_p0    = EVB+9
+ev_p1    = EVB+10
+ev_agg   = EVB+11
+ev_holes = EVB+12
+ev_bur   = EVB+13
+ev_set   = EVB+14
+ev_top   = EVB+15
+ev_h     = EVB+16
+ev_seen  = EVB+17
+ev_slo   = EVB+18
+ev_shi   = EVB+19
+ev_blo   = EVB+20
+ev_bhi   = EVB+21
+ev_runs  = EVB+22
+ev_tmp   = EVB+23
+ev_pair  = EVB+24
+
+ev_copy:
+  ldx #127
+@l:
+  lda board,x
+  sta AI_SCR,x
+  dex
+  bpl @l
+  rts
+
+; place candidate (bi_x, bi_y, bi_o) on the scratch
+ev_place:
+  lda bi_y
+  asl a
+  asl a
+  asl a
+  ora bi_x
+  tay
+  lda bi_o
+  beq @h0
+  cmp #2
+  beq @h2
+  cmp #1
+  beq @v1
+  lda cur_b
+  ldx cur_a
+  jmp @vert
+@v1:
+  lda cur_a
+  ldx cur_b
+@vert:
+  sta ev_t
+  stx ev_col
+  lda bi_y
+  bne @vfull
+  lda ev_t
+  sta AI_SCR,y
+  rts
+@vfull:
+  lda ev_t
+  ora #$10
+  sta AI_SCR,y
+  lda ev_col
+  ora #$20
+  sta AI_SCR-8,y
+  rts
+@h0:
+  lda cur_a
+  ldx cur_b
+  jmp @horiz
+@h2:
+  lda cur_b
+  ldx cur_a
+@horiz:
+  ora #$40
+  sta AI_SCR,y
+  txa
+  ora #$30
+  sta AI_SCR+1,y
+  rts
+
+; ---- local clear bonus for the built-in CPU ----
+ev_clrv  = EVB+25          ; viruses cleared (local)
+ev_clr   = EVB+26          ; runs of 4+ made
+ev_set2  = EVB+27
+ev_pc    = EVB+28          ; cell being examined
+ev_pcol  = EVB+29
+ev_prow  = EVB+30
+ev_len   = EVB+31
+ev_vir   = EVB+32
+ev_dir   = EVB+33
+
+; A = colour bits. scan from Y stepping by X (signed step in ev_dir: 1 or 8), count same colour
+; returns length in ev_len, viruses in ev_vir (including start if virus)
+ev_scan_cell:                  ; examine cell ev_pc (index), colour in ev_s0
+  lda #1
+  sta ev_len
+  lda #0
+  sta ev_vir
+  ldy ev_pc
+  lda AI_SCR,y
+  and #4
+  beq @nv0
+  inc ev_vir
+@nv0:
+  ; horizontal
+  lda #0
+  sta ev_dir
+  jsr ev_hrun
+  lda ev_len
+  jsr ev_run_score
+  ; vertical
+  lda #1
+  sta ev_len
+  lda #0
+  sta ev_vir
+  ldy ev_pc
+  lda AI_SCR,y
+  and #4
+  beq @nv1
+  inc ev_vir
+@nv1:
+  jsr ev_vrun
+  lda ev_len
+  jsr ev_run_score
+  rts
+
+ev_run_score:                  ; A = run length
+  cmp #4
+  bcc @s
+  inc ev_clr
+  lda ev_vir
+  clc
+  adc ev_clrv
+  sta ev_clrv
+  rts
+@s:
+  cmp #3
+  bne @s2
+  lda #6
+  ldx ev_vir
+  beq @t3
+  lda #16                      ; 3-run that includes a virus: one matching half clears it
+@t3:
+  clc
+  adc ev_set2
+  sta ev_set2
+  rts
+@s2:
+  cmp #2
+  bne @r
+  lda ev_set2
+  clc
+  adc #2
+  ldx ev_vir
+  beq @t2
+  adc #4
+@t2:
+  sta ev_set2
+@r:
+  rts
+
+; horizontal run through ev_pc
+ev_hrun:
+  lda ev_pc
+  and #7
+  sta ev_tmp                   ; column
+  ldy ev_pc
+@l:
+  lda ev_tmp
+  beq @r
+  dey
+  dec ev_tmp
+  lda AI_SCR,y
+  and #3
+  cmp ev_s0
+  bne @r
+  inc ev_len
+  lda AI_SCR,y
+  and #4
+  beq @l
+  inc ev_vir
+  jmp @l
+@r:
+  lda ev_pc
+  and #7
+  sta ev_tmp
+  ldy ev_pc
+@r2:
+  lda ev_tmp
+  cmp #7
+  bcs @d
+  iny
+  inc ev_tmp
+  lda AI_SCR,y
+  and #3
+  cmp ev_s0
+  bne @d
+  inc ev_len
+  lda AI_SCR,y
+  and #4
+  beq @r2
+  inc ev_vir
+  jmp @r2
+@d:
+  rts
+
+ev_vrun:
+  lda ev_pc
+  lsr a
+  lsr a
+  lsr a
+  sta ev_tmp                   ; row
+  ldy ev_pc
+@u:
+  lda ev_tmp
+  beq @dn
+  tya
+  sec
+  sbc #8
+  tay
+  dec ev_tmp
+  lda AI_SCR,y
+  and #3
+  cmp ev_s0
+  bne @dn
+  inc ev_len
+  lda AI_SCR,y
+  and #4
+  beq @u
+  inc ev_vir
+  jmp @u
+@dn:
+  lda ev_pc
+  lsr a
+  lsr a
+  lsr a
+  sta ev_tmp
+  ldy ev_pc
+@d2:
+  lda ev_tmp
+  cmp #15
+  bcs @e
+  tya
+  clc
+  adc #8
+  tay
+  inc ev_tmp
+  lda AI_SCR,y
+  and #3
+  cmp ev_s0
+  bne @e
+  inc ev_len
+  lda AI_SCR,y
+  and #4
+  beq @d2
+  inc ev_vir
+  jmp @d2
+@e:
+  rts
+
+; one pass: heights, holes, buried viruses
+; bonus for clears the candidate actually makes (scratch copy), added to the
+; original neighbour score in bi_s
+ev_sv1   = EVB+34
+ev_sv2   = EVB+35
+ev_clear_bonus:
+  lda bi_c                   ; copy the board once per think, not once per candidate
+  bne @copied
+  jsr ev_copy
+@copied:
+  jsr ev_save
+  jsr ev_place
+  lda #0
+  sta ev_clrv
+  sta ev_clr
+  sta ev_set2
+  lda bi_y
+  asl a
+  asl a
+  asl a
+  ora bi_x
+  sta ev_pc
+  tay
+  lda AI_SCR,y
+  and #3
+  sta ev_s0
+  jsr ev_scan_cell
+  lda bi_o
+  and #1
+  bne @vert
+  lda ev_pc
+  clc
+  adc #1
+  jmp @second
+@vert:
+  lda bi_y
+  beq @sum
+  lda ev_pc
+  sec
+  sbc #8
+@second:
+  sta ev_pc
+  tay
+  lda AI_SCR,y
+  and #3
+  sta ev_s0
+  jsr ev_scan_cell
+@sum:
+  lda ev_clrv
+  beq @nv
+  ldx ev_clrv
+@vl:
+  lda bi_s
+  clc
+  adc #48
+  bcc @v1
+  lda #255
+@v1:
+  sta bi_s
+  dex
+  bne @vl
+@nv:
+  lda ev_clr
+  beq @nc
+  ldx ev_clr
+@cl:
+  lda bi_s
+  clc
+  adc #12
+  bcc @c1
+  lda #255
+@c1:
+  sta bi_s
+  dex
+  bne @cl
+@nc:
+  lda ev_set2
+  clc
+  adc bi_s
+  bcc @s1
+  lda #255
+@s1:
+  sta bi_s
+  jmp ev_restore             ; put the scratch board back for the next candidate
+
+; save / restore the one or two scratch cells ev_place overwrites
+ev_save:
+  lda bi_y
+  asl a
+  asl a
+  asl a
+  ora bi_x
+  tay
+  lda AI_SCR,y
+  sta ev_sv1
+  lda bi_o
+  and #1
+  bne @v
+  lda AI_SCR+1,y
+  sta ev_sv2
+  rts
+@v:
+  lda bi_y
+  beq @r
+  lda AI_SCR-8,y
+  sta ev_sv2
+@r:
+  rts
+
+ev_restore:
+  lda bi_y
+  asl a
+  asl a
+  asl a
+  ora bi_x
+  tay
+  lda ev_sv1
+  sta AI_SCR,y
+  lda bi_o
+  and #1
+  bne @v
+  lda ev_sv2
+  sta AI_SCR+1,y
+  rts
+@v:
+  lda bi_y
+  beq @r
+  lda ev_sv2
+  sta AI_SCR-8,y
+@r:
+  rts
+
 ; ------------------------------------------------------------- built-in CPU (no copro)
 ; Weaker on-6502 opponent: scores the 32 (column, orientation) straight drops from the
 ; current row, 4 per frame; the 9th frame hands the best one to the row-plan driver.
@@ -2059,6 +2475,8 @@ bi_cand:
   lda bi_c2
   jsr bi_cell
 @tot:
+  ; bonus: real clears found by placing the candidate on a scratch copy
+  jsr ev_clear_bonus
   lda k_nz
   beq @tp
   jsr cpu_rand
@@ -2369,11 +2787,11 @@ setup_cpu:
 hard_eval:                 ; HARD eval overrides (tuned: test/tune_hard.py)
   .byte 1, 7, 3, 16, 3     ; GRAD: sharper germ/run-first, still depth-aware
   .byte 2, 6, 4, 24, 6     ; MONITR: keeps the deep top-danger zone
-  .byte $FF,$FF,$FF,$FF,$FF ; PILL (eval kept; soft-drop off at HARD, see hard_soft)
+  .byte $FF,$FF,$FF,$FF,$FF ; PILL (eval kept)
   .byte $FF,$FF,$FF,$FF,$FF ; BANDGE (noise helps it; HARD only halves it)
   .byte $FF,$FF,$FF,$FF,$FF ; PETRI
-hard_soft:                 ; HARD k_soft override per avatar (PILL: always-soft-drop costs it at full speed)
-  .byte $FF, $FF, 0, $FF, $FF
+hard_soft:                 ; HARD k_soft override per avatar ($FF = keep the personality value)
+  .byte $FF, $FF, $FF, $FF, $FF
 
 cpu_rand:                  ; 8-bit Galois LFSR (x^8+x^4+x^3+x^2+1)
   lda crng
