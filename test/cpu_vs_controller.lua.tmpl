@@ -1,0 +1,173 @@
+
+-- usage env: CHAR DIFF LEVEL TAG ROM via globals set at top
+local CHAR = __CHAR__
+local DIFF = __DIFF__
+local LEVEL = __LEVEL__
+local TAG = "__TAG__"
+local FRAMES = __FRAMES__
+local OUT = "__OUT__"
+local function rb(a) return memory.readbyte(a) end
+local MODE=__MODE__ local MS=__MS__
+local P2 = {state=__P2STATE__, btn=__P2BTN__, px=__P2PX__, po=__P2PO__, pidx=__P2PIDX__, cur_a=__P2CA__, cur_b=__P2CB__, vcount=__P2V__, cpu=__P2CPU__, ai_have=__P2HAVE__, ai_o=__P2O__, ai_fin=__P2FIN__, avatar=__P2AV__, k_soft=__P2SOFT__}
+local P1 = {state=__P1STATE__, px=__P1PX__, po=__P1PO__, pidx=__P1PIDX__, cur_a=__P1CA__, cur_b=__P1CB__, vcount=__P1V__}
+local log = io.open(OUT..TAG..".log","w")
+local function W(s) log:write(s.."\n"); log:flush() end
+local pad1, pad2 = {}, {}
+local function adv(n) for i=1,n do joypad.set(1, pad1); joypad.set(2, pad2); emu.frameadvance() end end
+local function tap(btn) pad1 = {[btn]=true}; adv(2); pad1 = {}; adv(6) end
+
+-- P1 scripted human: enumerate straight drops on its own board, prefer clears, then execute with pad presses.
+local function rb(a) return memory.readbyte(a) end
+local function colr(v) return v % 4 end
+local function heights(bd)
+  local h = {}
+  for c=0,7 do h[c]=16; for r=0,15 do if bd[r*8+c] ~= 0 then h[c]=r; break end end end
+  return h
+end
+local function runlen(bd, r, c, dr, dc, col)
+  local n = 0; local rr, cc = r+dr, c+dc
+  while rr>=0 and rr<16 and cc>=0 and cc<8 and bd[rr*8+cc] ~= 0 and colr(bd[rr*8+cc]) == col do n=n+1; rr=rr+dr; cc=cc+dc end
+  return n
+end
+-- returns horizontal, vertical run lengths through (r,c) including itself
+local function runs(bd, r, c)
+  local col = colr(bd[r*8+c])
+  local hz = 1 + runlen(bd,r,c,0,-1,col) + runlen(bd,r,c,0,1,col)
+  local vt = 1 + runlen(bd,r,c,-1,0,col) + runlen(bd,r,c,1,0,col)
+  return hz, vt
+end
+function p1_choose(base, a, b)
+  local bd = {}; for i=0,127 do bd[i] = rb(base+i) end
+  local h = heights(bd)
+  local best, bc, bo, bclear = -1e9, 3, 0, 0
+  local cands = {}
+  for o=0,3 do
+    local cmax = (o % 2 == 0) and 6 or 7
+    for c=0,cmax do
+      local r, cells
+      if o % 2 == 0 then
+        local top = math.min(h[c], h[c+1]); r = top - 1
+        local left = (o == 0) and a or b; local right = (o == 0) and b or a
+        cells = {{r, c, left}, {r, c+1, right}}
+      else
+        r = h[c] - 1
+        local bot = (o == 1) and a or b; local topc = (o == 1) and b or a
+        cells = {{r, c, bot}, {r-1, c, topc}}
+      end
+      if r >= 1 then
+        local sim = {}; for i=0,127 do sim[i]=bd[i] end
+        for _,cl in ipairs(cells) do sim[cl[1]*8+cl[2]] = cl[3] end
+        local cleared = 0; local match = 0
+        for _,cl in ipairs(cells) do
+          local hz, vt = runs(sim, cl[1], cl[2])
+          if hz >= 4 then cleared = cleared + 1 end
+          if vt >= 4 then cleared = cleared + 1 end
+          match = match + math.min(hz,3) + math.min(vt,3)
+        end
+        local s = cleared * 100 + match * 3 + r * 1.5
+        -- penalize height differences / burying
+        if s > best then best = s; bc = c; bo = o; bclear = cleared end
+      end
+    end
+  end
+  return bc, bo
+end
+
+local tgt_col, tgt_o = 3, 0
+local last_p1 = -1
+local p1_hold = 0
+local function p1_plan() tgt_col, tgt_o = p1_choose(0x400, rb(P1.cur_a), rb(P1.cur_b)) end
+local function p1_control()
+  pad1 = {}
+  if rb(MODE) ~= 2 or rb(MS) ~= 0 then return end
+  if rb(P1.state) ~= 1 then return end
+  local pi = rb(P1.pidx)
+  if pi ~= last_p1 then last_p1 = pi; p1_plan(); p1_hold = 0 end
+  p1_hold = p1_hold + 1
+  if p1_hold % 3 ~= 1 then return end
+  local po, px = rb(P1.po), rb(P1.px)
+  if po ~= tgt_o then pad1 = {A=true}; return end
+  if px > tgt_col then pad1 = {left=true}; return end
+  if px < tgt_col then pad1 = {right=true}; return end
+  pad1 = {down=true}
+end
+
+adv(60)
+tap("start") adv(20)
+W("menu mode="..rb(MODE))
+tap("right")
+for i=1,6 do tap("down") end
+local cur = rb(0x30F)
+for i=1, (CHAR - cur) % 5 do tap("right") end
+tap("down")
+cur = rb(0x3E1)
+if DIFF > cur then for i=1, DIFF-cur do tap("right") end else for i=1, cur-DIFF do tap("left") end end
+for i=1,7 do tap("up") end
+cur = rb(0x300)
+for i=1, (LEVEL - cur) % 21 do tap("right") end
+W(string.format("menu cfg mode=%d lvl=%d spd=%d ch1=%d d1=%d lvl2=%d spd2=%d ch2=%d d2=%d", rb(0x305), rb(0x300), rb(0x301), rb(0x30E), rb(0x3E0), rb(0x306), rb(0x307), rb(0x30F), rb(0x3E1)))
+tap("start")
+for i=1,400 do if rb(MODE)==2 then break end; adv(1) end
+W(string.format("start copro_ok=%d game_mode=%d P2cpu=%d avatar=%d cfg_diff=%d,%d k_soft=%d vcount=%d 5085=%02X", rb(__COPRO__), rb(0x15), rb(P2.cpu), rb(P2.avatar), rb(0x3E0), rb(0x3E1), rb(P2.k_soft), rb(P2.vcount), rb(0x5085)))
+
+local f = 0
+local last_pidx = -1
+local spawn = 0
+local plan_logged = false
+local down_frames = 0
+local fall_frames = 0
+local landed_px, landed_po = 0, 0
+local prev_state = -1
+local clears = 0
+local last_v = rb(P2.vcount)
+local shots = {[900]=15, [1800]=30, [3600]=60, [5400]=90}
+local rounds = 0
+local p2_down_total = 0
+while f < FRAMES do
+  p1_control()
+  joypad.set(1, pad1); joypad.set(2, pad2)
+  emu.frameadvance()
+  f = f + 1
+  if rb(MODE) ~= 2 then W("left game mode="..rb(MODE).." f="..f); break end
+  local st = rb(P2.state)
+  local pi = rb(P2.pidx)
+  if pi ~= last_pidx and st == 1 then
+    last_pidx = pi; spawn = spawn + 1; plan_logged = false
+    W(string.format("spawn#%d f=%d pidx=%d caps=%d/%d v=%d", spawn, f, pi, rb(P2.cur_a), rb(P2.cur_b), rb(P2.vcount)))
+  end
+  if st == 1 and not plan_logged and rb(P2.ai_have) == 2 then
+    plan_logged = true
+    W(string.format("  plan f=%d have=%d o=%d fin=%d", f, rb(P2.ai_have), rb(P2.ai_o), rb(P2.ai_fin)))
+  end
+  if st == 1 then
+    fall_frames = fall_frames + 1
+    landed_px, landed_po = rb(P2.px), rb(P2.po)
+    if math.floor(rb(P2.btn) / 4) % 2 == 1 then down_frames = down_frames + 1; p2_down_total = p2_down_total + 1 end
+  end
+  if prev_state == 1 and st ~= 1 then
+    W(string.format("  lock f=%d landed col=%d o=%d v=%d state=%d", f, landed_px, landed_po, rb(P2.vcount), st))
+  end
+  prev_state = st
+  local v = rb(P2.vcount)
+  if v < last_v then clears = clears + (last_v - v) end
+  last_v = v
+  if shots[f] then
+    W(string.format("shot %ds f=%d P1v=%d P2v=%d", shots[f], f, rb(P1.vcount), rb(P2.vcount)))
+  end
+  if rb(MS) ~= 0 then
+    rounds = rounds + 1
+    W(string.format("round %d over f=%d mstate=%d winner=%d P1v=%d P2v=%d spawns=%d down=%d/%d", rounds, f, rb(MS), rb(__WIN__), rb(P1.vcount), rb(P2.vcount), spawn, down_frames, fall_frames))
+    -- wait for result, then START for next round
+    for i=1,240 do adv(1); f = f + 1 end
+    pad1 = {start=true}; adv(2); pad1 = {}; 
+    for i=1,300 do adv(1); f = f + 1; if rb(MODE)==2 and rb(MS)==0 and rb(P2.state) < 5 then break end end
+    last_pidx = -1; last_p1 = -1; prev_state = -1; last_v = rb(P2.vcount)
+    W(string.format("after continue f=%d mode=%d mstate=%d P2v=%d", f, rb(MODE), rb(MS), rb(P2.vcount)))
+  end
+end
+W(string.format("END f=%d spawns=%d P2cleared_total=%d down_frames=%d fall_frames=%d P1v=%d P2v=%d", f, spawn, clears, down_frames, fall_frames, rb(P1.vcount), rb(P2.vcount)))
+-- dump P2 board
+for r=0,15 do local s="" for c=0,7 do s=s..string.format("%02X ", rb(0x500+r*8+c)) end W(s) end
+log:close()
+emu.exit()
+
