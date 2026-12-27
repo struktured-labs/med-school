@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Automated emulator test for Case Files (Puzzle Mode, Bank 2).
+Verifies:
+  1. Menu -> PUZZLE -> Case Files Selector (categories, difficulties, Random, Daily Dose)
+  2. Solving puzzles across all 5 categories using verified solutions from test/puzzle_solutions.json
+     (including 2-move combo, 2x gravity chain, lateral tuck under overhang, neck escape)
+  3. Out-of-moves fail detection, streak reset, and SELECT instant retry
+  4. SRAM persistence of solved flags, SV_PUZ_SOLVED, and SV_PUZ_BEST_STR across reset
+"""
+import json, os, sys
+sys.path.insert(0, "test"); sys.path.insert(0, "ref")
+from emu import Rom
+
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
+BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
+
+def to_menu(r):
+    r.step(0, 40)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=10)
+    assert r.r("mode") == 1
+    r.step(0, 4)
+
+def active_slot_base(r):
+    return 0x6C00 if r.nes[0x7801] == 1 else 0x6000
+
+def steer_and_drop(r, target_x, target_o, tuck_entry_x=None, max_frames=900):
+    """Steer P1 capsule to (target_x, target_o). If tuck_entry_x is set, drop in tuck_entry_x
+    until row 15 and then slide laterally into target_x."""
+    for _ in range(120):
+        if r.r("mode") != 2:
+            return
+        if r.r("P1::state") == 1 and r.r("P1::throw_t") == 0:
+            break
+        r.step(0)
+    assert r.r("P1::state") == 1
+    for f in range(max_frames):
+        if r.r("mode") != 2:
+            return
+        st = r.r("P1::state")
+        if st != 1:
+            r.step(0)
+            if r.r("mode") != 2 or r.r("P1::state") == 0:
+                return
+            continue
+        px = r.r("P1::px")
+        py = r.r("P1::py")
+        po = r.r("P1::po")
+        want_x = tuck_entry_x if (tuck_entry_x is not None and py < 15) else target_x
+        btn = 0
+        if po != target_o:
+            if f % 2 == 0:
+                btn = BTN_A
+        elif px > want_x:
+            if f % 2 == 0:
+                btn = BTN_LEFT
+        elif px < want_x:
+            if f % 2 == 0:
+                btn = BTN_RIGHT
+        else:
+            btn = BTN_DOWN
+        r.step(btn)
+    for _ in range(120):
+        if r.r("mode") != 2 or r.r("P1::state") == 0:
+            return
+        r.step(0)
+
+def main():
+    sols = {s["id"]: s for s in json.load(open("test/puzzle_solutions.json"))}
+    assert len(sols) == 90, f"expected 90 puzzles in puzzle_solutions.json, got {len(sols)}"
+
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    # Select MODE = PUZZLE (5)
+    for _ in range(5):
+        r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
+    assert r.ram(0x0305)[0] == 5
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=8)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 4, f"not on PUZ_PICK: mode={r.r('mode')} scr={r.nes[0x7811]}"
+    print("OK  Entered Case Files Selector (ESCR_PUZ_PICK)")
+
+    # Test 1: Solve Cat 0 Easy #1 (id=0, 1-MOVE CLEAR)
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    assert r.r("mode") == 2 and r.nes[0x7810] == 2 and r.nes[0x7815] == 0
+    for (tx, ty, to) in sols[0]["solution"]:
+        steer_and_drop(r, tx, to)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Puzzle 0 failed: res={r.nes[0x781E]}"
+    assert r.nes[0x781F] == 5
+    print("OK  Cat 0 (1-MOVE CLEAR) #1 solved -> Grade S, streak=1")
+
+    # Test 2: Back to picker -> Cat 1 Med #1 (id=24, 2-MOVE COMBO, par=2)
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    assert r.nes[0x7811] == 4
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=1
+    r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)   # cursor=1 (diff)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # diff=1 (MED)
+    assert r.nes[0x7815] == 24, f"expected puz_idx=24, got {r.nes[0x7815]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    for (tx, ty, to) in sols[24]["solution"]:
+        steer_and_drop(r, tx, to)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Puzzle 24 failed: res={r.nes[0x781E]}"
+    print("OK  Cat 1 (2-MOVE COMBO) #25 solved in 2 moves -> Grade S, streak=2")
+
+    # Test 3: Cat 2 Med #1 (id=42, CHAIN SETUP 2x gravity cascade)
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=2
+    assert r.nes[0x7815] == 42, f"expected puz_idx=42, got {r.nes[0x7815]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    for (tx, ty, to) in sols[42]["solution"]:
+        steer_and_drop(r, tx, to)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1 and r.nes[0x781B] >= 2
+    print(f"OK  Cat 2 (CHAIN SETUP) #43 solved (waves={r.nes[0x781B]}) -> Grade S, streak=3")
+
+    # Test 4: Cat 3 Easy #1 (id=54, TUCK & SLIDE under overhang!)
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=3
+    r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)   # cursor=1 (diff)
+    r.step(0, 6); r.press(BTN_LEFT, hold=1, gap=4)   # diff=0 (EASY)
+    assert r.nes[0x7815] == 54, f"expected puz_idx=54, got {r.nes[0x7815]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    # Tuck under overhang at (13,3): drop in cols 4-5 down to row 15, then slide LEFT to x=3!
+    steer_and_drop(r, target_x=3, target_o=0, tuck_entry_x=4)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Tuck puzzle 54 failed: res={r.nes[0x781E]}"
+    print("OK  Cat 3 (TUCK & SLIDE) #55 solved via lateral tuck -> Grade S, streak=4")
+
+    # Test 5: Cat 4 Easy #1 (id=72, NECK ESCAPE): fail first (out of moves), then SELECT retry + solve!
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=4
+    assert r.nes[0x7815] == 72, f"expected puz_idx=72, got {r.nes[0x7815]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    steer_and_drop(r, target_x=0, target_o=0)  # wrong column -> out of moves!
+    r.step(0, 8)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 2, f"expected FAIL, res={r.nes[0x781E]}"
+    base = active_slot_base(r)
+    assert r.nes[base + 0x12] == 0, f"expected current streak reset to 0, got {r.nes[base+0x12]}"
+    assert r.nes[base + 0x13] == 4, f"expected best streak preserved at 4, got {r.nes[base+0x13]}"
+    # Retry with SELECT and solve!
+    r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
+    for (tx, ty, to) in sols[72]["solution"]:
+        steer_and_drop(r, tx, to)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1
+    assert r.nes[0x781F] == 4  # Grade A after retry
+    print("OK  Cat 4 (NECK ESCAPE) #73 fail->streak-reset->SELECT retry->PASS verified")
+
+    # Test 6: Verify RANDOM CASE & DAILY DOSE 5 launch cleanly
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=5 (RANDOM)
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    assert r.r("mode") == 2 and r.nes[0x7810] == 2 and r.nes[0x7815] < 90
+    print(f"OK  RANDOM CASE launched puzzle #{r.nes[0x7815]+1}")
+
+    # Reset NES and verify SRAM persistence across reset!
+    r.nes.reset()
+    r.step(0, 40)
+    base = active_slot_base(r)
+    solved = r.nes[base + 0x11]
+    cur_str = r.nes[base + 0x12]
+    best_str = r.nes[base + 0x13]
+    assert solved == 5, f"expected SV_PUZ_SOLVED=5 after reset, got {solved}"
+    assert cur_str == 1, f"expected SV_PUZ_STREAK=1 after reset, got {cur_str}"
+    assert best_str == 4, f"expected SV_PUZ_BEST_STR=4 after reset, got {best_str}"
+    for pid in (0, 24, 42, 54, 72):
+        assert r.nes[base + 0xC0 + pid] & 0x80, f"puzzle {pid} solved bit lost after reset!"
+    print(f"OK  SRAM persistence verified across reset (solved={solved}/90, streak={cur_str}, best={best_str})")
+    print("PASS test/puzzle_mode.py")
+
+if __name__ == "__main__":
+    main()

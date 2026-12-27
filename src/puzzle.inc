@@ -1,0 +1,1119 @@
+; =====================================================================
+;  Case Files: Puzzle Mode Engine & UI (90 Verified Puzzles + Random + Daily Dose)
+;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
+; =====================================================================
+.segment "BANK2"
+
+; -------------------------------------------------------------
+;  16-bit Xorshift RNG for Puzzle Selection (independent of game RNG)
+; -------------------------------------------------------------
+puz_rng_step:
+  lda exp_puz_rng
+  ora exp_puz_rng+1
+  bne @nz
+  lda nmi_count
+  eor #$A5
+  ora #1
+  sta exp_puz_rng
+  lda gframe
+  eor #$5A
+  sta exp_puz_rng+1
+@nz:
+  ; xorshift16 (7, 9, 8)
+  lda exp_puz_rng
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  eor exp_puz_rng+1
+  sta exp_puz_rng+1
+  lda exp_puz_rng+1
+  lsr a
+  eor exp_puz_rng
+  sta exp_puz_rng
+  lda exp_puz_rng
+  eor exp_puz_rng+1
+  sta exp_puz_rng+1
+  lda exp_puz_rng
+  rts
+
+; Return random puzzle index 0..PUZ_COUNT-1 in A
+puz_pick_random:
+  jsr puz_rng_step
+@mod:
+  cmp #PUZ_COUNT
+  bcc @ok
+  sec
+  sbc #PUZ_COUNT
+  jmp @mod
+@ok:
+  rts
+
+; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < 5:
+;   idx = (cat * 3 + diff) * 6 + sub = cat * 18 + diff * 6 + sub
+puz_calc_idx:
+  lda exp_puz_cat
+  cmp #5
+  bcs @ret
+  ; cat * 18 = cat * 16 + cat * 2
+  asl a
+  sta exp_tmp0             ; cat*2
+  asl a
+  asl a
+  asl a                    ; cat*16
+  clc
+  adc exp_tmp0             ; cat*18
+  sta exp_tmp0
+  ; diff * 6 = diff * 4 + diff * 2
+  lda exp_puz_diff
+  asl a
+  sta exp_tmp1             ; diff*2
+  asl a                    ; diff*4
+  clc
+  adc exp_tmp1             ; diff*6
+  clc
+  adc exp_tmp0
+  clc
+  adc exp_puz_sub
+  sta exp_puz_idx
+@ret:
+  rts
+
+; Read solved byte for puzzle A (0..89) from active SRAM slot -> A
+puz_get_solved_byte:
+  sta exp_tmp0
+  lda sram_slot_ptr
+  clc
+  adc #SV_PUZ_BASE
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  adc #0
+  sta exp_ui_ptr+1
+  lda exp_ui_ptr
+  clc
+  adc exp_tmp0
+  sta exp_ui_ptr
+  lda exp_ui_ptr+1
+  adc #0
+  sta exp_ui_ptr+1
+  ldy #0
+  lda (exp_ui_ptr),y
+  rts
+
+; -------------------------------------------------------------
+;  Case Files Selector Screen (ESCR_PUZ_PICK)
+; -------------------------------------------------------------
+puz_picker_enter:
+  lda #3
+  sta mode
+  lda #ESCR_PUZ_PICK
+  sta exp_screen
+  lda #0
+  sta exp_arm
+  sta exp_cursor
+  sta exp_in_daily
+  jsr puz_calc_idx
+  jmp puz_picker_draw
+
+puz_picker_draw:
+  jsr screen_off
+  jsr hide_sprites
+  jsr b2_load_ui_pal
+  lda #<b2_puz_attr
+  sta exp_ui_ptr
+  lda #>b2_puz_attr
+  sta exp_ui_ptr+1
+  jsr b2_clear_nt
+  jsr b2_draw_shell
+
+  ; Banner (row 2)
+  lda #2
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_title
+  sta exp_ui_ptr
+  lda #>str_puz_title
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+  ; Subtitle (row 5)
+  lda #5
+  ldx #4
+  jsr b2_set_rc
+  lda #<str_puz_sub
+  sta exp_ui_ptr
+  lda #>str_puz_sub
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+  ; Row 8: CATEGORY selector
+  lda #8
+  ldx #3
+  jsr b2_set_rc
+  lda exp_cursor
+  bne @nc0
+  lda #UI_ARROW
+  jmp @c0
+@nc0:
+  lda #' '
+@c0:
+  sta PPUDATA
+  lda #<str_puz_cat_lbl
+  sta exp_ui_ptr
+  lda #>str_puz_cat_lbl
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  ; Category name (12 chars each)
+  lda exp_puz_cat
+  asl a
+  asl a
+  sta exp_tmp0             ; *4
+  asl a                    ; *8
+  clc
+  adc exp_tmp0             ; *12
+  tax
+  ldy #12
+@cn:
+  lda puz_cat_names,x
+  sta PPUDATA
+  inx
+  dey
+  bne @cn
+
+  ; Row 11: DIFFICULTY selector (or --- for RANDOM/DAILY)
+  lda #11
+  ldx #3
+  jsr b2_set_rc
+  lda exp_cursor
+  cmp #1
+  bne @nc1
+  lda #UI_ARROW
+  jmp @c1
+@nc1:
+  lda #' '
+@c1:
+  sta PPUDATA
+  lda #<str_puz_diff_lbl
+  sta exp_ui_ptr
+  lda #>str_puz_diff_lbl
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_puz_cat
+  cmp #5
+  bcc @show_diff
+  lda #<str_puz_all
+  sta exp_ui_ptr
+  lda #>str_puz_all
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  jmp @row_case
+@show_diff:
+  lda exp_puz_diff
+  asl a
+  asl a                    ; *4
+  tax
+  ldy #4
+@dn:
+  lda puz_diff_names,x
+  sta PPUDATA
+  inx
+  dey
+  bne @dn
+
+@row_case:
+  ; Row 14: CASE # selector + solved/grade badge
+  lda #14
+  ldx #3
+  jsr b2_set_rc
+  lda exp_cursor
+  cmp #2
+  bne @nc2
+  lda #UI_ARROW
+  jmp @c2
+@nc2:
+  lda #' '
+@c2:
+  sta PPUDATA
+  lda #<str_puz_case_lbl
+  sta exp_ui_ptr
+  lda #>str_puz_case_lbl
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_puz_cat
+  cmp #5
+  beq @case_rnd
+  cmp #6
+  beq @case_day
+  lda exp_puz_sub
+  clc
+  adc #'1'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda #'6'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda #'N'
+  sta PPUDATA
+  jsr puz_calc_idx
+  lda exp_puz_idx
+  clc
+  adc #1
+  jsr b2_put2d
+  lda #' '
+  sta PPUDATA
+  lda exp_puz_idx
+  jsr puz_get_solved_byte
+  bpl @unsolved
+  pha
+  lda #'('
+  sta PPUDATA
+  pla
+  and #$07
+  jsr b2_put_grade
+  lda #')'
+  sta PPUDATA
+  jmp @info_card
+@unsolved:
+  lda #'('
+  sta PPUDATA
+  lda #'-'
+  sta PPUDATA
+  lda #')'
+  sta PPUDATA
+  jmp @info_card
+@case_rnd:
+  lda #<str_puz_rnd_desc
+  sta exp_ui_ptr
+  lda #>str_puz_rnd_desc
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  jmp @info_card
+@case_day:
+  lda #<str_puz_day_desc
+  sta exp_ui_ptr
+  lda #>str_puz_day_desc
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+@info_card:
+  ; Divider row 17
+  lda #UI_H
+  sta exp_tmp3
+  lda #17
+  ldx #UI_ML
+  ldy #UI_MR
+  jsr b2_hline
+
+  ; Stats (rows 19..21)
+  lda #19
+  ldx #3
+  jsr b2_set_rc
+  lda #<str_rec_solv
+  sta exp_ui_ptr
+  lda #>str_rec_solv
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_PUZ_SOLVED
+  lda (exp_ui_ptr),y
+  jsr b2_put2d
+  lda #'/'
+  sta PPUDATA
+  lda #PUZ_COUNT
+  jsr b2_put2d
+  lda #<str_rec_strk
+  sta exp_ui_ptr
+  lda #>str_rec_strk
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_PUZ_STREAK
+  lda (exp_ui_ptr),y
+  jsr b2_put2d
+
+  lda #21
+  ldx #3
+  jsr b2_set_rc
+  lda #<str_rec_best
+  sta exp_ui_ptr
+  lda #>str_rec_best
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_PUZ_BEST_STR
+  lda (exp_ui_ptr),y
+  jsr b2_put2d
+  lda #<str_rec_daily
+  sta exp_ui_ptr
+  lda #>str_rec_daily
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_DAILY_BEST
+  lda (exp_ui_ptr),y
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda #'5'
+  sta PPUDATA
+
+  ; Divider row 24 + Footer rows 25..26
+  lda #UI_H
+  sta exp_tmp3
+  lda #24
+  ldx #UI_ML
+  ldy #UI_MR
+  jsr b2_hline
+
+  lda #25
+  ldx #3
+  jsr b2_set_rc
+  lda #<str_puz_f1
+  sta exp_ui_ptr
+  lda #>str_puz_f1
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+  lda #26
+  ldx #3
+  jsr b2_set_rc
+  lda #<str_puz_f2
+  sta exp_ui_ptr
+  lda #>str_puz_f2
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+  jmp screen_on
+
+puz_picker_tick:
+  lda exp_arm
+  bne @armed
+  lda pad1
+  ora pad2
+  and #(BTN_START|BTN_A|BTN_B)
+  bne @wait
+  lda #1
+  sta exp_arm
+@wait:
+  rts
+@armed:
+  lda #0
+  sta exp_dirty
+  lda padnew
+  and #BTN_DOWN
+  beq @nup
+  inc exp_cursor
+  lda exp_cursor
+  cmp #3
+  bcc @cd
+  lda #0
+  sta exp_cursor
+@cd:
+  lda #9
+  jsr audio_sfx
+  lda #1
+  sta exp_dirty
+@nup:
+  lda padnew
+  and #BTN_UP
+  beq @nlr
+  lda exp_cursor
+  bne @cu
+  lda #3
+  sta exp_cursor
+@cu:
+  dec exp_cursor
+  lda #9
+  jsr audio_sfx
+  lda #1
+  sta exp_dirty
+@nlr:
+  lda padnew
+  and #BTN_RIGHT
+  beq @nleft
+  jsr puz_val_inc
+  jmp @chk_draw
+@nleft:
+  lda padnew
+  and #BTN_LEFT
+  beq @chk_btn
+  jsr puz_val_dec
+@chk_draw:
+  lda exp_dirty
+  beq @chk_btn
+  jsr puz_calc_idx
+  jmp puz_picker_draw
+@chk_btn:
+  lda padnew
+  and #BTN_B
+  beq @nstart
+  lda #11
+  jsr audio_sfx
+  lda #ESCR_NONE
+  sta exp_screen
+  jmp call_enter_menu
+@nstart:
+  lda padnew
+  and #(BTN_START|BTN_A)
+  beq @ret
+  lda #11
+  jsr audio_sfx
+  lda #0
+  sta exp_retries
+  lda exp_puz_cat
+  cmp #5
+  beq @launch_rnd
+  cmp #6
+  beq @launch_day
+  lda #0
+  sta exp_in_daily
+  jsr puz_calc_idx
+  jmp puz_launch_play
+@launch_rnd:
+  lda #0
+  sta exp_in_daily
+  jsr puz_pick_random
+  sta exp_puz_idx
+  jmp puz_launch_play
+@launch_day:
+  lda #1
+  sta exp_in_daily
+  lda #0
+  sta exp_daily_step
+  sta exp_daily_ok
+  ; Pick 5 seeded puzzles (one from each category 0..4!)
+  ldx #0
+@dl:
+  txa
+  pha
+  jsr puz_rng_step
+@dm:
+  cmp #18
+  bcc @dok
+  sec
+  sbc #18
+  jmp @dm
+@dok:
+  sta exp_tmp0
+  pla
+  tax
+  ; cat * 18 + (0..17)
+  txa
+  asl a
+  sta exp_tmp1
+  asl a
+  asl a
+  asl a
+  clc
+  adc exp_tmp1
+  clc
+  adc exp_tmp0
+  sta exp_puz_list,x
+  inx
+  cpx #5
+  bne @dl
+  lda exp_puz_list
+  sta exp_puz_idx
+  jmp puz_launch_play
+@ret:
+  rts
+
+puz_val_inc:
+  lda exp_cursor
+  beq @cat
+  cmp #1
+  beq @diff
+  ; case sub 0..5
+  lda exp_puz_cat
+  cmp #5
+  bcs @ret
+  inc exp_puz_sub
+  lda exp_puz_sub
+  cmp #PUZ_PER_BUCKET
+  bcc @ok
+  lda #0
+  sta exp_puz_sub
+  jmp @ok
+@cat:
+  inc exp_puz_cat
+  lda exp_puz_cat
+  cmp #7
+  bcc @ok
+  lda #0
+  sta exp_puz_cat
+  jmp @ok
+@diff:
+  lda exp_puz_cat
+  cmp #5
+  bcs @ret
+  inc exp_puz_diff
+  lda exp_puz_diff
+  cmp #3
+  bcc @ok
+  lda #0
+  sta exp_puz_diff
+@ok:
+  lda #10
+  jsr audio_sfx
+  lda #1
+  sta exp_dirty
+@ret:
+  rts
+
+puz_val_dec:
+  lda exp_cursor
+  beq @cat
+  cmp #1
+  beq @diff
+  lda exp_puz_cat
+  cmp #5
+  bcs @ret
+  lda exp_puz_sub
+  bne @cs
+  lda #PUZ_PER_BUCKET
+  sta exp_puz_sub
+@cs:
+  dec exp_puz_sub
+  jmp @ok
+@cat:
+  lda exp_puz_cat
+  bne @cc
+  lda #7
+  sta exp_puz_cat
+@cc:
+  dec exp_puz_cat
+  jmp @ok
+@diff:
+  lda exp_puz_cat
+  cmp #5
+  bcs @ret
+  lda exp_puz_diff
+  bne @cd
+  lda #3
+  sta exp_puz_diff
+@cd:
+  dec exp_puz_diff
+@ok:
+  lda #10
+  jsr audio_sfx
+  lda #1
+  sta exp_dirty
+@ret:
+  rts
+
+puz_launch_play:
+  lda #EXP_PUZZLE
+  sta exp_mode
+  lda #ESCR_NONE
+  sta exp_screen
+  lda #0
+  sta game_mode
+  sta vs_mode
+  sta layout
+  sta attract
+  sta demo
+  sta paused
+  sta P1::cpu
+  sta P2::cpu
+  sta P1::score
+  sta P1::score+1
+  sta P1::score+2
+  lda cfg_char1
+  sta P1::avatar
+  jmp call_start_round_b0
+
+; -------------------------------------------------------------
+;  Preset Board & Queue Loader (called from start_round via trampoline)
+; -------------------------------------------------------------
+puz_apply_preset:
+  ldx exp_puz_idx
+  cpx #PUZ_COUNT
+  bcc @ok
+  ldx #0
+  stx exp_puz_idx
+@ok:
+  lda puz_ptr_lo,x
+  sta exp_ui_ptr
+  lda puz_ptr_hi,x
+  sta exp_ui_ptr+1
+  ; Header: [cat_diff, par, obj_type, obj_param, speed, ncells]
+  ldy #1
+  lda (exp_ui_ptr),y
+  sta exp_caps_par
+  iny
+  lda (exp_ui_ptr),y
+  sta exp_obj_type
+  iny
+  lda (exp_ui_ptr),y
+  sta exp_obj_param
+  iny
+  lda (exp_ui_ptr),y
+  sta P1::speed
+  iny
+  lda (exp_ui_ptr),y
+  sta exp_tmp0             ; ncells
+  iny                      ; Y = 6 (start of capsule queue: par+1 bytes)
+
+  ; Clear board1 & mask1
+  ldx #0
+  txa
+@cb:
+  sta board1,x
+  sta mask1,x
+  inx
+  bpl @cb
+
+  ; Fill pills[1..par+1] with puzzle queue (repeat last for remaining slots)
+  lda exp_caps_par
+  clc
+  adc #1
+  sta exp_tmp1             ; qlen = par + 1
+  ldx #1
+@ql:
+  lda (exp_ui_ptr),y
+  sta pills,x
+  sta exp_tmp2             ; remember last pill ID
+  iny
+  inx
+  dec exp_tmp1
+  bne @ql
+  ; Fill rest of pills[x..127] with last pill ID
+@qfill:
+  lda exp_tmp2
+  sta pills,x
+  inx
+  bpl @qfill
+  lda #1
+  sta P1::pidx
+  lda pills+1
+  sta P1::cur_id
+  lda pills+2
+  sta P1::nxt_id
+
+  ; Load sparse cells into board1 and count viruses
+  lda #0
+  sta P1::vcount
+  lda exp_tmp0
+  beq @done_cells
+@cl:
+  lda (exp_ui_ptr),y       ; board index (0..127)
+  tax
+  iny
+  lda (exp_ui_ptr),y       ; cell byte
+  sta board1,x
+  and #$04
+  beq @nv
+  inc P1::vcount
+@nv:
+  iny
+  dec exp_tmp0
+  bne @cl
+@done_cells:
+  lda exp_puz_idx
+  clc
+  adc #1
+  sta P1::level            ; display Case # in LV HUD!
+  lda #0
+  sta exp_caps_used
+  sta exp_max_chain
+  sta exp_max_lines
+  sta exp_cur_waves
+  sta exp_cur_lines
+  sta exp_lock_flag
+  sta exp_result
+  rts
+
+; -------------------------------------------------------------
+;  Live Objective Evaluator (called from game_tick when lock finishes)
+; -------------------------------------------------------------
+puz_eval_lock:
+  ; Update max_chain & max_lines from this lock
+  lda exp_cur_waves
+  cmp exp_max_chain
+  bcc @nc
+  sta exp_max_chain
+@nc:
+  lda exp_cur_lines
+  cmp exp_max_lines
+  bcc @nl
+  sta exp_max_lines
+@nl:
+  lda #0
+  sta exp_cur_waves
+  sta exp_cur_lines
+  sta exp_lock_flag
+  inc exp_caps_used
+
+  ; Check if objective satisfied!
+  lda P1::vcount
+  bne @not_met
+  lda exp_obj_type
+  cmp #OBJ_CHAIN_2X
+  bne @chk_combo
+  lda exp_max_chain
+  cmp #2
+  bcc @not_met
+  jmp @passed
+@chk_combo:
+  cmp #OBJ_COMBO_2L
+  bne @chk_neck
+  lda exp_max_lines
+  cmp #2
+  bcc @not_met
+  jmp @passed
+@chk_neck:
+  cmp #OBJ_NECK_CLR
+  bne @passed
+  ; Verify rows 0..3 cols 3..4 are all empty
+  lda board1+3
+  ora board1+4
+  ora board1+11
+  ora board1+12
+  ora board1+19
+  ora board1+20
+  ora board1+27
+  ora board1+28
+  bne @not_met
+@passed:
+  lda #1
+  sta exp_result
+  lda exp_retries
+  bne @ga
+  lda #GR_S
+  jmp @sg
+@ga:
+  lda #GR_A
+@sg:
+  sta exp_grade
+  lda exp_in_daily
+  beq @nod
+  inc exp_daily_ok
+@nod:
+  lda #1
+  jsr exp_save_puzzle_b2
+  lda #4                   ; Stage Clear jingle
+  jsr audio_song
+  jmp puz_result_enter
+
+@not_met:
+  ; Out of moves or topped out?
+  lda P1::state
+  cmp #ST_LOSE
+  beq @failed
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcc @keep_playing
+@failed:
+  lda #2
+  sta exp_result
+  lda #0
+  sta exp_grade
+  lda #0
+  jsr exp_save_puzzle_b2   ; resets current streak
+  lda #5                   ; Fail jingle
+  jsr audio_song
+  jmp puz_result_enter
+@keep_playing:
+  rts
+
+; -------------------------------------------------------------
+;  Puzzle Result Card (ESCR_PUZ_RES)
+; -------------------------------------------------------------
+puz_result_enter:
+  lda #3
+  sta mode
+  lda #ESCR_PUZ_RES
+  sta exp_screen
+  lda #0
+  sta exp_arm
+  jmp puz_result_draw
+
+puz_result_draw:
+  jsr screen_off
+  jsr hide_sprites
+  jsr b2_load_ui_pal
+  lda #<b2_puz_attr
+  sta exp_ui_ptr
+  lda #>b2_puz_attr
+  sta exp_ui_ptr+1
+  jsr b2_clear_nt
+  jsr b2_draw_shell
+
+  ; Banner (row 2)
+  lda #2
+  ldx #7
+  jsr b2_set_rc
+  lda exp_result
+  cmp #1
+  bne @fail_t
+  lda #<str_puz_pass
+  sta exp_ui_ptr
+  lda #>str_puz_pass
+  sta exp_ui_ptr+1
+  jmp @pt
+@fail_t:
+  lda #<str_puz_fail
+  sta exp_ui_ptr
+  lda #>str_puz_fail
+  sta exp_ui_ptr+1
+@pt:
+  jsr b2_puts
+
+  ; Case # & Capsules used / Par (row 7)
+  lda #7
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_rcase
+  sta exp_ui_ptr
+  lda #>str_puz_rcase
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_puz_idx
+  clc
+  adc #1
+  jsr b2_put2d
+
+  lda #10
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_rcaps
+  sta exp_ui_ptr
+  lda #>str_puz_rcaps
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_caps_used
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda exp_caps_par
+  clc
+  adc #'0'
+  sta PPUDATA
+
+  ; Grade (row 13)
+  lda #13
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_rgrade
+  sta exp_ui_ptr
+  lda #>str_puz_rgrade
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_grade
+  jsr b2_put_grade
+
+  ; Streak (row 16)
+  lda #16
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_rstrk
+  sta exp_ui_ptr
+  lda #>str_puz_rstrk
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_PUZ_STREAK
+  lda (exp_ui_ptr),y
+  jsr b2_put2d
+
+  ; Daily Dose status if active (row 19)
+  lda exp_in_daily
+  beq @foot
+  lda #19
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_puz_rdaily
+  sta exp_ui_ptr
+  lda #>str_puz_rdaily
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  lda exp_daily_ok
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda #'5'
+  sta PPUDATA
+
+@foot:
+  lda #UI_H
+  sta exp_tmp3
+  lda #23
+  ldx #UI_ML
+  ldy #UI_MR
+  jsr b2_hline
+
+  lda #25
+  ldx #4
+  jsr b2_set_rc
+  lda exp_result
+  cmp #1
+  bne @ff
+  lda #<str_puz_rp1
+  sta exp_ui_ptr
+  lda #>str_puz_rp1
+  sta exp_ui_ptr+1
+  jmp @pf
+@ff:
+  lda #<str_puz_rf1
+  sta exp_ui_ptr
+  lda #>str_puz_rf1
+  sta exp_ui_ptr+1
+@pf:
+  jsr b2_puts
+
+  lda #26
+  ldx #4
+  jsr b2_set_rc
+  lda #<str_puz_rp2
+  sta exp_ui_ptr
+  lda #>str_puz_rp2
+  sta exp_ui_ptr+1
+  jsr b2_puts
+
+  jmp screen_on
+
+puz_result_tick:
+  lda exp_arm
+  bne @armed
+  lda pad1
+  ora pad2
+  and #(BTN_START|BTN_A|BTN_B|BTN_SELECT)
+  bne @wait
+  lda #1
+  sta exp_arm
+@wait:
+  rts
+@armed:
+  lda padnew
+  and #BTN_B
+  beq @nsel
+  lda #11
+  jsr audio_sfx
+  jmp puz_picker_enter
+@nsel:
+  lda padnew
+  and #BTN_SELECT
+  beq @ngo
+  inc exp_retries
+  lda #11
+  jsr audio_sfx
+  jmp puz_launch_play
+@ngo:
+  lda padnew
+  and #(BTN_START|BTN_A)
+  beq @ret
+  lda #11
+  jsr audio_sfx
+  lda exp_result
+  cmp #1
+  bne @retry
+  ; Passed -> advance to next puzzle (or next Daily Dose step)
+  lda #0
+  sta exp_retries
+  lda exp_in_daily
+  beq @next_norm
+  inc exp_daily_step
+  lda exp_daily_step
+  cmp #5
+  bcc @day_go
+  jmp puz_picker_enter     ; finished all 5 Daily Dose cases!
+@day_go:
+  tax
+  lda exp_puz_list,x
+  sta exp_puz_idx
+  jmp puz_launch_play
+@next_norm:
+  lda exp_puz_cat
+  cmp #5
+  bne @inc_sub
+  jsr puz_pick_random
+  sta exp_puz_idx
+  jmp puz_launch_play
+@inc_sub:
+  inc exp_puz_sub
+  lda exp_puz_sub
+  cmp #PUZ_PER_BUCKET
+  bcc @ns_ok
+  lda #0
+  sta exp_puz_sub
+@ns_ok:
+  jsr puz_calc_idx
+  jmp puz_launch_play
+@retry:
+  inc exp_retries
+  jmp puz_launch_play
+@ret:
+  rts
+
+.segment "BANK2_RO"
+
+b2_puz_attr:
+  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
+  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $00,$00,$00,$00,$00,$00,$00,$00
+  .byte $00,$00,$00,$00,$00,$00,$00,$00
+  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  .byte $55,$55,$55,$55,$55,$55,$55,$55
+  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+
+puz_cat_names:
+  .byte "1-MOVE CLEAR"
+  .byte "2-MOVE COMBO"
+  .byte "CHAIN SETUP "
+  .byte "TUCK & SLIDE"
+  .byte "NECK ESCAPE "
+  .byte "RANDOM CASE "
+  .byte "DAILY DOSE 5"
+
+puz_diff_names:
+  .byte "EASY"
+  .byte "MED "
+  .byte "HARD"
+
+str_puz_title:    .byte "CASE FILES - PUZZLES",0
+str_puz_sub:      .byte "SOLVE WITHIN PAR CAPSULES",0
+str_puz_cat_lbl:  .byte " CATEGORY: ",0
+str_puz_diff_lbl: .byte " DIFF:     ",0
+str_puz_case_lbl: .byte " CASE:     ",0
+str_puz_all:      .byte "MIXED",0
+str_puz_rnd_desc: .byte "RANDOM / 90",0
+str_puz_day_desc: .byte "5-CASE GAUNTLET",0
+str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
+str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0
+str_puz_pass:     .byte "CASE SOLVED!",0
+str_puz_fail:     .byte "OUT OF CAPSULES",0
+str_puz_rcase:    .byte "CASE NUMBER:  N",0
+str_puz_rcaps:    .byte "CAPSULES:     ",0
+str_puz_rgrade:   .byte "GRADE:        ",0
+str_puz_rstrk:    .byte "STREAK:       ",0
+str_puz_rdaily:   .byte "DAILY SCORE:  ",0
+str_puz_rp1:      .byte "A/START: NEXT CASE",0
+str_puz_rf1:      .byte "A/START: RETRY CASE",0
+str_puz_rp2:      .byte "SELECT: RETRY   B: LIST",0

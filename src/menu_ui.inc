@@ -18,7 +18,7 @@ music_track = $03F6
 music_prev  = $03F7        ; previous random track + 1, 0 before the first pick
 music_rng   = $03F8        ; [2], independent of the gameplay RNG
 
-.segment "BANK0"
+.segment "CODE"
 
 set_ppu_ctrl:
   lda pc_view
@@ -30,13 +30,18 @@ set_ppu_ctrl:
   lda mode
   cmp #1
   beq @menu
+  cmp #3
+  beq @menu
   lda #%10000000
   sta PPUCTRL
   rts
 @menu:
-  lda #%10010000           ; menu background: pattern table 1; sprites: table 0
+  lda #%10010000           ; menu / expansion UI: BG pattern table 1; sprites: table 0
   sta PPUCTRL
   rts
+
+.segment "BANK0"
+
 
 menu_norm:
   cmp #MR_DIG

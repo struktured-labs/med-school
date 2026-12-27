@@ -1,0 +1,124 @@
+; =====================================================================
+;  Phase 1 Expansion State & Persistent SRAM Layout
+;  Volatile working state lives in SRAM $7810-$78FF (zero internal RAM!).
+;  Persistent save data lives inside the active dual-slot SRAM payload
+;  at (sram_slot_ptr) + $10 .. +$BFF (atomic CRC-16 via sram_begin/commit).
+; =====================================================================
+
+; --- Expansion Activity Mode ($7810)
+EXP_NONE     = 0
+EXP_TRAINING = 1
+EXP_PUZZLE   = 2
+
+; --- Expansion UI Screen ($7811, active when main mode == 3)
+ESCR_NONE      = 0
+ESCR_TRN_PICK  = 1       ; Bank 1: Residency lesson picker
+ESCR_TRN_COACH = 2       ; Bank 1: Mascot instructor coach card
+ESCR_TRN_RES   = 3       ; Bank 1: Lesson pass/fail result card
+ESCR_PUZ_PICK  = 4       ; Bank 2: Case Files category/diff/case picker
+ESCR_PUZ_RES   = 5       ; Bank 2: Puzzle solved/fail result card
+ESCR_RECORDS   = 6       ; Bank 2: Records & Leaderboards screen
+
+; --- Objective types (shared by Training and Puzzle)
+OBJ_CLEAR_ALL  = 0       ; clear all viruses
+OBJ_CHAIN_2X   = 1       ; clear all viruses AND trigger >= 2 gravity waves
+OBJ_COMBO_2L   = 2       ; clear all viruses AND >= 2 lines in a single lock
+OBJ_NECK_CLR   = 3       ; clear all viruses AND rows 0..3 cols 3..4 empty
+
+; --- Grade codes
+GR_NONE = 0
+GR_D    = 1
+GR_C    = 2
+GR_B    = 3
+GR_A    = 4
+GR_S    = 5
+
+; --- Volatile Expansion RAM ($7810-$787F)
+exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
+exp_screen      = $7811  ; ESCR_*
+exp_lesson      = $7812  ; 0..4
+exp_puz_cat     = $7813  ; 0..6 (0..4 cats, 5=RANDOM, 6=DAILY DOSE)
+exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
+exp_puz_idx     = $7815  ; 0..89 active puzzle ID
+exp_puz_sub     = $7816  ; 0..5 sub-index inside bucket
+exp_caps_used   = $7817  ; capsules locked so far in drill/puzzle
+exp_caps_par    = $7818  ; par / max capsule budget
+exp_obj_type    = $7819  ; OBJ_*
+exp_obj_param   = $781A
+exp_max_chain   = $781B  ; max gravity waves in any single lock
+exp_max_lines   = $781C  ; max lines cleared in any single lock
+exp_retries     = $781D  ; retries on current drill/puzzle
+exp_result      = $781E  ; 0 playing, 1 pass, 2 fail
+exp_grade       = $781F  ; GR_*
+exp_daily_step  = $7820  ; 0..4 in Daily Dose gauntlet
+exp_daily_ok    = $7821  ; solved count in current Daily Dose
+exp_puz_rng     = $7822  ; [2] 16-bit xorshift RNG for puzzle randomizer
+exp_cur_waves   = $7824  ; gravity wave counter within current lock
+exp_cursor      = $7825  ; UI cursor row
+exp_dirty       = $7826  ; UI redraw request
+exp_lock_flag   = $7827  ; 1 = capsule just finished resolving (st_check @none)
+exp_orig_mode   = $7828  ; saved cfg_mode
+exp_stars       = $7829  ; stars earned on current lesson (1..3)
+exp_puz_list    = $782A  ; [5] 5 puzzle IDs for Daily Dose gauntlet
+exp_arm         = $782F  ; 1 after Start/A released on entering UI screen
+exp_tmp0        = $7830
+exp_tmp1        = $7831
+exp_tmp2        = $7832
+exp_tmp3        = $7833
+exp_tmp4        = $7834
+exp_tmp5        = $7835
+exp_tmp6        = $7836
+exp_tmp7        = $7837
+exp_cur_lines   = $7838  ; lines cleared in current lock (persisted across st_check)
+exp_in_daily    = $7839  ; 1 while playing a Daily Dose gauntlet
+exp_ui_ptr      = $FD    ; [2] ZP pointer (shared with pc_ptr/SRAM_DST_ZP; never overlaps)
+
+; --- Persistent SRAM Slot Offsets (relative to active slot $6000 or $6C00)
+;   +$00..+$0F : 16-byte slot header (owned by sram.inc)
+;   +$10..+$1F : Global profile counters (16 bytes)
+SV_1P_GAMES     = $10    ; 1B
+SV_PUZ_SOLVED   = $11    ; 1B (0..90)
+SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
+SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
+SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..5)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..15)
+SV_VS_WINS      = $17    ; 1B VS CPU total match wins
+;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
+;     +0..+2: score[3] (LE, units of 100)
+;     +3: level, +4: speed, +5: grade (1..5), +6: avatar, +7: flags (bit0=valid)
+SV_1P_BOARD     = $20
+SV_1P_SLOTS     = 6
+;   +$50..+$7F : VS CPU Best Records (6 entries x 8 bytes = 48 bytes)
+SV_VS_BOARD     = $50
+SV_VS_SLOTS     = 6
+;   +$80..+$BF : Training Residency Lessons (16 lessons x 4 bytes = 64 bytes)
+;     +0: completed (0/1), +1: best_grade (1..5), +2: best_caps, +3: best_stars (1..3)
+SV_TRN_BASE     = $80
+;   +$C0..+$17F: Puzzle Mode Solved Table (192 bytes; 1 byte per puzzle)
+;     bit7 = solved, bits2..0 = best_grade (1..5)
+SV_PUZ_BASE     = $C0
+
+; --- Pattern Table 1 Frame & Decoration Tiles (from tools/pause_chr.py)
+UI_TL    = $22
+UI_TR    = $23
+UI_BL    = $24
+UI_BR    = $25
+UI_H     = $26
+UI_V     = $27
+UI_ML    = $2A
+UI_MR    = $2B
+UI_DOT   = $2C
+UI_BAR1  = $3B
+UI_BAR2  = $3C
+UI_BAR3  = $3D
+UI_EMPTY = $3F
+UI_CROSS = $5B
+UI_PILL  = $5C
+UI_VIR1  = $5D
+UI_VIR2  = $5F
+UI_VIR3  = $60
+UI_SOLID = $12
+UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
+
+TRN_LESSONS = 5

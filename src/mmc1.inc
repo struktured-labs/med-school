@@ -172,6 +172,7 @@ call_bank2_stub:
   lda tmp0
   rts
 
+
 ; ------------------------------------------------------------- Bank 1 & Bank 2 Phase 1 stubs
 .segment "BANK1"
 bank1_stub:

@@ -84,6 +84,8 @@ tile1   = $0700
 tile2   = $0780
 pc_view = $FF              ; pause overlay: 0 play, 1 shown, 2 restore pending
 
+.include "exp_state.inc"
+
 .segment "HEADER"
   .byte "NES", $1A, 4, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
 
@@ -250,6 +252,7 @@ reset:
 @cp:
   stx copro_ok
   jsr sram_boot
+  jsr exp_init_ram
   jsr audio_init
   jsr enter_title
 main_loop:
@@ -262,7 +265,12 @@ main_loop:
   beq @title
   cmp #1
   beq @menu
+  cmp #3
+  beq @exp
   jsr game_tick
+  jmp main_loop
+@exp:
+  jsr call_exp_ui_tick
   jmp main_loop
 @title:
   jsr title_tick
@@ -1132,6 +1140,13 @@ menu_tick:
   sta paused
   lda #$FF
   sta oam+252
+  lda cfg_mode
+  cmp #4
+  bcc @norm_match
+  jmp call_exp_enter_mode
+@norm_match:
+  lda #0
+  sta exp_mode
   jmp start_match
 
 ; is player A (0/1) CPU-controlled in the selected mode?  Z=0 yes
@@ -1399,6 +1414,11 @@ start_round:
   pha
 @noscore:
   pla
+  lda exp_mode
+  beq @no_preset
+  jsr call_exp_apply_preset
+  jsr P1::build_tiles
+@no_preset:
   lda vs_mode
   beq @clr2
   jsr P2::new_round
@@ -1444,6 +1464,7 @@ start_round:
   lda #>nt_game
   sta ptr+1
   jsr draw_nt
+  jsr hide_sprites
   jsr upload_full_1p
   jmp @hud
 @vsnt:
@@ -1452,6 +1473,7 @@ start_round:
   lda #>nt_vs
   sta ptr+1
   jsr draw_nt
+  jsr hide_sprites
   jsr upload_full_vs
 @hud:
   jsr load_palette         ; restore game palettes (menu used a different set)
@@ -1495,6 +1517,14 @@ game_tick:
   beq @run
   jmp call_pc_tick
 @run:
+  lda exp_mode
+  beq @noretry
+  lda padnew
+  and #BTN_SELECT
+  beq @noretry
+  inc exp_retries
+  jmp start_round
+@noretry:
   lda demo
   beq @nodemo
   jsr demo_next
@@ -1594,15 +1624,33 @@ game_tick:
   inc gframe+1
 @g1:
   inc ticks
+  lda exp_mode
+  beq @norm1p
+  lda exp_lock_flag
+  bne @do_eval
+  lda P1::state
+  cmp #ST_WIN
+  beq @do_eval
+  cmp #ST_LOSE
+  bne @bf
+@do_eval:
+  jsr call_exp_eval_lock
+  lda mode
+  cmp #3
+  bne @bf
+  rts                      ; switched to expansion result card (screen already on)
+@norm1p:
   lda P1::state
   cmp #ST_WIN
   bne @nw
+  jsr call_record_1p_score
   lda #4                   ; Stage Clear
   jsr audio_song
   jmp @fin
 @nw:
   cmp #ST_LOSE
   bne @bf
+  jsr call_record_1p_score
   lda #5                   ; Game Over
   jsr audio_song
 @fin:
@@ -2774,6 +2822,7 @@ menu_values_build:
 
 .include "audio.inc"
 .include "mmc1.inc"
+.include "exp_trampolines.inc"
 .include "sram.inc"
 .segment "BANK0_RO"
 .include "demo_data.inc"
@@ -2803,8 +2852,8 @@ menu_palette:
 ; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
-mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU"
-menu_max:    .byte 3, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
+mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU", "TRAINING  ", "PUZZLE    ", "RECORDS   "
+menu_max:    .byte 6, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
 val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
@@ -2939,6 +2988,10 @@ nt_game:  .incbin "build/nt_game.bin"
 nt_vs:    .incbin "build/nt_vs.bin"
 
 .include "commentary.inc"
+.include "training.inc"
+.include "scoring.inc"
+.include "puzzle_data.inc"
+.include "puzzle.inc"
 
 .segment "VECTORS"
   .word nmi, reset, irq

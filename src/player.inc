@@ -764,6 +764,14 @@ st_check:
   jsr find_clears
   lda any
   beq @none
+.if PNUM = 0
+  inc exp_cur_waves
+  lda lines
+  cmp exp_cur_lines
+  bcc @exp_nl
+  sta exp_cur_lines
+@exp_nl:
+.endif
   jsr apply_clear
   lda #CLEAR_FRAMES
   sta timer
@@ -778,6 +786,10 @@ st_check:
   bpl @cm
   lda from_lock
   beq @nosend
+.if PNUM = 0
+  lda #1
+  sta exp_lock_flag
+.endif
   lda lines
   cmp #2
   bcc @nosend

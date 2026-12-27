@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Automated emulator test for Unified Scoring, Grading, SRAM Leaderboards,
+RECORDS screen rendering, AND 6-panel Phase 1 Showcase PNG capture!
+"""
+import os, sys
+sys.path.insert(0, "test"); sys.path.insert(0, "ref")
+from emu import Rom
+from PIL import Image, ImageDraw
+
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
+BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
+
+def to_menu(r):
+    r.step(0, 40)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=10)
+    assert r.r("mode") == 1
+    r.step(0, 4)
+
+def active_slot_base(r):
+    return 0x6C00 if r.nes[0x7801] == 1 else 0x6000
+
+def read_1p_entry(r, slot_idx):
+    base = active_slot_base(r) + 0x20 + slot_idx * 8
+    sc = r.nes[base] | (r.nes[base+1] << 8) | (r.nes[base+2] << 16)
+    return (sc, r.nes[base+3], r.nes[base+4], r.nes[base+5], r.nes[base+6], r.nes[base+7])
+
+def main():
+    r = Rom(ROM, LAB)
+    # 1. Play 1P with a scored stage clear (score=125 -> 12,500 pts -> Grade S) and top-out (score=35 -> 3,500 pts -> Grade B)
+    r.start_game(3, 1, 0x12, 0x34, mode=0)
+    # Inject a realistic 1P score (125 = 12,500 pts) and finish stage (ST_WIN) to exercise exp_record_1p_score
+    r.w(r.L["P1::score"], 125)
+    r.w(r.L["P1::vcount"], 0)
+    r.w(r.L["P1::state"], 5)  # ST_WIN
+    r.step(0, 10)
+    e0 = read_1p_entry(r, 0)
+    assert e0[5] == 1 and e0[0] == 125 and e0[3] == 5, f"expected 1P #1 (125, Grade S=5), got {e0}"
+    print(f"OK  1P High Score #1 saved to SRAM: {e0[0]*100} pts, LV{e0[1]:02d}, Grade S ({e0[3]})")
+
+    # Record a second lower score (35 -> 3,500 pts -> Grade B=3) and verify sorted order!
+    r.nes.reset()
+    r.start_game(1, 0, 0x56, 0x78, mode=0)
+    r.w(r.L["P1::score"], 35)
+    r.w(r.L["P1::state"], 6)  # ST_LOSE
+    r.step(0, 10)
+    e0 = read_1p_entry(r, 0)
+    e1 = read_1p_entry(r, 1)
+    assert e0[0] == 125 and e0[3] == 5, f"top score corrupted: {e0}"
+    assert e1[0] == 35 and e1[3] == 3, f"second score wrong: {e1}"
+    print(f"OK  Sorted 1P leaderboard verified: #1={e0[0]*100} (S), #2={e1[0]*100} (B)")
+
+    # Reset and verify persistence across reset!
+    r.nes.reset()
+    to_menu(r)
+    assert read_1p_entry(r, 0)[0] == 125 and read_1p_entry(r, 1)[0] == 35
+    print("OK  Leaderboard persisted across hard reset")
+
+    # Capture 6-panel showcase PNG!
+    # Panel 1: Updated Menu showing MODE = TRAINING
+    for _ in range(4):
+        r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
+    r.step(0, 4)
+    p1_menu = Image.fromarray(r.frame.copy())
+
+    # Panel 2: Training Mode Coach Card (Lesson 1)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=8)  # Picker
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)      # Coach Card
+    r.step(0, 4)
+    p2_coach = Image.fromarray(r.frame.copy())
+
+    # Panel 3: Training Mode Active Drill (Lesson 1)
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    r.step(0, 35)
+    p3_trn_play = Image.fromarray(r.frame.copy())
+
+    # Return to menu via reset (keeps SRAM!) -> Puzzle Selector -> Active Puzzle
+    r.nes.reset()
+    to_menu(r)
+    for _ in range(5):
+        r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=8)
+    r.step(0, 4)
+    p4_puz_pick = Image.fromarray(r.frame.copy())
+
+    # Panel 5: Active Puzzle (Cat 2 Chain Setup)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    r.step(0, 35)
+    p5_puz_play = Image.fromarray(r.frame.copy())
+
+    # Panel 6: RECORDS / Leaderboards screen
+    r.nes.reset()
+    to_menu(r)
+    for _ in range(6):
+        r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
+    r.step(0, 6); r.press(BTN_START, hold=2, gap=8)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 6, f"expected ESCR_RECORDS, mode={r.r('mode')} scr={r.nes[0x7811]}"
+    r.step(0, 4)
+    p6_records = Image.fromarray(r.frame.copy())
+    print("OK  RECORDS screen rendered cleanly (ESCR_RECORDS)")
+
+    # Assemble 3x2 showcase grid (796 x 516) with clean dark border + labels
+    os.makedirs("shots/expansion", exist_ok=True)
+    panels = [
+        ("1. MENU (NEW MODES)", p1_menu),
+        ("2. TRAINING COACH CARD", p2_coach),
+        ("3. TRAINING DRILL", p3_trn_play),
+        ("4. PUZZLE SELECTOR", p4_puz_pick),
+        ("5. PUZZLE ACTIVE (CHAIN)", p5_puz_play),
+        ("6. RECORDS & LEADERBOARDS", p6_records),
+    ]
+    W, H, PAD, HDR = 256, 240, 8, 16
+    out = Image.new("RGB", (3 * W + 4 * PAD, 2 * (H + HDR) + 3 * PAD), (16, 18, 24))
+    draw = ImageDraw.Draw(out)
+    for i, (label, im) in enumerate(panels):
+        col, row = i % 3, i // 3
+        x = PAD + col * (W + PAD)
+        y = PAD + row * (H + HDR + PAD)
+        draw.text((x + 4, y + 2), label, fill=(240, 220, 120))
+        out.paste(im, (x, y + HDR))
+    out.save("shots/expansion/phase1_showcase.png")
+    print("OK  Saved shots/expansion/phase1_showcase.png")
+    print("PASS test/leaderboards.py")
+
+if __name__ == "__main__":
+    main()
