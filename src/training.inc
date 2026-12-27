@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 1, Lessons 1-5)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-9)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -199,17 +199,14 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; 5 Lesson rows (rows 8, 11, 14, 17, 20)
+  ; Lesson rows (rows 6..14, one per lesson)
   lda #0
   sta exp_tmp6             ; lesson 0..4
 @lrow:
-  ; row = 8 + lesson * 3
+  ; row = 6 + lesson
   lda exp_tmp6
-  asl a
   clc
-  adc exp_tmp6
-  clc
-  adc #8
+  adc #6
   ldx #3
   jsr b1_set_rc
   lda exp_tmp6
@@ -241,11 +238,8 @@ trn_picker_draw:
 
   ; Grade badge from active SRAM slot (+SV_TRN_BASE + lesson*4 + 1)
   lda exp_tmp6
-  asl a
   clc
-  adc exp_tmp6
-  clc
-  adc #8
+  adc #6
   ldx #25
   jsr b1_set_rc
   lda #'('
@@ -265,21 +259,6 @@ trn_picker_draw:
   lda #')'
   sta PPUDATA
 
-  ; Instructor subline (row + 1)
-  lda exp_tmp6
-  asl a
-  clc
-  adc exp_tmp6
-  clc
-  adc #9
-  ldx #8
-  jsr b1_set_rc
-  ldx exp_tmp6
-  lda trn_inst_lo,x
-  sta exp_ui_ptr
-  lda trn_inst_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
 
   inc exp_tmp6
   lda exp_tmp6
@@ -287,6 +266,22 @@ trn_picker_draw:
   beq @lrow_done
   jmp @lrow
 @lrow_done:
+
+  ; Selected lesson instructor (row 17)
+  lda #17
+  ldx #4
+  jsr b1_set_rc
+  lda #<str_trn_coach
+  sta exp_ui_ptr
+  lda #>str_trn_coach
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  ldx exp_lesson
+  lda trn_inst_lo,x
+  sta exp_ui_ptr
+  lda trn_inst_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
 
   ; Divider row 23 + Footer
   lda #UI_H
@@ -721,8 +716,15 @@ trn_eval_lock:
   lda exp_obj_type
   cmp #OBJ_CHAIN_2X
   bne @chk_neck
-  lda exp_max_chain
+  ; Required waves = obj_param (min 2). The 3x combo lesson sets 3.
+  lda exp_obj_param
   cmp #2
+  bcs @needw
+  lda #2
+@needw:
+  sta exp_tmp0
+  lda exp_max_chain
+  cmp exp_tmp0
   bcc @not_met
   jmp @passed
 @chk_neck:
@@ -969,7 +971,7 @@ trn_result_tick:
   rts
 
 ; -------------------------------------------------------------
-;  Phase 1 Residency Lessons 1-5 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-9 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1005,30 +1007,38 @@ b1_coach_attr:
 
 b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 ; Mascot avatar IDs: 0=GRAD, 1=PILL, 2=MONITR, 3=BANDGE, 4=PETRI
-trn_mascot_id:  .byte 0, 3, 1, 0, 2
+trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3
 
-trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4
-trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4
+trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8
+trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8
 trn_n0: .byte "ORIENTATION",0
 trn_n1: .byte "ROTATION & TUCKS",0
 trn_n2: .byte "COLOR PAIRS",0
-trn_n3: .byte "2X CHAIN REACTION",0
-trn_n4: .byte "NECK RESCUE",0
+trn_n3: .byte "HORIZONTAL CLEAR",0
+trn_n4: .byte "VERTICAL DRILL",0
+trn_n5: .byte "JUNK CAPSULE PARK",0
+trn_n6: .byte "2X CHAIN REACTION",0
+trn_n7: .byte "BUILD A 3X COMBO",0
+trn_n8: .byte "NECK RESCUE",0
 
-trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4
-trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4
+trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8
+trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
 trn_i2: .byte "PILL   - TRIAGE",0
-trn_i3: .byte "GRAD   - DIRECTOR",0
-trn_i4: .byte "MONITR - SAFETY",0
+trn_i3: .byte "MONITR - FLOOR",0
+trn_i4: .byte "MONITR - FLOOR",0
+trn_i5: .byte "PETRI  - DISPOSAL",0
+trn_i6: .byte "GRAD   - DIRECTOR",0
+trn_i7: .byte "PILL   - TRIAGE",0
+trn_i8: .byte "BANDGE - ER SPEC.",0
 
-trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4
-trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4
-trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4
-trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4
-trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4
-trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4
+trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8
+trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8
+trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8
+trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8
+trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8
+trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8
 
 t1_0: .byte "MATCH 4 OF ONE COLOR IN",0
 t2_0: .byte "A ROW OR COLUMN TO CLEAR",0
@@ -1042,24 +1052,45 @@ t1_2: .byte "KEEP COLORS SEPARATE SO",0
 t2_2: .byte "YOU NEVER BURY A VIRUS.",0
 t3_2: .byte "CLEAR BOTH COLUMNS CLEAN.",0
 
-t1_3: .byte "CLEAR COL 1 RED TO UNLINK",0
-t2_3: .byte "THE YELLOW HALF. IT DROPS",0
-t3_3: .byte "INTO A 2X GRAVITY CHAIN!",0
+t1_3: .byte "LAY THE CAPSULE FLAT IN",0
+t2_3: .byte "THE GAP. ONE FLAT DROP",0
+t3_3: .byte "SHAVES BOTH SIDES AT ONCE.",0
 
-t1_4: .byte "THE BOTTLE NECK IS CHOKED!",0
-t2_4: .byte "CLEAR COL 3 IMMEDIATELY",0
-t3_4: .byte "TO REOPEN THE CENTER.",0
+t1_4: .byte "STAND THE CAPSULE UP AND",0
+t2_4: .byte "DRILL STRAIGHT DOWN ONE",0
+t3_4: .byte "COLUMN. NO HALF LEFT OVER.",0
 
-trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4
-trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4
+t1_5: .byte "FIRST CAPSULE IS JUNK.",0
+t2_5: .byte "PARK IT ON A SIDE WALL,",0
+t3_5: .byte "NEVER ON THE VIRUS STACK.",0
+
+t1_6: .byte "CLEAR COL 1 RED TO UNLINK",0
+t2_6: .byte "THE YELLOW HALF. IT DROPS",0
+t3_6: .byte "INTO A 2X GRAVITY CHAIN!",0
+
+t1_7: .byte "STAGE RED-YELLOW BRIDGE",0
+t2_7: .byte "AND THE BLUE OVERHANG.",0
+t3_7: .byte "THEN TRIGGER A 3X CASCADE.",0
+
+t1_8: .byte "THE BOTTLE NECK IS CHOKED!",0
+t2_8: .byte "CLEAR COL 3 IMMEDIATELY",0
+t3_8: .byte "TO REOPEN THE CENTER.",0
+
+trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8
+trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8
 to_0: .byte "CLEAR BOTH VIRUSES",0
 to_1: .byte "TUCK & CLEAR VIRUS",0
 to_2: .byte "CLEAR BOTH COLUMNS",0
-to_3: .byte "TRIGGER 2X CASCADE",0
-to_4: .byte "CLEAR NECK & VIRUS",0
+to_3: .byte "SHAVE THE WIDE ROW",0
+to_4: .byte "DRILL ONE COLUMN",0
+to_5: .byte "PARK JUNK, CLEAR",0
+to_6: .byte "TRIGGER 2X CASCADE",0
+to_7: .byte "BUILD A 3X CASCADE",0
+to_8: .byte "CLEAR NECK & VIRUS",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
 str_trn_sub:    .byte "SELECT CLINICAL LESSON:",0
+str_trn_coach:  .byte "COACH: ",0
 str_trn_f1:     .byte "A/START: BRIEFING  B: MENU",0
 str_trn_f2:     .byte "IN DRILL: SELECT: RETRY",0
 str_coach_hdr:  .byte "LESSON ",0
@@ -1078,12 +1109,10 @@ str_trn_rf1:    .byte "A/START: RETRY DRILL",0
 str_trn_rp2:    .byte "SELECT: RETRY   B: LIST",0
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
-trn_rec_lo: .byte <trn_rec_0, <trn_rec_1, <trn_rec_2, <trn_rec_3, <trn_rec_4
-trn_rec_hi: .byte >trn_rec_0, >trn_rec_1, >trn_rec_2, >trn_rec_3, >trn_rec_4
+trn_rec_lo: .byte <trn_rec_0, <trn_rec_1, <trn_rec_2, <trn_rec_3, <trn_rec_4, <trn_rec_5, <trn_rec_6, <trn_rec_7, <trn_rec_8
+trn_rec_hi: .byte >trn_rec_0, >trn_rec_1, >trn_rec_2, >trn_rec_3, >trn_rec_4, >trn_rec_5, >trn_rec_6, >trn_rec_7, >trn_rec_8
 
 ; Lesson 1: Orientation (par=2, OBJ_CLEAR_ALL, speed=LOW, 6 cells)
-;   Col 2: Red germ@15, Red@14, Red@13 (vertical clear with cap 1: R-B = id 2)
-;   Row 15 cols 4..6: Yel germ@4, Yel@5, Yel@6 (horizontal clear with cap 2: Y-B = id 5)
 trn_rec_0:
   .byte $00, 2, OBJ_CLEAR_ALL, 0, 0, 6
   .byte 2, 5, 0
@@ -1091,8 +1120,6 @@ trn_rec_0:
   .byte $7C, $06, $7D, $02, $7E, $02
 
 ; Lesson 2: Rotation & Tucks (par=1, OBJ_CLEAR_ALL, speed=LOW, 6 cells)
-;   Row 15 cols 0..2: Red germ@0, Red@1, Red@2; Overhang: Blue@14,2 + H-pair (Blue@13,2, Yel@13,3)
-;   Cap 1: R-Y (id 1) drops in cols 4-5 to row 15 and slides LEFT into (15,3)-(15,4)!
 trn_rec_1:
   .byte $01, 1, OBJ_CLEAR_ALL, 0, 0, 6
   .byte 1, 8
@@ -1100,29 +1127,63 @@ trn_rec_1:
   .byte $72, $03, $6A, $43, $6B, $32
 
 ; Lesson 3: Color Separation & Pairs (par=2, OBJ_CLEAR_ALL, speed=LOW, 4 cells)
-;   Col 3: Red germ@15, Red@14; Col 4: Yel germ@15, Yel@14
-;   Cap 1: R-Y (id 1), Cap 2: R-Y (id 1) -> 2 clean horizontal drops clear both columns!
 trn_rec_2:
   .byte $02, 2, OBJ_CLEAR_ALL, 0, 0, 4
   .byte 1, 1, 8
   .byte $7B, $05, $73, $01
   .byte $7C, $06, $74, $02
 
-; Lesson 4: 2x Chain Reaction (par=1, OBJ_CHAIN_2X, speed=LOW, 7 cells)
-;   Col 1: Red germ@15, Red@14, link_l(Red)@13; Col 2: link_r(Yel)@13 (overhangs empty 14,15!)
-;   Row 15 cols 3..5: Yel germ@3, Yel@4, Yel@5
-;   Cap 1: R-B (id 2) dropped on col 1 clears Red -> unlinks Yel@(13,2) -> falls to (15,2) -> 2x chain!
+; Lesson 4: Horizontal Clear (par=1, OBJ_CLEAR_ALL)
+;   Row 15 cols 0..2 red (virus col 0), cols 5..7 yellow (virus col 5), gap cols 3..4.
+;   Cap 1: R-Y (id 1) laid flat o=0 at cols 3-4 completes both horizontal runs.
 trn_rec_3:
-  .byte $03, 1, OBJ_CHAIN_2X, 2, 0, 7
+  .byte $03, 1, OBJ_CLEAR_ALL, 0, 0, 6
+  .byte 1, 0
+  .byte $78, $05, $79, $01, $7A, $01
+  .byte $7D, $06, $7E, $02, $7F, $02
+
+; Lesson 5: Vertical Drill (par=1, OBJ_CLEAR_ALL)
+;   Col 6 rows 15..14: red virus, red. Cap 1: R-R (id 0) stood upright in col 6.
+;   A flat drop adds only one red to the column and leaves the other half beside it.
+trn_rec_4:
+  .byte $04, 1, OBJ_CLEAR_ALL, 0, 0, 2
+  .byte 0, 0
+  .byte $7E, $05, $76, $01
+
+; Lesson 6: Junk Capsule Park (par=2, OBJ_CLEAR_ALL)
+;   Col 4 rows 15..13: red virus, red, red. Cap 1: B-Y junk (id 5). Cap 2: R-R (id 0).
+;   Park the junk on a side wall, then stand R-R in col 4. Junk on col 4 buries the stack.
+trn_rec_5:
+  .byte $05, 2, OBJ_CLEAR_ALL, 0, 0, 3
+  .byte 5, 0, 0
+  .byte $7C, $05, $74, $01, $6C, $01
+
+; Lesson 7: 2x Chain Reaction (par=1, OBJ_CHAIN_2X, param 2)
+trn_rec_6:
+  .byte $06, 1, OBJ_CHAIN_2X, 2, 0, 7
   .byte 2, 5
   .byte $79, $05, $71, $01, $69, $41, $6A, $32
   .byte $7B, $06, $7C, $02, $7D, $02
 
-; Lesson 5: Neck Rescue (par=1, OBJ_NECK_CLR, speed=LOW, 13 cells)
-;   Col 3 choked up to row 3: rows 15..6 alternating Y/B singles; rows 5,4=Red, row 3=Red germ!
-;   Cap 1: R-Y (id 1) dropped at (2,3)-(2,4) clears rows 2..5 on col 3, reopening the neck!
-trn_rec_4:
-  .byte $04, 1, OBJ_NECK_CLR, 0, 0, 13
+; Lesson 8: Build a 3x Combo (par=3, OBJ_CHAIN_2X, param 3)
+;   Col 1: red virus@15, red@14.
+;   Row 15 cols 3..5: yellow virus, yellow, yellow. Col 5 rows 14..12 red filler.
+;   Col 6: blue virus@15, blue@14, blue@13.
+;   Cap 1 R-Y flat at (13,1) o=0: red on col 1, yellow overhangs col 2.
+;   Cap 2 B-B flat at (11,5) o=0: blue on col 5, blue overhangs col 6.
+;   Cap 3 R-R upright on col 1 clears red (wave 1), yellow falls to (15,2) and
+;   clears the yellow row (wave 2), blue falls onto col 6 and clears blues (wave 3).
+trn_rec_7:
+  .byte $07, 3, OBJ_CHAIN_2X, 3, 0, 11
+  .byte 1, 8, 0, 0
+  .byte $79, $05, $71, $01
+  .byte $7B, $06, $7C, $02, $7D, $02
+  .byte $75, $01, $6D, $01, $65, $01
+  .byte $7E, $07, $76, $03, $6E, $03
+
+; Lesson 9: Neck Rescue (par=1, OBJ_NECK_CLR, speed=LOW, 13 cells)
+trn_rec_8:
+  .byte $08, 1, OBJ_NECK_CLR, 0, 0, 13
   .byte 1, 5
   .byte $7B, $02, $73, $03, $6B, $02, $63, $03, $5B, $02
   .byte $53, $03, $4B, $02, $43, $03, $3B, $02, $33, $03

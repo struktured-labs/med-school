@@ -121,4 +121,4 @@ UI_VIR3  = $60
 UI_SOLID = $12
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
-TRN_LESSONS = 5
+TRN_LESSONS = 9

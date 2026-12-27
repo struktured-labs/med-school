@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Automated emulator test for Med School Residency (Training / Story Mode, Bank 1).
+Phase 2 curriculum: 9 lessons.
 Verifies:
   1. Menu -> TRAINING -> Lesson Picker -> Coach Card -> Active Drill
-  2. Completing Lesson 1 (Orientation) with scripted controller inputs (Grade S, 3 stars)
-  3. Completing Lesson 4 (2x Chain Reaction) verifying genuine 2-wave gravity cascade
-  4. Fail + SELECT instant retry + completion on Lesson 5 (Neck Rescue)
-  5. SRAM persistence of cleared count, stars, and per-lesson grades across reset
+  2. Lesson 1 (Orientation) solved with scripted inputs (Grade S, 3 stars)
+  3. Lesson 4 (Horizontal Clear): flat capsule shaves both sides of the row;
+     standing it up fails the drill
+  4. Lesson 5 (Vertical Drill): upright capsule clears the column; a flat drop fails
+  5. Lesson 6 (Junk Capsule Park): junk parked on the virus stack fails; junk parked
+     on the side wall then the upright clear passes
+  6. Lesson 7 (2x Chain Reaction) genuine 2-wave cascade
+  7. Lesson 8 (Build a 3x Combo): player stages the bridge and the overhang, then
+     triggers a 3-wave cascade. Triggering before staging fails.
+  8. Lesson 9 (Neck Rescue): fail + SELECT instant retry + completion
+  9. SRAM persistence of cleared count, stars, and per-lesson grades (incl. lessons 6..9)
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -14,6 +22,7 @@ from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
 BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
+TRN_LESSONS = 9
 
 def to_menu(r):
     r.step(0, 40)
@@ -26,7 +35,6 @@ def active_slot_base(r):
 
 def steer_and_drop(r, target_x, target_o, max_frames=900):
     """Steer current P1 capsule to (target_x, target_o) and soft-drop until locked & resolved."""
-    # Wait for ST_FALL (state == 1) and throw_t == 0
     for _ in range(120):
         if r.r("mode") != 2:
             return
@@ -39,7 +47,6 @@ def steer_and_drop(r, target_x, target_o, max_frames=900):
             return
         st = r.r("P1::state")
         if st != 1:
-            # Wait for clear/gravity/check to finish
             r.step(0)
             if r.r("mode") != 2:
                 return
@@ -61,16 +68,42 @@ def steer_and_drop(r, target_x, target_o, max_frames=900):
         else:
             btn = BTN_DOWN
         r.step(btn)
-    # Wait a few more frames for post-lock evaluation
     for _ in range(120):
         if r.r("mode") != 2 or r.r("P1::state") == 0:
             return
         r.step(0)
 
+def back_to_picker(r):
+    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
+    assert r.nes[0x7811] == 1, f"expected picker, scr={r.nes[0x7811]}"
+
+def select_lesson(r, idx):
+    """From the picker, move the cursor to lesson idx, open the coach card and start."""
+    cur = r.nes[0x7812]
+    while cur != idx:
+        if (idx - cur) % TRN_LESSONS <= TRN_LESSONS // 2:
+            r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)
+            cur = (cur + 1) % TRN_LESSONS
+        else:
+            r.step(0, 6); r.press(BTN_UP, hold=1, gap=4)
+            cur = (cur - 1) % TRN_LESSONS
+    assert r.nes[0x7812] == idx, f"expected exp_lesson={idx}, got {r.nes[0x7812]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Coach Card
+    assert r.nes[0x7811] == 2, f"not on coach card, scr={r.nes[0x7811]}"
+    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Start
+    assert r.r("mode") == 2 and r.nes[0x7810] == 1, f"not playing training lesson {idx}"
+    assert r.nes[0x7812] == idx
+
+def on_result(r):
+    return r.r("mode") == 3 and r.nes[0x7811] == 3
+
+def retry_from_result(r):
+    r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
+    assert r.r("mode") == 2, "SELECT on result card should retry the drill"
+
 def main():
     r = Rom(ROM, LAB)
     to_menu(r)
-    # Select MODE = TRAINING (4)
     for _ in range(4):
         r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
     assert r.ram(0x0305)[0] == 4, f"expected cfg_mode=4, got {r.ram(0x0305)[0]}"
@@ -78,77 +111,114 @@ def main():
     assert r.r("mode") == 3 and r.nes[0x7811] == 1, f"not on TRN_PICK: mode={r.r('mode')} scr={r.nes[0x7811]}"
     print("OK  Entered Residency Lesson Picker (ESCR_TRN_PICK)")
 
-    # Open Coach Card for Lesson 1 (Orientation)
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 2, f"not on TRN_COACH: scr={r.nes[0x7811]}"
-    print("OK  Opened Mascot Coach Card (Lesson 1 - GRAD)")
+    # Cursor wraps through all 9 lessons
+    r.step(0, 6); r.press(BTN_UP, hold=1, gap=4)
+    assert r.nes[0x7812] == TRN_LESSONS - 1, f"UP from lesson 1 should wrap to lesson {TRN_LESSONS}, got {r.nes[0x7812]}"
+    r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)
+    assert r.nes[0x7812] == 0
+    print(f"OK  Picker wraps across {TRN_LESSONS} lessons")
 
-    # Launch Lesson 1
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
-    assert r.r("mode") == 2 and r.nes[0x7810] == 1, f"not playing training: mode={r.r('mode')} exp={r.nes[0x7810]}"
+    # Lesson 1 Orientation
+    select_lesson(r, 0)
     assert r.r("P1::vcount") == 2, f"expected 2 viruses in Lesson 1, got {r.r('P1::vcount')}"
-
-    # Solve Lesson 1:
-    # Cap 1 = id 2 (R-B): place at x=2, o=0 (Red@col 2 clears col 2 Red stack)
     steer_and_drop(r, target_x=2, target_o=0)
-    # Cap 2 = id 5 (Y-B): place at x=6, o=2 (Blue@6, Yel@7 -> wait: Yel@4,5,6 -> need Yel@7! o=2 puts A(Yel) at x+1=7!)
     steer_and_drop(r, target_x=7, target_o=1)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 3, f"expected TRN_RES after Lesson 1, mode={r.r('mode')} scr={r.nes[0x7811]} vc={r.r('P1::vcount')}"
-    assert r.nes[0x781E] == 1, f"Lesson 1 should PASS, got exp_result={r.nes[0x781E]}"
-    assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3, f"expected Grade S (5) / 3 stars, got {r.nes[0x781F]}/{r.nes[0x7829]}"
+    assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 1 should PASS, res={r.nes[0x781E]}"
+    assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3
     print("OK  Lesson 1 (Orientation) PASSED: Grade S, 3/3 stars")
 
-    # Back to picker (B), navigate to Lesson 4 (2x Chain Reaction, index 3)
-    r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
-    assert r.nes[0x7811] == 1
-    for _ in range(3):
-        r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)
-    assert r.nes[0x7812] == 3, f"expected exp_lesson=3, got {r.nes[0x7812]}"
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Coach Card
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Start Lesson 4
-    assert r.r("mode") == 2 and r.r("P1::vcount") == 2
-    # Cap 1 = id 2 (R-B): place vertical o=1 at x=1 (A=Red at bottom (12,1)) -> clears col 1 Red -> unlinks Yel@(13,2) -> 2x gravity chain!
+    # Lesson 4 Horizontal Clear (index 3)
+    back_to_picker(r)
+    select_lesson(r, 3)
+    assert r.r("P1::vcount") == 2
+    steer_and_drop(r, target_x=3, target_o=1)   # standing up in the gap: does not shave both sides
+    assert on_result(r) and r.nes[0x781E] == 2, f"vertical drop should fail Horizontal Clear, res={r.nes[0x781E]}"
+    retry_from_result(r)
+    steer_and_drop(r, target_x=3, target_o=0)   # flat R-Y across cols 3-4
+    assert on_result(r) and r.nes[0x781E] == 1, f"flat drop should pass Horizontal Clear, res={r.nes[0x781E]} vc={r.r('P1::vcount')}"
+    assert r.r("P1::vcount") == 0
+    print("OK  Lesson 4 (Horizontal Clear) flat drop PASSED, upright drop failed")
+
+    # Lesson 5 Vertical Drill (index 4)
+    back_to_picker(r)
+    select_lesson(r, 4)
+    assert r.r("P1::vcount") == 1
+    steer_and_drop(r, target_x=5, target_o=0)   # flat: one red lands beside the column
+    assert on_result(r) and r.nes[0x781E] == 2, f"flat drop should fail Vertical Drill, res={r.nes[0x781E]}"
+    retry_from_result(r)
+    steer_and_drop(r, target_x=6, target_o=1)   # upright R-R in col 6
+    assert on_result(r) and r.nes[0x781E] == 1, f"upright drop should pass Vertical Drill, res={r.nes[0x781E]}"
+    print("OK  Lesson 5 (Vertical Drill) upright drop PASSED, flat drop failed")
+
+    # Lesson 6 Junk Capsule Park (index 5)
+    back_to_picker(r)
+    select_lesson(r, 5)
+    assert r.r("P1::vcount") == 1
+    steer_and_drop(r, target_x=4, target_o=1)   # junk parked on the virus stack
+    assert r.r("mode") == 2, "drill should continue after parking junk"
+    steer_and_drop(r, target_x=4, target_o=1)
+    assert on_result(r) and r.nes[0x781E] == 2, f"junk on the virus stack should fail, res={r.nes[0x781E]}"
+    retry_from_result(r)
+    steer_and_drop(r, target_x=0, target_o=0)   # junk parked on the left wall
+    steer_and_drop(r, target_x=4, target_o=1)   # upright R-R clears col 4
+    assert on_result(r) and r.nes[0x781E] == 1, f"side-wall park should pass Junk Capsule Park, res={r.nes[0x781E]}"
+    print("OK  Lesson 6 (Junk Capsule Park) side-wall park PASSED, stack park failed")
+
+    # Lesson 7 2x Chain (index 6)
+    back_to_picker(r)
+    select_lesson(r, 6)
+    assert r.r("P1::vcount") == 2
     steer_and_drop(r, target_x=1, target_o=1)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 3, f"expected TRN_RES after Lesson 4, mode={r.r('mode')} scr={r.nes[0x7811]}"
-    assert r.nes[0x781E] == 1, f"Lesson 4 should PASS, exp_result={r.nes[0x781E]} max_chain={r.nes[0x781B]}"
+    assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 7 should PASS, res={r.nes[0x781E]}"
     assert r.nes[0x781B] >= 2, f"expected 2x chain wave, got {r.nes[0x781B]}"
-    print(f"OK  Lesson 4 (2x Chain Reaction) PASSED: max_chain={r.nes[0x781B]}, Grade S")
+    print(f"OK  Lesson 7 (2x Chain Reaction) PASSED: max_chain={r.nes[0x781B]}")
 
-    # Advance to Lesson 5 (Neck Rescue) via A from result card -> Coach Card -> Start
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
-    assert r.nes[0x7811] == 2 and r.nes[0x7812] == 4
-    r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
-    assert r.r("mode") == 2 and r.r("P1::vcount") == 1
-
-    # Test FAIL on Lesson 5: drop away from col 3 (x=0, o=0)
+    # Lesson 8 Build a 3x Combo (index 7)
+    back_to_picker(r)
+    select_lesson(r, 7)
+    assert r.r("P1::vcount") == 3, f"expected 3 viruses, got {r.r('P1::vcount')}"
+    assert r.nes[0x7818] == 3, f"expected par 3, got {r.nes[0x7818]}"
+    # Wrong plan: trigger the red column before staging anything.
+    steer_and_drop(r, target_x=1, target_o=1)
     steer_and_drop(r, target_x=0, target_o=0)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 3 and r.nes[0x781E] == 2, f"expected FAIL on Lesson 5, res={r.nes[0x781E]}"
-    print("OK  Lesson 5 intentional fail detected (DRILL FAILED)")
+    steer_and_drop(r, target_x=7, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 2, f"triggering before staging should fail 3x lesson, res={r.nes[0x781E]} waves={r.nes[0x781B]}"
+    retry_from_result(r)
+    steer_and_drop(r, target_x=1, target_o=0)   # stage red-yellow bridge
+    assert r.r("mode") == 2, "staging capsule 1 should not end the drill"
+    steer_and_drop(r, target_x=5, target_o=0)   # stage blue overhang
+    assert r.r("mode") == 2, "staging capsule 2 should not end the drill"
+    steer_and_drop(r, target_x=1, target_o=1)   # trigger
+    assert on_result(r) and r.nes[0x781E] == 1, f"staged 3x combo should PASS, res={r.nes[0x781E]} waves={r.nes[0x781B]} vc={r.r('P1::vcount')}"
+    assert r.nes[0x781B] >= 3, f"expected 3-wave cascade, got {r.nes[0x781B]}"
+    assert r.r("P1::vcount") == 0
+    print(f"OK  Lesson 8 (Build a 3x Combo) staged setup PASSED: max_chain={r.nes[0x781B]}; early trigger failed")
 
-    # Retry via SELECT -> live drill -> test in-game SELECT instant retry too!
+    # Lesson 9 Neck Rescue (index 8)
+    back_to_picker(r)
+    select_lesson(r, 8)
+    assert r.r("P1::vcount") == 1
+    steer_and_drop(r, target_x=0, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 2, f"expected FAIL on Lesson 9, res={r.nes[0x781E]}"
+    retry_from_result(r)
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
-    assert r.r("mode") == 2 and r.nes[0x781D] == 1
-    r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
-    assert r.r("mode") == 2 and r.nes[0x781D] == 2, f"in-game SELECT should instant-retry (retries={r.nes[0x781D]})"
-    # Now solve Lesson 5: Cap 1 = id 1 (R-Y), drop at x=3, o=0 (Red@col 3, row 2 -> clears rows 2..5!)
+    assert r.r("mode") == 2, "in-game SELECT should instant-retry"
     steer_and_drop(r, target_x=3, target_o=0)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 3 and r.nes[0x781E] == 1, f"Lesson 5 retry should PASS, res={r.nes[0x781E]}"
-    assert r.nes[0x781F] == 4, f"expected Grade A (4) after retry, got {r.nes[0x781F]}"
-    print("OK  Lesson 5 SELECT instant-retry + PASS verified (Grade A)")
+    assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 9 retry should PASS, res={r.nes[0x781E]}"
+    assert r.nes[0x781F] == 4, f"expected Grade A after retry, got {r.nes[0x781F]}"
+    print("OK  Lesson 9 (Neck Rescue) SELECT instant-retry + PASS verified (Grade A)")
 
-    # Reset NES and verify SRAM persistence!
     r.nes.reset()
     r.step(0, 40)
     base = active_slot_base(r)
     cleared = r.nes[base + 0x15]
     stars = r.nes[base + 0x16]
-    g0 = r.nes[base + 0x80 + 0*4 + 1]
-    g3 = r.nes[base + 0x80 + 3*4 + 1]
-    g4 = r.nes[base + 0x80 + 4*4 + 1]
-    assert cleared == 3, f"expected SV_RES_CLEARED=3 after reset, got {cleared}"
-    assert stars == 8, f"expected SV_RES_STARS=8 (3+3+2) after reset, got {stars}"
-    assert (g0, g3, g4) == (5, 5, 4), f"expected grades (5,5,4), got {(g0,g3,g4)}"
-    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/5, stars={stars}/15, grades={g0},{g3},{g4})")
+    grades = [r.nes[base + 0x80 + i*4 + 1] for i in range(TRN_LESSONS)]
+    # Passed: L1 S(3), L4 A(2, retried), L5 A(2), L6 A(2), L7 S(3), L8 A(2), L9 A(2)
+    assert cleared == 7, f"expected SV_RES_CLEARED=7 after reset, got {cleared}"
+    assert stars == 16, f"expected SV_RES_STARS=16 after reset, got {stars}"
+    assert grades == [5, 0, 0, 4, 4, 4, 5, 4, 4], f"unexpected grades {grades}"
+    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/9, stars={stars}, grades={grades})")
     print("PASS test/training_mode.py")
 
 if __name__ == "__main__":

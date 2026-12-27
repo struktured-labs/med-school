@@ -778,16 +778,23 @@ exp_records_draw:
   jsr b2_put2d
   lda #'/'
   sta PPUDATA
-  lda #15
+  lda #TRN_LESSONS*3
   jsr b2_put2d
 
-  ; Row 16: Per-lesson grades L1:S L2:A L3:- L4:- L5:-
+  ; Rows 16-17: Per-lesson grades, 5 per row (L1:S ... L5:- / L6:- ... L9:-)
   lda #16
   ldx #3
   jsr b2_set_rc
   lda #0
   sta exp_tmp6
 @rl:
+  lda exp_tmp6
+  cmp #5
+  bne @rl_row
+  lda #17
+  ldx #3
+  jsr b2_set_rc
+@rl_row:
   lda #'L'
   sta PPUDATA
   lda exp_tmp6
