@@ -971,7 +971,7 @@ trn_result_tick:
 ; -------------------------------------------------------------
 ;  Phase 1 Residency Lessons 1-5 Data (BANK1_RO)
 ; -------------------------------------------------------------
-.segment "BANK1_RO"
+.segment "RODATA"          ; training data in the fixed bank, freeing bank 1 for music
 
 b1_ui_palette:
   .byte $0F, $30, $28, $30

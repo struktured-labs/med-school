@@ -14,6 +14,8 @@ MQ_COUNT  = $0579
 MQ_END    = $057A
 
 MUSIC_RANDOM = 4
+MUSIC_COUNT  = 8           ; entries in the MUSIC selector
+MUSIC_POOL   = 6           ; gameplay tracks in the RANDOM pool
 music_track = $03F6
 music_prev  = $03F7        ; previous random track + 1, 0 before the first pick
 music_rng   = $03F8        ; [2], independent of the gameplay RNG
@@ -298,7 +300,7 @@ menu_enqueue:
 
 @code:
   lda MS_WANT
-  sec
+  clc
   sbc #MR_DIG
   asl a
   clc
@@ -307,11 +309,11 @@ menu_enqueue:
   lda (ptr),y
   cmp #'A'
   bcs @letter
-  sec
+  clc
   sbc #'0'
   jmp @digit
 @letter:
-  sec
+  clc
   sbc #'A'-10
 @digit:
   clc
@@ -366,15 +368,16 @@ menu_nmi:
   sta nmi_ready
   jmp nmi_skip
 
-; MUSIC display order: RANDOM, ROUNDS, PULSE, VITALS, OFF.
-; Existing stored IDs 0-3 remain unchanged; RANDOM is 4.
+; MUSIC display order: RANDOM, ROUNDS, PULSE, VITALS, SWING, TRANCE, WEIRD, OFF.
+; Existing stored IDs 0-3 remain unchanged; RANDOM is 4; new songs are 5 SWING,
+; 6 TRANCE, 7 WEIRD.
 music_menu_change:
   ldx cfg_music
   ldy music_pos,x
   lda padnew
   and #BTN_RIGHT
   beq @left
-  cpy #4
+  cpy #MUSIC_COUNT-1
   bcs @bump
   iny
   jmp @set
@@ -434,37 +437,44 @@ music_round_song:
   dey
   bne @step
 
+  ; Pick a pool slot 0..MUSIC_POOL-1: first pick uniform, later picks
+  ; previous + 1 .. previous + MUSIC_POOL-1 (mod MUSIC_POOL), so never the same
+  ; track twice in a row.
   lda music_rng
   eor music_rng+1
   ldx music_prev
   bne @subsequent
-@mod3:
-  cmp #3
+@modn:
+  cmp #MUSIC_POOL
   bcc @chosen
-  sbc #3
-  jmp @mod3
+  sbc #MUSIC_POOL
+  jmp @modn
 @subsequent:
-  and #1
+  and #MUSIC_POOL-2        ; 0..MUSIC_POOL-2 (MUSIC_POOL = 6)
   clc
-  adc music_prev           ; previous + 1 or previous + 2
+  adc music_prev           ; previous + 1 .. previous + MUSIC_POOL-1 (music_prev = previous + 1)
 @wrap:
-  cmp #3
+  cmp #MUSIC_POOL
   bcc @chosen
-  sbc #3
+  sbc #MUSIC_POOL
   jmp @wrap
 @chosen:
-  sta music_track
+  tay
   tax
   inx
   stx music_prev
-  ldx music_track
+  ldx music_pool,y
+  stx music_track          ; cfg-style track ID of this round (danger follows it)
 @fixed:
   lda music_calm,x
   rts
 
+.segment "RODATA"
+music_pool:  .byte 0, 1, 2, 5, 6, 7         ; RANDOM pool: ROUNDS PULSE VITALS SWING TRANCE WEIRD
+.segment "CODE"
 .segment "BANK0_RO"
-music_order: .byte 4, 0, 1, 2, 3
-music_pos:   .byte 1, 2, 3, 4, 0   ; stored ID -> display position
+music_order: .byte 4, 0, 1, 2, 5, 6, 7, 3
+music_pos:   .byte 1, 2, 3, 7, 0, 4, 5, 6   ; stored ID -> display position
 
 menu_labels:
   .byte "MODE",0

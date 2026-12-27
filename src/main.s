@@ -62,7 +62,7 @@ cfg_char1 = $030E        ; avatar per player (0 = grad-cap virus)
 cfg_char2 = $030F
 cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM 2 HARD
 cfg_diff2 = $03E1
-cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF 4 RANDOM (default; persists until power-off/reset)
+cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF 4 RANDOM (default; persists until power-off/reset) 5 SWING 6 TRANCE 7 WEIRD
 cfg_rng   = $03A2        ; 0 CLASSIC (faithful 128-pill loop) 1 FAIR (9-combo bag)
 NCHARS    = 5
 THROW_F   = 24           ; capsule throw (frames from spawn until it enters play)
@@ -2281,7 +2281,7 @@ music_logic:
   ldx music_track          ; danger variant follows this round's random track
 @fixed_music:
   cpx #3
-  bcs @r                   ; music OFF
+  beq @r                   ; music OFF
   tya
   beq @calm
   lda music_danger,x
@@ -2290,8 +2290,8 @@ music_logic:
   lda music_calm,x
   jmp audio_song_bar
 @r: rts
-music_calm:   .byte 0, 2, 7, SONG_STOP   ; ROUNDS, PULSE, VITALS, OFF
-music_danger: .byte 1, 8, 9              ; CODE BLUE, PULSE RX, VITALS RX (fast)
+music_calm:   .byte 0, 2, 7, SONG_STOP, 0, 10, 11, 12   ; ROUNDS, PULSE, VITALS, OFF, (RANDOM), SWING RX, TRANCE, WEIRD RX
+music_danger: .byte 1, 8, 9, 0,         0, 13, 14, 15   ; CODE BLUE, PULSE RX, VITALS RX, then SWING/TRANCE/WEIRD fast
 
 ; ------------------------------------------------------------- NMI
 nmi:
@@ -2390,7 +2390,15 @@ nmi_skip:
   sta PPUSCROLL
   sta PPUSCROLL
   jsr set_ppu_ctrl
+.if AUDIO
+  jsr audio_bank_enter
+  bne @audio_skip          ; main thread mid bank switch: defer audio one frame
   jsr audio_nmi
+  jsr audio_bank_leave
+@audio_skip:
+.else
+  jsr audio_nmi
+.endif
   inc nmi_count
   pla
   tay
@@ -2857,7 +2865,7 @@ boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
 char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
-music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOM"
+music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOMSWING TRANCEWEIRD "
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
 diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar

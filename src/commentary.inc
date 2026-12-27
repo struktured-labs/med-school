@@ -80,7 +80,7 @@ T_P2  = 7
 
 .export pc_view, pc_state, pc_rec, pc_buf, pc_line, pc_pl, pc_ptr
 
-.segment "BANK1"
+.segment "CODE"            ; pause commentary moved to the fixed bank to free bank 1 for music
 
 ; ------------------------------------------------------------- enter / leave
 pc_start:
@@ -1483,7 +1483,7 @@ pc_cnames:
 pc_footer:    .byte "START:RESUME  SEL:BOARD",0
 pc_analyzing: .byte "READING THE CHART...",0
 
-.segment "BANK1_RO"
+.segment "RODATA"          ; pause commentary data in the fixed bank
 S_COUNTS = 0
 S_NOVIRUS = 1
 S_ALLONE = 2
@@ -1596,7 +1596,7 @@ pcstr_ADV_NECK: .byte "RX: ", T_WHO, " MUST CLEAR THE NECK", 0
 pcstr_ADV_CHAIN: .byte "RX: ", T_WHO, " CAN TRIGGER A CHAIN", 0
 pcstr_ADV_CLEAR: .byte "RX: ", T_WHO, " HAS A CLEAR READY", 0
 pcstr_ADV_BUILD: .byte "RX: GROUP MATCHING COLORS", 0
-.segment "BANK1"
+.segment "CODE"            ; pause commentary moved to the fixed bank to free bank 1 for music
 
 ; ------------------------------------------------------------- styled chart
 ; Pause screen art lives in BG pattern table 1 (see tools/pause_chr.py).
@@ -2004,7 +2004,7 @@ pc_meter_row:
 pc_icons: .byte PT_VIR_R, PT_VIR_Y, PT_VIR_B
 pc_bars:  .byte PT_BAR_R, PT_BAR_Y, PT_BAR_B
 
-.segment "BANK1_RO"
+.segment "RODATA"          ; pause commentary data in the fixed bank
 ; inverted banner font: P A U S E _ - _ W A R D _ R O U N D S
 pc_title: .byte $7C,$77,$7F,$7E,$79,$12,$74,$12,$72,$77,$7D,$78,$12,$7D,$7B,$7F,$7A,$78,$7E,0
 ; bold label font
@@ -2026,7 +2026,7 @@ pc_attr:
   .byte $99, $AA, $AA, $AA, $AA, $AA, $AA, $66
   .byte $55, $55, $55, $55, $55, $55, $55, $55
   .byte $55, $55, $55, $55, $55, $55, $55, $55
-.segment "BANK1"
+.segment "CODE"            ; pause commentary moved to the fixed bank to free bank 1 for music
 
 ; Called from NMI on the frame the play screen comes back (vblank, rendering
 ; still off): undo the pause palette.
