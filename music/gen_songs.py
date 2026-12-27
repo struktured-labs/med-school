@@ -296,8 +296,195 @@ for b in lead(ls_mel,'LeadStac'): ls.bar('Square1',b)
 for b in stabs(LS_CH): ls.bar('Square2',b)
 for b in walk(LS_CH): ls.bar('Triangle',b)
 for i in range(4): ls.bar('Noise',[(r,n,d,ins) for r,n,d,ins in drums_rounds(i) if ins!='Kick' or r==0])
+# ---------------- new gameplay songs (Dec 2026, original) ----------------
+PC = {'maj':[0,4,7],'min':[0,3,7],'7':[0,4,7,10],'m7':[0,3,7,10],'M7':[0,4,7,11],
+      'm7b5':[0,3,6,10],'m6':[0,3,7,9],'m9':[0,3,7,10,14],'9':[0,4,10,14],'13':[0,4,10,21],
+      'sus':[0,5,7],'aug':[0,4,8],'dim':[0,3,6],'5':[0,7,12]}
+def pchord(sym):
+    r,q=sym.split(':'); return NAMES.index(FL.get(r,r)), PC[q]
+def broot(pc, lo=38):
+    m = pc + 36
+    while m < lo: m += 12
+    while m >= lo+12: m -= 12
+    return m
+def P(bar):
+    """like parse() but a leading '-' continues nothing; returns list"""
+    return parse(bar)
+
+# ======================= SONG: SWING RX (upbeat jazz, Bb major) =======================
+# 32-bar AABA. A = Bb rhythm-changes-flavoured turnaround with a ii-V-I;
+# B = bridge of dominant cycles (D7 G7 C7 F7) climbing and falling.
+SW_CH = (['A#:M7','G:m7','C:m7','F:7','D:m7','G:7','C:m7','F:7'] +
+         ['A#:M7','G:m7','C:m7','F:7','D:m7','G:7','C:m7','F:7'] +
+         ['D:7','D:7','G:7','G:7','C:7','C:7','F:7','F:7'] +
+         ['A#:M7','G:m7','C:m7','F:7','D:m7','G:7','C:m7','F:7'])
+SW_A = [
+"F5 . . D5 . . A#4 . D5 . F5 . . . G5 .",
+"A#5 . . . A5 . G5 . . . D5 . F5 . G5 .",
+"G5 . . D#5 . . C5 . D#5 . G5 . A#5 . . .",
+"A5 . . . G5 . F5 . D#5 . C5 . . . B4 .",
+"A5 . . F5 . . D5 . F5 . A5 . . . C6 .",
+"B5 . . . A5 . G5 . . . D5 . . . F5 .",
+"G5 . A5 . A#5 . . . G5 . . . D#5 . E5 .",
+"F5 . . . . . . . D5 . C5 . A4 . B4 .",
+]
+SW_A2 = SW_A[:6] + [
+"G5 . A5 . A#5 . C6 . D6 . . . C6 . A5 .",
+"A#5 . . . . . . . F5 . . . D5 . F5 .",
+]
+SW_B = [
+"A5 - - . F#5 . A5 . D6 - - . C6 . A5 .",
+"F#5 . . . A5 . . . D6 . . . . . C6 .",
+"B5 - - . G5 . B5 . D6 - - . B5 . G5 .",
+"D6 . . . B5 . . . G5 . . . . . A5 .",
+"G5 - - . E5 . G5 . C6 - - . A#5 . G5 .",
+"E5 . . . G5 . . . A#5 . . . C6 . D6 .",
+"D#6 - - . C6 . A5 . F5 . . . E5 . D#5 .",
+"C5 . . . D#5 . . . F5 . . . A5 . . .",
+]
+SW_MEL = SW_A + SW_A2 + SW_B + SW_A[:6] + [
+"G5 . A5 . A#5 . . . D6 . C6 . A5 . G5 .",
+"A#5 . . . . . . . . . F5 . D5 . C5 .",
+]
+def swing_bass(chs):
+    bars=[]
+    for i,c in enumerate(chs):
+        pc,iv=pchord(c); npc,_=pchord(chs[(i+1)%len(chs)])
+        r=broot(pc, 34); nr=broot(npc, 34)
+        third = iv[1] if len(iv)>1 else 4
+        fifth = iv[2] if len(iv)>2 else 7
+        if i % 2 == 0:
+            seq=[r, r+third, r+fifth, r+third+12 if third+12 <= 16 else r+third]
+        else:
+            seq=[r, r+fifth, r+12, 0]
+        # chromatic approach to next root from above or below
+        if i % 2 == 1:
+            seq[3] = nr-1 if (i//2) % 2 == 0 else nr+1
+            if seq[3] == seq[2]: seq[3] = nr+1
+        else:
+            # last note leads stepwise toward next root
+            seq[3] = nr+1 if nr < seq[2] else nr-1
+        bars.append([(k*4, name(x), 4, 'Bass') for k,x in enumerate(seq)])
+    return bars
+def swing_comp(chs):
+    bars=[]
+    for i,c in enumerate(chs):
+        pc,iv=pchord(c)
+        base = pc + 60   # around C4
+        while base < 60: base += 12
+        while base >= 72: base -= 12
+        # guide tones: 3rd and 7th (or 6th)
+        t3 = iv[1]; t7 = iv[3] if len(iv)>3 else (iv[2] if len(iv)>2 else 7)
+        lo, hi = sorted([base + t3 if base + t3 < base + 12 else base + t3 - 12, base + t7])
+        # keep both in a warm middle register
+        g1 = base + t3; g2 = base + t7
+        while g1 < 60: g1 += 12
+        while g1 >= 72: g1 -= 12
+        while g2 < 60: g2 += 12
+        while g2 >= 72: g2 -= 12
+        ins = STAB.get(c.split(':')[1], 'StabDom7')
+        if c.split(':')[1] == 'M7': ins = 'StabMaj7'
+        if i % 2 == 0:   # Charleston: beat 1 and the 'and' of 2
+            bars.append([(0, name(g1), 2, ins), (6, name(g2), 2, ins)])
+        else:            # answer: off-beat push into the next bar
+            bars.append([(4, name(g2), 2, ins), (10, name(g1), 2, ins), (14, name(g2), 1, ins)])
+    return bars
+def swing_drums(i):
+    ride = HATON
+    b = [(0, ride, 2, 'HatOpen'), (4, ride, 2, 'HatOpen'), (6, ride, 1, 'Hat'),
+         (8, ride, 2, 'HatOpen'), (12, ride, 2, 'HatOpen'), (14, ride, 1, 'Hat')]
+    b += [(4, BRN, 1, 'Brush'), (12, BRN, 1, 'Brush')]
+    if i % 8 == 7:
+        b = [x for x in b if x[0] < 12] + [(12, SNN, 1, 'Snare'), (14, SNN, 1, 'BrushAcc'), (15, SNN, 1, 'Snare')]
+    return sorted(b)
+swing = Song('Swing Rx', 5, '6-6-4-4')
+for b in lead(SW_MEL, 'LeadStac', hold_ins='LeadHold'): swing.bar('Square1', b)
+for b in swing_comp(SW_CH): swing.bar('Square2', b)
+for b in swing_bass(SW_CH): swing.bar('Triangle', b)
+for i in range(32): swing.bar('Noise', swing_drums(i))
+
+# ======================= SONG: TRANCE (epic trance / techno, F minor) =======================
+TR_CH = ['F:min','D#:maj','C#:maj','D#:maj','F:min','D#:maj','C#:maj','C:min',
+         'C#:maj','D#:maj','F:min','C:min','C#:maj','D#:maj','C:7','C:7']
+TR_MEL = [
+"C5 . . . . . G#4 . C5 . . . D#5 . . .",
+"D#5 . . . . . C5 . . . G#4 . . . . .",
+"C#5 . . . . . G#4 . C#5 . . . F5 . . .",
+"G5 . . . F5 . . . D#5 . . . . . . .",
+"C5 . . . . . G#4 . C5 . . . D#5 . . .",
+"F5 . . . . . D#5 . . . C5 . . . D#5 .",
+"F5 . . . G#5 . . . G5 . . . F5 . . .",
+"D#5 . . . . . C5 . G4 . . . . . . .",
+"G#5 . . . G#5 . F5 . G#5 . . . C6 . . .",
+"C6 . . . A#5 . . . G#5 . . . G5 . . .",
+"G#5 . . . C6 . . . D#6 . . . C6 . . .",
+"C6 . . . G#5 . . . G5 . . . D#5 . . .",
+"F5 . . . G#5 . . . C#6 . . . C6 . G#5 .",
+"A#5 . . . G#5 . . . G5 . . . F5 . G5 .",
+"G5 . . . . . F5 . D#5 . . . C5 . D#5 .",
+"C5 . . . . . . . . . . . G4 . B4 .",
+]
+trance = Song('Trance', 5)
+for b in lead(TR_MEL, 'DriveLead', hold_ins='LeadHold'): trance.bar('Square1', b)
+for c in TR_CH:
+    pc,iv=pchord(c); m = broot(pc, 60); tones=[iv[0], iv[1] if len(iv)>1 else 4, iv[2] if len(iv)>2 else 7, 12]
+    trance.bar('Square2', [(k, name(m + tones[o]), 1, 'FastArp') for k,o in enumerate([0,1,2,3]*4)])
+for c in TR_CH:
+    pc,iv=pchord(c); m = broot(pc, 29)
+    trance.bar('Triangle', [(k*2+1, name(m + (12 if k % 2 == 0 else 0)), 1, 'Bass') for k in range(8)])
+for i in range(16):
+    d = {k:(HATON,1,'HatOpen') for k in (2,6,10,14)}
+    d.update({k:(KICKN,1,'Kick') for k in (0,4,8,12)})
+    d.update({4:(SNN,2,'Snare'), 12:(SNN,2,'Snare')})
+    d.update({k:(HATN,1,'Hat') for k in (3,7,11,15)})
+    if i in (7,15): d.update({13:(SNN,1,'Snare'),14:(SNN,1,'Snare'),15:(SNN,1,'Snare')})
+    if i in (0,8): d[0] = (KICKN,2,'Kick')
+    trance.bar('Noise', [(k,)+d[k] for k in sorted(d)])
+
+# ======================= SONG: WEIRD RX (wonky quirky battle groove) =======================
+WK_CH = ['E:min','E:min','C:maj','B:7','E:min','E:min','A:min','A#:aug',
+         'C:maj','B:7','A:min','G:maj','F#:m7b5','B:7','E:min','B:7']
+WK_MEL = [
+"E5 . . B4 . C5 . . D#5 . E5 . . . G5 .",
+". . F#5 . E5 . D#5 . B4 . . . D#5 . . .",
+"E5 . . G5 . . A#5 . B5 . . . G5 . E5 .",
+"D#5 . . . B4 . . . F#4 . . . A4 . B4 .",
+"E5 . . B4 . C5 . . D#5 . E5 . . . G5 .",
+". . A5 . G5 . F#5 . E5 . . . D#5 . E5 .",
+"C5 . E5 . A5 . . . G5 . E5 . C5 . . .",
+"C#5 . E5 . G5 . . . A#5 . . . G5 . E5 .",
+"G5 . . . E5 . G5 . C6 . . . B5 . G5 .",
+"F#5 . . . D#5 . F#5 . B5 . . . A5 . F#5 .",
+"E5 . . . C5 . E5 . A5 . . . C6 . . .",
+"B5 . . . G5 . . . D5 . . . G5 . A5 .",
+"A5 . . F#5 . . C5 . A4 . . . C5 . D#5 .",
+"D#5 . F#5 . A5 . . . B5 . . . A5 . F#5 .",
+"G5 . . . E5 . . . B4 . . . D#5 . . .",
+"F#5 . . . D#5 . . . B4 . . . . . D#5 .",
+]
+wonky = Song('Weird Rx', 5)
+for b in lead(WK_MEL, 'BounceLead', hold_ins='LeadStac'): wonky.bar('Square1', b)
+for i,c in enumerate(WK_CH):
+    pc,iv=pchord(c); m = broot(pc, 55)
+    t3 = iv[1] if len(iv)>1 else 3; t5 = iv[2] if len(iv)>2 else 7
+    wonky.bar('Square2', [(2, name(m+t3), 1, 'Pluck'), (3, name(m+t5), 1, 'Pluck'),
+                          (7, name(m+12), 1, 'Pluck'), (10, name(m+t5), 1, 'Pluck'),
+                          (11, name(m+t3), 1, 'Pluck'), (14, name(m+t5), 2, 'Pluck')])
+for i,c in enumerate(WK_CH):
+    pc,iv=pchord(c); npc,_=pchord(WK_CH[(i+1)%len(WK_CH)])
+    m = broot(pc, 28); nr = broot(npc, 28)
+    t3 = iv[1] if len(iv)>1 else 3; t5 = iv[2] if len(iv)>2 else 7
+    seq = [(0, m), (3, m+t5), (4, m+12), (6, m+t3), (8, m), (10, m+12), (11, m+t5), (14, nr-1 if nr != m else m+t3)]
+    wonky.bar('Triangle', [(r, name(n), 1 if r not in (0, 8) else 2, 'Bass') for r,n in seq])
+for i in range(16):
+    d = {0:(KICKN,2,'Kick'), 3:(HATN,1,'Hat'), 4:(SNN,2,'Snare'), 6:(KICKN,1,'Kick'),
+         7:(HATN,1,'Hat'), 8:(KICKN,1,'Kick'), 10:(HATN,1,'Hat'), 11:(KICKN,1,'Kick'),
+         12:(SNN,2,'Snare'), 14:(HATON,1,'HatOpen'), 15:(HATN,1,'Hat')}
+    if i % 2 == 1: d[2] = (HATN,1,'Hat')
+    if i in (7,15): d.update({12:(SNN,1,'Snare'),13:(SNN,1,'Snare'),14:(SNN,1,'Snare'),15:(KICKN,1,'Kick')})
+    wonky.bar('Noise', [(k,)+d[k] for k in sorted(d)])
 # ---------------- write music project ----------------
-SONGS=[rounds,cb,pulse,title,clear,over,ls,vitals]   # 7 = Vitals; fastvar.py adds 8 Pulse Rx, 9 Vitals Rx (same data, 1.2x)
+SONGS=[rounds,cb,pulse,title,clear,over,ls,vitals,swing,trance,wonky]   # 7 = Vitals; fastvar.py adds 8 Pulse Rx, 9 Vitals Rx, 13..15 danger variants of 10..12
 def project(name,songs,instr):
     L=[f'Project Version="4.5.3" TempoMode="FamiStudio" Name="{name}" Author="Carmelo Piccione" Copyright="2026 Carmelo Piccione"']+instr
     for k,s in enumerate(songs): L+=s.text(f'S{k}')

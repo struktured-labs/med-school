@@ -47,6 +47,8 @@ sfx_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 .if AUDIO
 .import famistudio_init, famistudio_update, famistudio_music_play, famistudio_sfx_init, famistudio_sfx_play, famistudio_music_pause, famistudio_music_stop
 .import music_data_med_school, sounds, famistudio_sfx_ptr_hi
+MUSIC_BANK = 0         ; music data starts at the top of bank 0 and continues into the fixed bank
+audio_saved_bank = $03FF   ; bank to restore after the NMI audio update (spare byte, no BSS growth)
 FAMISTUDIO_SFX_CH0 = 0
 FAMISTUDIO_SFX_CH1 = 15
 audio_init:
@@ -115,7 +117,7 @@ audio_nmi:
 @bar:
   inc bar_timer
   ldx song_cur
-  cpx #10
+  cpx #16
   bcs @sfx
   lda bar_len,x
   beq @sfx                 ; only the in-game songs switch calm/danger on a bar
@@ -217,7 +219,7 @@ audio_nmi:
   sta sfx_q2
   sta sfx_q
   jmp famistudio_update
-bar_len: .byte 96, 80, 96, 0, 0, 0, 0, 80, 80, 67   ; frames per bar (0 = not an in-game song)
+bar_len: .byte 96, 80, 96, 0, 0, 0, 0, 80, 80, 67, 80, 80, 80, 67, 67, 67   ; frames per bar (0 = not an in-game song)
 .else
 audio_init:
 audio_nmi:
@@ -225,5 +227,52 @@ audio_nmi:
   sta sfx_q
   sta sfx_q2
   sta song_req
+  rts
+.endif
+.if AUDIO
+; The FamiStudio engine reads song data through plain pointers. The data starts in
+; bank 0 and continues into the fixed bank, so bank 0 must be mapped while it runs.
+; Gameplay already runs with bank 0 mapped, so the common case does not switch.
+; audio_nmi is the only engine entry after boot and runs in NMI, so map bank 0
+; around it when needed and put back the bank the main thread had.
+; If NMI interrupted a main-thread bank switch (mmc1_busy), the hardware bank is
+; indeterminate: leave the mapper alone and skip this frame of audio (the queued
+; song/SFX requests stay queued for the next frame).
+audio_bank_enter:
+  lda mmc1_busy
+  bne @skip
+  lda mmc1_bank
+  sta audio_saved_bank
+  cmp #MUSIC_BANK
+  beq @go
+  lda #MUSIC_BANK
+  jsr audio_bank_fast
+@go:
+  lda #0
+  rts
+@skip:
+  lda #1
+  rts
+audio_bank_leave:
+  lda audio_saved_bank
+  cmp #MUSIC_BANK
+  beq @r
+  jmp audio_bank_fast
+@r:
+  rts
+; Minimal NMI-side PRG bank switch. NMI cannot nest, and the caller only gets
+; here when the main thread is not mid-switch (mmc1_busy = 0), so the plain
+; five serial writes are safe and cheaper than mmc1_set_bank.
+audio_bank_fast:
+  sta mmc1_bank
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
   rts
 .endif

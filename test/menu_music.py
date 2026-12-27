@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """MUSIC selector: RANDOM default, per-round non-repeating tracks, matching
-danger variants, and unchanged fixed-track / OFF behaviour."""
+danger variants, and unchanged fixed-track / OFF behaviour.
+Six gameplay tracks: ROUNDS, PULSE, VITALS, SWING (upbeat jazz), TRANCE, WEIRD
+(quirky wonky battle groove). Selector order: RANDOM ROUNDS PULSE VITALS SWING
+TRANCE WEIRD OFF."""
 import sys
 from collections import Counter
 sys.path[:0] = ["test", "ref"]
@@ -9,9 +12,11 @@ import numpy as np
 
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 CFG_MUSIC = 0x03E2
-CALM = [0, 2, 7]
-DANGER = [1, 8, 9]
-NAMES = {4: "RANDOM", 0: "ROUNDS", 1: "PULSE", 2: "VITALS", 3: "OFF"}
+CALM = {0: 0, 1: 2, 2: 7, 5: 10, 6: 11, 7: 12}
+DANGER = {0: 1, 1: 8, 2: 9, 5: 13, 6: 14, 7: 15}
+POOL = [0, 1, 2, 5, 6, 7]
+NAMES = {4: "RANDOM", 0: "ROUNDS", 1: "PULSE", 2: "VITALS", 3: "OFF",
+         5: "SWING", 6: "TRANCE", 7: "WEIRD"}
 
 rom = open(ROM, "rb").read()
 prg_sz = rom[4] * 16384
@@ -105,7 +110,7 @@ def main():
     r = menu()
     assert r.nes[CFG_MUSIC] == 4
     goto_music(r)
-    order = [4, 0, 1, 2, 3]
+    order = [4, 0, 1, 2, 5, 6, 7, 3]
     for i, choice in enumerate(order):
         assert r.nes[CFG_MUSIC] == choice, (i, r.nes[CFG_MUSIC])
         assert music_text(r) == NAMES[choice], (music_text(r), NAMES[choice])
@@ -137,7 +142,7 @@ def main():
                 if n:
                     next_round(r)
                 track = r.nes[0x03F6]
-                assert track in range(3), track
+                assert track in POOL, track
                 assert r.r("song_cur") == CALM[track], (mode, n, track, r.r("song_cur"))
                 assert track != prev, ("repeated track", mode, n, track)
                 if n == 0:
@@ -154,10 +159,10 @@ def main():
         r.start_game(0, 1, 0x21 + delay, 0x43, mode=0)
         r.step(0, 4)
         first[r.nes[0x03F6]] += 1
-    assert set(first) == {0, 1, 2}, first
+    assert set(first) == set(POOL), first
     print("PASS random rounds", dict(first), "transitions", dict(transitions))
 
-    for choice in range(4):
+    for choice in [0, 1, 2, 3, 5, 6, 7]:
         for mode in (0, 2):
             r = Rom(ROM, LAB)
             r.step(0, 5)
@@ -167,7 +172,7 @@ def main():
             for n in range(2):
                 if n:
                     next_round(r)
-                want = CALM[choice] if choice < 3 else 0x7F
+                want = CALM[choice] if choice != 3 else 0x7F
                 assert r.r("song_cur") == want, (choice, mode, n, r.r("song_cur"))
                 check_danger(r, choice)
             assert r.nes[CFG_MUSIC] == choice
