@@ -107,6 +107,7 @@ puz_get_solved_byte:
 ;  Case Files Selector Screen (ESCR_PUZ_PICK)
 ; -------------------------------------------------------------
 puz_picker_enter:
+  jsr msr_reset
   lda #3
   sta mode
   lda #ESCR_PUZ_PICK
@@ -117,6 +118,34 @@ puz_picker_enter:
   sta exp_in_daily
   jsr puz_calc_idx
   jmp puz_picker_draw
+
+; Update only the three selector rows at the beginning of the next NMI,
+; before audio processing consumes the VBlank.
+puz_picker_refresh:
+  ; Stay in bank 2 until NMI has drawn the update.
+  lda #4
+  sta nmi_ready
+@wait:
+  lda nmi_ready
+  bne @wait
+  ; puz_picker_tick tail-jumps here from call_exp_ui_tick.
+  ; Discard those two return addresses and poll the frame that just began.
+  pla
+  pla
+  pla
+  pla
+  jmp puz_refresh_resume
+
+puz_nmi_refresh:
+  lda #0
+  sta PPUMASK
+  lda #11
+  jsr puz_clear_selector
+  lda #14
+  jsr puz_clear_selector
+  lda #1
+  pha
+  jmp puz_picker_selectors
 
 puz_picker_draw:
   jsr screen_off
@@ -149,6 +178,9 @@ puz_picker_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
 
+  lda #0
+  pha
+puz_picker_selectors:
   ; Row 8: CATEGORY selector
   lda #8
   ldx #3
@@ -301,6 +333,16 @@ puz_picker_draw:
   jsr b2_puts
 
 @info_card:
+  pla
+  beq @full_info
+  bit PPUSTATUS
+  lda #0
+  sta PPUSCROLL
+  sta PPUSCROLL
+  lda #%00011110
+  sta PPUMASK
+  rts
+@full_info:
   ; Divider row 17
   lda #UI_H
   sta exp_tmp3
@@ -404,6 +446,15 @@ puz_picker_draw:
 
   jmp screen_on
 
+puz_clear_selector:
+  ldx #3
+  jsr b2_set_rc
+  lda #' '
+.repeat 27
+  sta PPUDATA
+.endrepeat
+  rts
+
 puz_picker_tick:
   lda exp_arm
   bne @armed
@@ -416,6 +467,7 @@ puz_picker_tick:
 @wait:
   rts
 @armed:
+  jsr msr_tick
   lda #0
   sta exp_dirty
   lda padnew
@@ -461,7 +513,7 @@ puz_picker_tick:
   lda exp_dirty
   beq @chk_btn
   jsr puz_calc_idx
-  jmp puz_picker_draw
+  jmp puz_picker_refresh
 @chk_btn:
   lda padnew
   and #BTN_B
@@ -573,7 +625,7 @@ puz_val_inc:
   sta exp_puz_diff
 @ok:
   lda #10
-  jsr audio_sfx
+  jsr msr_sfx
   lda #1
   sta exp_dirty
 @ret:
@@ -614,7 +666,7 @@ puz_val_dec:
   dec exp_puz_diff
 @ok:
   lda #10
-  jsr audio_sfx
+  jsr msr_sfx
   lda #1
   sta exp_dirty
 @ret:
