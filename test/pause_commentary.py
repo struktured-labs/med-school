@@ -1,0 +1,361 @@
+"""Headless pause commentary tests: native analysis, progressive display,
+cancellation at every stage, and deterministic resumption."""
+import os, sys
+sys.path[:0] = ["test", "ref"]
+from emu import Rom
+import numpy as np
+from PIL import Image
+
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+START = 0x10
+RED, YELLOW, BLUE = 1, 2, 3
+NT0, NT1 = 9186, 10210       # nametables in cynes save states
+SCRATCH = range(0x0274, 0x02FC)
+OUT = os.environ.get("PC_SHOTS")
+
+def V(c): return c | 4
+
+class Board:
+    def __init__(self):
+        self.b = [0] * 128
+    def put(self, row, col, value):
+        self.b[row * 8 + col] = value
+        return self
+    def column(self, col, values):
+        """values from the bottom upward"""
+        for i, v in enumerate(values):
+            self.put(15 - i, col, v)
+        return self
+
+def nt(r, base=NT1):
+    return bytes(r.nes.save())[base:base + 1024]
+
+# Styled pause screen: frames, banner, bold labels, icons and meters use
+# dedicated tiles in BG pattern table 1. Map them back so the content checks
+# still compare the commentary text itself.
+FRAME = {0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2A, 0x2B}
+DECOR = {0x12, 0x3B, 0x3C, 0x3D, 0x3F, 0x5C, 0x5D, 0x5F, 0x60}
+INV = {0x77: "A", 0x78: "D", 0x79: "E", 0x7A: "N", 0x7B: "O", 0x7C: "P",
+       0x7D: "R", 0x7E: "S", 0x7F: "U", 0x72: "W", 0x74: "-"}
+BOLD = {0x13: "A", 0x14: "B", 0x15: "C", 0x16: "D", 0x17: "E", 0x18: "G",
+        0x19: "I", 0x1A: "L", 0x1B: "N", 0x1C: "O", 0x1D: "P", 0x1E: "R",
+        0x1F: "S", 0x61: "T", 0x62: "U", 0x63: "V", 0x64: "X"}
+
+def decode(c):
+    if c in FRAME or c in DECOR:
+        return " "
+    if c in INV:
+        return INV[c]
+    if c in BOLD:
+        return BOLD[c]
+    return chr(c) if 32 <= c < 127 else "."
+
+def text(r):
+    b = nt(r)
+    return ["".join(decode(c) for c in b[y*32:(y+1)*32]).strip()
+            for y in range(30)]
+
+def boot(mode=0):
+    r = Rom(ROM, LAB)
+    r.start_game(3, 1, 0x12, 0x34, mode=mode, level2=3, nocopro=True)
+    for _ in range(120):
+        r.step(0)
+        if r.r("mode") == 2 and r.r("P1::state") == 1 and r.r("P1::throw_t") == 0:
+            if not mode or (r.r("P2::state") == 1 and r.r("P2::throw_t") == 0):
+                break
+    r.step(0, 4)
+    assert r.r("mode") == 2 and r.r("paused") == 0
+    return r
+
+def install(r, p, board):
+    base = 0x400 + p * 0x100
+    tb = 0x700 + p * 0x80
+    for i, v in enumerate(board.b):
+        r.w(base + i, v)
+        r.w(base + 0x80 + i, 0)
+        if not v:
+            t = 0x80
+        elif v & 4:
+            t = 0x94 + (v & 3)
+        else:
+            t = 0x80 + (v & 3)
+        r.w(tb + i, t)
+    pre = "P1::" if p == 0 else "P2::"
+    r.w(r.L[pre + "vcount"], sum(1 for v in board.b if v & 4))
+
+def pause(r, p2=False):
+    """Toggle pause. On resume, return on the frame the play screen is restored."""
+    was_paused = r.r("paused")
+    if p2:
+        r.step(0, 1, btn2=START)
+    else:
+        r.step(START, 1)
+    if not was_paused:
+        r.step(0, 3)
+        return
+    for _ in range(5):
+        if r.r("paused") == 0:
+            return
+        r.step(0, 1)
+    raise AssertionError("unpause did not restore the play screen")
+
+def wait_done(r, limit=600):
+    seen = []
+    for f in range(limit):
+        st = r.r("pc_state")
+        if not seen or seen[-1] != st:
+            seen.append(st)
+        if st == 7:
+            r.step(0, 2)
+            return seen
+        r.step(0, 1)
+    raise AssertionError(f"commentary did not finish: {seen}")
+
+def protected(r):
+    """RAM that pause analysis must not change."""
+    ram = r.ram(0, 0x800)
+    allowed = set(SCRATCH) | {0xFD, 0xFE, 0xFF}
+    allowed |= set(range(0x0180, 0x0200))       # CPU stack
+    allowed |= set(range(0x06A8, 0x0700))       # HUD upload queue
+    allowed |= set(range(0x0600, 0x06A8))       # audio engine (runs in NMI)
+    for n in ["tmp0", "tmp1", "tmp2", "nmi_count", "nmi_ready", "pad1", "pad2",
+              "padprev", "padprev2", "raw1", "raw2", "padnew", "paused", "pause_last",
+              "song_req", "song_cur", "song_pend", "sfx_q", "sfx_q2", "bar_timer",
+              "sfx_last", "mute_shadow"]:
+        allowed.add(r.L[n])
+    allowed |= set(range(0xF2, 0xFA))           # FamiStudio zero page
+    return {i: v for i, v in enumerate(ram) if i not in allowed}
+
+def diff(a, b):
+    return [(hex(i), a[i], b[i]) for i in a if a[i] != b[i]]
+
+def clean():
+    b = Board()
+    for c, col in enumerate([RED, YELLOW, BLUE, RED, YELLOW, BLUE]):
+        b.put(15, c, V(col))
+    return b
+
+def choked():
+    b = Board()
+    vals = [V(BLUE)] + [YELLOW if i % 2 == 0 else BLUE for i in range(12)]
+    b.column(1, vals)
+    for c in [0, 3, 5, 6, 7]:
+        b.put(15, c, V(RED))
+    b.put(14, 7, V(RED))
+    return b
+
+def combo():
+    b = Board()
+    for c in range(3):
+        b.put(15, c, V(RED))
+    b.put(15, 6, V(YELLOW))
+    b.put(15, 7, V(BLUE))
+    return b
+
+def many(n=10):
+    b = Board()
+    cols = [0, 2, 4, 6, 1, 3, 5, 7, 0, 2, 4, 6]
+    for i in range(n):
+        c = cols[i]
+        row = 15
+        while b.b[row*8+c]:
+            row -= 1
+        b.put(row, c, V(1 + (i % 3)))
+    return b
+
+def neck(blocked=False):
+    b = Board()
+    h = 16 if blocked else 14
+    b.column(3, [V(1 + (i % 3)) for i in range(h)])
+    b.put(15, 0, V(RED))
+    b.put(15, 7, V(YELLOW))
+    return b
+
+def chain():
+    b = Board()
+    b.put(15, 0, V(YELLOW))
+    b.put(15, 1, V(YELLOW))
+    b.put(15, 2, V(BLUE))
+    b.put(15, 4, V(BLUE))
+    b.put(15, 5, V(BLUE))
+    b.put(15, 6, V(BLUE))
+    for c in [1, 2, 3]:
+        b.put(14, c, V(RED))
+    b.put(13, 3, BLUE)       # loose half drops when the red row clears
+    return b
+
+def buried():
+    b = Board()
+    b.column(6, [V(YELLOW), RED, BLUE, RED, BLUE, RED])
+    b.put(15, 0, V(YELLOW))
+    b.put(15, 2, V(BLUE))
+    return b
+
+SCENARIOS = [
+    ("1p_clean", 0, clean, None,
+     ["CLEAN BOARD - NO CAPSULES", "VIRUS COLORS ARE BALANCED", "COLUMNS STABLE - TOP 1"]),
+    ("1p_choked", 0, choked, None,
+     ["DANGER HIGH - CUT THE STACK", "RED HEAVY (6)", "COL 2 CHOKED - HEIGHT 13"]),
+    ("vs_p1_combo", 2, combo, many,
+     ["P1 LEADS BY 5", "RED 3-ROW: DROP IN COL 4", "P2  R:4  Y:3  B:3"]),
+    ("vs_cpu_neck", 1, neck, combo,
+     ["CPU LEADS BY 11", "P1 UNDER PRESSURE!", "NECK DANGER: COL 4", "RX: P1 MUST CLEAR THE NECK"]),
+    ("1p_chain", 0, chain, None,
+     ["CHAIN: RED INTO COL 1", "RX: P1 CAN TRIGGER A CHAIN"]),
+    ("1p_buried", 0, buried, None,
+     ["COL 7 BURIED: 5 ROWS ABOVE", "ALMOST CLEAR - 3 TO GO"]),
+    ("2p_blocked", 2, combo, lambda: neck(True),
+     ["NECK BLOCKED: COL 4!", "P2 UNDER PRESSURE!"]),
+    ("vs_even", 2, clean, clean,
+     ["DEAD EVEN - ANYONE CAN WIN"]),
+]
+
+def run_scenario(name, mode, b1, b2, expected):
+    r = boot(mode)
+    install(r, 0, b1())
+    if b2:
+        install(r, 1, b2())
+    before = protected(r)
+    pause(r, p2=(mode == 2))
+    assert r.r("paused") == 1 and r.r("pc_view") == 1, name
+    play_nt = nt(r, NT0)     # entering pause flushes any pending board upload
+    initial = text(r)
+    assert "READING THE CHART..." in initial, (name, initial)
+    raw = nt(r)
+    assert "PAUSE - WARD ROUNDS" in initial, (name, initial)
+    assert raw[2*32 + 6] == 0x7C and raw[2*32 + 2] == 0x12, f"{name}: banner title not in the inverted font"
+    assert raw[1*32 + 1] == 0x22 and raw[28*32 + 30] == 0x25, f"{name}: outer frame missing"
+    assert raw[4*32 + 3] == 0x63, f"{name}: VITALS label not in the bold font"
+    seen = wait_done(r)
+    lines = text(r)
+    print(f"== {name}: states {seen}")
+    for y in [5, 6, 10, 11, 12, 13, 16, 17, 18, 19, 22]:
+        if lines[y]:
+            print("   ", lines[y])
+    for e in expected:
+        assert e in lines, f"{name}: missing {e!r}\n" + "\n".join(lines)
+    raw = nt(r)
+    # colour-coded virus meters: one small virus icon per colour on the meter rows
+    meter_rows = [14] + ([15] if mode else [])
+    for y in meter_rows:
+        row = raw[y*32:(y+1)*32]
+        assert row[10] == 0x5D and row[17] == 0x5F and row[24] == 0x60, f"{name}: virus meter missing on row {y}"
+    attr = raw[0x3C0:]
+    danger = name in ("1p_choked", "vs_cpu_neck", "2p_blocked")
+    want = [0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x44] if danger else [0x55]*7
+    assert list(attr[8:15]) == want, f"{name}: VITALS band colour {list(attr[8:15])} != {want}"
+    assert attr[0] == 0xD5 and attr[41] == 0xAA, f"{name}: banner/RX colour zones wrong"
+    assert 2 in seen and 3 in seen and 4 in seen and 6 in seen
+    d = diff(before, protected(r))
+    assert not d, f"{name}: RAM changed while paused: {d}"
+    assert nt(r, NT0) == play_nt, f"{name}: play nametable changed during pause"
+    if OUT:
+        os.makedirs(OUT, exist_ok=True)
+        Image.fromarray(r.frame).save(os.path.join(OUT, name + ".png"))
+    pause(r, p2=(mode == 2))
+    assert r.r("paused") == 0 and r.r("pc_view") in (0, 2), name
+    assert all(r.nes[a] == 0xFF for a in SCRATCH), f"{name}: scratch not restored"
+    # Unpausing rebuilds the display: virus animation tiles and the VS trophy
+    # refresh counter are display-only. Everything else must remain identical.
+    after = protected(r)
+    for addr in list(range(0x700, 0x800)) + list(range(0x200, 0x260)) + [0xFC]:
+        before.pop(addr, None)
+        after.pop(addr, None)
+    d = diff(before, after)
+    assert not d, f"{name}: RAM changed after unpause: {d}"
+    # Let the normal split upload refresh the injected board, without changing it.
+    return r
+
+def gameplay(r):
+    names = ["s0", "s1", "gframe", "ticks", "mode", "mstate"]
+    out = [r.r(n) for n in names]
+    out += r.ram(r.L["gframe"], 2)
+    out += r.ram(0x400, 0x200)
+    out += r.ram(0x310, 0x92)
+    for p in ["P1::", "P2::"]:
+        for n in ["state", "px", "py", "po", "pcnt", "cur_id", "nxt_id", "pidx",
+                  "vcount", "locked", "throw_t", "crng", "wins"]:
+            out.append(r.r(p+n))
+        out += r.ram(r.L[p+"score"], 3)
+    return out
+
+def canonical(t):
+    # Virus wiggle frames represent the same cell.
+    if 0x61 <= t <= 0x63:
+        return 0x94 + (t - 0x60)
+    if 0x65 <= t <= 0x67:
+        return 0x94 + (t - 0x64)
+    return t
+
+def same_screen(a, b):
+    return all(canonical(x) == canonical(y) for x, y in zip(a, b))
+
+def test_cancel_and_determinism():
+    for mode in [0, 1, 2]:
+        a, b = boot(mode), boot(mode)
+        for k, delay in enumerate([0, 1, 2, 4, 10, 18, 20, 30, 36, 40, 60, 120, 400]):
+            original_nt = nt(a, NT0)
+            original_frame = np.array(a.frame).copy()
+            pause(a)
+            # Entering pause flushes any board upload that was still pending.
+            # The restored screen must match that latest paused playfield.
+            original_nt = nt(a, NT0)
+            a.step(0, delay) if delay else None
+            pause(a)
+            assert a.r("paused") == 0, (mode, delay)
+            assert all(a.nes[x] == 0xFF for x in SCRATCH)
+            assert gameplay(a) == gameplay(b), f"mode {mode} delay {delay}: unpause changed gameplay"
+            now_nt = nt(a, NT0)
+            assert same_screen(original_nt, now_nt), (f"mode {mode} delay {delay}: nametable not restored "
+                f"{[(i, original_nt[i], now_nt[i]) for i in range(1024) if original_nt[i] != now_nt[i]][:12]}")
+            a.step(0, 1)
+            b.step(0, 1)
+            assert a.r("pc_view") == 0
+            # The restored image must be the playfield, not the commentary overlay.
+            # Allow only small differences from virus/avatar animation.
+            fr = np.array(a.frame)
+            changed = int(np.any(fr != original_frame, axis=2).sum())
+            assert changed < 1200, f"mode {mode} delay {delay}: restored frame differs ({changed} pixels)"
+            # Backdrop corner is never part of the black commentary overlay.
+            assert np.array_equal(fr[0, 0], original_frame[0, 0])
+            assert gameplay(a) == gameplay(b), f"mode {mode} delay {delay}: first resumed frame diverged"
+            for f in range(12):
+                inp = [0, 0x01, 0, 0x02, 0, 0x04][f % 6]
+                if f == 11:
+                    inp = 0
+                a.step(inp, 1)
+                b.step(inp, 1)
+                assert gameplay(a) == gameplay(b), f"mode {mode} delay {delay} frame {f}: diverged"
+            for _ in range(4):
+                a.step(0, 1)
+                b.step(0, 1)
+            assert gameplay(a) == gameplay(b)
+        print(f"== cancel/determinism mode {mode}: 13 interruption points OK")
+
+def test_soft_reset():
+    r = boot(0)
+    pause(r)
+    chord = 0x20 | START | 0x80 | 0x40
+    r.step(chord, 35)
+    r.step(0, 10)
+    assert r.r("mode") == 0 and r.r("paused") == 0 and r.r("pc_view") == 0
+    print("== soft reset from pause OK")
+
+if __name__ == "__main__":
+    selected = set(sys.argv[1:])
+    failures = []
+    for s in SCENARIOS:
+        if selected and s[0] not in selected:
+            continue
+        try:
+            run_scenario(*s)
+        except AssertionError as e:
+            failures.append(str(e))
+            print("FAIL", e)
+    if not selected:
+        test_cancel_and_determinism()
+        test_soft_reset()
+    if failures:
+        print(f"FAIL ({len(failures)})")
+        sys.exit(1)
+    print("PASS")

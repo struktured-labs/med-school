@@ -82,6 +82,7 @@ PL_LV   = $0120        ; [16]
 PL_RCH  = $0130        ; [64] reach sets, row*4+o
 tile1   = $0700
 tile2   = $0780
+pc_view = $FF              ; pause overlay: 0 play, 1 shown, 2 restore pending
 
 .segment "HEADER"
   .byte "NES", $1A, 2, 1, $01, $00
@@ -524,68 +525,76 @@ load_menu_palette:
   bne @l
   rts
 
-draw_nt:                   ; expand packed nametable at ptr (exactly 1024 PPU bytes)
+; expand an LZSS-packed nametable at ptr (exactly 1024 PPU bytes).
+; Stream: a flag byte, then 8 tokens, least significant flag bit first.
+;   flag bit 1: one literal byte.
+;   flag bit 0: match, two bytes: (distance - 1), length (2..255); copy
+;               length bytes from distance bytes back in the output.
+; The last 256 output bytes are kept in the OAM shadow ($0200) as the
+; match window. Every caller rebuilds or hides the sprites before the
+; screen is shown again (rendering and NMI are off while loading).
+LZ_RING = oam
+draw_nt:
   lda #$20
   sta PPUADDR
   lda #$00
   sta PPUADDR
-  lda #0
   sta tmp0
   lda #4
   sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
+  lda #0
+  sta tmp3                 ; flag bits left
+  tax                      ; X = ring write position
 @cmd:
   lda tmp1
   ora tmp0
   beq @done
+  jsr @bit
+  bcs @lit
   ldy #0
   lda (ptr),y
   jsr @inc
-  cmp #$80
-  bcs @lit
-  cmp #$40
-  bcs @pair
-  tax
-  inx                      ; X = 1..64 repeats of the next byte
-  lda (ptr),y
-  jsr @inc
   sta tmp4
-@r1:
-  lda tmp4
-  jsr @put
-  dex
-  bne @r1
-  jmp @cmd
-@pair:
-  and #$3F
-  tax
-  inx                      ; X = 1..64 repeats of the next 2-byte pair
   lda (ptr),y
-  sta tmp2
   jsr @inc
-  lda (ptr),y
-  sta tmp3
-  jsr @inc
-@r2:
-  lda tmp2
+  sta tmp5                 ; match length (2..255)
+  txa
+  sec
+  sbc tmp4
+  sec
+  sbc #1                   ; ring index of the first match byte
+  sta tmp4
+@m:
+  ldy tmp4
+  lda LZ_RING,y
+  inc tmp4
   jsr @put
-  lda tmp3
-  jsr @put
-  dex
-  bne @r2
+  dec tmp5
+  bne @m
   jmp @cmd
 @lit:
-  and #$7F
-  tax
-  inx                      ; X = 1..64 literal bytes
-@r3:
+  ldy #0
   lda (ptr),y
   jsr @inc
   jsr @put
-  dex
-  bne @r3
   jmp @cmd
+@bit:
+  lda tmp3
+  bne @have
+  ldy #0
+  lda (ptr),y
+  jsr @inc
+  sta tmp2
+  lda #8
+  sta tmp3
+@have:
+  dec tmp3
+  lsr tmp2                 ; C = next flag bit
+  rts
 @put:
   sta PPUDATA
+  sta LZ_RING,x
+  inx
   lda tmp0
   bne @p1
   dec tmp1
@@ -1498,15 +1507,13 @@ game_tick:
   eor #1
   sta paused
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
-  jmp pause_frame          ; pause_nmi already saved at the last build_frame
+  jmp pc_start             ; pause_nmi already saved at the last build_frame
 @unp:
-  lda pause_nmi
-  sta nmi_count
-  jmp build_frame
+  jmp pc_stop
 @np:
   lda paused
   beq @run
-  jmp pause_frame
+  jmp pc_tick
 @run:
   lda demo
   beq @nodemo
@@ -1623,36 +1630,6 @@ game_tick:
   sta mstate
 @bf:
   jmp build_frame
-
-; paused: logic and animation frozen; every play sprite stays (pills, next,
-; portraits, neck). A 5-tile PAUSE sits in OAM slots 24-28 on a free
-; scanline below the bottles so it never covers a bottle cell, the next
-; piece, portraits, or trophies, and cannot blow the 8-sprite cap.
-pause_frame:
-  ldx #0
-  ldy #0
-@l:
-  lda pause_txt,y
-  beq @fin
-  sta oam+24*4+1,x
-  lda #216                 ; scanlines 217-224, under the bottle rim
-  sta oam+24*4,x
-  lda #1
-  sta oam+24*4+2,x
-  lda pause_x,y
-  sta oam+24*4+3,x
-  inx
-  inx
-  inx
-  inx
-  iny
-  jmp @l
-@fin:
-  lda #0
-  sta hudbuf
-  lda #2
-  sta nmi_ready
-  rts
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
 title_parade:
@@ -2299,6 +2276,17 @@ nmi:
   pha
   tya
   pha
+  lda pc_view
+  cmp #2
+  bne @pcview
+  lda nmi_ready
+  and #1
+  beq @pcview
+  lda #0
+  sta pc_view              ; restored play frame uploads in this NMI
+  lda #%00011110
+  sta PPUMASK
+@pcview:
   lda nmi_ready
   beq nmi_skip
   lda #0
@@ -2323,11 +2311,21 @@ nmi:
   and #3
   asl a
   tax
+  lda hudbuf+47
+  bne @vstrophy
   lda vs_up+1,x
   pha
   lda vs_up,x
   pha
   rts                      ; -> upload routine, which returns to nmi_hud via @after
+@vstrophy:
+  ; Full trophy refresh: keep the board upload and defer the other HUD
+  ; entries, which are rebuilt and sent again on the following frame.
+  lda vs_up_trophy+1,x
+  pha
+  lda vs_up_trophy,x
+  pha
+  rts
 nmi_hud:
   lda mode
   cmp #1
@@ -2335,6 +2333,7 @@ nmi_hud:
   jmp menu_nmi
 @legacy_hud:
   ldx #0
+nmi_hud_x:
 @he:
   ldy hudbuf,x
   beq @hdone
@@ -2380,31 +2379,83 @@ vs_up_b_bot: jsr upload_b_bot
   jmp nmi_hud_entry
 nmi_hud_entry = nmi_hud
 vs_up: .word vs_up_a_top-1, vs_up_b_top-1, vs_up_a_bot-1, vs_up_b_bot-1
+vs_trophy_a_top: jsr upload_a_top
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_b_top: jsr upload_b_top
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_a_bot: jsr upload_a_bot
+  ldx #40
+  jmp nmi_hud_x
+vs_trophy_b_bot: jsr upload_b_bot
+  ldx #40
+  jmp nmi_hud_x
+vs_up_trophy: .word vs_trophy_a_top-1, vs_trophy_b_top-1, vs_trophy_a_bot-1, vs_trophy_b_bot-1
 
-.macro UPROW buf, bx, r
-  .local addr
-  addr = $2000 + (BOARD_Y + r)*32 + bx
-  lda #>addr
+
+upload_1p_top:
+  ldx #0
+  ldy #0
+  jmp upload_tile1_loop
+upload_1p_bot:
+  ldx #64
+  ldy #8
+  jmp upload_tile1_loop
+upload_a_top:
+  ldx #0
+  ldy #16
+  jmp upload_tile1_loop
+upload_a_bot:
+  ldx #64
+  ldy #24
+  jmp upload_tile1_loop
+upload_b_top:
+  ldx #0
+  ldy #32
+  jmp upload_tile2_loop
+upload_b_bot:
+  ldx #64
+  ldy #40
+  jmp upload_tile2_loop
+upload_tile1_loop:
+  lda upload_hi,y
   sta PPUADDR
-  lda #<addr
+  lda upload_lo,y
   sta PPUADDR
   .repeat 8, i
-    lda buf + r*8 + i
+    lda tile1+i,x
     sta PPUDATA
   .endrepeat
-.endmacro
-.macro UPHALF buf, bx, first
-  .repeat 8, r
-    UPROW buf, bx, (r+first)
-  .endrepeat
+  txa
+  clc
+  adc #8
+  tax
+  iny
+  tya
+  and #7
+  bne upload_tile1_loop
   rts
-.endmacro
-upload_1p_top: UPHALF tile1, BOARD_X, 0
-upload_1p_bot: UPHALF tile1, BOARD_X, 8
-upload_a_top:  UPHALF tile1, BOARD_XA, 0
-upload_a_bot:  UPHALF tile1, BOARD_XA, 8
-upload_b_top:  UPHALF tile2, BOARD_XB, 0
-upload_b_bot:  UPHALF tile2, BOARD_XB, 8
+upload_tile2_loop:
+  lda upload_hi,y
+  sta PPUADDR
+  lda upload_lo,y
+  sta PPUADDR
+  .repeat 8, i
+    lda tile2+i,x
+    sta PPUDATA
+  .endrepeat
+  txa
+  clc
+  adc #8
+  tax
+  iny
+  tya
+  and #7
+  bne upload_tile2_loop
+  rts
+upload_hi: .byte $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23
+upload_lo: .byte $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $44, $64, $84, $A4, $C4, $E4, $04, $24, $44, $64, $84, $A4, $C4, $E4, $04, $24, $54, $74, $94, $B4, $D4, $F4, $14, $34, $54, $74, $94, $B4, $D4, $F4, $14, $34
 
 ; ------------------------------------------------------------- CPU planner (shared)
 ; A = legal-anchor mask of row X for orientation Y  (preserves X, Y)
@@ -2767,8 +2818,6 @@ menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <c
 MROWS = 0
 val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
 val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
-pause_txt: .byte "PAUSE", 0
-pause_x:   .byte 108,116,124,132,140
 word6:
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
@@ -2896,6 +2945,8 @@ nt_title: .incbin "build/nt_title.bin"
 nt_menu:  .incbin "build/nt_menu.bin"
 nt_game:  .incbin "build/nt_game.bin"
 nt_vs:    .incbin "build/nt_vs.bin"
+
+.include "commentary.inc"
 
 .segment "VECTORS"
   .word nmi, reset, irq

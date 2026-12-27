@@ -433,11 +433,17 @@ def menu_chr():
 
 def chr_bytes():
     out = bytearray()
-    for bank in (tiles, menu_chr()):
-        for t in bank:
-            lo = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
-            hi = bytes(sum((((t[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
-            out += lo + hi
+    for t in tiles:
+        lo = bytes(sum(((t[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
+        hi = bytes(sum((((t[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
+        out += lo + hi
+    # second pattern table: shared by the setup menu (grok/menu-polish) and the
+    # pause commentary screen (grok/pause-commentary), both of which select BG
+    # pattern table 1. Starts as the menu table (a copy of table 0 plus the
+    # menu-only highlight, heading and frame tiles), then adds the pause
+    # frames, meters, icons and two extra fonts in slots the menu leaves alone.
+    from pause_chr import pause_chr, tile_bytes
+    out += tile_bytes(pause_chr(menu_chr()))
     return out
 
 
@@ -468,6 +474,50 @@ def pack_nt(data):
         if j == i:
             j = i + 1
         out.append(0x80 + (j - i - 1)); out.extend(data[i:j]); i = j
+    return bytes(out)
+
+
+def lzss_nt(data):
+    """LZSS for draw_nt: flag byte + 8 tokens (LSB first); bit 1 = literal,
+    bit 0 = match (distance-1, length 2..255) within the previous 256 bytes."""
+    window, maxlen, minlen = 256, 255, 2
+    n = len(data); i = 0; toks = []
+    def best(i):
+        bl = 0; bo = 0
+        ml = min(maxlen, n - i)
+        if ml < minlen:
+            return 0, 0
+        for j in range(max(0, i - window), i):
+            if data[j] != data[i]:
+                continue
+            l = 0
+            while l < ml and data[j + l] == data[i + l]:
+                l += 1
+            if l > bl:
+                bl = l; bo = i - j
+                if l == ml:
+                    break
+        return bl, bo
+    while i < n:
+        l, off = best(i)
+        if l >= minlen:
+            if i + 1 < n and best(i + 1)[0] > l:
+                toks.append((1, data[i])); i += 1; continue
+            toks.append((0, off, l)); i += l
+        else:
+            toks.append((1, data[i])); i += 1
+    out = bytearray(); k = 0
+    while k < len(toks):
+        flag = 0; chunk = bytearray()
+        for b in range(8):
+            if k >= len(toks):
+                break
+            t = toks[k]; k += 1
+            if t[0] == 1:
+                flag |= 1 << b; chunk.append(t[1])
+            else:
+                chunk.append(t[1] - 1); chunk.append(t[2])
+        out.append(flag); out += chunk
     return bytes(out)
 
 open(f"{OUT}/chr.bin", "wb").write(chr_bytes())
@@ -566,7 +616,7 @@ for x in (7, 8, 23, 24):
     title.tile(x, 19, 0x70, 1)
 title.text(5, 25, "2026 STRUKTURED LABS")
 wallpaper(title)
-open(f"{OUT}/nt_title.bin", "wb").write(pack_nt(title.bytes()))
+open(f"{OUT}/nt_title.bin", "wb").write(lzss_nt(title.bytes()))
 
 menu = screen()
 # Attribute-aligned colour bands; selection itself is drawn with one-row tiles.
@@ -621,7 +671,7 @@ menu.region(3, 26, 28, 27, 1)
 menu.text(4, 26, "UP/DOWN MOVE  L/R SET")
 menu.text(4, 27, "A/B DIGIT     START BEGIN")
 wallpaper(menu)
-open(f"{OUT}/nt_menu.bin", "wb").write(pack_nt(menu.bytes()))
+open(f"{OUT}/nt_menu.bin", "wb").write(lzss_nt(menu.bytes()))
 
 vs = screen()
 for x0, lab in ((4, "1P"), (20, "2P")):
@@ -638,7 +688,7 @@ for slot in range(3):
 vs.region(10, 28, 21, 29, 1)
 vs.text(11, 28, "MED SCHOOL")
 quilt(vs)
-open(f"{OUT}/nt_vs.bin", "wb").write(pack_nt(vs.bytes()))
+open(f"{OUT}/nt_vs.bin", "wb").write(lzss_nt(vs.bytes()))
 
 game = screen()
 game.region(0, 2, 10, 23, 1); box(game, 0, 2, 10, 23)
@@ -651,5 +701,5 @@ game.text(2, 13, "SCORE"); game.text(23, 4, "NEXT")
 game.text(23, 24, "MED")
 game.text(23, 25, "SCHOOL")
 quilt(game)
-open(f"{OUT}/nt_game.bin", "wb").write(pack_nt(game.bytes()))
+open(f"{OUT}/nt_game.bin", "wb").write(lzss_nt(game.bytes()))
 print("assets ok")
