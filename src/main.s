@@ -61,7 +61,7 @@ cfg_char1 = $030E        ; avatar per player (0 = grad-cap virus)
 cfg_char2 = $030F
 cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM 2 HARD
 cfg_diff2 = $03E1
-cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF (persists until power-off/reset)
+cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF 4 RANDOM (default; persists until power-off/reset)
 cfg_rng   = $03A2        ; 0 CLASSIC (faithful 128-pill loop) 1 FAIR (9-combo bag)
 NCHARS    = 5
 THROW_F   = 24           ; capsule throw (frames from spawn until it enters play)
@@ -251,6 +251,12 @@ reset:
   lda #11
   sta cfg_level
   sta cfg_level2
+  lda #4
+  sta cfg_music            ; RANDOM by default
+  lda #$6D
+  sta music_rng
+  lda #$C3
+  sta music_rng+1
   ; copro present?  An empty $5000 window reads back open bus = the address high byte.
   ; bit0 = P1 window $5000, bit1 = P2 window $5200 (the DRDANGER/winner core has only
   ; the $5200 copro; a player without its own window uses the built-in 6502 CPU)
@@ -457,8 +463,7 @@ screen_on:
   lda #0                   ; visible frame would use stale PPU OAM (stray sprites
   sta PPUSCROLL            ; on the P2 bottle, portraits a frame late).
   sta PPUSCROLL
-  lda #%10000000
-  sta PPUCTRL
+  jsr set_ppu_ctrl
   lda #%00011110
   sta PPUMASK
   rts
@@ -865,6 +870,7 @@ enter_menu_k:
   jsr hide_sprites
   lda #1
   sta mode
+  jsr menu_init
   lda #0
   sta menu_row
   sta menu_arm              ; need a fresh Start (release, then press) to begin
@@ -973,6 +979,12 @@ menu_tick:
   jmp @sfx
 @val:
   ldx menu_row
+  cpx #12
+  bne @generic
+  jsr music_menu_change
+  sta tmp5
+  jmp @sfx
+@generic:
   ldy menu_addr,x
   lda padnew
   and #BTN_RIGHT
@@ -1023,146 +1035,21 @@ menu_tick:
   lda #9                   ; cursor move blip
   jsr audio_sfx
 @nol:
-  ; cursor sprite (slot 63) — white (sprite pal 1), not the pill palette
-  ldx menu_row
-  lda cur_row_tab,x
-  sta oam+252
-  lda #'>'
-  sta oam+253
-  lda #1
-  sta oam+254
-  lda cur_col_tab,x
-  sta oam+255
-  jsr menu_highlight
-  ; avatar previews (P1 beside the 1P rows, P2 beside the 2P rows)
+  ; Selection is rendered into the background, exactly one tile row high.
+  ; avatar previews sit at the right end of each player's section heading,
+  ; leaving every selectable row clear for the full-width highlight.
   lda cfg_char1
-  ldx #8*8-1
+  ldx #6*8-1
   ldy #0
   jsr avatar_at_208
   lda cfg_char2
-  ldx #14*8-1
+  ldx #12*8-1
   ldy #16
   jsr avatar_at_208
-  ; ---- values -> hudbuf (len, hi, lo, bytes...); a third of the rows per frame
-  ldx #0
-  inc menu_ph
-  lda menu_ph
-  cmp #3
-  bcc @ph
-  lda #0
-  sta menu_ph
-@ph:
-  cmp #1
-  bne @p0
-  jmp @half_b
-@p0:
-  bcc @half_a
-  jmp @half_c
-@half_a:
-  lda #10
-  ldy #0
-  jsr hud_hdr              ; mode name
-  lda cfg_mode
-  asl a
-  sta tmp0
-  asl a
-  asl a
-  adc tmp0
-  tay
-  lda #10
-  sta tmp1
-@mn:
-  lda mode_names,y
-  sta hudbuf,x
-  iny
-  inx
-  dec tmp1
-  bne @mn
-  lda #2
-  ldy #1
-  jsr hud_hdr
-  lda cfg_level
-  jsr hud_2d
-  lda #3
-  ldy #2
-  jsr hud_hdr
-  lda cfg_speed
-  jsr hud_speed
-  lda #6
-  ldy #3
-  jsr hud_hdr
-  lda cfg_char1
-  ldy #<(char_names-word6)
-  jsr hud_wordn
-  jmp @sde
-@half_b:
-  ldy #4
-  lda #0
-  jsr hud_cpu
-  lda #2
-  ldy #5
-  jsr hud_hdr
-  lda cfg_level2
-  jsr hud_2d
-  lda #3
-  ldy #6
-  jsr hud_hdr
-  lda cfg_speed2
-  jsr hud_speed
-  lda #6
-  ldy #7
-  jsr hud_hdr
-  lda cfg_char2
-  ldy #<(char_names-word6)
-  jsr hud_wordn
-  ldy #8
-  lda #1
-  jsr hud_cpu
-  jmp @sde
-@half_c:
-  lda #6
-  ldy #9
-  jsr hud_hdr
-  lda cfg_boards
-  ldy #<(boards_names-word6)
-  jsr hud_wordn
-  lda #6
-  ldy #10
-  jsr hud_hdr
-  lda cfg_rng
-  ldy #<(rng_names-word6)
-  jsr hud_wordn
-  lda #6
-  ldy #11
-  jsr hud_hdr
-  lda cfg_seedm
-  ldy #<(seedm_names-word6)
-  jsr hud_wordn
-  lda #6
-  ldy #12
-  jsr hud_hdr
-  lda cfg_music
-  ldy #<(music_names-word6)
-  jsr hud_wordn
-  lda #7
-  ldy #13
-  jsr hud_hdr
-  ldy #0
-@sdl:
-  lda cfg_sd,y
-  jsr hexch
-  sta hudbuf,x
-  inx
-  cpy #3
-  beq @sde
-  lda #' '
-  sta hudbuf,x
-  inx
-  iny
-  jmp @sdl
+  jsr menu_values_build
+  jsr menu_merge
+  jsr menu_prepare
 @sde:
-  lda #0
-  sta hudbuf,x
   lda #2
   sta nmi_ready
   lda pad1
@@ -1276,46 +1163,6 @@ menu_is_cpu:
   lda #1
   rts
 ; C=1 if the cursor sits on a CPU row whose player is human (skip it)
-; Gold bar behind the selected row (sprites in slots 24-39, priority behind
-; background so colour-0 holes in the font show the bar and the glyphs stay on top).
-; Short gold underline (2 tiles after the '>' cursor). A 16-sprite bar on one
-; scanline blew the 8-sprite limit, so the bar, cursor and avatars flickered
-; or were left behind. Two sprites + '>' + the 4 avatar tiles stay at 7.
-menu_highlight:
-  ldx menu_row
-  lda cur_row_tab,x
-  sta tmp0
-  ldx #0
-@h:
-  txa
-  asl a
-  asl a
-  tay                      ; Y = slot*4, slots 24-39
-  cpx #2
-  bcs @hid
-  lda tmp0
-  sta oam+24*4,y
-  lda #$74                 ; 2px gold bar at the bottom of the tile
-  sta oam+24*4+1,y
-  lda #%00100011           ; behind BG, sprite pal 3
-  sta oam+24*4+2,y
-  txa
-  clc
-  adc #6                   ; cols 6-7, just after '>' at col 5
-  asl a
-  asl a
-  asl a
-  sta oam+24*4+3,y
-  jmp @n
-@hid:
-  lda #$FF                 ; park unused old-bar slots off-screen
-  sta oam+24*4,y
-@n:
-  inx
-  cpx #16
-  bne @h
-  rts
-
 menu_skip:
   lda menu_row
   cmp #4
@@ -1621,12 +1468,7 @@ start_round:
   jsr load_palette         ; restore game palettes (menu used a different set)
   jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
   jsr build_frame
-  ldx cfg_music            ; in-game song (calm variant) per the MUSIC row; OFF = stop
-  lda music_calm,x
-  ldy attract              ; attract / demo off the title keeps the title theme
-  beq @song
-  lda #3                   ; song 3 = Title Theme
-@song:
+  jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
   jmp screen_on
 
@@ -2431,6 +2273,12 @@ music_logic:
   cpx #32
   bne @l
   ldx cfg_music
+  cpx #MUSIC_RANDOM
+  bne @fixed_music
+  lda attract
+  bne @r
+  ldx music_track          ; danger variant follows this round's random track
+@fixed_music:
   cpx #3
   bcs @r                   ; music OFF
   tya
@@ -2481,6 +2329,11 @@ nmi:
   pha
   rts                      ; -> upload routine, which returns to nmi_hud via @after
 nmi_hud:
+  lda mode
+  cmp #1
+  bne @legacy_hud
+  jmp menu_nmi
+@legacy_hud:
   ldx #0
 @he:
   ldy hudbuf,x
@@ -2506,8 +2359,7 @@ nmi_skip:
   lda #0
   sta PPUSCROLL
   sta PPUSCROLL
-  lda #%10000000
-  sta PPUCTRL
+  jsr set_ppu_ctrl
   jsr audio_nmi
   inc nmi_count
   pla
@@ -2755,6 +2607,131 @@ pred_step:
   bpl @c
   rts
 
+.include "menu_ui.inc"
+.segment "CODE"
+menu_values_build:
+  ; ---- values -> hudbuf (len, hi, lo, bytes...); a third of the rows per frame
+  ldx #0
+  inc menu_ph
+  lda menu_ph
+  cmp #3
+  bcc @ph
+  lda #0
+  sta menu_ph
+@ph:
+  cmp #1
+  bne @p0
+  jmp @half_b
+@p0:
+  bcc @half_a
+  jmp @half_c
+@half_a:
+  lda #10
+  ldy #0
+  jsr hud_hdr              ; mode name
+  lda cfg_mode
+  asl a
+  sta tmp0
+  asl a
+  asl a
+  adc tmp0
+  tay
+  lda #10
+  sta tmp1
+@mn:
+  lda mode_names,y
+  sta hudbuf,x
+  iny
+  inx
+  dec tmp1
+  bne @mn
+  lda #2
+  ldy #1
+  jsr hud_hdr
+  lda cfg_level
+  jsr hud_2d
+  lda #3
+  ldy #2
+  jsr hud_hdr
+  lda cfg_speed
+  jsr hud_speed
+  lda #6
+  ldy #3
+  jsr hud_hdr
+  lda cfg_char1
+  ldy #<(char_names-word6)
+  jsr hud_wordn
+  jmp @sde
+@half_b:
+  ldy #4
+  lda #0
+  jsr hud_cpu
+  lda #2
+  ldy #5
+  jsr hud_hdr
+  lda cfg_level2
+  jsr hud_2d
+  lda #3
+  ldy #6
+  jsr hud_hdr
+  lda cfg_speed2
+  jsr hud_speed
+  lda #6
+  ldy #7
+  jsr hud_hdr
+  lda cfg_char2
+  ldy #<(char_names-word6)
+  jsr hud_wordn
+  ldy #8
+  lda #1
+  jsr hud_cpu
+  jmp @sde
+@half_c:
+  lda #6
+  ldy #9
+  jsr hud_hdr
+  lda cfg_boards
+  ldy #<(boards_names-word6)
+  jsr hud_wordn
+  lda #6
+  ldy #10
+  jsr hud_hdr
+  lda cfg_rng
+  ldy #<(rng_names-word6)
+  jsr hud_wordn
+  lda #6
+  ldy #11
+  jsr hud_hdr
+  lda cfg_seedm
+  ldy #<(seedm_names-word6)
+  jsr hud_wordn
+  lda #6
+  ldy #12
+  jsr hud_hdr
+  lda cfg_music
+  ldy #<(music_names-word6)
+  jsr hud_wordn
+  lda #7
+  ldy #13
+  jsr hud_hdr
+  ldy #0
+@sdl:
+  lda cfg_sd,y
+  jsr hexch
+  sta hudbuf,x
+  inx
+  cpy #3
+  beq @sde
+  lda #' '
+  sta hudbuf,x
+  inx
+  iny
+  jmp @sdl
+@sde:
+  lda #0
+  sta hudbuf,x
+  rts
+
 .include "audio.inc"
 .segment "RODATA"
 .include "demo_data.inc"
@@ -2776,10 +2753,10 @@ palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$30,$27,$38
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$30,$10,$21
 .endif
-; stage-select menu: 0 1P (cyan text + teal frame), 1 2P / help (white), 2 wallpaper, 3 title+options (cream/gold)
-; sprite 3 colour 1 = gold highlight bar
+; stage-select menu: 0 1P (cyan), 1 2P / help (white), 2 wallpaper, 3 title+options
+; colour 2 = gold headings and selected row; colour 3 = uniform blue frame
 menu_palette:
-  .byte $0F,$31,$1C,$2C, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$38,$27,$30
+  .byte $0F,$31,$28,$21, $0F,$30,$28,$21, $0F,$01,$11,$21, $0F,$30,$28,$21
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$17,$27,$38
 ; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
@@ -2788,8 +2765,6 @@ mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU"
 menu_max:    .byte 3, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
-cur_row_tab: .byte 5*8-1, 8*8-1, 9*8-1, 10*8-1, 11*8-1, 14*8-1, 15*8-1, 16*8-1, 17*8-1, 20*8-1, 21*8-1, 22*8-1, 23*8-1, 24*8-1, 24*8-1, 24*8-1, 24*8-1
-cur_col_tab: .byte 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 5*8, 15*8, 17*8, 19*8, 21*8
 val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
 val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
 pause_txt: .byte "PAUSE", 0
@@ -2799,7 +2774,7 @@ boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
 char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
-music_names:  .byte "ROUNDSPULSE VITALSOFF   "
+music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOM"
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
 diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
