@@ -928,6 +928,10 @@ exp_records_draw:
   jmp screen_on
 
 exp_records_tick:
+  lda lv20_active
+  beq @lv20_records
+  jmp lv20_tick            ; Level 20 graduation cutscene shares this Bank 2 dispatch
+@lv20_records:
   lda exp_arm
   bne @armed
   lda pad1
