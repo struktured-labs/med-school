@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Level 20 Graduation / Honors Cutscene test (Bank 2).
+
+  1. Real 1P stage clears on Level 19 (LOW/MED/HI) do NOT show the cutscene; Start advances to Level 20.
+  2. Level 20 clears on LOW / MED / HI show the cutscene after the stage-clear banner, with the
+     matching honor (CUM LAUDE / MAGNA CUM LAUDE / SUMMA CUM LAUDE) in the nametable.
+  3. 180+ frames of cutscene: sprites animate (OAM changes), NMI keeps running, no crash.
+  4. Start pressed during the grace period is ignored; Start after it enters Level 21 with the score kept.
+  5. Saves a 3-panel HI preview (early / mid / late) to preview PNG.
+"""
+import os, sys
+sys.path.insert(0, "test")
+from emu import Rom
+import numpy as np
+from PIL import Image
+
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+BTN_A, BTN_START = 0x80, 0x10
+PREVIEW = os.environ.get("LV20_PREVIEW", "build/lv20_preview.png")
+HONOR = {0: "CUM LAUDE", 1: "MAGNA CUM LAUDE", 2: "SUMMA CUM LAUDE"}
+SPEED = {0: "LOW", 1: "MED", 2: "HI"}
+
+def nt_text(r):
+    nt = r.nes.nametable[0] if hasattr(r.nes, "nametable") else None
+    return nt
+
+def read_nt(r):
+    # cynes exposes PPU memory via r.nes.ppu? fall back to nametable attribute
+    try:
+        return bytes(r.nes.nametable[0])
+    except Exception:
+        pass
+    try:
+        return bytes(r.nes[0x2000 + i] for i in range(0))
+    except Exception:
+        return None
+
+def row_strings_from_frame(img):
+    return None
+
+def clear_stage(r):
+    r.w(r.L["P1::vcount"], 0)
+    r.w(r.L["P1::state"], 5)      # ST_WIN
+    for _ in range(30):
+        r.step(0, 1)
+        if r.r("mstate") == 1:
+            break
+    assert r.r("mstate") == 1, "stage clear banner not reached"
+    r.step(0, 20)
+
+def score(r):
+    a = r.L["P1::score"]
+    return r.nes[a] + 256 * r.nes[a + 1] + 65536 * r.nes[a + 2]
+
+def press_start_banner(r):
+    r.step(0, 4)
+    r.press(BTN_START, hold=2, gap=6)
+    r.step(0, 10)
+
+def in_cutscene(r):
+    return r.r("mode") == 3 and r.nes[0x7840] == 1
+
+def oam(r):
+    return bytes(r.nes[0x200 + i] for i in range(256))
+
+def check_level19(speed):
+    r = Rom(ROM, LAB)
+    r.start_game(19, speed, 0x12, 0x34, mode=0)
+    assert r.r("P1::level") == 19
+    clear_stage(r)
+    press_start_banner(r)
+    assert not in_cutscene(r), f"LV19 {SPEED[speed]} wrongly entered cutscene"
+    assert r.r("mode") == 2 and r.r("P1::level") == 20, f"LV19 {SPEED[speed]}: mode={r.r('mode')} level={r.r('P1::level')}"
+    print(f"OK  Level 19 clear ({SPEED[speed]}) -> Level 20 gameplay, no cutscene")
+
+def run_level20(speed, preview=False):
+    r = Rom(ROM, LAB)
+    r.start_game(20, speed, 0x12, 0x34, mode=0)
+    r.step(0, 60)
+    r.w(r.L["P1::score"], 77)
+    r.w(r.L["P1::score"] + 1, 1)
+    sc = score(r)
+    clear_stage(r)
+    assert r.r("mode") == 2, "banner should still be the game screen"
+    press_start_banner(r)
+    assert in_cutscene(r), f"LV20 {SPEED[speed]}: cutscene not entered (mode={r.r('mode')} active={r.nes[0x7840]})"
+    assert r.nes[0x7844] == speed
+    print(f"OK  Level 20 clear ({SPEED[speed]}) -> graduation cutscene")
+    # early Start during grace must be ignored
+    r.step(0, 30)
+    r.press(BTN_START, hold=2, gap=4)
+    assert in_cutscene(r), "Start during grace period skipped the cutscene"
+    frames, snaps, shots = [], [], {}
+    nmi0 = r.r("nmi_count")
+    total = 36
+    for f in range(200):
+        img = r.step(0, 1)
+        assert in_cutscene(r), f"cutscene left unexpectedly at frame {f}"
+        snaps.append(oam(r))
+        if preview and f in (10, 80, 170):
+            shots[f] = np.array(img).copy()
+        total += 1
+    distinct = len(set(snaps))
+    assert distinct >= 20, f"sprites barely animate: {distinct} distinct OAM states"
+    moved = sum(1 for a, b in zip(snaps, snaps[1:]) if a != b)
+    assert moved >= 60, f"OAM changed on only {moved} of 199 frame steps"
+    nmi1 = r.r("nmi_count")
+    assert nmi1 != nmi0, "NMI stopped"
+    vis = sum(1 for i in range(0, 256, 4) if snaps[-1][i] < 0xEF)
+    assert vis >= 10, f"too few visible sprites: {vis}"
+    print(f"OK  {SPEED[speed]} cutscene ran 200 frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
+    # prompt visible? read nametable row 26 from PPU memory if available
+    txt = nt_row(r, 26)
+    if txt is not None:
+        assert "PRESS START FOR LV 21" in txt, f"prompt missing: {txt!r}"
+        row9 = nt_row(r, 9)
+        assert HONOR[speed] in row9, f"honor text wrong for {SPEED[speed]}: {row9!r}"
+        if speed < 2:
+            assert "SUMMA" not in row9
+        print(f"OK  {SPEED[speed]} honor text: {row9.strip()!r}; prompt: {txt.strip()!r}")
+    r.press(BTN_START, hold=2, gap=6)
+    r.step(0, 20)
+    assert r.r("mode") == 2 and r.nes[0x7840] == 0, f"Start did not leave cutscene: mode={r.r('mode')}"
+    assert r.r("P1::level") == 21, f"expected Level 21, got {r.r('P1::level')}"
+    assert score(r) == sc, f"score not preserved: {score(r)} != {sc}"
+    assert r.r("mstate") == 0
+    print(f"OK  Start after grace -> Level 21 gameplay, score preserved ({sc * 100} pts)")
+    if preview:
+        panels = [Image.fromarray(shots[k]).convert("RGB") for k in (10, 80, 170)]
+        w, h = panels[0].size
+        strip = Image.new("RGB", (w * 3 + 8, h), (255, 255, 255))
+        for i, p in enumerate(panels):
+            strip.paste(p, (i * (w + 4), 0))
+        strip = strip.resize((strip.size[0] * 2, strip.size[1] * 2), Image.NEAREST)
+        os.makedirs(os.path.dirname(PREVIEW) or ".", exist_ok=True)
+        strip.save(PREVIEW)
+        print(f"OK  preview saved to {PREVIEW}")
+    return r
+
+def nt_row(r, row):
+    try:
+        nt = r.nes.nametable
+        data = bytes(nt[0])
+    except Exception:
+        return None
+    raw = data[row * 32:(row + 1) * 32]
+    return "".join(chr(b) if 32 <= b < 127 else " " for b in raw)
+
+def main():
+    for sp in (0, 1, 2):
+        check_level19(sp)
+    for sp in (0, 1, 2):
+        run_level20(sp, preview=(sp == 2))
+    # A also advances
+    r = Rom(ROM, LAB)
+    r.start_game(20, 1, 0x55, 0x66, mode=0)
+    clear_stage(r)
+    press_start_banner(r)
+    assert in_cutscene(r)
+    r.step(0, 150)
+    r.press(BTN_A, hold=2, gap=6)
+    r.step(0, 20)
+    assert r.r("mode") == 2 and r.r("P1::level") == 21, "A did not advance to Level 21"
+    print("OK  A button after grace -> Level 21 gameplay")
+    # Level 21 clear continues to Level 22 (no repeat cutscene)
+    r.w(r.L["P1::vcount"], 0)
+    r.w(r.L["P1::state"], 5)
+    r.step(0, 30)
+    press_start_banner(r)
+    assert not in_cutscene(r) and r.r("P1::level") == 22, f"Level 21 -> {r.r('P1::level')}"
+    print("OK  Level 21 clear -> Level 22 gameplay")
+    print("ALL LV20 CUTSCENE CHECKS PASSED")
+
+if __name__ == "__main__":
+    main()

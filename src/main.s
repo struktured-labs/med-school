@@ -1888,31 +1888,10 @@ round_over_tick:
   bcs @go
   jmp build_frame
 @go:
-  lda vs_mode
-  bne @vs
-  lda P1::state             ; 1P: win -> next level, loss -> menu
-  cmp #ST_WIN
-  bne @menu
-  lda P1::level
-  cmp #20
-  bcs @same
-  inc P1::level
-@same:
-  lda P1::level
-  sta cfg_level
-  jmp start_round
-@menu:
-  jmp enter_menu_game
-@vs:
-  lda mstate
-  cmp #2
-  beq @match
-  jmp start_round
-@match:
-  lda game_mode
-  cmp #3
-  bne @menu
-  jmp start_match           ; CPU vs CPU loops for shows
+  ; Level 20 graduation cutscene hook: the whole round-over decision (1P next
+  ; level / menu, VS next round / match, and the Level 20 cutscene) lives in
+  ; Bank 2 (lv20_advance) to keep Bank 0 small.
+  jmp lv20_round_gate      ; fixed-bank trampoline: maps Bank 2, then lv20_advance
 
 ; ------------------------------------------------------------- display build
 .segment "CODE"
@@ -3091,6 +3070,7 @@ nt_vs:    .incbin "build/nt_vs.bin"
 .include "scoring.inc"
 .include "puzzle_data.inc"
 .include "puzzle.inc"
+.include "lv20.inc"
 .include "menu_repeat.inc"
 
 .segment "VECTORS"

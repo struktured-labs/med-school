@@ -77,46 +77,8 @@ mmc1_set_bank:
 @done:
   rts
 
-; Optional NMI-side bank push/pop (for any future NMI handler needing a bank)
-mmc1_nmi_push_bank:
-  pha
-  lda mmc1_bank
-  sta mmc1_nmi_saved
-  lda #$80
-  sta $8000
-  pla
-  and #$0F
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  rts
-
-mmc1_nmi_pop_bank:
-  lda #$80
-  sta $8000
-  lda mmc1_nmi_saved
-  and #$0F
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lda mmc1_busy
-  beq @ok
-  lda #1
-  sta mmc1_nmi_hit
-@ok:
-  rts
+; Optional NMI-side bank push/pop helpers moved to BANK2 (unused by the game) to
+; free fixed-bank space for the Level 20 cutscene gate.
 
 ; ------------------------------------------------------------- Bank 1 trampolines (Pause Commentary & Phase 1 Training/Story)
 call_pc_start:
