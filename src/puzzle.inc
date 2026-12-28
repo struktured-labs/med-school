@@ -444,6 +444,13 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   jsr b2_puts
 
+  ; professor tutor on the puzzle picker, right side under the stats
+  lda #208
+  sta puz_tutor_tutor_ux
+  lda #92
+  sta puz_tutor_tutor_uy
+  lda #0
+  jsr puz_tutor_tutor_ui_draw
   jmp screen_on
 
 puz_clear_selector:
@@ -792,6 +799,7 @@ puz_apply_preset:
   sta exp_cur_lines
   sta exp_lock_flag
   sta exp_result
+  jsr puz_tutor_tutor_install
   rts
 
 ; -------------------------------------------------------------
@@ -1048,6 +1056,18 @@ puz_result_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
 
+  ; professor tutor on the puzzle result card: cheering when solved
+  lda #208
+  sta puz_tutor_tutor_ux
+  lda #72
+  sta puz_tutor_tutor_uy
+  lda #0
+  ldx exp_result
+  cpx #1
+  bne @tutor_fail
+  lda #1
+@tutor_fail:
+  jsr puz_tutor_tutor_ui_draw
   jmp screen_on
 
 puz_result_tick:
@@ -1122,6 +1142,9 @@ puz_result_tick:
   jmp puz_launch_play
 @ret:
   rts
+
+.segment "BANK2"
+.include "tutor_b2.inc"
 
 .segment "BANK2_RO"
 

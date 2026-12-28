@@ -2600,6 +2600,13 @@ bi_add:                    ; bi_s += A, saturating at 255
 ; avatar with mood: tmp2 = x, X = y, Y = slot (0/16).  Victory bounce + dance flip,
 ; defeat sink + pale palette + shiver, hop on a clear, shake in danger, idle bob.
 avatar_anim:
+.if PNUM = 0
+  lda exp_mode             ; Training / Puzzle: the professor tutor takes the avatar slot
+  beq :+                   ; (routine copied to SRAM $7900 by the mode's preset loader)
+  jsr $7900
+  rts
+:
+.endif
   lda #0
   sta tmp3
   lda mstate
