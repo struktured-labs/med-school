@@ -157,7 +157,9 @@ for n, (name, rows) in enumerate(AVATARS):
     for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
         art(0xE0 + n * 4 + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
 
-# RANDOM character placeholder on the setup menu: a question mark in avatar slot 5 (tiles $F4-$F7).
+# RANDOM character placeholder on the setup menu: a question mark in avatar slot 5.
+# Tiles $78-$7B (sprite pattern table 0; unused by gameplay BG and sprites). $F4-$FF belong to the
+# Training/Puzzle professor tutor, so the preview cannot use avatar slot 5's natural $F4-$F7.
 QUESTION = [
   "                ",
   "     333333     ",
@@ -177,7 +179,7 @@ QUESTION = [
   "                ",
 ]
 for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
-    art(0xF4 + q, [QUESTION[oy + y][ox:ox + 8] for y in range(8)])
+    art(0x78 + q, [QUESTION[oy + y][ox:ox + 8] for y in range(8)])
 
 # win / lose pose frames per avatar (original art, sprite palette 0)
 POSES = [  # (win, lose) per avatar, 16x16, 0/space transparent, 1 red 2 yellow 3 blue
@@ -452,6 +454,71 @@ def menu_chr():
     for t, rows in frame.items():
         put(t, rows)
     return mt
+
+
+# Cartoon professor tutor (Training / Puzzle), original hand-drawn 16x24, two poses.
+# Head rows: 1 auburn hair, 2 skin, 3 outline/glasses (sprite palette 2).
+# Body row: 1 coat shade, 2 white coat, 3 teal scrubs/stethoscope (sprite palette 3).
+# idle $F4-$F9, cheering $FA-$FF (TL TR ML MR BL BR).
+TUTOR_POSES = [
+ ('IDLE', [
+  ".....11...11....",
+  "...1.111.111.1..",
+  "..1111111111111.",
+  ".11111111111111.",
+  ".11111111111111.",
+  "..111111111111..",
+  "..112222222211..",
+  "..321222222123..",
+  "..33333333333.3.",
+  "..32332233223.3.",
+  "..32332233223.3.",
+  "..33332233333.3.",
+  "..23222222232.3.",
+  "...32233322333..",
+  "...332222233....",
+  ".....3223.......",
+  "....33333333....",
+  "..222233332222..",
+  ".22223233232222.",
+  ".22223222232222.",
+  ".21223222232212.",
+  ".21222322322212.",
+  ".21122222222212.",
+  ".11122222222111.",
+ ]),
+ ('CHEER', [
+  ".....11...11....",
+  "...1.111.111.1..",
+  "..1111111111111.",
+  ".11111111111111.",
+  ".11111111111111.",
+  "..111111111111..",
+  "..112222222211..",
+  "..321222222123..",
+  "..33333333333.3.",
+  "..33332233323.3.",
+  "..32332233223.3.",
+  "..33332233333.3.",
+  "..23222222232.3.",
+  "...32333332333..",
+  "...332333233....",
+  ".....3333.......",
+  "22..33333333..22",
+  "222.223333222.22",
+  ".22223233232222.",
+  "..222322223222..",
+  "..212322223212..",
+  "..212232232212..",
+  "..211222222112..",
+  "..111222222111..",
+ ]),
+]
+for _n, (_name, _rows) in enumerate(TUTOR_POSES):
+    assert len(_rows) == 24 and all(len(r) == 16 for r in _rows), _name
+    for _q in range(6):
+        _oy, _ox = (_q // 2) * 8, (_q % 2) * 8
+        art(0xF4 + _n * 6 + _q, [_rows[_oy + y][_ox:_ox + 8] for y in range(8)])
 
 def chr_bytes():
     out = bytearray()

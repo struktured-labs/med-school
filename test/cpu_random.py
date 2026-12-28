@@ -94,7 +94,7 @@ def main():
     r.step(0, 4)
     p1t, p2t = preview_tiles(r, 0), preview_tiles(r, 16)
     assert p1t == [0xE0, 0xE1, 0xE2, 0xE3], ("P1 preview GRAD", [hex(t) for t in p1t])
-    assert p2t == [0xF4, 0xF5, 0xF6, 0xF7], ("P2 preview ? for RANDOM", [hex(t) for t in p2t])
+    assert p2t == [0x78, 0x79, 0x7A, 0x7B], ("P2 preview ? for RANDOM", [hex(t) for t in p2t])
     print("PASS defaults: difficulty MED, P1 GRAD, P2 character RANDOM with ? preview")
 
     # 2. difficulty rows cycle EASY/MED/HARD with bounds
@@ -129,7 +129,7 @@ def main():
         seen_prev[want] = preview_tiles(r, 16)
     for c in range(1, 5):
         assert seen_prev[c] == [0xE0 + 4 * c + i for i in range(4)], (c, seen_prev[c])
-    assert seen_prev[5] == [0xF4, 0xF5, 0xF6, 0xF7], seen_prev[5]
+    assert seen_prev[5] == [0x78, 0x79, 0x7A, 0x7B], seen_prev[5]
     goto_row(r, 3)
     r.press(RIGHT); r.step(0, 6)
     for _ in range(4):
@@ -137,7 +137,7 @@ def main():
     assert r.nes[CHAR1] == 5, ("P1 row reaches RANDOM", r.nes[CHAR1])
     r.press(RIGHT); r.step(0, 6)
     assert r.nes[CHAR1] == 5
-    assert preview_tiles(r, 0) == [0xF4, 0xF5, 0xF6, 0xF7]
+    assert preview_tiles(r, 0) == [0x78, 0x79, 0x7A, 0x7B]
     print("PASS character rows cycle GRAD..PETRI,RANDOM with bounds; RANDOM shows ?")
 
     # 4. RANDOM rolls 0..4, locked across all rounds of one best-of-5, personality matches
@@ -178,7 +178,7 @@ def main():
         finish_match_to_menu(r)
         r.step(0, 3 * m)
         assert r.nes[CHAR2] == RANDOM, "menu lost RANDOM after returning"
-        assert preview_tiles(r, 16) == [0xF4, 0xF5, 0xF6, 0xF7], "? preview after returning"
+        assert preview_tiles(r, 16) == [0x78, 0x79, 0x7A, 0x7B], "? preview after returning"
         start(r)
         seqm.append(r.nes[PICK2])
         assert r.r("P2::avatar") == r.nes[PICK2]

@@ -148,6 +148,7 @@ msr_table:
   .endif
 .endrepeat
 
+puz_tutor_img_load:          ; TUTORIMG2 is linked right after BANK2_RO
 .segment "BANK0"
 ; Main-menu equivalent of msr_sfx, avoiding a fixed-bank trampoline.
 msr_main_sfx:

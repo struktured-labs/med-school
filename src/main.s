@@ -1794,6 +1794,11 @@ avatar_at_208:
   sta tmp3
   pla
 avatar_draw:               ; tmp3 = OAM attribute (bit6 = h-flip swaps the columns)
+  cmp #5                   ; RANDOM: the blue ? lives at $78-$7B ($F4-$FF = professor tutor)
+  bne @notq
+  lda #$78
+  bne avatar_draw_t
+@notq:
   asl a
   asl a
   ora #$E0

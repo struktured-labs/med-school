@@ -538,6 +538,13 @@ trn_coach_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
+  ; professor tutor beside the lesson briefing header (idle / talking)
+  lda #208
+  sta trn_tutor_tutor_ux
+  lda #36
+  sta trn_tutor_tutor_uy
+  lda #0
+  jsr trn_tutor_tutor_ui_draw
   jmp screen_on
 
 trn_coach_tick:
@@ -689,6 +696,7 @@ trn_apply_preset:
   sta exp_cur_lines
   sta exp_lock_flag
   sta exp_result
+  jsr trn_tutor_tutor_install
   rts
 
 ; -------------------------------------------------------------
@@ -916,6 +924,18 @@ trn_result_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
+  ; professor tutor on the result card: cheering on a pass, thoughtful on a fail
+  lda #208
+  sta trn_tutor_tutor_ux
+  lda #72
+  sta trn_tutor_tutor_uy
+  lda #0
+  ldx exp_result
+  cpx #1
+  bne @tutor_fail
+  lda #1
+@tutor_fail:
+  jsr trn_tutor_tutor_ui_draw
   jmp screen_on
 
 trn_result_tick:
@@ -969,6 +989,9 @@ trn_result_tick:
   jmp trn_launch_play
 @ret:
   rts
+
+.segment "BANK1"
+.include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
 ;  Phase 2 Residency Lessons 1-9 Data (BANK1_RO)
@@ -1188,3 +1211,4 @@ trn_rec_8:
   .byte $7B, $02, $73, $03, $6B, $02, $63, $03, $5B, $02
   .byte $53, $03, $4B, $02, $43, $03, $3B, $02, $33, $03
   .byte $2B, $01, $23, $01, $1B, $05
+trn_tutor_img_load:          ; TUTORIMG1 is linked right after BANK1_RO
