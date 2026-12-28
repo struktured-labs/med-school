@@ -690,6 +690,10 @@ puz_launch_play:
   sta P1::score+1
   sta P1::score+2
   lda cfg_char1
+  cmp #NCHARS
+  bcc @chok
+  jsr cpu_pick_rand        ; RANDOM character: roll a real mascot for the puzzle
+@chok:
   sta P1::avatar
   jmp call_start_round_b0
 

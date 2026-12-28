@@ -45,49 +45,6 @@ set_ppu_ctrl:
 
 .segment "BANK0"
 
-; CPU difficulty display order: RANDOM, EASY, MED, HARD.
-; Stored IDs 0 EASY, 1 MED, 2 HARD stay unchanged; RANDOM is 3.
-cpu_diff_menu_change:
-  ldx #0                   ; row 4 = P1 CPU, row 8 = P2 CPU
-  lda menu_row
-  cmp #8
-  bne @p1
-  inx
-@p1:
-  lda cfg_diff1,x
-  cmp #4
-  bcc @ok
-  lda #3
-@ok:
-  stx tmp3
-  tax
-  ldy cpu_diff_pos,x
-  lda padnew
-  and #BTN_RIGHT
-  beq @left
-  cpy #3
-  bcs @bump
-  iny
-  jmp @set
-@left:
-  lda padnew
-  and #BTN_LEFT
-  beq @none
-  cpy #0
-  beq @bump
-  dey
-@set:
-  lda cpu_diff_order,y
-  ldx tmp3
-  sta cfg_diff1,x
-  lda #1
-  rts
-@bump:
-  lda #2
-  rts
-@none:
-  lda #0
-  rts
 
 
 menu_norm:
@@ -517,8 +474,6 @@ music_round_song:
 music_pool:  .byte 0, 1, 2, 5, 6, 7         ; RANDOM pool: ROUNDS PULSE VITALS SWING TRANCE WEIRD
 .segment "CODE"
 .segment "BANK0_RO"
-cpu_diff_order: .byte 3, 0, 1, 2
-cpu_diff_pos:   .byte 1, 2, 3, 0   ; stored ID -> display position
 music_order: .byte 4, 0, 1, 2, 5, 6, 7, 3
 music_pos:   .byte 1, 2, 3, 7, 0, 4, 5, 6   ; stored ID -> display position
 

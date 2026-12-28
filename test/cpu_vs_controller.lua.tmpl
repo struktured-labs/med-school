@@ -98,19 +98,17 @@ W("menu mode="..rb(MODE))
 tap("right")
 for i=1,6 do tap("down") end
 local cur = rb(0x30F)
-for i=1, (CHAR - cur) % 5 do tap("right") end
+-- P2 character defaults to RANDOM (5), right of PETRI (4); step toward CHAR either way.
+if cur > CHAR then for i=1, cur-CHAR do tap("left") end else for i=1, (CHAR - cur) % 6 do tap("right") end end
 tap("down")
 cur = rb(0x3E1)
--- CPU difficulty display order is RANDOM, EASY, MED, HARD (stored IDs 3, 0, 1, 2);
--- the default is RANDOM, so move by display position rather than stored ID.
-local dpos = {[0]=1, [1]=2, [2]=3, [3]=0}
-local cp = dpos[cur] or 0
-local tp = dpos[DIFF] or DIFF
-if tp > cp then for i=1, tp-cp do tap("right") end else for i=1, cp-tp do tap("left") end end
+-- CPU difficulty is EASY / MED / HARD (stored IDs 0, 1, 2); the default is MED (1).
+if cur > DIFF then for i=1, cur-DIFF do tap("left") end else for i=1, DIFF-cur do tap("right") end end
 for i=1,7 do tap("up") end
 cur = rb(0x300)
 for i=1, (LEVEL - cur) % 21 do tap("right") end
 W(string.format("menu cfg mode=%d lvl=%d spd=%d ch1=%d d1=%d lvl2=%d spd2=%d ch2=%d d2=%d", rb(0x305), rb(0x300), rb(0x301), rb(0x30E), rb(0x3E0), rb(0x306), rb(0x307), rb(0x30F), rb(0x3E1)))
+memory.writebyte(0x0302, 0xDA); memory.writebyte(0x0303, 0xBF); memory.writebyte(0x0304, 0xA5)  -- harness seed: menu timing no longer changes the pill sequence
 tap("start")
 for i=1,400 do if rb(MODE)==2 then break end; adv(1) end
 W(string.format("start copro_ok=%d game_mode=%d P2cpu=%d avatar=%d cfg_diff=%d,%d k_soft=%d vcount=%d 5085=%02X", rb(__COPRO__), rb(0x15), rb(P2.cpu), rb(P2.avatar), rb(0x3E0), rb(0x3E1), rb(P2.k_soft), rb(P2.vcount), rb(0x5085)))

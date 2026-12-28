@@ -58,12 +58,12 @@ cfg_speed2 = $0307
 cfg_boards = $0308       ; 0 SAME (default) 1 RANDOM
 cfg_seedm = $0309        ; 0 RANDOM 1 FIXED
 cfg_sd    = $030A        ; [4] seed hex digits (s0 hi, s0 lo, s1 hi, s1 lo)
-cfg_char1 = $030E        ; avatar per player (0 = grad-cap virus)
+cfg_char1 = $030E        ; avatar per player (0 = grad-cap virus); 5 = RANDOM (rolled per match)
 cfg_char2 = $030F
-cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM 2 HARD 3 RANDOM (default)
-cfg_diff2 = $03E1        ; the menu keeps RANDOM; the rolled pick lives in cpu_pick1/2
-cpu_pick1 = $783A        ; SRAM work RAM: difficulty actually played this match (0..2),
-cpu_pick2 = $783B        ;   rolled once per CPU player at start_match, kept for the best-of-5
+cfg_diff1 = $03E0        ; CPU difficulty per player: 0 EASY 1 MEDIUM (default) 2 HARD
+cfg_diff2 = $03E1
+char_pick1 = $783A       ; SRAM work RAM: avatar actually played this match (0..4),
+char_pick2 = $783B       ;   RANDOM (cfg_char 5) rolled once at start_match, kept for the best-of-5
 cpu_rng   = $783C        ; [2] SRAM work RAM: CPU-pick LFSR, independent of the game RNG
 cfg_music = $03E2        ; in-game music: 0 ROUNDS 1 PULSE 2 VITALS 3 OFF 4 RANDOM (default; persists until power-off/reset) 5 SWING 6 TRANCE 7 WEIRD
 cfg_rng   = $03A2        ; 0 CLASSIC (faithful 128-pill loop) 1 FAIR (9-combo bag)
@@ -228,9 +228,10 @@ reset:
   lda #1
   sta cfg_speed
   sta cfg_speed2
-  lda #3
-  sta cfg_diff1            ; CPU difficulty RANDOM by default
+  sta cfg_diff1            ; CPU difficulty MED by default
   sta cfg_diff2
+  lda #5
+  sta cfg_char2            ; P2 (CPU in VS CPU) character RANDOM by default
   lda #11
   sta cfg_level
   sta cfg_level2
@@ -994,15 +995,6 @@ menu_tick:
   jmp @sfx
 @val:
   ldx menu_row
-  cpx #4
-  beq @cpudiff
-  cpx #8
-  bne @notcpu
-@cpudiff:
-  jsr cpu_diff_menu_change ; CPU row: RANDOM / EASY / MED / HARD
-  sta tmp5
-  jmp @sfx
-@notcpu:
   cpx #12
   bne @generic
   jsr music_menu_change
@@ -1149,10 +1141,7 @@ menu_tick:
   sta boards
   lda cfg_rng
   sta rng_mode
-  lda cfg_char1
-  sta P1::avatar
-  lda cfg_char2
-  sta P2::avatar
+  jsr cpu_roll_match       ; RANDOM characters: roll once per match, lock for the best-of-5
   lda cfg_mode
   sta game_mode
   lda cfg_level
@@ -1373,22 +1362,6 @@ put_speed:                ; A = speed, X = hudbuf offset
   sta hudbuf+2,x
   rts
 
-; RANDOM CPU difficulty (cfg_diff 3): choose EASY/MED/HARD once at the start of a
-; match and keep it in cpu_pick1/2 for every round of that best-of-5.  Explicit
-; picks are copied through unchanged.  Uses its own LFSR, never the game RNG.
-cpu_roll_match:
-  ldx #1
-@p:
-  lda cfg_diff1,x
-  cmp #3
-  bne @keep
-  jsr cpu_pick_rand
-@keep:
-  sta cpu_pick1,x
-  dex
-  bpl @p
-  rts
-
 cpu_pick_rand:
   ; Mix in the free-running counters.  nmi_count and title_idle advance together
   ; while the menu waits, so they are added (carries ripple) rather than XORed,
@@ -1420,9 +1393,9 @@ cpu_pick_rand:
   bne @step
   lda cpu_rng
   eor cpu_rng+1
-  and #3
-  cmp #3                   ; reject 3 so EASY/MED/HARD are equally likely
-  beq @seeded
+  and #7
+  cmp #NCHARS              ; reject 5..7 so GRAD..PETRI are equally likely
+  bcs @seeded
   rts
 
 ; ------------------------------------------------------------- match / round
@@ -1454,7 +1427,6 @@ start_match:
   lda #1
   sta P2::cpu
 @nc:
-  jsr cpu_roll_match       ; RANDOM CPU difficulty: roll once per match, lock for the best-of-5
   jsr P1::setup_cpu
   jsr P2::setup_cpu
   ; fall through
@@ -1740,6 +1712,27 @@ game_tick:
   jmp build_frame
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
+.segment "BANK0"
+; RANDOM character (cfg_char 5): choose GRAD..PETRI once at the start of a match
+; and keep it in char_pick1/2 (and the avatar) for every round of that best-of-5.
+; Explicit picks are copied through unchanged.  Uses its own LFSR, never the game RNG.
+cpu_roll_match:
+  ldx #1
+@p:
+  lda cfg_char1,x
+  cmp #NCHARS
+  bcc @keep
+  jsr cpu_pick_rand
+@keep:
+  sta char_pick1,x
+  dex
+  bpl @p
+  lda char_pick1
+  sta P1::avatar
+  lda char_pick2
+  sta P2::avatar
+  rts
+
 .segment "BANK0"
 title_parade:
   lda #0
@@ -2950,7 +2943,7 @@ menu_palette:
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
 mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU", "TRAINING  ", "PUZZLE    ", "RECORDS   "
-menu_max:    .byte 6, 20, 2, NCHARS-1, 2, 20, 2, NCHARS-1, 2, 1, 1, 1, 3
+menu_max:    .byte 6, 20, 2, NCHARS, 2, 20, 2, NCHARS, 2, 1, 1, 1, 3   ; character rows include RANDOM (5)
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
 val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
@@ -2961,8 +2954,8 @@ rng_names:    .byte "CLASSCFAIR  "
 char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
 seedm_names:  .byte "RANDOMFIXED "
 music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOMSWING TRANCEWEIRD "
-style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO "
-diff_names:   .byte "EASY  MED   HARD  RANDOM"   ; short, so "CPU  METHOD MED" stays inside the frame
+style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO RANDOM"   ; RANDOM character: style not known yet
+diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt

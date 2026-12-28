@@ -2722,10 +2722,6 @@ setup_cpu:
   lda #5                   ; human-style tucks, latency-aware (k_sdt bit0+bit2); EASY turns it off below
   sta k_sdt
   lda cfg_diff1+PNUM
-  cmp #3
-  bne @explicit
-  lda cpu_pick1+PNUM       ; RANDOM: the difficulty rolled and locked at start_match
-@explicit:
   cmp #0                   ; Z = (difficulty == EASY); the cmp #3 above cleared Z
   beq @easy
   cmp #2

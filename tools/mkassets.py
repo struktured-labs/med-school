@@ -157,6 +157,28 @@ for n, (name, rows) in enumerate(AVATARS):
     for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
         art(0xE0 + n * 4 + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
 
+# RANDOM character placeholder on the setup menu: a question mark in avatar slot 5 (tiles $F4-$F7).
+QUESTION = [
+  "                ",
+  "     333333     ",
+  "   3333333333   ",
+  "  3333    3333  ",
+  "  333      333  ",
+  "           333  ",
+  "          333   ",
+  "        3333    ",
+  "       333      ",
+  "       333      ",
+  "       333      ",
+  "                ",
+  "       333      ",
+  "       333      ",
+  "                ",
+  "                ",
+]
+for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
+    art(0xF4 + q, [QUESTION[oy + y][ox:ox + 8] for y in range(8)])
+
 # win / lose pose frames per avatar (original art, sprite palette 0)
 POSES = [  # (win, lose) per avatar, 16x16, 0/space transparent, 1 red 2 yellow 3 blue
  ("GRADCAP", [
