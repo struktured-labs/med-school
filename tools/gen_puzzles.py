@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 90 verified puzzles: 5 categories x 3 difficulties x 6 puzzles each:
+Generates 108 verified puzzles: 6 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
   Cat 3: TUCK & SLIDE  (6 Easy, 6 Med, 6 Hard)
   Cat 4: NECK ESCAPE   (6 Easy, 6 Med, 6 Hard)
+  Cat 5: DEEP DIG      (2, 3 and 4 moves)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -255,6 +256,8 @@ def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
+            if o >= 2 and PILL_A[pid] == PILL_B[pid]:
+                continue  # both orientations leave exactly the same cells
             if straight and not is_straight_drop_reachable(b, x, y, o):
                 continue
             nb, w, l = lock_capsule(b, pid, x, y, o)
@@ -603,8 +606,6 @@ def hard_case(cat, var):
     halves are loose, uppercase are germs. Reflect each layout as a pair.
     Plans are anchors and orientations, with row determined by physics.
     """
-    red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
-    colors = dict(r=red, y=yellow, b=blue)
     cols = [''] * 8
     pair = None
     k = var // 2
@@ -648,6 +649,74 @@ def hard_case(cat, var):
         queue, moves = ['rb','yb','bb'], [(3,1),(4,1),(k,1)]
         obj = OBJ_NECK_CLR
 
+    return compose_case(cols, pair, queue, moves, obj, param, var, 2)
+
+
+def deep_dig(diff, var):
+    """Remove a cap, then use the space it protected. Columns read upward.
+    Each pair is reflected, with a different palette and (after Easy) debris.
+    """
+    cols = [''] * 8
+    pair = None
+    obj, param = OBJ_CLEAR_ALL, 0
+    layout = var // 2
+    if diff == 0:
+        if layout == 0:
+            # Peel a short cap, then match the exposed stack.
+            cols[2] = 'Rrryy'
+            queue, moves = ['yy', 'rb'], [(2, 1), (2, 1)]
+        elif layout == 1:
+            # The only entry to the lip is plugged by blue.
+            cols[:3] = ['R', 'r', 'rb']
+            pair = (14, 2, 'by')
+            cols[4] = 'Bb'
+            queue, moves = ['bb', 'ry'], [(4, 1), (3, 0)]
+        else:
+            # Double clear the exposed towers after peeling one cap.
+            cols[4:6] = ['Bbbrr', 'Yyy']
+            queue, moves = ['rr', 'yb'], [(4, 1), (4, 2)]
+    elif diff == 1:
+        if layout == 0:
+            cols[2:4] = ['Rrrbb', 'Yyyrr']
+            queue, moves = ['bb', 'rr', 'yr'], [(2, 1), (3, 1), (2, 2)]
+        elif layout == 1:
+            # Blue locks the yellow bridge shaft. After digging, trigger
+            # red to drop the yellow half into a horizontal four.
+            cols[1:6] = ['Rr', 'Bb', 'Y', 'y', 'y']
+            queue, moves = ['bb', 'yr', 'rb'], [(2, 1), (1, 2), (1, 1)]
+            obj, param = OBJ_CHAIN_2X, 2
+        else:
+            # Excavate two layers before joining the adjacent stack.
+            cols[4:6] = ['Yyyrrbb', 'Bbb']
+            queue, moves = ['bb', 'rr', 'yb'], [(4, 1), (4, 1), (4, 0)]
+
+    elif layout == 0:
+        # Dig through two layers in the entry shaft, then slide at floor
+        # level. Take care of the remaining wall germ with the last pair.
+        cols[:3] = ['R', 'r', 'rb']
+        pair = (14, 2, 'by')
+        cols[4], cols[7] = 'Bbyy', 'Yy'
+        queue = ['yy', 'bb', 'rb', 'yy']
+        moves = [(4, 1), (4, 1), (3, 0), (7, 1)]
+    elif layout == 1:
+        # Excavate the trigger first. A two-wave finish misses the goal.
+        cols[1:7] = ['Rrbb', '', 'Y', 'y', 'yrrr', 'Bbb']
+        queue = ['bb', 'yr', 'bb', 'rb']
+        moves = [(1, 1), (1, 2), (5, 0), (1, 1)]
+        obj, param = OBJ_CHAIN_2X, 3
+    else:
+        # Clear a double lid, peel two different plugs, then split the
+        # final capsule between two buried targets in one lock.
+        cols[2:4] = ['Rrryybbb', 'Yyyrryyy']
+        queue = ['yb', 'rr', 'yy', 'yr']
+        moves = [(2, 2), (3, 1), (2, 1), (2, 2)]
+        obj, param = OBJ_COMBO_2L, 2
+    return compose_case(cols, pair, queue, moves, obj, param, var, diff)
+
+
+def compose_case(cols, pair, queue, moves, obj, param, var, speed):
+    red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
+    colors = dict(r=red, y=yellow, b=blue)
     b = [0]*128
     for x, col in enumerate(cols):
         for h, ch in enumerate(col):
@@ -664,25 +733,27 @@ def hard_case(cat, var):
                 b[i] = v ^ 0x70
         moves = [(7-x if o & 1 else 6-x, o if o & 1 else o ^ 2) for x,o in moves]
     pills = [PILL_ID[colors[a], colors[d]] for a,d in queue] + [PILL_ID[red, blue]]
-    assert is_board_clean(b), (cat,var)
+    assert is_board_clean(b), (cols,var)
     board = b
     sol = []
     for pid, (x,o) in zip(pills, moves):
         y = max(y for cx,y,co in reachable_locks(board) if (cx,co) == (x,o))
         sol.append((x,y,o))
         board,_,_ = lock_capsule(board,pid,x,y,o)
-    assert replay_solution(b,pills,sol,obj,param)[0], (cat,var,sol)
-    return b,pills,len(sol),obj,param,2,sol
+    assert replay_solution(b,pills,sol,obj,param)[0], (cols,var,sol)
+    return b,pills,len(sol),obj,param,speed,sol
 
 
 def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(5):
+    for cat in range(6):
         for diff in range(3):
             for var in range(6):
-                if diff == 2:
+                if cat == 5:
+                    board, queue, par, obj_type, obj_param, speed, sol = deep_dig(diff, var)
+                elif diff == 2:
                     board, queue, par, obj_type, obj_param, speed, sol = hard_case(cat, var)
                 else:
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
@@ -703,7 +774,9 @@ def main():
                         continue
                     if par > 1 and solve_puzzle(board, queue, obj_type, obj_param, par - 1):
                         continue
-                    if cat == 3 and solve_puzzle(board, queue, obj_type, obj_param, par, straight=True):
+                    dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
+                    if (cat == 3 or dig_tuck) and solve_puzzle(
+                            board, queue, obj_type, obj_param, par, straight=True):
                         continue
                     break
                 else:
@@ -724,7 +797,7 @@ def main():
     total_bytes = 0
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (5 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (6 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",

@@ -20,16 +20,21 @@ overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish
 An S earns three stars. A successful retry earns two and preserves a higher best.
 The extra grades use reserved records in the original version 1 save.
 
-Puzzle has 90 cases. The picker shows the capsule budget and any required
+Puzzle has 108 cases in six categories. The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
 three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
-The original case numbers and saved grades carry over to the revised boards.
+Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
+two capsules, Medium three and Hard four. Some require a floor slide or a
+three-wave chain after digging. The first 90 case numbers and saved grades
+carry over. Daily Dose draws five distinct categories per run.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 90 cases with controller
-input and checks the board after every lock. `python test/training_mode.py`
+After rebuilding, `python test/puzzle_mode.py` plays all 108 cases with controller
+input and checks the board after every lock.
+
+Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
 checks drills, grading and loading a nine-lesson save.
 
 ## Versus

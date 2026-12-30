@@ -166,6 +166,19 @@ b2_draw_shell:
   jsr b2_hline
   rts
 
+; Preserve two digits below 100, handle case 108 and streaks to 255.
+b2_put_count:
+  cmp #100
+  bcc b2_put2d
+  ldx #'1'
+  cmp #200
+  bcc :+
+  inx
+  sbc #100
+:
+  stx PPUDATA
+  sec
+  sbc #100
 ; Write 2 decimal digits (00..99) for value in A to PPUDATA. Clobbers A, X.
 b2_put2d:
   ldx #0
@@ -511,7 +524,7 @@ exp_save_training_b2:
   rts
 
 ; Record Puzzle solve (A=1) or fail/streak-break (A=0) into SRAM.
-; Inputs: exp_puz_idx (0..89), exp_grade (1..5), exp_in_daily, exp_daily_ok
+; Inputs: exp_puz_idx (0..107), exp_grade (1..5), exp_in_daily, exp_daily_ok
 exp_save_puzzle_b2:
   sta exp_tmp7             ; 1=solved, 0=failed
   lda sram_status
@@ -559,7 +572,7 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
 @nodaily:
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
-  ; Since $C0 + 89 = $119 (> 255), compute 16-bit address in exp_ui_ptr!
+  ; Since $C0 + 107 = $12B (> 255), compute 16-bit address in exp_ui_ptr!
   lda sram_target_ptr
   clc
   adc #SV_PUZ_BASE
@@ -846,7 +859,7 @@ exp_records_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
 
-  ; Row 21: SOLVED: XX/90  STREAK: XX
+  ; Row 21: SOLVED: XXX/108 STREAK: XXX
   lda #21
   ldx #3
   jsr b2_set_rc
@@ -861,11 +874,11 @@ exp_records_draw:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_SOLVED
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
   lda #'/'
   sta PPUDATA
   lda #PUZ_COUNT
-  jsr b2_put2d
+  jsr b2_put_count
   lda #<str_rec_strk
   sta exp_ui_ptr
   lda #>str_rec_strk
@@ -877,7 +890,7 @@ exp_records_draw:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_STREAK
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
 
   ; Row 22: BEST STREAK: XX  DAILY: X/5
   lda #22
@@ -894,7 +907,7 @@ exp_records_draw:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_BEST_STR
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
   lda #<str_rec_daily
   sta exp_ui_ptr
   lda #>str_rec_daily
@@ -1007,7 +1020,7 @@ str_rec_clr:   .byte "CLEARED: ",0
 str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
 str_rec_puz:   .byte "CASE FILES PUZZLES",0
 str_rec_solv:  .byte "SOLVED: ",0
-str_rec_strk:  .byte "  STREAK: ",0
+str_rec_strk:  .byte  " STREAK: ",0
 str_rec_best:  .byte "BEST: ",0
 str_rec_daily: .byte "    DAILY: ",0
 str_rec_foot:  .byte "B OR START: MAIN MENU",0

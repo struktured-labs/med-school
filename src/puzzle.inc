@@ -1,8 +1,13 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (90 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (108 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
+
+PUZ_RANDOM = 6
+PUZ_DAILY = PUZ_RANDOM + 1
+.assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
+
 
 ; -------------------------------------------------------------
 ;  16-bit Xorshift RNG for Puzzle Selection (independent of game RNG)
@@ -19,44 +24,44 @@ puz_rng_step:
   eor #$5A
   sta exp_puz_rng+1
 @nz:
-  ; xorshift16 (7, 9, 8)
+  ; x ^= x << 7. The low bit of the old high byte must cross
+  ; into bit 7 of the high-byte mask. Also update bit 7 of low.
+  lda exp_puz_rng+1
+  lsr
   lda exp_puz_rng
-  asl a
-  asl a
-  asl a
-  asl a
-  asl a
-  asl a
-  asl a
+  ror
   eor exp_puz_rng+1
   sta exp_puz_rng+1
+  bcc :+
+  lda exp_puz_rng
+  eor #$80
+  sta exp_puz_rng
+:
+  ; x ^= x >> 9, then x ^= x << 8
   lda exp_puz_rng+1
-  lsr a
+  lsr
   eor exp_puz_rng
   sta exp_puz_rng
-  lda exp_puz_rng
   eor exp_puz_rng+1
   sta exp_puz_rng+1
-  lda exp_puz_rng
   rts
 
-; Return random puzzle index 0..PUZ_COUNT-1 in A
+; Reject the partial third bucket instead of favoring low IDs.
 puz_pick_random:
   jsr puz_rng_step
-@mod:
+  cmp #PUZ_COUNT*2
+  bcs puz_pick_random
   cmp #PUZ_COUNT
-  bcc @ok
-  sec
+  bcc :+
   sbc #PUZ_COUNT
-  jmp @mod
-@ok:
+:
   rts
 
-; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < 5:
+; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
 ;   idx = (cat * 3 + diff) * 6 + sub = cat * 18 + diff * 6 + sub
 puz_calc_idx:
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcs @ret
   ; cat * 18 = cat * 16 + cat * 2
   asl a
@@ -82,7 +87,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..89) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..107) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -234,7 +239,7 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   jsr b2_puts
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcc @show_diff
   lda #<str_puz_all
   sta exp_ui_ptr
@@ -309,9 +314,9 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   jsr b2_puts
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   beq @case_rnd
-  cmp #6
+  cmp #PUZ_DAILY
   beq @case_day
   lda exp_puz_sub
   clc
@@ -329,7 +334,7 @@ puz_picker_selectors:
   lda exp_puz_idx
   clc
   adc #1
-  jsr b2_put2d
+  jsr b2_put_count
   lda #' '
   sta PPUDATA
   lda exp_puz_idx
@@ -400,11 +405,11 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_SOLVED
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
   lda #'/'
   sta PPUDATA
   lda #PUZ_COUNT
-  jsr b2_put2d
+  jsr b2_put_count
   lda #<str_rec_strk
   sta exp_ui_ptr
   lda #>str_rec_strk
@@ -416,7 +421,7 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_STREAK
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
 
   lda #21
   ldx #3
@@ -432,7 +437,7 @@ puz_picker_selectors:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_BEST_STR
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
   lda #<str_rec_daily
   sta exp_ui_ptr
   lda #>str_rec_daily
@@ -573,9 +578,9 @@ puz_picker_tick:
   lda #0
   sta exp_retries
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   beq @launch_rnd
-  cmp #6
+  cmp #PUZ_DAILY
   beq @launch_day
   lda #0
   sta exp_in_daily
@@ -593,34 +598,36 @@ puz_picker_tick:
   lda #0
   sta exp_daily_step
   sta exp_daily_ok
-  ; Pick 5 seeded puzzles (one from each category 0..4!)
+  ; Keep a five-case run. Draw one of six categories to sit out,
+  ; then take one random case from each remaining category in order.
+  jsr puz_pick_random
+  ldy #0
+@skip:
+  cmp #18
+  bcc @chosen
+  sbc #18
+  iny
+  bne @skip
+@chosen:
+  sty exp_tmp2
   ldx #0
+  ldy #0
 @dl:
-  txa
-  pha
-  jsr puz_rng_step
+  cpy exp_tmp2
+  bne :+
+  iny
+:
+  jsr puz_pick_random
 @dm:
   cmp #18
   bcc @dok
-  sec
   sbc #18
   jmp @dm
 @dok:
-  sta exp_tmp0
-  pla
-  tax
-  ; cat * 18 + (0..17)
-  txa
-  asl a
-  sta exp_tmp1
-  asl a
-  asl a
-  asl a
   clc
-  adc exp_tmp1
-  clc
-  adc exp_tmp0
+  adc puz_cat_base,y
   sta exp_puz_list,x
+  iny
   inx
   cpx #5
   bne @dl
@@ -637,7 +644,7 @@ puz_val_inc:
   beq @diff
   ; case sub 0..5
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcs @ret
   inc exp_puz_sub
   lda exp_puz_sub
@@ -649,14 +656,14 @@ puz_val_inc:
 @cat:
   inc exp_puz_cat
   lda exp_puz_cat
-  cmp #7
+  cmp #PUZ_DAILY+1
   bcc @ok
   lda #0
   sta exp_puz_cat
   jmp @ok
 @diff:
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcs @ret
   inc exp_puz_diff
   lda exp_puz_diff
@@ -678,7 +685,7 @@ puz_val_dec:
   cmp #1
   beq @diff
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcs @ret
   lda exp_puz_sub
   bne @cs
@@ -690,14 +697,14 @@ puz_val_dec:
 @cat:
   lda exp_puz_cat
   bne @cc
-  lda #7
+  lda #PUZ_DAILY+1
   sta exp_puz_cat
 @cc:
   dec exp_puz_cat
   jmp @ok
 @diff:
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bcs @ret
   lda exp_puz_diff
   bne @cd
@@ -997,7 +1004,7 @@ puz_result_draw:
   lda exp_puz_idx
   clc
   adc #1
-  jsr b2_put2d
+  jsr b2_put_count
 
   lda #10
   ldx #5
@@ -1045,7 +1052,7 @@ puz_result_draw:
   sta exp_ui_ptr+1
   ldy #SV_PUZ_STREAK
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
 
   ; Daily Dose status if active (row 19)
   lda exp_in_daily
@@ -1169,7 +1176,7 @@ puz_result_tick:
   jmp puz_launch_play
 @next_norm:
   lda exp_puz_cat
-  cmp #5
+  cmp #PUZ_RANDOM
   bne @inc_sub
   jsr puz_pick_random
   sta exp_puz_idx
@@ -1205,12 +1212,14 @@ b2_puz_attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
+puz_cat_base: .byte 0, 18, 36, 54, 72, 90
 puz_cat_names:
   .byte "1-MOVE CLEAR"
   .byte "2-MOVE COMBO"
   .byte "CHAIN SETUP "
   .byte "TUCK & SLIDE"
   .byte "NECK ESCAPE "
+  .byte "DEEP DIG    "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1225,7 +1234,7 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 90",0
+str_puz_rnd_desc: .byte "RANDOM / 108",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0

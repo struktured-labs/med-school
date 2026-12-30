@@ -295,11 +295,15 @@ local function main()
   check(rowtext(11):find("HARD PAR 3 3X",1,true),rowtext(11))
   tap("up"); idle(4)
   for _=1,3 do tap("right"); idle(3) end
-  check(rd(0x7813)==5,"did not reach random puzzle category")
-  check(string.find(rowtext(14),"RANDOM / 90",1,true)~=nil,"random category display: "..rowtext(14))
+  check(rowtext(8):find("DEEP DIG",1,true),rowtext(8))
+  check(rowtext(11):find("HARD PAR 4",1,true),rowtext(11))
+  check(rowtext(14):find("N"..(rd(0x7816)+103),1,true),rowtext(14))
+  tap("right"); idle(3)
+  check(rd(0x7813)==6,"did not reach random puzzle category")
+  check(string.find(rowtext(14),"RANDOM / 108",1,true)~=nil,"random category display: "..rowtext(14))
   check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
   tap("left"); idle(4)
-  check(rd(0x7813)==4,"did not return from random category")
+  check(rd(0x7813)==5,"did not return from random category")
   check(string.find(rowtext(11),"MIXED",1,true)==nil,"stale difficulty text: "..rowtext(11))
   check(string.find(rowtext(14),"RANDOM",1,true)==nil,"stale case text: "..rowtext(14))
 
@@ -309,6 +313,19 @@ local function main()
   check(rd(MODE)==1,"did not return to main menu")
   check(rd(TIMER)==0,"leaving puzzle picker did not reset timer")
   log("OK puzzle display updates and leaving the picker resets repeat")
+
+  -- Exercise the full display width, including the saturated streak.
+  local base = rd(0x7801)==1 and 0x6C00 or 0x6000
+  wr(base+0x11,108)
+  wr(base+0x12,199)
+  wr(base+0x13,255)
+  wr(MENU_ROW,0)
+  wr(0x0305,6)
+  tap("start",2); idle(15)
+  check(rowtext(21)=="SOLVED: 108/108 STREAK: 199",rowtext(21))
+  check(rowtext(22):find("BEST: 255",1,true),rowtext(22))
+  tap("b",2); idle(45)
+  check(rd(MODE)==1,"did not exit records")
 
   -- Training uses Up/Down only; Left/Right must leave its selection unchanged.
   wr(MENU_ROW,0)
