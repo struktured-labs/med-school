@@ -5,7 +5,7 @@ from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, to
 def launch(seed, category):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(9-category):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(10-category):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     # Fix only the independent selector seed. Let the ROM draw the cases.
@@ -17,20 +17,20 @@ def launch(seed, category):
 
 
 def main():
-    # $FC falls outside the two complete buckets. $FB maps to case 126.
-    random_case = launch(0x3AA2, 7)
-    assert random_case.ram(0x7822, 2) == [0x4C, 0xFB]
-    assert random_case.nes[0x7815] == 125
-    assert random_case.nes[0x7818] == 4 and random_case.nes[0x781A] == 5
+    # $E5 falls outside the complete bucket. $8F maps to case 144.
+    random_case = launch(0x0482, 8)
+    assert random_case.ram(0x7822, 2) == [0xBA, 0x8F]
+    assert random_case.nes[0x7815] == 143
+    assert random_case.nes[0x7818] == 4 and random_case.nes[0x781A] == 4
     assert random_case.r("P1::vcount") > 0
 
-    # Draws 118,167,204,114,233,252,168,66. Skip repeated categories
-    # (114 and 168) and reject 252 before accepting the final case.
-    daily = launch(498, 8)
-    assert daily.ram(0x782A, 5) == [118, 41, 78, 107, 66]
-    assert daily.nes[0x7815] == 118
-    assert daily.ram(0x7822, 2) == [0xF8, 0x42]
-    print("PASS Random Case rejection, case 126 and Daily Dose without replacement")
+    # Draws 129,96,233,46,181,217,47,69,156,108. Skip the repeated
+    # category (47) and reject all four draws outside the full bucket.
+    daily = launch(1, 9)
+    assert daily.ram(0x782A, 5) == [129, 96, 46, 69, 108]
+    assert daily.nes[0x7815] == 129
+    assert daily.ram(0x7822, 2) == [0xE2, 0x6C]
+    print("PASS Random Case rejection, case 144 and Daily Dose without replacement")
 
 
 if __name__ == "__main__":

@@ -63,6 +63,18 @@ b1_preset_labels:
   adc #'0'
   sta PPUDATA
   lda exp_obj_type
+  cmp #OBJ_SEND
+  bne :+
+  lda #18
+  ldx #2
+  jsr b1_set_rc
+  lda #<@attack
+  sta exp_ui_ptr
+  lda #>@attack
+  sta exp_ui_ptr+1
+  jmp b1_puts
+@attack: .byte "2L/DROP",0
+:
   cmp #OBJ_CHAIN_2X
   beq @goal
   cmp #OBJ_TIME
@@ -862,7 +874,7 @@ trn_apply_preset:
   sta P1::level
   lda #0
   sta exp_caps_used
-  sta trn_successes
+  sta exp_successes
   sta exp_max_chain
   sta exp_max_lines
   sta exp_cur_waves
@@ -901,7 +913,7 @@ trn_eval_lock:
   cmp #2
   bcc @track
 @credit:
-  inc trn_successes
+  inc exp_successes
 @track:
   lda exp_cur_waves
   cmp exp_max_chain
@@ -949,7 +961,7 @@ trn_eval_lock:
   cmp #OBJ_RELAY
   bne @empty
 @count:
-  lda trn_successes
+  lda exp_successes
   cmp exp_obj_param
   bcc @not_met
   jmp @passed
@@ -1252,7 +1264,7 @@ trn_feedback:
   lda P1::vcount
   jmp trn_put_number
 @count:
-  lda trn_successes
+  lda exp_successes
   jmp trn_put_number
 @debris:
   lda #0

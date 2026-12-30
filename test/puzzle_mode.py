@@ -8,7 +8,7 @@ Verifies:
   4. SRAM persistence of solved flags, SV_PUZ_SOLVED, and SV_PUZ_BEST_STR across reset
   5. Phase 2 board density: Easy stays clean/sparse, Medium is moderately filled,
      Hard is a busy bottle; busy Hard puzzles still solve cleanly in the emulator
-  6. Every one of the 126 records is re-verified offline by tools/gen_puzzles.py physics
+  6. Every one of the 144 records is re-verified offline by tools/gen_puzzles.py physics
 """
 import json, os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
@@ -85,8 +85,21 @@ def puzzle_records():
         bs = rec["bytes"]
         n = bs[5]
         vals = bs[6 + rec["par"] + 1:]
-        assert len(vals) == n * 2
-        rec["cells"] = [(vals[2*k], vals[2*k+1]) for k in range(n)]
+        # Decode independently from the generator. Each escape supplies
+        # one absolute address, otherwise the high bits count empty cells.
+        rec["cells"] = []
+        stream = iter(vals)
+        cursor = 0
+        for _ in range(n):
+            byte = next(stream)
+            gap, code = divmod(byte, 32)
+            group, color = divmod(code, 4)
+            cell = (0, 4, 16, 32, 48, 64)[group] | color
+            pos = next(stream) if gap == 7 else cursor + gap
+            assert cursor <= pos < 128 and color
+            rec["cells"].append((pos, cell))
+            cursor = pos + 1
+        assert next(stream, None) is None
         rec["queue"] = bs[6:6 + rec["par"] + 1]
         rec["obj"] = bs[2]
         rec["obj_param"] = bs[3]
@@ -103,6 +116,12 @@ def verify_all_puzzles_offline(recs, sols):
         sol = [tuple(m) for m in sols[pid]["solution"]]
         ok, _, _, _, _ = gp.replay_solution(board, rec["queue"], sol, rec["obj"], rec["obj_param"])
         assert len(sol) == rec["par"]
+        if rec["cat"] == 7:
+            assert rec["par"] == rec["diff"] + 2, pid
+            assert rec["obj"] == gp.OBJ_SEND and rec["obj_param"] == rec["par"], pid
+            if pid % 6 >= 4:
+                assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_SEND, rec["par"],
+                                           rec["par"], straight=True), pid
         if rec["cat"] == 6:
             assert rec["par"] == rec["diff"] + 2, pid
             assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] == 3 + rec["diff"], pid
@@ -116,8 +135,9 @@ def verify_all_puzzles_offline(recs, sols):
             assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] >= 3, pid
         assert ok, f"puzzle {pid} recorded solution no longer works"
         if rec["par"] >= 2:
-            assert gp.solve_puzzle(board, rec["queue"], rec["obj"], rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    print("OK  All 126 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
+            short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] == 7 else rec["obj"]
+            assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
+    print("OK  All 144 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def play_route(r, board, target):
     import gen_puzzles as gp
@@ -173,6 +193,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
         pid, r.r("mode"), r.r("P1::state"), r.r("P1::vcount"), r.ram(0x7810, 32))
     assert r.nes[0x7817] == rec["par"], pid
     assert r.ram(0x0400, 128) == board, pid
+    if expect_pass and rec["obj"] == gp.OBJ_SEND:
+        assert r.nes[0x783E] == rec["par"], pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
         assert r.nes[0x781B] >= rec["obj_param"], pid
 
@@ -190,7 +212,7 @@ def replay_buckets(recs, sols):
         tap(BTN_RIGHT)
     tap(BTN_START)
     initial_attempts = r.ram(r.L["attempts"], 2)
-    for first in range(0, 126, 6):
+    for first in range(0, 144, 6):
         if first:
             tap(BTN_B)
             if first % 18 == 0:
@@ -201,6 +223,13 @@ def replay_buckets(recs, sols):
             tap(BTN_RIGHT)      # wrap case 6 to 1
         for pid in range(first, first+6):
             tap(BTN_A)
+            if pid == 126:
+                # Clear all three germs but miss one of the two attacks.
+                miss = {"solution": [(1, 12, 2), (5, 12, 1)]}
+                solve_active(r, pid, recs[pid], miss, expect_pass=False)
+                assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 1
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid == 120:
                 # Park the yellow pair over the center instead of priming
                 # the last tower. The cascade stops one wave short.
@@ -228,7 +257,7 @@ def replay_buckets(recs, sols):
     tap(BTN_B)
     tap(BTN_RIGHT)
     tap(BTN_RIGHT)
-    assert r.nes[0x7813] == 8
+    assert r.nes[0x7813] == 9
     selected = None
     for step in (0, 0, 1, 2, 3, 4):
         tap(BTN_SEL if step == 0 and r.nes[0x7811] == 5 else BTN_A)
@@ -236,7 +265,7 @@ def replay_buckets(recs, sols):
         if selected is None:
             selected = r.ram(0x782A, 5)
             assert len({case // 18 for case in selected}) == 5, selected
-            assert all(case < 126 for case in selected)
+            assert all(case < 144 for case in selected)
         assert pid == selected[step]
         solve_active(r, pid, recs[pid], sols[pid])
         assert r.nes[0x7821] == step + 1
@@ -246,15 +275,15 @@ def replay_buckets(recs, sols):
     r.nes.reset()
     r.step(0, 40)
     base = active_slot_base(r)
-    assert r.nes[base + 0x11] == 126
-    assert all(v & 0x80 for v in r.ram(base + 0xC0, 126))
+    assert r.nes[base + 0x11] == 144
+    assert all(v & 0x80 for v in r.ram(base + 0xC0, 144))
     assert r.nes[base + 0x14] == 5
-    print("OK  Five distinct Daily Dose categories, 126 solved flags after reset")
+    print("OK  Five distinct Daily Dose categories, 144 solved flags after reset")
 
 
 def main():
     sols = {s["id"]: s for s in json.load(open("test/puzzle_solutions.json"))}
-    assert len(sols) == 126, f"expected 126 puzzles in puzzle_solutions.json, got {len(sols)}"
+    assert len(sols) == 144, f"expected 144 puzzles in puzzle_solutions.json, got {len(sols)}"
 
     r = Rom(ROM, LAB)
     to_menu(r)
@@ -333,10 +362,11 @@ def main():
     r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Deep Dig
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Cascade Lab
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Cross Fire
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Random
-    assert r.nes[0x7813] == 7
+    assert r.nes[0x7813] == 8
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
-    assert r.r("mode") == 2 and r.nes[0x7810] == 2 and r.nes[0x7815] < 126
+    assert r.r("mode") == 2 and r.nes[0x7810] == 2 and r.nes[0x7815] < 144
     print(f"OK  RANDOM CASE launched puzzle #{r.nes[0x7815]+1}")
 
     # Reset NES and verify SRAM persistence across reset!
@@ -351,10 +381,10 @@ def main():
     assert best_str == 4, f"expected SV_PUZ_BEST_STR=4 after reset, got {best_str}"
     for pid in (0, 24, 42, 54, 72):
         assert r.nes[base + 0xC0 + pid] & 0x80, f"puzzle {pid} solved bit lost after reset!"
-    print(f"OK  SRAM persistence verified across reset (solved={solved}/126, streak={cur_str}, best={best_str})")
+    print(f"OK  SRAM persistence verified across reset (solved={solved}/144, streak={cur_str}, best={best_str})")
     # Phase 2: Easy clean, Medium moderate, Hard busy
     recs = puzzle_records()
-    assert len(recs) == 126
+    assert len(recs) == 144
     dens = {0: [], 1: [], 2: []}
     for rec in recs.values():
         dens[rec["diff"]].append(len(rec["cells"]))

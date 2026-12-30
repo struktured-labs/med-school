@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 126 verified puzzles: 7 categories x 3 difficulties x 6 puzzles each:
+Generates 144 verified puzzles: 8 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
@@ -9,6 +9,7 @@ Generates 126 verified puzzles: 7 categories x 3 difficulties x 6 puzzles each:
   Cat 4: NECK ESCAPE   (6 Easy, 6 Med, 6 Hard)
   Cat 5: DEEP DIG      (2, 3 and 4 moves)
   Cat 6: CASCADE LAB   (3, 4 and 5 waves)
+  Cat 7: CROSS FIRE    (2, 3 and 4 attacks)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -36,6 +37,7 @@ OBJ_CLEAR_ALL = 0
 OBJ_CHAIN_2X  = 1
 OBJ_COMBO_2L  = 2
 OBJ_NECK_CLR  = 3
+OBJ_SEND      = 5
 
 def idx(r, c): return r * 8 + c
 
@@ -236,9 +238,11 @@ def place_capsule(board, pid, x, y, o):
 def lock_capsule(board, pid, x, y, o):
     return settle_board(place_capsule(board, pid, x, y, o))
 
-def check_objective(board_after, waves, lines, obj_type, obj_param):
+def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
     if count_viruses(board_after) > 0:
         return False
+    if obj_type == OBJ_SEND:
+        return sends >= obj_param
     if obj_type == OBJ_CHAIN_2X:
         return waves >= max(2, obj_param)
     if obj_type == OBJ_COMBO_2L:
@@ -252,8 +256,8 @@ def check_objective(board_after, waves, lines, obj_type, obj_param):
     return True
 
 def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
-    def dfs(b, depth, max_waves, max_lines, path):
-        if depth == max_caps:
+    def dfs(b, depth, max_waves, max_lines, sends, path):
+        if depth == max_caps or (obj_type == OBJ_SEND and sends + max_caps - depth < obj_param):
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
@@ -262,18 +266,19 @@ def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
             if straight and not is_straight_drop_reachable(b, x, y, o):
                 continue
             nb, w, l = lock_capsule(b, pid, x, y, o)
+            attacks = sends + (l >= 2)
             nw = max(max_waves, w)
             nl = max(max_lines, l)
             npath = path + [(x, y, o)]
-            if check_objective(nb, nw, nl, obj_type, obj_param):
+            if check_objective(nb, nw, nl, obj_type, obj_param, attacks):
                 return npath
             if depth + 1 < max_caps and count_viruses(nb):
                 if nb[idx(0, 3)] == 0 and nb[idx(0, 4)] == 0:
-                    res = dfs(nb, depth + 1, nw, nl, npath)
+                    res = dfs(nb, depth + 1, nw, nl, attacks, npath)
                     if res is not None:
                         return res
         return None
-    return dfs(board, 0, 0, 0, [])
+    return dfs(board, 0, 0, 0, 0, [])
 
 def is_straight_drop_reachable(board, x, y, o):
     (x1, y1), (x2, y2) = capsule_cells(x, y, o)
@@ -466,7 +471,7 @@ def build_cat4(diff, var):
 def replay_solution(board, queue, sol, obj_type, obj_param):
     """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
     b = list(board)
-    mw = ml = 0
+    mw = ml = sends = 0
     cleared = set()
     for depth, (x, y, o) in enumerate(sol):
         if (x, y, o) not in reachable_locks(b):
@@ -474,12 +479,13 @@ def replay_solution(board, queue, sol, obj_type, obj_param):
         pid = queue[depth]
         nb = place_capsule(b, pid, x, y, o)
         nb, waves, lines_total = settle_board(nb, cleared)
+        sends += lines_total >= 2
         mw = max(mw, waves)
         ml = max(ml, lines_total)
         b = nb
         if not count_viruses(b):  # ST_WIN ends play even on a missed objective
             break
-    return check_objective(b, mw, ml, obj_type, obj_param), b, mw, ml, cleared
+    return check_objective(b, mw, ml, obj_type, obj_param, sends), b, mw, ml, cleared
 
 def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed):
     """Add non-interfering clutter for Medium/Hard. Keeps the recorded solution,
@@ -768,6 +774,54 @@ def cascade_lab(diff, var):
     return compose_case(cols, None, queue, moves, OBJ_CHAIN_2X, 3+diff, var, diff)
 
 
+def crossfire(diff, var):
+    """Make a VS attack with every capsule. A two-line crossing counts
+    once, just like two lines in successive waves on the same lock.
+    """
+    shape = var // 2
+    if shape == 0:
+        # Uncover paired columns from the top down. Extra columns on
+        # either side invite a plausible one-line play.
+        cols = ['', 'Rrr', 'Yyy', '', '', 'Bbb', 'rrr', '']
+        queue, moves = ['yr', 'br'], [(1, 2), (5, 0)]
+        if diff:
+            cols[1:3] = ['Rrrbbb', 'Yyyrrr']
+            queue.insert(0, 'br')
+            moves.insert(0, (1, 0))
+        if diff == 2:
+            cols[5:7] = ['Bbbyyy', 'rrrbbb']
+            queue.insert(1, 'by')
+            moves.insert(1, (5, 2))
+    elif shape == 1:
+        # Each top half has to drop onto its shorter neighbor.
+        cols = ['yRrr', 'bbb', '', '', '', '', 'rrr', 'bYyy']
+        queue, moves = ['rb', 'yr'], [(0, 0), (6, 2)]
+        if diff:
+            cols[3:5] = ['rBbb', 'yyy']
+            queue.insert(1, 'yb')
+            moves.insert(1, (3, 2))
+        if diff == 2:
+            cols[3] += 'yyy'
+            cols[4] += 'rrr'
+            queue.insert(0, 'yr')
+            moves.insert(0, (3, 0))
+    else:
+        # Two vertical lines open the entry. Slide under the suspended
+        # red column to hit the row and column in the same cell.
+        cols = ['R', 'r', 'r', '.RRR', 'Bbb', 'Yyy', '', '']
+        queue, moves = ['by', 'rb'], [(4, 0), (3, 0)]
+        if diff:
+            cols[6:8] = ['bYyy', 'rrr']
+            queue.insert(0, 'ry')
+            moves.insert(0, (6, 2))
+        if diff == 2:
+            cols[4] += 'yyy'
+            cols[5] += 'bbb'
+            queue.insert(0, 'by')
+            moves.insert(0, (4, 2))
+    return compose_case(cols, None, queue, moves, OBJ_SEND, len(queue), var, diff)
+
+
 def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
@@ -800,14 +854,36 @@ def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     return b,pills,len(sol),obj,param,speed,sol
 
 
+def pack_cells(cells):
+    """Top three bits skip 0..6 empties, or 7 for an absolute index byte.
+    Low five bits encode single, germ, down, up, right, left and color.
+    Preserve each half independently, including both orientations of a pair.
+    """
+    cursor = 0
+    data = []
+    for i, value in cells:
+        skip = i - cursor
+        assert 0 <= skip and i < 128 and value & 3
+        link = value >> 4
+        tag = ((link + 1) << 2 | (value & 3)) if link else value
+        assert tag < 24 and not (link and value & 12)
+        data.append(min(7, skip) << 5 | tag)
+        if skip >= 7:
+            data.append(i)
+        cursor = i + 1
+    return data
+
+
 def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(7):
+    for cat in range(8):
         for diff in range(3):
             for var in range(6):
-                if cat == 6:
+                if cat == 7:
+                    board, queue, par, obj_type, obj_param, speed, sol = crossfire(diff, var)
+                elif cat == 6:
                     board, queue, par, obj_type, obj_param, speed, sol = cascade_lab(diff, var)
                 elif cat == 5:
                     board, queue, par, obj_type, obj_param, speed, sol = deep_dig(diff, var)
@@ -830,10 +906,14 @@ def main():
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
                     if diff == 2 and sum(bool(v) for v in board) < 48:
                         continue
-                    if par > 1 and solve_puzzle(board, queue, obj_type, obj_param, par - 1):
+                    # Even ignoring attack counts, no Cross Fire board
+                    # can clear its germs before the final drop.
+                    short_goal = OBJ_CLEAR_ALL if cat == 7 else obj_type
+                    if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
-                    if (cat == 3 or dig_tuck) and solve_puzzle(
+                    cross_tuck = cat == 7 and var // 2 == 2
+                    if (cat == 3 or dig_tuck or cross_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
                         continue
                     break
@@ -855,7 +935,7 @@ def main():
     total_bytes = 0
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (7 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (8 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",
@@ -875,19 +955,15 @@ def main():
         cat_diff = (p["cat"] << 2) | p["diff"]
         q_bytes = p["queue"][:p["par"] + 1]
         hdr = [cat_diff, p["par"], p["obj_type"], p["obj_param"], p["speed"], len(p["cells"])]
-        rec_size = len(hdr) + len(q_bytes) + len(p["cells"]) * 2
+        packed = pack_cells(p["cells"])
+        rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size <= 256  # the 6502 indexes this record with Y
         total_bytes += rec_size
         out.append(f"puz_rec_{p['id']}: ; cat={p['cat']} diff={p['diff']} par={p['par']} cells={len(p['cells'])} ({rec_size}B)")
         out.append("  .byte " + ", ".join(f"${b:02X}" for b in hdr))
         out.append("  .byte " + ", ".join(f"${b:02X}" for b in q_bytes))
-        if p["cells"]:
-            flat = []
-            for ci, cv in p["cells"]:
-                flat.append(f"${ci:02X}")
-                flat.append(f"${cv:02X}")
-            for k in range(0, len(flat), 16):
-                out.append("  .byte " + ", ".join(flat[k:k+16]))
+        for k in range(0, len(packed), 16):
+            out.append("  .byte " + ", ".join(f"${b:02X}" for b in packed[k:k+16]))
     with open("src/puzzle_data.inc", "w") as f:
         f.write("\n".join(out) + "\n")
     with open("test/puzzle_solutions.json", "w") as f:

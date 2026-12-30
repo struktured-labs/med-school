@@ -1,10 +1,10 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (126 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (144 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
 
-PUZ_RANDOM = 7
+PUZ_RANDOM = 8
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -46,15 +46,12 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; Reject the partial third bucket instead of favoring low IDs.
+; One full 144-case bucket fits in a byte. Reject the partial tail.
+.assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
-  cmp #PUZ_COUNT*2
-  bcs puz_pick_random
   cmp #PUZ_COUNT
-  bcc :+
-  sbc #PUZ_COUNT
-:
+  bcs puz_pick_random
   rts
 
 ; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
@@ -87,7 +84,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..125) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..143) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -282,6 +279,18 @@ puz_picker_selectors:
   sta PPUDATA
   iny
   lda (exp_ui_ptr),y
+  cmp #OBJ_SEND
+  bne :+
+  ldx #0
+@send:
+  lda @send_text,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne @send
+  beq @row_case
+@send_text: .byte " 2L+"
+:
   cmp #OBJ_CHAIN_2X
   bne @row_case
   lda #' '
@@ -803,22 +812,43 @@ puz_apply_preset:
   lda pills+2
   sta P1::nxt_id
 
-  ; Load sparse cells into board1 and count viruses
+  ; Each tag carries a five-bit cell code and a three-bit gap from
+  ; the previous index + 1. Gap 7 escapes to an absolute index byte.
   lda #0
   sta P1::vcount
+  sta exp_tmp1
   lda exp_tmp0
   beq @done_cells
 @cl:
-  lda (exp_ui_ptr),y       ; board index (0..127)
+  lda (exp_ui_ptr),y
+  iny
+  sta exp_tmp2
+  and #$1F
   tax
+  lda exp_tmp2
+  cmp #$E0
+  bcc @near
+  lda (exp_ui_ptr),y
   iny
-  lda (exp_ui_ptr),y       ; cell byte
+  jmp @place
+@near:
+  lsr
+  lsr
+  lsr
+  lsr
+  lsr
+  clc
+  adc exp_tmp1
+@place:
+  sta exp_tmp1
+  lda puz_cell_value,x
+  ldx exp_tmp1
   sta board1,x
-  and #$04
-  beq @nv
+  and #4
+  beq :+
   inc P1::vcount
-@nv:
-  iny
+:
+  inc exp_tmp1
   dec exp_tmp0
   bne @cl
 @done_cells:
@@ -834,6 +864,7 @@ puz_apply_preset:
   sta exp_cur_lines
   sta exp_lock_flag
   sta exp_result
+  sta exp_successes
   jsr puz_tutor_tutor_install
   rts
 
@@ -848,6 +879,10 @@ puz_eval_lock:
   sta exp_max_chain
 @nc:
   lda exp_cur_lines
+  cmp #2
+  bcc :+
+  inc exp_successes
+:
   cmp exp_max_lines
   bcc @nl
   sta exp_max_lines
@@ -867,6 +902,13 @@ puz_eval_lock:
   lda P1::vcount
   bne @not_met
   lda exp_obj_type
+  cmp #OBJ_SEND
+  bne :+
+  lda exp_successes
+  cmp exp_obj_param
+  bcc @not_met
+  jmp @passed
+:
   cmp #OBJ_CHAIN_2X
   bne @chk_combo
   lda exp_max_chain
@@ -1015,6 +1057,37 @@ puz_result_draw:
   adc #'0'
   sta PPUDATA
 
+  ; Show the actual goal even on a missed all-germ clear.
+  lda exp_obj_type
+  cmp #OBJ_CHAIN_2X
+  beq @chain
+  cmp #OBJ_SEND
+  bne @grade
+  lda #<str_puz_attacks
+  sta exp_ui_ptr
+  lda #>str_puz_attacks
+  sta exp_ui_ptr+1
+  lda exp_successes
+  jmp @progress
+@chain:
+  lda #<str_puz_chain
+  sta exp_ui_ptr
+  lda #>str_puz_chain
+  sta exp_ui_ptr+1
+  lda exp_max_chain
+@progress:
+  pha
+  lda #11
+  ldx #5
+  jsr b2_set_rc
+  jsr b2_puts
+  pla
+  jsr b2_put_count
+  lda #'/'
+  sta PPUDATA
+  lda exp_obj_param
+  jsr b2_put2d
+@grade:
   ; Grade (row 13)
   lda #13
   ldx #5
@@ -1204,7 +1277,13 @@ b2_puz_attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
-puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64
+; Indexed by packed group and color. Group 0 is loose, group 1 a
+; germ, then the bottom, top, right and left halves of linked capsules.
+puz_cell_value:
+  .byte 0,1,2,3, 0,5,6,7
+  .byte 0,$11,$12,$13, 0,$21,$22,$23
+  .byte 0,$31,$32,$33, 0,$41,$42,$43
+puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 puz_cat_names:
   .byte "1-MOVE CLEAR"
   .byte "2-MOVE COMBO"
@@ -1213,6 +1292,7 @@ puz_cat_names:
   .byte "NECK ESCAPE "
   .byte "DEEP DIG    "
   .byte "CASCADE LAB "
+  .byte "CROSS FIRE  "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1227,12 +1307,14 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 126",0
+str_puz_rnd_desc: .byte "RANDOM / 144",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0
 str_puz_pass:     .byte "CASE SOLVED!",0
-str_puz_fail:     .byte "OUT OF CAPSULES",0
+str_puz_fail:     .byte "CASE MISSED",0
+str_puz_attacks:  .byte "ATTACKS:      ",0
+str_puz_chain:    .byte "BEST CHAIN:   ",0
 str_puz_rcase:    .byte "CASE NUMBER:  N",0
 str_puz_rcaps:    .byte "CAPSULES:     ",0
 str_puz_rgrade:   .byte "GRADE:        ",0

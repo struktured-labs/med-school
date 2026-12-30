@@ -2086,7 +2086,7 @@ preset_status:
   cmp #OBJ_RELAY
   bne @done
 @locks:
-  lda trn_successes
+  lda exp_successes
 @count:
   cmp #10
   bcc :+
