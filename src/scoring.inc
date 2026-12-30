@@ -474,7 +474,7 @@ exp_save_training_b2:
   lda exp_stars
   sta (exp_ui_ptr),y
 @ks:
-  ; Recompute SV_RES_CLEARED and SV_RES_STARS across lessons 0..4
+  ; Recompute SV_RES_CLEARED and SV_RES_STARS across all lessons
   lda #0
   sta exp_tmp0             ; cleared count
   sta exp_tmp1             ; stars sum
@@ -781,28 +781,34 @@ exp_records_draw:
   lda #TRN_LESSONS*3
   jsr b2_put2d
 
-  ; Rows 16-17: Per-lesson grades, 5 per row (L1:S ... L5:- / L6:- ... L9:-)
-  lda #16
-  ldx #3
-  jsr b2_set_rc
+  ; Label each row with its lesson range, then eight grades.
   lda #0
   sta exp_tmp6
 @rl:
   lda exp_tmp6
-  cmp #5
+  and #7
   bne @rl_row
-  lda #17
+  lda exp_tmp6
+  lsr
+  lsr
+  lsr
+  clc
+  adc #16
   ldx #3
   jsr b2_set_rc
-@rl_row:
-  lda #'L'
+  lda exp_tmp6
+  clc
+  adc #1
+  jsr b2_put2d
+  lda #'-'
   sta PPUDATA
   lda exp_tmp6
   clc
-  adc #'1'
+  adc #8
+  jsr b2_put2d
+  lda #' '
   sta PPUDATA
-  lda #':'
-  sta PPUDATA
+@rl_row:
   lda sram_slot_ptr
   sta exp_ui_ptr
   lda sram_slot_ptr+1

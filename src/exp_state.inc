@@ -36,7 +36,7 @@ GR_S    = 5
 ; --- Volatile Expansion RAM ($7810-$787F)
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
-exp_lesson      = $7812  ; 0..4
+exp_lesson      = $7812  ; 0..15
 exp_puz_cat     = $7813  ; 0..6 (0..4 cats, 5=RANDOM, 6=DAILY DOSE)
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
 exp_puz_idx     = $7815  ; 0..89 active puzzle ID
@@ -81,8 +81,8 @@ SV_PUZ_SOLVED   = $11    ; 1B (0..90)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
-SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..5)
-SV_RES_STARS    = $16    ; 1B Residency total stars (0..15)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..16)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..48)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
 ;     +0..+2: score[3] (LE, units of 100)
@@ -121,4 +121,4 @@ UI_VIR3  = $60
 UI_SOLID = $12
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
-TRN_LESSONS = 9
+TRN_LESSONS = 16

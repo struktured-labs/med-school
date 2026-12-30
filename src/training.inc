@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-9)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-16)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -159,6 +159,16 @@ b1_put_grade:
 ; -------------------------------------------------------------
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
+trn_number:
+  tax
+  lda trn_tens,x
+  sta PPUDATA
+  lda trn_units,x
+  sta PPUDATA
+  rts
+trn_tens:  .byte "0000000001111111"
+trn_units: .byte "1234567890123456"
+
 trn_picker_enter:
   lda #3
   sta mode
@@ -199,9 +209,9 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; Lesson rows (rows 6..14, one per lesson)
+  ; Lesson rows (rows 6..21, one per lesson)
   lda #0
-  sta exp_tmp6             ; lesson 0..4
+  sta exp_tmp6             ; lesson 0..15
 @lrow:
   ; row = 6 + lesson
   lda exp_tmp6
@@ -218,12 +228,8 @@ trn_picker_draw:
   lda #' '
 @pa:
   sta PPUDATA
-  lda #' '
-  sta PPUDATA
   lda exp_tmp6
-  clc
-  adc #'1'
-  sta PPUDATA
+  jsr trn_number
   lda #'.'
   sta PPUDATA
   lda #' '
@@ -267,8 +273,8 @@ trn_picker_draw:
   jmp @lrow
 @lrow_done:
 
-  ; Selected lesson instructor (row 17)
-  lda #17
+  ; Selected lesson instructor (row 22)
+  lda #22
   ldx #4
   jsr b1_set_rc
   lda #<str_trn_coach
@@ -403,9 +409,7 @@ trn_coach_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
   lda exp_lesson
-  clc
-  adc #'1'
-  sta PPUDATA
+  jsr trn_number
   lda #<str_coach_hdr2
   sta exp_ui_ptr
   lda #>str_coach_hdr2
@@ -994,7 +998,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-9 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-16 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1030,10 +1034,10 @@ b1_coach_attr:
 
 b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 ; Mascot avatar IDs: 0=GRAD, 1=PILL, 2=MONITR, 3=BANDGE, 4=PETRI
-trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3
+trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0
 
-trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8
-trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8
+trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8, <trn_n9, <trn_n10, <trn_n11, <trn_n12, <trn_n13, <trn_n14, <trn_n15
+trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8, >trn_n9, >trn_n10, >trn_n11, >trn_n12, >trn_n13, >trn_n14, >trn_n15
 trn_n0: .byte "ORIENTATION",0
 trn_n1: .byte "ROTATION & TUCKS",0
 trn_n2: .byte "COLOR PAIRS",0
@@ -1044,8 +1048,8 @@ trn_n6: .byte "2X CHAIN REACTION",0
 trn_n7: .byte "BUILD A 3X COMBO",0
 trn_n8: .byte "NECK RESCUE",0
 
-trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8
-trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8
+trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
+trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
 trn_i2: .byte "PILL   - TRIAGE",0
@@ -1056,12 +1060,12 @@ trn_i6: .byte "GRAD   - DIRECTOR",0
 trn_i7: .byte "PILL   - TRIAGE",0
 trn_i8: .byte "BANDGE - ER SPEC.",0
 
-trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8
-trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8
-trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8
-trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8
-trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8
-trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8
+trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8, <t1_9, <t1_10, <t1_11, <t1_12, <t1_13, <t1_14, <t1_15
+trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8, >t1_9, >t1_10, >t1_11, >t1_12, >t1_13, >t1_14, >t1_15
+trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8, <t2_9, <t2_10, <t2_11, <t2_12, <t2_13, <t2_14, <t2_15
+trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8, >t2_9, >t2_10, >t2_11, >t2_12, >t2_13, >t2_14, >t2_15
+trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8, <t3_9, <t3_10, <t3_11, <t3_12, <t3_13, <t3_14, <t3_15
+trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8, >t3_9, >t3_10, >t3_11, >t3_12, >t3_13, >t3_14, >t3_15
 
 t1_0: .byte "MATCH 4 OF ONE COLOR IN",0
 t2_0: .byte "A ROW OR COLUMN TO CLEAR",0
@@ -1099,8 +1103,8 @@ t1_8: .byte "THE BOTTLE NECK IS CHOKED!",0
 t2_8: .byte "CLEAR COL 3 IMMEDIATELY",0
 t3_8: .byte "TO REOPEN THE CENTER.",0
 
-trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8
-trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8
+trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8, <to_9, <to_10, <to_11, <to_12, <to_13, <to_14, <to_15
+trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8, >to_9, >to_10, >to_11, >to_12, >to_13, >to_14, >to_15
 to_0: .byte "CLEAR BOTH VIRUSES",0
 to_1: .byte "TUCK & CLEAR VIRUS",0
 to_2: .byte "CLEAR BOTH COLUMNS",0
@@ -1132,8 +1136,8 @@ str_trn_rf1:    .byte "A/START: RETRY DRILL",0
 str_trn_rp2:    .byte "SELECT: RETRY   B: LIST",0
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
-trn_rec_lo: .byte <trn_rec_0, <trn_rec_1, <trn_rec_2, <trn_rec_3, <trn_rec_4, <trn_rec_5, <trn_rec_6, <trn_rec_7, <trn_rec_8
-trn_rec_hi: .byte >trn_rec_0, >trn_rec_1, >trn_rec_2, >trn_rec_3, >trn_rec_4, >trn_rec_5, >trn_rec_6, >trn_rec_7, >trn_rec_8
+trn_rec_lo: .byte <trn_rec_0, <trn_rec_1, <trn_rec_2, <trn_rec_3, <trn_rec_4, <trn_rec_5, <trn_rec_6, <trn_rec_7, <trn_rec_8, <trn_rec_9, <trn_rec_10, <trn_rec_11, <trn_rec_12, <trn_rec_13, <trn_rec_14, <trn_rec_15
+trn_rec_hi: .byte >trn_rec_0, >trn_rec_1, >trn_rec_2, >trn_rec_3, >trn_rec_4, >trn_rec_5, >trn_rec_6, >trn_rec_7, >trn_rec_8, >trn_rec_9, >trn_rec_10, >trn_rec_11, >trn_rec_12, >trn_rec_13, >trn_rec_14, >trn_rec_15
 
 ; Lesson 1: Orientation (par=2, OBJ_CLEAR_ALL, speed=LOW, 6 cells)
 trn_rec_0:
@@ -1211,4 +1215,109 @@ trn_rec_8:
   .byte $7B, $02, $73, $03, $6B, $02, $63, $03, $5B, $02
   .byte $53, $03, $4B, $02, $43, $03, $3B, $02, $33, $03
   .byte $2B, $01, $23, $01, $1B, $05
+
+; Lesson 10 - READ THE NEXT
+trn_n9: .byte "READ THE NEXT",0
+t1_9: .byte "NEXT IS DOUBLE RED.",0
+t2_9: .byte "SAVE THE SHORT RED STACK.",0
+t3_9: .byte "PAIR THE TALL TWO FIRST.",0
+to_9: .byte "CLEAR ALL GERMS",0
+trn_rec_9:
+  .byte 9, 2, 0, 0, 1, 22
+  .byte 1, 0, 5
+  .byte $64, $02, $68, $01, $69, $01, $6A, $02, $6C, $01
+  .byte $6F, $03, $70, $02, $71, $01, $72, $02, $73, $01
+  .byte $74, $03, $75, $01, $76, $02, $77, $02, $78, $03
+  .byte $79, $05, $7A, $06, $7B, $03, $7C, $02, $7D, $05
+  .byte $7E, $03, $7F, $01
+
+; Lesson 11 - BURIED RED
+trn_n10: .byte "BURIED RED",0
+t1_10: .byte "YELLOW JUNK COVERS RED.",0
+t2_10: .byte "PEEL IT OFF WITH A PAIR.",0
+t3_10: .byte "KEEP THE SHAFT OPEN.",0
+to_10: .byte "CLEAR ALL GERMS",0
+trn_rec_10:
+  .byte 10, 2, 0, 0, 1, 25
+  .byte 4, 2, 5
+  .byte $5D, $02, $60, $01, $63, $03, $65, $02, $66, $02
+  .byte $68, $03, $69, $02, $6B, $01, $6D, $01, $6E, $03
+  .byte $70, $02, $71, $02, $73, $02, $74, $03, $75, $01
+  .byte $76, $01, $77, $01, $78, $01, $79, $03, $7A, $01
+  .byte $7B, $03, $7C, $02, $7D, $05, $7E, $03, $7F, $02
+
+; Lesson 12 - VOLLEY CLEANUP
+trn_n11: .byte "VOLLEY CLEANUP",0
+t1_11: .byte "TWO COLORS LANDED ON TOP.",0
+t2_11: .byte "LEVEL BOTH STACKS AT ONCE.",0
+t3_11: .byte "THEN SPLIT THE BLUE PAIR.",0
+to_11: .byte "CLEAR ALL GERMS",0
+trn_rec_11:
+  .byte 11, 2, 0, 0, 1, 29
+  .byte 3, 8, 5
+  .byte $52, $01, $53, $02, $5A, $01, $5B, $02, $60, $02
+  .byte $62, $01, $63, $02, $65, $03, $68, $03, $6A, $03
+  .byte $6B, $03, $6D, $01, $6F, $02, $70, $01, $71, $02
+  .byte $72, $03, $73, $03, $74, $02, $75, $02, $76, $01
+  .byte $77, $01, $78, $02, $79, $01, $7A, $07, $7B, $07
+  .byte $7C, $01, $7D, $03, $7E, $02, $7F, $03
+
+; Lesson 13 - UNDER THE LIP
+trn_n12: .byte "UNDER THE LIP",0
+t1_12: .byte "THE ROOF BLOCKS A DROP.",0
+t2_12: .byte "DESCEND FLAT ON ITS RIGHT.",0
+t3_12: .byte "RELEASE DOWN AND TAP LEFT.",0
+to_12: .byte "CLEAR ALL GERMS",0
+trn_rec_12:
+  .byte 12, 1, 0, 0, 1, 13
+  .byte 1, 5
+  .byte $67, $02, $6A, $43, $6B, $32, $6E, $01, $6F, $03
+  .byte $72, $03, $76, $02, $77, $01, $78, $05, $79, $01
+  .byte $7A, $01, $7E, $03, $7F, $02
+
+; Lesson 14 - FAST RETURN
+trn_n13: .byte "FAST RETURN",0
+t1_13: .byte "HI SPEED. DROP LEFT OF",0
+t2_13: .byte "THE ROOF. LET GO OF DOWN",0
+t3_13: .byte "AND SLIDE RIGHT AT FLOOR.",0
+to_13: .byte "CLEAR ALL GERMS",0
+trn_rec_13:
+  .byte 13, 1, 0, 0, 2, 13
+  .byte 7, 5
+  .byte $60, $01, $68, $03, $69, $01, $6C, $43, $6D, $31
+  .byte $70, $02, $71, $02, $75, $01, $78, $01, $79, $03
+  .byte $7D, $02, $7E, $02, $7F, $06
+
+; Lesson 15 - CRITICAL NECK
+trn_n14: .byte "CRITICAL NECK",0
+t1_14: .byte "THE CENTER CAN ONLY TAKE",0
+t2_14: .byte "ONE MORE ROW. SHAVE RED",0
+t3_14: .byte "BEFORE TREATING THE WALL.",0
+to_14: .byte "CLEAR NECK & GERMS",0
+trn_rec_14:
+  .byte 14, 2, 3, 0, 2, 39
+  .byte 1, 8, 5
+  .byte $0B, $05, $13, $01, $1B, $01, $23, $03, $2B, $02
+  .byte $33, $03, $3B, $02, $43, $03, $4B, $02, $53, $03
+  .byte $58, $03, $5B, $02, $5D, $02, $60, $02, $61, $01
+  .byte $63, $03, $64, $02, $65, $03, $68, $01, $69, $03
+  .byte $6B, $02, $6C, $03, $6D, $02, $70, $02, $71, $02
+  .byte $72, $02, $73, $03, $74, $02, $75, $01, $76, $03
+  .byte $77, $03, $78, $03, $79, $01, $7A, $03, $7B, $02
+  .byte $7C, $01, $7D, $03, $7E, $02, $7F, $07
+
+; Lesson 16 - NIGHT SHIFT
+trn_n15: .byte "NIGHT SHIFT",0
+t1_15: .byte "CURE THE WALL FIRST.",0
+t2_15: .byte "HANG BLUE OVER BLUE. LEAVE",0
+t3_15: .byte "YELLOW ON THE RED FUSE.",0
+to_15: .byte "CLEAR ALL WITH 3X",0
+trn_rec_15:
+  .byte 15, 4, 1, 3, 2, 18
+  .byte 4, 3, 8, 0, 5
+  .byte $5F, $02, $62, $01, $67, $03, $69, $03, $6A, $01
+  .byte $6F, $01, $70, $02, $71, $03, $72, $01, $76, $01
+  .byte $77, $02, $78, $06, $79, $07, $7A, $06, $7B, $02
+  .byte $7C, $02, $7E, $05, $7F, $03
+
 trn_tutor_img_load:          ; TUTORIMG1 is linked right after BANK1_RO
