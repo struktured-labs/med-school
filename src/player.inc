@@ -430,7 +430,7 @@ throw_lock_cpu:
   rts
 
 st_spawn:
-  ; pending garbage drops first (versus only)
+  ; pending garbage drops first (versus or scheduled drill)
   ldx #PNUM
   lda gq_n,x
   beq @nog
@@ -460,6 +460,22 @@ st_spawn:
   sta state
   rts
 @nog:
+.if PNUM = 0
+  ; Garbage resolves between capsules. Its clears belong to neither lock.
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne :+
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcc :+
+  lda #ST_LOSE                 ; last volley settled with germs left
+  sta state
+  rts
+:
+  lda #0
+  sta exp_cur_lines
+  sta exp_cur_waves
+.endif
   lda board+3
   ora board+4
   beq @ok

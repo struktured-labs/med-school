@@ -763,17 +763,8 @@ exp_records_draw:
   jsr b2_hline
 
   ; Section 2: RESIDENCY PROGRESS (rows 13..17)
+  ; Totals followed by four rows of eight grades
   lda #13
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_res
-  sta exp_ui_ptr
-  lda #>str_rec_res
-  sta exp_ui_ptr+1
-  jsr b2_puts
-
-  ; Row 14: totals, rows 15..17: eight grades each
-  lda #14
   ldx #3
   jsr b2_set_rc
   lda #<str_rec_clr
@@ -821,7 +812,7 @@ exp_records_draw:
   lsr
   lsr
   clc
-  adc #15
+  adc #14
   ldx #3
   jsr b2_set_rc
   lda exp_tmp6
@@ -1034,7 +1025,6 @@ b2_pow10_hi:    .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
 str_rec_title: .byte "MED SCHOOL RECORDS",0
 str_rec_1p:    .byte "1P HIGH SCORES",0
 str_rec_empty: .byte "--------  ---  --   -",0
-str_rec_res:   .byte "RESIDENCY TRAINING",0
 str_rec_clr:   .byte "CLEARED: ",0
 str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
 str_rec_puz:   .byte "CASE FILES PUZZLES",0

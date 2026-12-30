@@ -13,8 +13,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 24 lessons and 72 stars. Choose a lesson with UP/DOWN or use
-SELECT to switch between Residency and Fellowship. Open the coach card with A,
+Training has 32 lessons and 96 stars. Choose a lesson with UP/DOWN or use
+SELECT to cycle through the three lists. Open the coach card with A,
 then press A again to play. During a drill, SELECT retries it.
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
@@ -27,8 +27,14 @@ capsules to start cascades. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
 show the measured time, attack count or other objective feedback.
 
-The version 1 save keeps the original 16 grades at slot offset $80. The eight
-Fellowship records at $1C0–$1DF follow the reserved puzzle table and use the
+Chief Rounds (25–32) asks you to clear on every drop, send three attacks,
+and start three separate cascades. Drills 28–31 deliver a scripted VS attack
+after your first capsule. Open space for the falling colors and let them work.
+In Free Finish you have just one drop to set up a win on the incoming attack.
+Final Consult requires five waves on a single lock.
+
+The version 1 save keeps the original 16 grades at slot offset $80.
+Fellowship records at $1C0–$1DF and Chief Rounds records at $1E0–$1FF use the
 same CRC and dual-slot recovery as the rest of the profile.
 
 Puzzle has 108 cases in six categories. The picker shows the capsule budget and any required
@@ -48,7 +54,8 @@ input and checks the board after every lock.
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
 checks drills, grading and loading a nine-lesson save. Run
 `python test/fellowship.py` to exercise the new objectives, 108-case save
-compatibility, CRC fallback and recovery to 72 stars.
+compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rounds.py`
+for missed and successful routes, VS delivery and recovery to 96 stars.
 
 ## Versus
 Menu modes: 1P, VS CPU, 2P, CPU vs CPU (attract after ~17 s idle). Best of 3. CPU requires the copro window ($5000/$5200).

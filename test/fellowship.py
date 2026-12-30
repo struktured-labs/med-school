@@ -108,7 +108,7 @@ def main():
         verify_slot(r, base, 8 + idx - 16)
     r.step(0, 8)
     r.press(BTN_START, hold=2, gap=12)
-    assert r.nes[0x7811] == 1 and r.nes[0x7812] == 0
+    assert r.nes[0x7811] == 2 and r.nes[0x7812] == 24
     r.nes.reset()
     r.step(0, 40)
     base = active_slot_base(r)
