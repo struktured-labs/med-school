@@ -87,10 +87,11 @@ def main():
     for _ in range(2):
         r.step(0, 8)
         r.press(BTN_A, hold=2, gap=10)
-        assert r.nes[0x7811] == 1 and r.nes[0x7812] == 0
+        assert r.nes[0x7811] == 2 and r.nes[0x7812] == 32
         if _ == 1:
             break
-        for page in (16, 24):
+        back_to_picker(r)
+        for page in (0, 16, 24):
             r.press(BTN_SEL, hold=2, gap=10)
             assert r.nes[0x7812] == page
         for idx, (bad, good) in enumerate(DRILLS, 24):

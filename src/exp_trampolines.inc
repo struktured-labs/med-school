@@ -88,18 +88,9 @@ call_exp_ui_tick:
   jmp mmc1_set_bank
 
 call_exp_apply_preset:
-  lda exp_mode
-  cmp #EXP_TRAINING
-  bne @puz
-  lda #1
-  jsr mmc1_set_bank
-  jsr trn_apply_preset
-  lda #0
-  jmp mmc1_set_bank
-@puz:
   lda #2
   jsr mmc1_set_bank
-  jsr puz_apply_preset
+  jsr apply_preset_b2
   lda #0
   jmp mmc1_set_bank
 

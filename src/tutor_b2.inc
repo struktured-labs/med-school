@@ -7,12 +7,9 @@
 ;  sprite palettes are unused by the game, so the tutor sets its own colours
 ;  (auburn hair, skin, grey glasses outline; white coat, teal scrubs).
 ;
-;  Included twice: from training.inc (Bank 1) and from puzzle.inc (Bank 2).
-;  Each bank carries its own copy of the UI routines and of the gameplay
-;  routine image.
-;
-;  Gameplay: Bank 0 has no room for a trampoline, so each mode's preset
-;  loader (called from start_round while the screen is off) copies the
+;  Bank 1 draws Training cards and Bank 2 draws Puzzle cards.
+;  Both use the same gameplay routine. The common preset loader in
+;  Bank 2 (called from start_round while the screen is off) copies the
 ;  gameplay routine into unused volatile SRAM work RAM at $7900. A 9-byte
 ;  hook at the top of P1::avatar_anim calls $7900 whenever exp_mode != 0.
 ;  SRAM stays mapped whichever PRG bank is selected, and the routine only

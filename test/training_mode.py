@@ -22,7 +22,7 @@ from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
 BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
-TRN_LESSONS = 32
+TRN_LESSONS = 40
 
 def to_menu(r):
     r.step(0, 40)
@@ -155,7 +155,7 @@ def legacy_save(final_moves):
 def main():
     r = Rom(ROM, LAB)
     enter_picker(r)
-    # Cursor wraps through all 32 lessons
+    # Cursor wraps through all 40 lessons
     r.step(0, 6); r.press(BTN_UP, hold=1, gap=4)
     assert r.nes[0x7812] == TRN_LESSONS - 1, f"UP from lesson 1 should wrap to lesson {TRN_LESSONS}, got {r.nes[0x7812]}"
     r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)
@@ -316,7 +316,7 @@ def main():
     assert cleared == 16, f"expected SV_RES_CLEARED=16 after reset, got {cleared}"
     assert stars == 34, f"expected SV_RES_STARS=34 after reset, got {stars}"
     assert grades == [5] + [4]*5 + [5] + [4]*9, f"unexpected grades {grades}"
-    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/32, stars={stars}, grades={grades})")
+    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/40, stars={stars}, grades={grades})")
     legacy_save(drills[-1][1])
     print("PASS test/training_mode.py")
 

@@ -747,7 +747,21 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ;  Preset Board & Queue Loader (called from start_round via trampoline)
 ; -------------------------------------------------------------
-puz_apply_preset:
+apply_preset_b2:
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @case
+  ldx exp_lesson
+  cpx #TRN_LESSONS
+  bcc :+
+  ldx #0
+  stx exp_lesson
+:
+  lda trn_rec_lo,x
+  sta exp_ui_ptr
+  lda trn_rec_hi,x
+  jmp @header
+@case:
   ldx exp_puz_idx
   cpx #PUZ_COUNT
   bcc @ok
@@ -757,8 +771,9 @@ puz_apply_preset:
   lda puz_ptr_lo,x
   sta exp_ui_ptr
   lda puz_ptr_hi,x
+@header:
   sta exp_ui_ptr+1
-  ; Header: [cat_diff, par, obj_type, obj_param, speed, ncells]
+  ; Header: [lesson ID or cat_diff, par, obj_type, obj_param, speed, ncells]
   ldy #1
   lda (exp_ui_ptr),y
   sta exp_caps_par
@@ -812,6 +827,29 @@ puz_apply_preset:
   lda pills+2
   sta P1::nxt_id
 
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @packed
+  ; Training records store explicit position and cell pairs.
+  lda #0
+  sta P1::vcount
+  lda exp_tmp0
+  beq @done_cells
+@raw:
+  lda (exp_ui_ptr),y
+  tax
+  iny
+  lda (exp_ui_ptr),y
+  sta board1,x
+  and #$04
+  beq @nv
+  inc P1::vcount
+@nv:
+  iny
+  dec exp_tmp0
+  bne @raw
+  jmp @done_cells
+@packed:
   ; Each tag carries a five-bit cell code and a three-bit gap from
   ; the previous index + 1. Gap 7 escapes to an absolute index byte.
   lda #0
@@ -852,10 +890,17 @@ puz_apply_preset:
   dec exp_tmp0
   bne @cl
 @done_cells:
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne :+
+  lda exp_lesson
+  jmp @number
+:
   lda exp_puz_idx
+@number:
   clc
   adc #1
-  sta P1::level            ; display Case # in LV HUD!
+  sta P1::level            ; one-based case or drill number
   lda #0
   sta exp_caps_used
   sta exp_max_chain

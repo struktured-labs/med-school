@@ -442,7 +442,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..31), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..39), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -464,6 +464,9 @@ exp_save_training_b2:
   asl a
   clc
   adc #SV_TRN_BASE
+  bcc :+
+  inc exp_ui_ptr+1
+:
   tay
   ; +0: completed = 1
   lda #1
@@ -502,8 +505,11 @@ exp_save_training_b2:
   sta exp_ui_ptr+1
   ldx #0
 @sum:
+  cpx #($100-SV_TRN_BASE)/4
+  beq @page
   cpx #TRN_FIRST_PAGE
   bne :+
+@page:
   inc exp_ui_ptr+1
 :
   txa
@@ -762,8 +768,8 @@ exp_records_draw:
   ldy #UI_MR
   jsr b2_hline
 
-  ; Section 2: RESIDENCY PROGRESS (rows 13..17)
-  ; Totals followed by four rows of eight grades
+  ; Section 2: RESIDENCY PROGRESS (rows 13..18)
+  ; Totals followed by five rows of eight grades
   lda #13
   ldx #3
   jsr b2_set_rc
@@ -794,11 +800,11 @@ exp_records_draw:
   sta exp_ui_ptr+1
   ldy #SV_RES_STARS
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr b2_put_count
   lda #'/'
   sta PPUDATA
   lda #TRN_LESSONS*3
-  jsr b2_put2d
+  jsr b2_put_count
 
   ; Label each row with its lesson range, then eight grades.
   lda #0
@@ -841,6 +847,9 @@ exp_records_draw:
   asl a
   clc
   adc #(SV_TRN_BASE+1)
+  bcc :+
+  inc exp_ui_ptr+1
+:
   tay
   lda (exp_ui_ptr),y
   jsr b2_put_grade
@@ -851,16 +860,16 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Divider row 18
+  ; Divider row 19
   lda #UI_H
   sta exp_tmp3
-  lda #18
+  lda #19
   ldx #UI_ML
   ldy #UI_MR
   jsr b2_hline
 
-  ; Section 3: CASE FILES PUZZLES (rows 19..24)
-  lda #19
+  ; Section 3: CASE FILES PUZZLES (rows 20..24)
+  lda #20
   ldx #3
   jsr b2_set_rc
   lda #<str_rec_puz
@@ -1025,7 +1034,7 @@ b2_pow10_hi:    .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
 str_rec_title: .byte "MED SCHOOL RECORDS",0
 str_rec_1p:    .byte "1P HIGH SCORES",0
 str_rec_empty: .byte "--------  ---  --   -",0
-str_rec_clr:   .byte "CLEARED: ",0
+str_rec_clr:   .byte "CLEAR: ",0
 str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
 str_rec_puz:   .byte "CASE FILES PUZZLES",0
 str_rec_solv:  .byte "SOLVED: ",0

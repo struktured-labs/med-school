@@ -44,7 +44,7 @@ GR_S    = 5
 ; --- Volatile Expansion RAM ($7810-$787F)
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
-exp_lesson      = $7812  ; 0..31
+exp_lesson      = $7812  ; 0..39
 exp_puz_cat     = $7813  ; 0..9 (0..7 cats, 8=RANDOM, 9=DAILY DOSE)
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
 exp_puz_idx     = $7815  ; 0..143 active puzzle ID
@@ -89,8 +89,8 @@ SV_PUZ_SOLVED   = $11    ; 1B (0..144)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
-SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..32)
-SV_RES_STARS    = $16    ; 1B Residency total stars (0..96)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..40)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..120)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
 ;     +0..+2: score[3] (LE, units of 100)
@@ -103,7 +103,7 @@ SV_VS_SLOTS     = 6
 ;   +$80..+$BF : Training Residency Lessons (16 lessons x 4 bytes = 64 bytes)
 ;     +0: completed (0/1), +1: best_grade (1..5), +2: best_caps, +3: best_stars (1..3)
 SV_TRN_BASE     = $80
-;   +$1C0..+$1FF: lessons 17..32 use the same four-byte records, one
+;   +$1C0..+$21F: lessons 17..40 use the same four-byte records, one
 ;   page above the linear offset. Version 1 initializes this area to zero.
 TRN_FIRST_PAGE  = 16
 .assert SV_TRN_BASE + TRN_FIRST_PAGE * 4 = $C0, error, "Training page boundary"
@@ -134,5 +134,6 @@ UI_SOLID = $12
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
 TRN_CHIEF = 24
-TRN_LESSONS = 32
-.assert SV_TRN_BASE + TRN_LESSONS * 4 <= $100, error, "Training record page full"
+TRN_CALL = 32
+TRN_LESSONS = 40
+.assert TRN_LESSONS <= 64, error, "Training record page full"

@@ -13,8 +13,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 32 lessons and 96 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the three lists. Open the coach card with A,
+Training has 40 lessons and 120 stars. Choose a lesson with UP/DOWN or use
+SELECT to cycle through the four lists. Open the coach card with A,
 then press A again to play. During a drill, SELECT retries it.
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
@@ -33,14 +33,20 @@ after your first capsule. Open space for the falling colors and let them work.
 In Free Finish you have just one drop to set up a win on the incoming attack.
 Final Consult requires five waves on a single lock.
 
+On Call (33–40) combines floor slides with intersecting clears, a timed
+entry and an empty-bottle challenge. The last four drills deliver two or
+three waves of VS junk on successive turns. Night Watch asks for four
+attacks while you keep a route open under the last red column.
+
 During a drill or case, LEFT includes the current capsule. The bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
 capsules can still leave a winning volley in flight.
 
 The version 1 save keeps the original 16 grades at slot offset $80.
-Fellowship records at $1C0–$1DF and Chief Rounds records at $1E0–$1FF use the
-same CRC and dual-slot recovery as the rest of the profile.
+Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF and On Call at
+$200–$21F use the same CRC and dual-slot recovery as the rest of the profile.
+The four-byte lesson records follow the reserved puzzle space.
 
 Puzzle has 144 cases in eight categories. The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
@@ -72,6 +78,7 @@ checks drills, grading and loading a nine-lesson save. Run
 `python test/fellowship.py` to exercise the new objectives, 108-case save
 compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rounds.py`
 for missed and successful routes, VS delivery and recovery to 96 stars.
+Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
 Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Versus
