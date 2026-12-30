@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-56)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-64)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -78,17 +78,27 @@ b1_preset_labels:
   jmp trn_print_best
 :
   lda exp_obj_type
+  ldy #0
   cmp #OBJ_RELAY
+  beq @label
+  cmp #OBJ_PULSE
   bne @send
+  ldy #8
+@label:
+  tya
+  pha
   lda #18
   ldx #2
   jsr b1_set_rc
-  lda #<@relay
+  pla
+  clc
+  adc #<@relay
   sta exp_ui_ptr
   lda #>@relay
+  adc #0
   sta exp_ui_ptr+1
   jmp b1_puts
-@relay: .byte "2X/DROP",0
+@relay: .byte "2X/DROP",0,"PULSE  ",0
 @send:
   cmp #OBJ_SEND
   bne :+
@@ -352,6 +362,13 @@ trn_picker_draw:
   bcc @call
   cmp #TRN_LONG
   bcc @link
+  cmp #TRN_PULSE
+  bcc @long
+  lda #<str_pulse
+  sta exp_ui_ptr
+  lda #>str_pulse
+  jmp @subtitle
+@long:
   lda #<str_long
   sta exp_ui_ptr
   lda #>str_long
@@ -469,6 +486,8 @@ trn_picker_draw:
   cmp #TRN_LINK
   beq :+
   cmp #TRN_LONG
+  beq :+
+  cmp #TRN_PULSE
   beq :+
   cmp #TRN_LESSONS
   bne @more_rows
@@ -1339,6 +1358,16 @@ trn_eval_lock:
 :
   ; Count qualifying locks, not lines within a single attack.
   lda exp_obj_type
+  cmp #OBJ_PULSE
+  bne :+
+  lda exp_caps_used
+  and #1
+  clc
+  adc #1
+  cmp exp_cur_waves
+  beq @credit
+  bne @track
+:
   cmp #OBJ_RUN
   bne :+
   lda exp_cur_lines
@@ -1399,6 +1428,8 @@ trn_eval_lock:
   jmp @not_met
 :
   lda exp_obj_type
+  cmp #OBJ_PULSE
+  beq @count
   cmp #OBJ_RUN
   beq @count
   cmp #OBJ_SEND
@@ -1726,6 +1757,8 @@ trn_feedback:
   beq @time
   cpx #OBJ_EMPTY
   beq @debris
+  cpx #OBJ_PULSE
+  beq @count
   cpx #OBJ_RUN
   beq @count
   cpx #OBJ_RELAY
@@ -1932,7 +1965,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-56 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-64 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1980,17 +2013,20 @@ trn_limit_hi:
 trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0, 1, 2, 2, 3, 4, 2, 4, 0
   .byte 1, 2, 4, 3, 2, 0, 4, 0
 
+  .byte 1, 2, 4, 3, 2, 0, 4, 0
 trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
   .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i5, <trn_i1, <trn_i5, <trn_i0, <trn_i3, <trn_i5, <trn_i0
   .byte <trn_i3, <trn_i5, <trn_i1, <trn_i2, <trn_i0, <trn_i5, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i3, <trn_i3, <trn_i1, <trn_i5, <trn_i3, <trn_i5, <trn_i0
   .byte <trn_i2, <trn_i3, <trn_i5, <trn_i1, <trn_i3, <trn_i0, <trn_i5, <trn_i0
+  .byte <trn_i2, <trn_i3, <trn_i5, <trn_i1, <trn_i3, <trn_i0, <trn_i5, <trn_i0
 trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
   .byte >trn_i0, >trn_i5, >trn_i1, >trn_i3, >trn_i3, >trn_i2, >trn_i1, >trn_i0
   .byte >trn_i2, >trn_i5, >trn_i1, >trn_i5, >trn_i0, >trn_i3, >trn_i5, >trn_i0
   .byte >trn_i3, >trn_i5, >trn_i1, >trn_i2, >trn_i0, >trn_i5, >trn_i1, >trn_i0
   .byte >trn_i2, >trn_i3, >trn_i3, >trn_i1, >trn_i5, >trn_i3, >trn_i5, >trn_i0
+  .byte >trn_i2, >trn_i3, >trn_i5, >trn_i1, >trn_i3, >trn_i0, >trn_i5, >trn_i0
   .byte >trn_i2, >trn_i3, >trn_i5, >trn_i1, >trn_i3, >trn_i0, >trn_i5, >trn_i0
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
@@ -2002,8 +2038,8 @@ trn_i6: .byte "GRAD   - DIRECTOR",0
 trn_i7: .byte "PILL   - TRIAGE",0
 trn_i8: .byte "BANDGE - ER SPEC.",0
 
-trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay,<st_run
-trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay,>st_run
+trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay,<st_run,<st_pulse
+trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay,>st_run,>st_pulse
 ; VS patterns, packed color * 8 + column, zero padded
 trn_hits:
   .byte 2*8+1,3*8+5,0,0
@@ -2017,6 +2053,7 @@ trn_hits:
   .byte 3*8+2,3*8+6,0,0, 2*8+1,2*8+5,0,0, 1*8+2,3*8+6,0,0
   ; Final Shift rebuilds the two lanes after alternating attacks.
   .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
+st_pulse: .byte "ON BEAT: ",0
 st_run:   .byte "CLEARING DROPS: ",0
 st_germs: .byte "GERMS LEFT: ",0
 st_waves: .byte "BEST CHAIN: ",0
@@ -2027,6 +2064,7 @@ st_relay: .byte "CASCADES: ",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
 str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
+str_pulse:      .byte "PULSE LAB    LESSONS 57-64",0
 str_long:       .byte "ENDURANCE    LESSONS 49-56",0
 str_link:       .byte "LINK LAB     LESSONS 41-48",0
 str_call:       .byte "ON CALL      LESSONS 33-40",0

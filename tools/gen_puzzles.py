@@ -1114,9 +1114,11 @@ def main():
     for p in puzzles:
         out.append(f"  .byte <puz_rec_{p['id']}")
     out.append("puz_ptr_hi:")
-    for p in puzzles:
+    # One high byte per four starts. A low-byte wrap identifies a
+    # page crossing regardless of where the linker puts this table.
+    for p in puzzles[::4]:
         out.append(f"  .byte >puz_rec_{p['id']}")
-    total_bytes += len(puzzles) * 2
+    total_bytes += len(puzzles) + len(puzzles[::4])
     out.append("")
     for p in puzzles:
         route = solutions[p["id"]]["solution"]
@@ -1129,6 +1131,9 @@ def main():
         packed = p["targets"] + tags
         rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size <= 256  # the 6502 indexes this record with Y
+        if p["id"] % 4 == 0:
+            group_start = total_bytes
+        assert total_bytes - group_start < 256, "pointer group spans a full page"
         total_bytes += rec_size
         out.append(f"puz_rec_{p['id']}: ; cat={p['cat']} diff={p['diff']} par={p['par']} cells={len(p['cells'])} ({rec_size}B)")
         out.append("  .byte " + ", ".join(f"${b:02X}" for b in hdr))

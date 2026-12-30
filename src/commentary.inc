@@ -138,19 +138,16 @@ pc_start:
   sta PPUADDR
   lda #0
   sta PPUADDR
-  ldx #0
+  ; Leave room for the pending VS upload and controller sampling
+  ; before waiting for the final vblank.
+  ldx #60
   lda #' '
-@c1:
-  sta PPUDATA
-  sta PPUDATA
-  sta PPUDATA
-  inx
-  bne @c1                  ; 768
-@c2:
-  sta PPUDATA
-  inx
-  cpx #192
-  bne @c2                  ; +192 = 960
+@blank:
+  .repeat 16
+    sta PPUDATA
+  .endrepeat
+  dex
+  bne @blank               ; 60 * 16 = 960
   ldx #0
 @attr:
   lda pc_attr,x

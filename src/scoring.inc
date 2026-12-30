@@ -878,8 +878,8 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 21: SOLVED: XXX/180 STREAK: XXX
-  lda #21
+  ; Row 22: SOLVED: XXX/180 STREAK: XXX
+  lda #22
   ldx #3
   jsr b2_set_rc
   lda #<str_rec_solv
@@ -911,8 +911,8 @@ exp_records_draw:
   lda (exp_ui_ptr),y
   jsr b2_put_count
 
-  ; Row 22: BEST STREAK: XX  DAILY: X/5
-  lda #22
+  ; Row 23: BEST STREAK: XXX  DAILY: X/5
+  lda #23
   ldx #3
   jsr b2_set_rc
   lda #<str_rec_best

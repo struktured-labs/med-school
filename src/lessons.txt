@@ -699,3 +699,114 @@ OBJ_SEND 7 2 rb yr br by ry yr rb rb
 .  .  .  R  b  r  y  r
 .  .  .  R  r  y  y  r
 R  r  r  .  R  Y  Y  R
+
+57 FIND THE BEAT
+TWO LINES AT ONCE COUNT
+AS ONE WAVE. THEN USE
+THE STEP FOR TWO WAVES.
+WAVES 1-2
+OBJ_PULSE 2 1 ry ry rb
+.  .  .  .  .  .  r  .
+r  y  .  .  .  .  r  y
+r  y  .  .  .  .  R  y
+R  Y  .  .  .  .  b  Y
+
+58 TURN THE BEAT
+OPEN WITH A FLAT PAIR.
+STAND THE NEXT ONE UP.
+BLUE GOES UNDER RED.
+WAVES 1-2
+OBJ_PULSE 2 1 br rb rb
+b  .  .  .  .  .  .  .
+b  .  .  .  .  .  .  .
+B  .  .  .  .  .  .  .
+r  .  .  b  r  .  .  .
+r  .  .  b  r  .  .  .
+R  .  .  B  R  .  .  .
+
+59 OFF BEAT
+SLIDE UNDER THE LINK.
+FOLLOW WITH A CHAIN.
+FINISH ON THE WALL.
+WAVES 1-2-1
+OBJ_PULSE 3 2 rr by ry rb
+.  .  .  .  .  b  .  .
+.  .  .  .  .  b  .  .
+.  .  .  .  .  B  .  .
+.  .  .  .  .  y  r  y
+.  b> y< .  .  y  r  y
+R  r  .  .  .  Y  R  Y
+
+60 SWITCH SIDES
+FLAT THEN UPRIGHT.
+WATCH THE NEXT COLORS.
+REVERSE THE LAST PAIR.
+WAVES 1-2-1-2
+OBJ_PULSE 4 2 yb rb by yr rb
+r  .  .  .  .  .  .  r
+r  .  .  .  .  .  .  r
+R  .  .  .  .  .  .  R
+b  .  y  b  b  y  .  y
+b  .  y  b  b  y  .  y
+B  .  Y  B  B  Y  .  Y
+
+61 READ THE STEPS
+USE LEVEL PAIRS FIRST.
+CHAIN ON UNEVEN PAIRS.
+READ THE COLORS AGAIN.
+WAVES 1-2-1-2
+OBJ_PULSE 4 2 by yb yr rb rb
+.  .  .  b  r  .  .  .
+b  y  y  b  r  b  y  r
+b  y  y  B  R  b  y  r
+B  Y  Y  r  b  B  Y  R
+
+62 HIGH PULSE
+PEEL THE NECK FIRST.
+CHAIN DOWN THE LEFT.
+KEEP THE MIDDLE OPEN.
+WAVES 1-2-1-2-1
+OBJ_PULSE 5 2 rb yr by ry yb rb
+.  .  .  r  b  .  .  .
+.  .  .  r  b  .  .  .
+.  .  .  R  B  .  .  .
+y  .  .  b  y  .  .  r
+y  .  .  b  y  .  .  r
+Y  .  .  B  Y  .  .  R
+r  .  .  y  b  .  .  y
+r  .  .  y  b  .  .  y
+R  .  .  Y  B  .  .  Y
+
+63 TWO POCKETS
+OPEN THE CENTER FIRST.
+CHAIN BEFORE EACH SLIDE.
+TUCK BLUE TO FINISH.
+WAVES 1-2-1-2-1
+OBJ_PULSE 5 2 ry br rr br bb rb
+.  b  .  .  .  .  b  .
+.  b  .  .  .  .  b  .
+.  B  .  .  .  .  B  .
+.  r  .  .  .  .  r  .
+.  r  .  .  .  .  r  .
+.  R  .  r  y  .  R  .
+.  y> b< r  y  r> y< .
+R  r  .  R  Y  .  b  B
+
+64 FINAL PULSE
+MATCH THE EVEN HEIGHTS.
+CHAIN ON THE WALLS.
+END ON A SINGLE WAVE.
+WAVES 1-2-1-2-1-2-1
+OBJ_PULSE 7 2 rb br by ry rb by yr rb
+.  .  .  r  b  .  .  .
+.  .  .  r  b  .  .  .
+.  .  .  R  B  .  .  .
+.  .  .  b  y  .  .  .
+.  .  .  b  y  .  .  .
+.  .  .  B  Y  .  .  .
+b  r  .  r  b  .  .  b
+b  r  .  r  b  .  .  b
+B  R  .  R  B  .  .  B
+r  y  .  y  r  .  .  y
+r  y  .  y  r  .  .  y
+R  Y  .  Y  R  .  .  Y

@@ -264,10 +264,7 @@ puz_picker_selectors:
   bne @dn
   ; The selector refresh runs in vblank. Read the header directly.
   ldx exp_puz_idx
-  lda puz_ptr_lo,x
-  sta exp_ui_ptr
-  lda puz_ptr_hi,x
-  sta exp_ui_ptr+1
+  jsr puz_pointer
   lda #' '
   sta PPUDATA
   lda #'P'
@@ -831,6 +828,27 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ;  Preset Board & Queue Loader (called from start_round via trampoline)
 ; -------------------------------------------------------------
+; Four adjacent pointers share a high byte. If the low byte went
+; backwards since the group start, add one page. Generator bounds the span.
+puz_pointer:
+  txa
+  lsr
+  lsr
+  tay
+  txa
+  and #$FC
+  sta exp_ui_ptr
+  lda puz_ptr_lo,x
+  ldx exp_ui_ptr
+  sta exp_ui_ptr
+  cmp puz_ptr_lo,x
+  lda puz_ptr_hi,y
+  bcs :+
+  adc #1
+:
+  sta exp_ui_ptr+1
+  rts
+
 apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
@@ -852,17 +870,18 @@ apply_preset_b2:
   ldx #0
   stx exp_puz_idx
 @ok:
-  lda puz_ptr_lo,x
-  sta exp_ui_ptr
-  lda puz_ptr_hi,x
-@header:
-  sta exp_ui_ptr+1
-  ; Shared header: ID or rotations, packed target/speed/par, goal, count
+  jsr puz_pointer
   ldy #0
   sty hint_turn
   lda (exp_ui_ptr),y
   sta hint_turns
   iny
+  bne @common
+@header:
+  sta exp_ui_ptr+1
+  ldy #0
+@common:
+  ; Packed target/speed/par, goal, count. Only puzzles store rotations.
   lda (exp_ui_ptr),y
   pha
   and #7
@@ -892,7 +911,7 @@ apply_preset_b2:
   iny
   lda (exp_ui_ptr),y
   sta exp_tmp0             ; number of cell tags
-  iny                      ; Y = 4 (start of capsule queue: par+1 bytes)
+  iny                      ; packed queue starts here
 
   ; Clear board1 & mask1
   ldx #0

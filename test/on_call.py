@@ -93,7 +93,7 @@ def main():
     r.press(BTN_START, hold=2, gap=10)
     assert r.nes[0x7811] == 2 and r.nes[0x7812] == 40
     back_to_picker(r)
-    for page in (48, 0, 16, 24, 32):
+    for page in (48, 56, 0, 16, 24, 32):
         r.press(BTN_SEL, hold=2, gap=10)
         assert r.nes[0x7812] == page
     for idx, (_, good) in enumerate(DRILLS, 32):

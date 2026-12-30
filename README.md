@@ -13,8 +13,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 56 lessons and 168 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the six lists. Open the coach card with A,
+Training has 64 lessons and 192 stars. Choose a lesson with UP/DOWN or use
+SELECT to cycle through the seven lists. Open the coach card with A,
 then press RIGHT to study the board without starting the clock. Check the
 first two capsules, speed and par. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
@@ -59,6 +59,12 @@ upright clears, keep a chain going on seven separate locks, or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
 attacks while three volleys refill the lanes you just cleared.
 
+Pulse Lab (57–64) asks for exactly one wave on odd drops and exactly two
+on even drops. Two lines together count as one wave. Clear a support and
+let a second match fall into place for two. The HUD shows the next wave
+target and how many drops hit it. Finish with two floor slides in Two
+Pockets and a seven-drop sequence in Final Pulse.
+
 During a drill or case, LEFT includes the current capsule. The bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
@@ -66,8 +72,9 @@ capsules can still leave a winning volley in flight.
 
 The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
-$200–$21F, Link Lab at $220–$23F and Endurance at $240–$25F use the same CRC and dual-slot recovery as the rest of the profile.
-Personal bests use two bytes per lesson at $280–$2EF in each slot.
+$200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
+at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
+Personal bests use two bytes per lesson at $280–$2FF in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
@@ -120,6 +127,9 @@ of one color. The low five bits identify type and
 colors. The high three bits count skipped positions from the previous
 tag’s starting cell (last cell for runs) plus one, with seven signaling an
 absolute index in the following byte.
+
+`python test/pulse.py` checks wave order, both floor slides, 192 stars and
+recovery after corrupting the final clock byte.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
 checks drills, grading and loading a nine-lesson save. Run

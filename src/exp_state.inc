@@ -29,6 +29,7 @@ OBJ_NECK_CLR   = 3       ; clear all viruses AND rows 0..3 cols 3..4 empty
 OBJ_EMPTY       = 4      ; leave no capsule halves behind
 OBJ_SEND        = 5      ; count locks sending two or more lines
 OBJ_TIME        = 6      ; obj_param seconds of active play, including resolution
+OBJ_PULSE       = 9      ; alternate one and two waves on successive drops
 OBJ_RUN         = 8      ; count capsules that clear a line
 OBJ_RELAY       = 7      ; count locks with at least two waves
 exp_successes   = $783E  ; qualifying locks this attempt
@@ -89,8 +90,8 @@ SV_PUZ_SOLVED   = $11    ; 1B (0..180)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
-SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..56)
-SV_RES_STARS    = $16    ; 1B Residency total stars (0..168)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..64)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..192)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
 ;     +0..+2: score[3] (LE, units of 100)
@@ -103,7 +104,7 @@ SV_VS_SLOTS     = 6
 ;   +$80..+$BF : Training Residency Lessons (16 lessons x 4 bytes = 64 bytes)
 ;     +0: completed (0/1), +1: best_grade (1..5), +2: best_caps, +3: best_stars (1..3)
 SV_TRN_BASE     = $80
-;   +$1C0..+$25F: lessons 17..56 use the same four-byte records, one
+;   +$1C0..+$27F: lessons 17..64 use the same four-byte records, one
 ;   page above the linear offset. Version 1 initializes this area to zero.
 TRN_FIRST_PAGE  = 16
 .assert SV_TRN_BASE + TRN_FIRST_PAGE * 4 = $C0, error, "Training page boundary"
@@ -137,7 +138,8 @@ TRN_CHIEF = 24
 TRN_CALL = 32
 TRN_LINK = 40
 TRN_LONG = 48
-TRN_LESSONS = 56
+TRN_PULSE = 56
+TRN_LESSONS = 64
 .assert TRN_LESSONS <= 64, error, "Training record page full"
 
 ; Personal bests, active NTSC frames in little endian. A zero entry in

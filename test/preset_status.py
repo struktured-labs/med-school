@@ -30,6 +30,14 @@ def main():
         r.step(0, 8)
         assert rows(r) == ("LEFT    3", label+" 0/3"), rows(r)
 
+    # The target follows the turn even after a mistimed cascade.
+    for x, hits in ((0, 1), (6, 0)):
+        r = start(56)
+        assert rows(r) == ("LEFT    2", "1X OK 0/2")
+        steer_and_drop(r, x, 0)
+        r.step(0, 8)
+        assert rows(r) == ("LEFT    1", f"2X OK {hits}/2"), rows(r)
+
     # Follow the two waves before the result card replaces the game.
     r = start(6)
     for _ in range(60):

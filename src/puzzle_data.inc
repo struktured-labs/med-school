@@ -189,185 +189,50 @@ puz_ptr_lo:
   .byte <puz_rec_179
 puz_ptr_hi:
   .byte >puz_rec_0
-  .byte >puz_rec_1
-  .byte >puz_rec_2
-  .byte >puz_rec_3
   .byte >puz_rec_4
-  .byte >puz_rec_5
-  .byte >puz_rec_6
-  .byte >puz_rec_7
   .byte >puz_rec_8
-  .byte >puz_rec_9
-  .byte >puz_rec_10
-  .byte >puz_rec_11
   .byte >puz_rec_12
-  .byte >puz_rec_13
-  .byte >puz_rec_14
-  .byte >puz_rec_15
   .byte >puz_rec_16
-  .byte >puz_rec_17
-  .byte >puz_rec_18
-  .byte >puz_rec_19
   .byte >puz_rec_20
-  .byte >puz_rec_21
-  .byte >puz_rec_22
-  .byte >puz_rec_23
   .byte >puz_rec_24
-  .byte >puz_rec_25
-  .byte >puz_rec_26
-  .byte >puz_rec_27
   .byte >puz_rec_28
-  .byte >puz_rec_29
-  .byte >puz_rec_30
-  .byte >puz_rec_31
   .byte >puz_rec_32
-  .byte >puz_rec_33
-  .byte >puz_rec_34
-  .byte >puz_rec_35
   .byte >puz_rec_36
-  .byte >puz_rec_37
-  .byte >puz_rec_38
-  .byte >puz_rec_39
   .byte >puz_rec_40
-  .byte >puz_rec_41
-  .byte >puz_rec_42
-  .byte >puz_rec_43
   .byte >puz_rec_44
-  .byte >puz_rec_45
-  .byte >puz_rec_46
-  .byte >puz_rec_47
   .byte >puz_rec_48
-  .byte >puz_rec_49
-  .byte >puz_rec_50
-  .byte >puz_rec_51
   .byte >puz_rec_52
-  .byte >puz_rec_53
-  .byte >puz_rec_54
-  .byte >puz_rec_55
   .byte >puz_rec_56
-  .byte >puz_rec_57
-  .byte >puz_rec_58
-  .byte >puz_rec_59
   .byte >puz_rec_60
-  .byte >puz_rec_61
-  .byte >puz_rec_62
-  .byte >puz_rec_63
   .byte >puz_rec_64
-  .byte >puz_rec_65
-  .byte >puz_rec_66
-  .byte >puz_rec_67
   .byte >puz_rec_68
-  .byte >puz_rec_69
-  .byte >puz_rec_70
-  .byte >puz_rec_71
   .byte >puz_rec_72
-  .byte >puz_rec_73
-  .byte >puz_rec_74
-  .byte >puz_rec_75
   .byte >puz_rec_76
-  .byte >puz_rec_77
-  .byte >puz_rec_78
-  .byte >puz_rec_79
   .byte >puz_rec_80
-  .byte >puz_rec_81
-  .byte >puz_rec_82
-  .byte >puz_rec_83
   .byte >puz_rec_84
-  .byte >puz_rec_85
-  .byte >puz_rec_86
-  .byte >puz_rec_87
   .byte >puz_rec_88
-  .byte >puz_rec_89
-  .byte >puz_rec_90
-  .byte >puz_rec_91
   .byte >puz_rec_92
-  .byte >puz_rec_93
-  .byte >puz_rec_94
-  .byte >puz_rec_95
   .byte >puz_rec_96
-  .byte >puz_rec_97
-  .byte >puz_rec_98
-  .byte >puz_rec_99
   .byte >puz_rec_100
-  .byte >puz_rec_101
-  .byte >puz_rec_102
-  .byte >puz_rec_103
   .byte >puz_rec_104
-  .byte >puz_rec_105
-  .byte >puz_rec_106
-  .byte >puz_rec_107
   .byte >puz_rec_108
-  .byte >puz_rec_109
-  .byte >puz_rec_110
-  .byte >puz_rec_111
   .byte >puz_rec_112
-  .byte >puz_rec_113
-  .byte >puz_rec_114
-  .byte >puz_rec_115
   .byte >puz_rec_116
-  .byte >puz_rec_117
-  .byte >puz_rec_118
-  .byte >puz_rec_119
   .byte >puz_rec_120
-  .byte >puz_rec_121
-  .byte >puz_rec_122
-  .byte >puz_rec_123
   .byte >puz_rec_124
-  .byte >puz_rec_125
-  .byte >puz_rec_126
-  .byte >puz_rec_127
   .byte >puz_rec_128
-  .byte >puz_rec_129
-  .byte >puz_rec_130
-  .byte >puz_rec_131
   .byte >puz_rec_132
-  .byte >puz_rec_133
-  .byte >puz_rec_134
-  .byte >puz_rec_135
   .byte >puz_rec_136
-  .byte >puz_rec_137
-  .byte >puz_rec_138
-  .byte >puz_rec_139
   .byte >puz_rec_140
-  .byte >puz_rec_141
-  .byte >puz_rec_142
-  .byte >puz_rec_143
   .byte >puz_rec_144
-  .byte >puz_rec_145
-  .byte >puz_rec_146
-  .byte >puz_rec_147
   .byte >puz_rec_148
-  .byte >puz_rec_149
-  .byte >puz_rec_150
-  .byte >puz_rec_151
   .byte >puz_rec_152
-  .byte >puz_rec_153
-  .byte >puz_rec_154
-  .byte >puz_rec_155
   .byte >puz_rec_156
-  .byte >puz_rec_157
-  .byte >puz_rec_158
-  .byte >puz_rec_159
   .byte >puz_rec_160
-  .byte >puz_rec_161
-  .byte >puz_rec_162
-  .byte >puz_rec_163
   .byte >puz_rec_164
-  .byte >puz_rec_165
-  .byte >puz_rec_166
-  .byte >puz_rec_167
   .byte >puz_rec_168
-  .byte >puz_rec_169
-  .byte >puz_rec_170
-  .byte >puz_rec_171
   .byte >puz_rec_172
-  .byte >puz_rec_173
-  .byte >puz_rec_174
-  .byte >puz_rec_175
   .byte >puz_rec_176
-  .byte >puz_rec_177
-  .byte >puz_rec_178
-  .byte >puz_rec_179
 
 puz_rec_0: ; cat=0 diff=0 par=1 cells=3 (12B)
   .byte $00, $01, $00, $03

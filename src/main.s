@@ -2084,7 +2084,14 @@ preset_status:
   beq @locks
   ldx #18
   cmp #OBJ_RELAY
+  beq @locks
+  cmp #OBJ_PULSE
   bne @done
+  ldx #24
+  lda exp_caps_used
+  and #1
+  beq @locks
+  ldx #30
 @locks:
   lda exp_successes
 @count:
@@ -2153,7 +2160,7 @@ preset_status:
   sty hudbuf+49
   rts
 @caps:  .byte "LEFT    "
-@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY "
+@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK "
 @clock: .byte "TIME 0.0S"
 .segment "CODE"
 
