@@ -15,7 +15,10 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 Training has 40 lessons and 120 stars. Choose a lesson with UP/DOWN or use
 SELECT to cycle through the four lists. Open the coach card with A,
-then press A again to play. During a drill, SELECT retries it.
+then press RIGHT to study the board without starting the clock. Check the
+first two capsules, speed and par. In junk drills the numbered rows show
+which columns receive each color after that drop. LEFT returns to the tips.
+A or START plays from either page. During a drill, SELECT retries it.
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
 An S earns three stars. A successful retry earns two and preserves a higher best.

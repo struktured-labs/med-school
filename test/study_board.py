@@ -1,0 +1,49 @@
+"""Check the untimed coach page against all forty actual drill openings."""
+from training_mode import (Rom, ROM, LAB, TRN_LESSONS, enter_picker, wait_for_play,
+                           BTN_LEFT, BTN_RIGHT, BTN_START, BTN_A, BTN_B, BTN_SEL, BTN_DOWN)
+from fellowship import frames
+
+
+def opening(r):
+    par = r.nes[0x7818]
+    return (r.ram(0x400, 128), r.ram(0x311, par+1), r.ram(0x7818, 3),
+            r.r("P1::speed"), r.r("P1::vcount"))
+
+
+def main():
+    for idx in range(TRN_LESSONS):
+        r = Rom(ROM, LAB)
+        enter_picker(r)
+        for page in (16, 24, 32):
+            if idx >= page:
+                r.press(BTN_SEL, gap=8)
+        for _ in range(idx-r.nes[0x7812]):
+            r.press(BTN_DOWN, hold=1, gap=6)
+        saved = r.ram(0x6000, 0x1800)
+        r.press(BTN_A, gap=10)
+        assert r.ram(0x7810, 3) == [0, 2, idx]
+        r.press(BTN_RIGHT, gap=12)
+        assert r.nes[0x782F] == 2
+        before = opening(r)
+        assert any(before[0]) and before[4] == sum(bool(c & 4) for c in before[0])
+        if idx in (0, 18, 39):
+            time = frames(r)
+            r.step(0, 360)
+            assert frames(r) == time and opening(r) == before
+            r.press(BTN_LEFT, gap=12)
+            assert r.nes[0x782F] == 1 and r.nes[0x7811] == 2
+            r.press(BTN_RIGHT, gap=12)
+            r.press(BTN_B, gap=12)
+            assert r.ram(0x7811, 2) == [1, idx]
+            r.press(BTN_A, gap=10)
+            r.press(BTN_RIGHT, gap=12)
+        assert r.ram(0x6000, 0x1800) == saved
+        r.press(BTN_A if idx % 2 else BTN_START, gap=5)
+        wait_for_play(r)
+        assert r.ram(0x7810, 3) == [1, 0, idx] and frames(r) < 15
+        assert opening(r) == before, idx
+    print("OK  Study Board matches every staged board, queue, objective and speed")
+
+
+if __name__ == "__main__":
+    main()

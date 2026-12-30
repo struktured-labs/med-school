@@ -370,11 +370,32 @@ local function main()
   tap("a"); idle(10)
   check(rowtext(5):find("NIGHT WATCH",1,true),rowtext(5))
   check(rowtext(22):find("4 CAPSULE",1,true),rowtext(22))
+  tap("right"); idle(12)
+  local function tile(x,y,t)
+    check(ppu(0x2000+y*32+x)==t,"study tile at "..x..","..y)
+  end
+  -- Check the artwork too. Menu highlights share the gameplay tile IDs.
+  for i=0,24*16-1 do
+    check(ppu(0x1E00+i)==ppu(0x800+i),"study pattern "..i)
+  end
+  tile(4,21,0xF5); tile(5,21,0xE1); tile(6,21,0xE1); tile(7,21,0xE0)
+  for y=18,20 do tile(7,y,0xF5) end
+  tile(24,6,0xE6); tile(25,6,0xEB)
+  tile(24,9,0xE7); tile(25,9,0xE9)
+  for n,pattern in ipairs({"00300030","02000200","00100030"}) do
+    for x=1,8 do tile(17+x,15+2*n,0xE0+tonumber(pattern:sub(x,x))) end
+  end
+  tap("left"); idle(12)
+  check(rowtext(5):find("NIGHT WATCH",1,true),rowtext(5))
   tap("b"); idle(10)
   tap("select"); idle(8); tap("select"); idle(8)
   tap("down"); idle(8); tap("down"); idle(8)
   tap("a"); idle(10)
   check(rowtext(5):find("BEAT THE CLOCK",1,true),rowtext(5))
+  tap("right"); idle(12)
+  local frozen=rd(GFRAME)+256*rd(GFRAME+1)
+  idle(250)
+  check(rd(GFRAME)+256*rd(GFRAME+1)==frozen,"clock ran on study page")
   tap("a"); idle(20)
   local function panel(row, n, first)
     first=first or 2

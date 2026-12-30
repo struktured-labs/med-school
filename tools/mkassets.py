@@ -532,7 +532,12 @@ def chr_bytes():
     # menu-only highlight, heading and frame tiles), then adds the pause
     # frames, meters, icons and two extra fonts in slots the menu leaves alone.
     from pause_chr import pause_chr, tile_bytes
-    out += tile_bytes(pause_chr(menu_chr()))
+    menu = pause_chr(menu_chr())
+    # The menu highlights uppercase text only. Use the spare lower-case
+    # highlight slots for the Training study board (table 0 + $60).
+    assert not any(0x60 <= ord(c) < 0x78 for c in FONT)
+    menu[0xE0:0xF8] = tiles[0x80:0x98]
+    out += tile_bytes(menu)
     return out
 
 

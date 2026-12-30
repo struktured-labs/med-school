@@ -701,6 +701,15 @@ trn_coach_draw:
   jsr b1_puts
   jsr trn_draw_par
 
+  lda #23
+  ldx #3
+  jsr b1_set_rc
+  lda #<str_study
+  sta exp_ui_ptr
+  lda #>str_study
+  sta exp_ui_ptr+1
+  jsr b1_puts
+
   ; Footer (row 26)
   lda #UI_H
   sta exp_tmp3
@@ -760,6 +769,21 @@ trn_coach_tick:
   jsr audio_sfx
   jmp trn_picker_enter
 @ngo:
+  lda exp_arm
+  cmp #2
+  beq @tips
+  lda padnew
+  and #BTN_RIGHT
+  beq @start
+  jmp trn_study
+@tips:
+  lda padnew
+  and #BTN_LEFT
+  beq @start
+  lda #1
+  sta exp_arm
+  jmp trn_coach_draw
+@start:
   lda padnew
   and #(BTN_START|BTN_A)
   beq @ret
@@ -768,6 +792,330 @@ trn_coach_tick:
   jmp trn_launch_play
 @ret:
   rts
+
+; Look up the incoming batch after capsule X (one-based). Return its
+; offset in Y, or set Z if none. The study card and the game share this.
+trn_volley:
+  lda exp_lesson
+  cmp #36
+  bcs @series
+  cpx #1
+  bne @none
+  sec
+  sbc #27
+  cmp #4
+  bcs @none
+  bcc @batch
+@series:
+  cpx #4
+  bcs @none
+  stx exp_tmp2
+  sec
+  sbc #36
+  sta exp_tmp0
+  asl
+  adc exp_tmp0
+  adc exp_tmp2
+  adc #3
+@batch:
+  asl
+  asl
+  tay
+  lda trn_hits,y
+  rts
+@none:
+  lda #0
+  rts
+
+; Untimed board study. Read the actual staged board and opening pair
+; from the preset loader. No gameplay frames or save writes run here.
+trn_study:
+  jsr screen_off
+  jsr hide_sprites
+  lda exp_mode
+  pha
+  lda #EXP_TRAINING
+  sta exp_mode
+  jsr call_study_b2
+  pla
+  sta exp_mode
+  lda #2
+  sta exp_arm
+  jsr b1_load_ui_pal
+  ; Gameplay colors in palette zero, including the Pastel variant.
+  bit PPUSTATUS
+  lda #$3F
+  sta PPUADDR
+  lda #0
+  sta PPUADDR
+  tax
+@pal:
+  lda palette,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne @pal
+  lda #<@attr
+  sta exp_ui_ptr
+  lda #>@attr
+  sta exp_ui_ptr+1
+  jsr b1_clear_nt
+  jsr b1_draw_shell
+
+  lda #2
+  ldx #3
+  jsr b1_set_rc
+  lda exp_lesson
+  jsr trn_number
+  lda #'.'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  ldx exp_lesson
+  lda trn_name_lo,x
+  sta exp_ui_ptr
+  lda trn_name_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
+
+  lda #5
+  ldx #3
+  jsr b1_set_rc
+  lda #UI_TL
+  sta PPUDATA
+  jsr @rule
+  lda #UI_TR
+  sta PPUDATA
+  lda #0
+  sta exp_tmp5
+@row:
+  lda exp_tmp5
+  lsr
+  lsr
+  lsr
+  clc
+  adc #6
+  ldx #3
+  jsr b1_set_rc
+  lda #UI_V
+  sta PPUDATA
+  ldx exp_tmp5
+@cell:
+  ldy board1,x
+  lda cell_tile,y
+  ora #$60
+  sta PPUDATA
+  inx
+  txa
+  and #7
+  bne @cell
+  lda #UI_V
+  sta PPUDATA
+  stx exp_tmp5
+  cpx #128
+  bne @row
+  lda #22
+  ldx #3
+  jsr b1_set_rc
+  lda #UI_BL
+  sta PPUDATA
+  jsr @rule
+  lda #UI_BR
+  sta PPUDATA
+  lda #23
+  ldx #4
+  jsr b1_set_rc
+  jsr @numbers
+
+  lda #6
+  ldx #15
+  jsr b1_set_rc
+  ldx #0
+  jsr @text
+  ldy pills+1
+  jsr @pill
+  lda #9
+  ldx #15
+  jsr b1_set_rc
+  ldx #1
+  jsr @text
+  ldy pills+2
+  jsr @pill
+  lda #12
+  ldx #15
+  jsr b1_set_rc
+  ldx #2
+  jsr @text
+  lda exp_caps_par
+  ora #'0'
+  sta PPUDATA
+  ldx P1::speed
+  inx
+  inx
+  inx
+  jsr @text
+
+  ldx #1
+  jsr trn_volley
+  bne @incoming
+  lda #16
+  ldx #14
+  jsr b1_set_rc
+  ldx #6
+  jsr @text
+  ldx #$F5
+  jsr @three
+  lda #18
+  ldx #14
+  jsr b1_set_rc
+  ldx #7
+  jsr @text
+  ldx #$E1
+  jsr @three
+  lda #20
+  ldx #14
+  jsr b1_set_rc
+  ldx #8
+  jsr @text
+  ldy #2
+  jsr @pill
+  jmp @foot
+
+@incoming:
+  lda #14
+  ldx #15
+  jsr b1_set_rc
+  ldx #9
+  jsr @text
+  lda #15
+  ldx #18
+  jsr b1_set_rc
+  jsr @numbers
+  lda #1
+  sta exp_tmp5
+@batch:
+  ldx exp_tmp5
+  jsr trn_volley
+  beq @foot
+  sty exp_tmp4
+  lda exp_tmp5
+  asl
+  clc
+  adc #15
+  ldx #15
+  jsr b1_set_rc
+  lda exp_tmp5
+  ora #'0'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  sta PPUDATA
+  ldx #0
+@column:
+  ldy exp_tmp4
+  lda trn_hits,y
+  beq @empty
+  and #7
+  sta exp_tmp0
+  cpx exp_tmp0
+  bne @empty
+  lda trn_hits,y
+  lsr
+  lsr
+  lsr
+  ora #$E0
+  inc exp_tmp4
+  bne @put
+@empty:
+  lda #$E0
+@put:
+  sta PPUDATA
+  inx
+  cpx #8
+  bne @column
+  inc exp_tmp5
+  bne @batch
+@foot:
+  lda #UI_H
+  sta exp_tmp3
+  lda #24
+  ldx #UI_ML
+  ldy #UI_MR
+  jsr b1_hline
+  lda #25
+  ldx #3
+  jsr b1_set_rc
+  ldx exp_lesson
+  lda trn_obj_lo,x
+  sta exp_ui_ptr
+  lda trn_obj_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  lda #27
+  ldx #3
+  jsr b1_set_rc
+  ldx #10
+  jsr @text
+  jmp screen_on
+@pill:
+  lda pill_a,y
+  ora #$E4
+  sta PPUDATA
+  lda pill_b,y
+  ora #$E8
+  sta PPUDATA
+  rts
+@rule:
+  ldx #8
+  lda #UI_H
+@dash:
+  sta PPUDATA
+  dex
+  bne @dash
+  rts
+@three:
+  stx PPUDATA
+  inx
+  stx PPUDATA
+  inx
+  stx PPUDATA
+  rts
+@numbers:
+  ldx #'1'
+@digit:
+  stx PPUDATA
+  inx
+  cpx #'9'
+  bne @digit
+  rts
+@text:
+  lda @lo,x
+  sta exp_ui_ptr
+  lda @hi,x
+  sta exp_ui_ptr+1
+  jmp b1_puts
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls
+@first: .byte "FIRST    ",0
+@next: .byte "NEXT     ",0
+@par: .byte "PAR ",0
+@low: .byte "   LOW",0
+@med: .byte "   MED",0
+@hi_sp: .byte "   HI",0
+@germs: .byte "GERM    ",0
+@junk: .byte "LOOSE   ",0
+@link: .byte "LINK    ",0
+@after: .byte "AFTER DROP",0
+@controls: .byte "LEFT: TIPS  A/START: PLAY",0
+@attr:
+  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $AA,$0A,$0A,$AA,$AA,$AA,$8A,$AA
+  .byte $AA,$00,$00,$AA,$AA,$AA,$A8,$AA
+  .byte $AA,$00,$00,$AA,$55,$55,$55,$AA
+  .byte $AA,$00,$00,$AA,$22,$00,$88,$AA
+  .byte $AA,$A0,$A0,$AA,$A2,$A0,$A8,$AA
+  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
 trn_launch_play:
   lda #EXP_TRAINING
@@ -928,34 +1276,8 @@ trn_eval_lock:
   ; A scheduled volley can still win at par (Free Finish, Rain Check).
   cmp #ST_SPAWN
   bne @par
-  lda exp_lesson
-  cmp #36
-  bcs @series
   ldx exp_caps_used
-  cpx #1
-  bne @par
-  sec
-  sbc #27
-  cmp #4
-  bcs @par
-  jmp @batch
-@series:
-  ldx exp_caps_used
-  cpx #4
-  bcs @par
-  ; Three batch slots per drill after the four single-volley drills.
-  sec
-  sbc #36
-  sta exp_tmp0
-  asl
-  adc exp_tmp0
-  adc exp_caps_used
-  adc #3
-@batch:
-  asl
-  asl
-  tay
-  lda trn_hits,y
+  jsr trn_volley
   beq @par
   ldx #0
 @queue:
@@ -1516,6 +1838,7 @@ str_coach_hdr2: .byte " - COACH CARD",0
 str_coach_obj:  .byte "GOAL: ",0
 str_coach_par:  .byte "PAR:  ",0
 str_coach_caps: .byte " CAPSULE(S)",0
+str_study: .byte "RIGHT: STUDY BOARD",0
 str_coach_foot: .byte "A/START: START   B: BACK",0
 str_trn_pass:   .byte "LESSON COMPLETE!",0
 str_trn_fail:   .byte "DRILL FAILED",0

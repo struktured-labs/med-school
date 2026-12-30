@@ -87,6 +87,14 @@ call_exp_ui_tick:
   lda #0
   jmp mmc1_set_bank
 
+; Study opens in Bank 1 and must restore that bank after reading the board.
+call_study_b2:
+  lda #2
+  jsr mmc1_set_bank
+  jsr apply_preset_b2
+  lda #1
+  jmp mmc1_set_bank
+
 call_exp_apply_preset:
   lda #2
   jsr mmc1_set_bank
