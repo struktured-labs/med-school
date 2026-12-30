@@ -102,11 +102,113 @@ def verify_all_puzzles_offline(recs, sols):
         assert gp.is_board_clean(board), f"puzzle {pid} starts unsettled"
         sol = [tuple(m) for m in sols[pid]["solution"]]
         ok, _, _, _, _ = gp.replay_solution(board, rec["queue"], sol, rec["obj"], rec["obj_param"])
+        assert len(sol) == rec["par"]
+        if rec["diff"] == 2 and rec["cat"] >= 2:
+            assert rec["par"] >= 3, pid
+        if rec["diff"] == 2 and rec["cat"] == 2:
+            assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] >= 3, pid
         assert ok, f"puzzle {pid} recorded solution no longer works"
         if rec["par"] >= 2:
             assert gp.solve_puzzle(board, rec["queue"], rec["obj"], rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-        assert gp.solve_puzzle(board, rec["queue"], rec["obj"], rec["obj_param"], rec["par"]) is not None, f"puzzle {pid} unsolvable within par"
     print("OK  All 90 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
+
+def play_route(r, board, target):
+    import gen_puzzles as gp
+    taps = list(gp.controller_route(board, target))
+    buttons = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
+    for _ in range(240):
+        if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+            break
+        r.step(0)
+    else:
+        raise AssertionError("capsule never arrived")
+    for _ in range(120):
+        if r.r("P1::state") != 1:
+            break
+        pos = tuple(r.r("P1::" + key) for key in ("px", "py", "po"))
+        if taps and pos[1] >= taps[0][0]:
+            y, key = taps.pop(0)
+            assert pos[1] == y, (target, pos, key)
+            r.press(buttons[key], hold=1, gap=1)
+        else:
+            r.step(BTN_DOWN)
+    else:
+        raise AssertionError("soft drop never locked")
+    assert not taps and pos == target, (target, pos, taps)
+    for _ in range(1200):
+        if r.r("mode") == 3 or r.r("P1::state") == 0:
+            return
+        r.step(0)
+    raise AssertionError("lock never resolved")
+
+
+def solve_active(r, pid, rec, solution, *, expect_pass=True):
+    import gen_puzzles as gp
+    for _ in range(60):
+        if r.r("mode") == 2:
+            break
+        r.step(0)
+    assert r.nes[0x7815] == pid and r.r("mode") == 2, (pid,r.r("mode"),r.ram(0x7810,32))
+    board = [0]*128
+    for ci, cv in rec["cells"]:
+        board[ci] = cv
+    for pill, move in zip(rec["queue"], solution["solution"]):
+        assert r.ram(0x0400, 128) == board, (pid, move)
+        play_route(r, board, tuple(move))
+        board, _, _ = gp.lock_capsule(board, pill, *move)
+    assert r.nes[0x7811] == 5 and r.nes[0x781E] == (1 if expect_pass else 2), pid
+    assert r.nes[0x7817] == rec["par"], pid
+    assert r.ram(0x0400, 128) == board, pid
+    if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
+        assert r.nes[0x781B] >= rec["obj_param"], pid
+
+
+def replay_buckets(recs, sols):
+    """Drive the real picker and result advance. No writes to game RAM."""
+    for first in range(0, 90, 6):
+        r = Rom(ROM, LAB)
+        to_menu(r)
+        def tap(btn):
+            r.step(0, 14)
+            r.press(btn, hold=2, gap=10)
+        for _ in range(5):
+            tap(BTN_RIGHT)
+        tap(BTN_START)
+        for _ in range(first // 18):
+            tap(BTN_RIGHT)
+        tap(BTN_DOWN)
+        for _ in range(first // 6 % 3):
+            tap(BTN_RIGHT)
+        for pid in range(first, first+6):
+            tap(BTN_A)
+            if pid == 49:
+                # This alternate setup clears every germ but peaks at
+                # two waves. A fixed two-wave threshold would accept it.
+                early = {"solution": [(5, 13, 0), (1, 12, 1), (5, 12, 0)]}
+                solve_active(r, pid, recs[pid], early, expect_pass=False)
+                assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
+                tap(BTN_SEL)
+            solve_active(r, pid, recs[pid], sols[pid])
+        print(f"OK  Controller routes {first} through {first+5}", flush=True)
+
+
+    # Mixed gauntlet: replay the first success and confirm that it
+    # neither skips a category nor credits the step a second time.
+    tap(BTN_B)
+    tap(BTN_RIGHT)
+    tap(BTN_RIGHT)
+    assert r.nes[0x7813] == 6
+    for step in (0, 0, 1, 2, 3, 4):
+        tap(BTN_SEL if step == 0 and r.nes[0x7811] == 5 else BTN_A)
+        pid = r.nes[0x7815]
+        assert pid // 18 == step
+        solve_active(r, pid, recs[pid], sols[pid])
+        assert r.nes[0x7821] == step + 1
+        assert r.nes[active_slot_base(r) + 0x14] == step + 1
+    tap(BTN_A)
+    assert r.nes[0x7811] == 4
+    print("OK  Daily Dose completes all five categories and counts each once")
+
 
 def main():
     sols = {s["id"]: s for s in json.load(open("test/puzzle_solutions.json"))}
@@ -214,35 +316,11 @@ def main():
     avg = {d: sum(v)/len(v) for d, v in dens.items()}
     assert max(dens[0]) <= 16, f"Easy puzzles should stay sparse, max cells={max(dens[0])}"
     assert avg[1] >= avg[0] + 8, f"Medium should be moderately busier than Easy: {avg}"
-    assert avg[2] >= avg[1] + 8 and min(dens[2]) >= 24, f"Hard should be busy: {avg} min={min(dens[2])}"
+    assert avg[2] >= avg[1] + 8 and min(dens[2]) >= 48, f"Hard should be busy: {avg} min={min(dens[2])}"
     print(f"OK  Board density Easy avg {avg[0]:.1f} (max {max(dens[0])}), Medium avg {avg[1]:.1f}, Hard avg {avg[2]:.1f} (min {min(dens[2])})")
     verify_all_puzzles_offline(recs, sols)
 
-    # Solve busy Hard puzzles in the emulator: Cat 0 Hard #1 (id 12) and Cat 1 Hard #1 (id 30, par 2)
-    r2 = Rom(ROM, LAB)
-    to_menu(r2)
-    for _ in range(5):
-        r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=3)
-    r2.step(0, 6); r2.press(BTN_START, hold=2, gap=8)
-    assert r2.nes[0x7811] == 4
-    r2.step(0, 6); r2.press(BTN_DOWN, hold=1, gap=4)
-    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)
-    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)  # HARD
-    assert r2.nes[0x7815] == 12, f"expected hard puzzle 12, got {r2.nes[0x7815]}"
-    r2.step(0, 6); r2.press(BTN_A, hold=2, gap=8)
-    assert r2.r("mode") == 2
-    for (tx, ty, to) in sols[12]["solution"]:
-        steer_and_drop(r2, tx, to)
-    assert r2.r("mode") == 3 and r2.nes[0x7811] == 5 and r2.nes[0x781E] == 1, f"busy Hard puzzle 12 failed: res={r2.nes[0x781E]}"
-    print("OK  Busy Hard puzzle #13 (1-MOVE CLEAR) solved in the emulator")
-    r2.step(0, 6); r2.press(BTN_B, hold=2, gap=8)
-    r2.step(0, 6); r2.press(BTN_RIGHT, hold=1, gap=4)
-    assert r2.nes[0x7815] == 30, f"expected hard puzzle 30, got {r2.nes[0x7815]}"
-    r2.step(0, 6); r2.press(BTN_A, hold=2, gap=8)
-    for (tx, ty, to) in sols[30]["solution"]:
-        steer_and_drop(r2, tx, to)
-    assert r2.r("mode") == 3 and r2.nes[0x7811] == 5 and r2.nes[0x781E] == 1, f"busy Hard puzzle 30 failed: res={r2.nes[0x781E]}"
-    print("OK  Busy Hard puzzle #31 (2-MOVE COMBO) solved in the emulator")
+    replay_buckets(recs, sols)
     print("PASS test/puzzle_mode.py")
 
 if __name__ == "__main__":

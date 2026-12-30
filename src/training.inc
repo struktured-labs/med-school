@@ -721,6 +721,9 @@ trn_eval_lock:
   sta exp_cur_waves
   sta exp_cur_lines
   sta exp_lock_flag
+  lda P1::state
+  cmp #ST_LOSE
+  beq @failed              ; blocked spawn is not another lock
   inc exp_caps_used
 
   lda P1::vcount
@@ -774,7 +777,7 @@ trn_eval_lock:
 
 @not_met:
   lda P1::state
-  cmp #ST_LOSE
+  cmp #ST_WIN
   beq @failed
   lda exp_caps_used
   cmp exp_caps_par

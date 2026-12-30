@@ -254,6 +254,40 @@ puz_picker_selectors:
   inx
   dey
   bne @dn
+  ; The selector refresh runs in vblank. Read the header directly.
+  ldx exp_puz_idx
+  lda puz_ptr_lo,x
+  sta exp_ui_ptr
+  lda puz_ptr_hi,x
+  sta exp_ui_ptr+1
+  lda #' '
+  sta PPUDATA
+  lda #'P'
+  sta PPUDATA
+  lda #'A'
+  sta PPUDATA
+  lda #'R'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  ldy #1
+  lda (exp_ui_ptr),y
+  clc
+  adc #'0'
+  sta PPUDATA
+  iny
+  lda (exp_ui_ptr),y
+  cmp #OBJ_CHAIN_2X
+  bne @row_case
+  lda #' '
+  sta PPUDATA
+  iny
+  lda (exp_ui_ptr),y
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #'X'
+  sta PPUDATA
 
 @row_case:
   ; Row 14: CASE # selector + solved/grade badge
@@ -825,6 +859,11 @@ puz_eval_lock:
   sta exp_cur_waves
   sta exp_cur_lines
   sta exp_lock_flag
+  lda P1::state
+  cmp #ST_LOSE
+  bne :+
+  jmp @failed              ; blocked spawn is not another lock
+:
   inc exp_caps_used
 
   ; Check if objective satisfied!
@@ -834,14 +873,14 @@ puz_eval_lock:
   cmp #OBJ_CHAIN_2X
   bne @chk_combo
   lda exp_max_chain
-  cmp #2
+  cmp exp_obj_param
   bcc @not_met
   jmp @passed
 @chk_combo:
   cmp #OBJ_COMBO_2L
   bne @chk_neck
   lda exp_max_lines
-  cmp #2
+  cmp exp_obj_param
   bcc @not_met
   jmp @passed
 @chk_neck:
@@ -870,7 +909,11 @@ puz_eval_lock:
   sta exp_grade
   lda exp_in_daily
   beq @nod
-  inc exp_daily_ok
+  ; SELECT can replay a solved case. Credit each step only once.
+  lda exp_daily_step
+  clc
+  adc #1
+  sta exp_daily_ok
 @nod:
   lda #1
   jsr exp_save_puzzle_b2
@@ -881,7 +924,7 @@ puz_eval_lock:
 @not_met:
   ; Out of moves or topped out?
   lda P1::state
-  cmp #ST_LOSE
+  cmp #ST_WIN              ; no germs left to continue a missed objective
   beq @failed
   lda exp_caps_used
   cmp exp_caps_par

@@ -12,6 +12,7 @@ Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
   test/puzzle_solutions.json  (verified solution placements for emulator tests)
 """
+import random
 import json
 import os
 from collections import deque
@@ -118,7 +119,7 @@ def gravity_step(board):
                     moved = True
     return b, moved
 
-def settle_board(board):
+def settle_board(board, cleared=None):
     b = list(board)
     waves = 0
     total_lines = 0
@@ -128,6 +129,8 @@ def settle_board(board):
             break
         waves += 1
         total_lines += lines
+        if cleared is not None:
+            cleared.update(i for i, marked in enumerate(mask) if marked)
         b = apply_clear(b, mask)
         while True:
             b, moved = gravity_step(b)
@@ -164,6 +167,8 @@ def capsule_cells(x, y, o):
 def can_place(board, x, y, o):
     (x1, y1), (x2, y2) = capsule_cells(x, y, o)
     for cx, cy in ((x1, y1), (x2, y2)):
+        if cy == -1 and y == 0 and o & 1:
+            continue  # upper half clipped at the neck
         if cx < 0 or cx >= 8 or cy < 0 or cy >= 16:
             return False
         if board[idx(cy, cx)] != 0:
@@ -207,10 +212,12 @@ def reachable_locks(board):
                     q.append((x - 1, y, no))
     return locks
 
-def lock_capsule(board, pid, x, y, o):
+def place_capsule(board, pid, x, y, o):
     b = list(board)
     ca, cb = PILL_A[pid], PILL_B[pid]
-    if o == 0:
+    if y == 0 and o & 1:
+        b[x] = ca if o == 1 else cb
+    elif o == 0:
         b[idx(y, x)] = link_l(ca)
         b[idx(y, x + 1)] = link_r(cb)
     elif o == 2:
@@ -222,7 +229,10 @@ def lock_capsule(board, pid, x, y, o):
     else:
         b[idx(y, x)] = link_d(cb)
         b[idx(y - 1, x)] = link_u(ca)
-    return settle_board(b)
+    return b
+
+def lock_capsule(board, pid, x, y, o):
+    return settle_board(place_capsule(board, pid, x, y, o))
 
 def check_objective(board_after, waves, lines, obj_type, obj_param):
     if count_viruses(board_after) > 0:
@@ -239,19 +249,21 @@ def check_objective(board_after, waves, lines, obj_type, obj_param):
         return True
     return True
 
-def solve_puzzle(board, queue, obj_type, obj_param, max_caps):
+def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
     def dfs(b, depth, max_waves, max_lines, path):
         if depth == max_caps:
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
+            if straight and not is_straight_drop_reachable(b, x, y, o):
+                continue
             nb, w, l = lock_capsule(b, pid, x, y, o)
             nw = max(max_waves, w)
             nl = max(max_lines, l)
             npath = path + [(x, y, o)]
             if check_objective(nb, nw, nl, obj_type, obj_param):
                 return npath
-            if depth + 1 < max_caps:
+            if depth + 1 < max_caps and count_viruses(nb):
                 if nb[idx(0, 3)] == 0 and nb[idx(0, 4)] == 0:
                     res = dfs(nb, depth + 1, nw, nl, npath)
                     if res is not None:
@@ -307,30 +319,6 @@ def build_cat0(diff, var):
             b[idx(15, c0 + 3)] = germ(c1)
             pid = PILL_ID[(c1, c1)]
         return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 1
-    else:
-        c0 = 1 + (var % 4)
-        if var % 2 == 0:
-            b[idx(15, c0)] = single(c3)
-            b[idx(14, c0)] = germ(c1)
-            b[idx(13, c0)] = single(c1)
-            b[idx(12, c0)] = single(c1)
-            b[idx(15, c0 + 1)] = single(c1)
-            b[idx(14, c0 + 1)] = germ(c2)
-            b[idx(13, c0 + 1)] = single(c2)
-            b[idx(12, c0 + 1)] = single(c2)
-            dc = (c0 + 3) % 8
-            b[idx(15, dc)] = single(c1)
-            b[idx(14, dc)] = single(c2)
-            pid = PILL_ID[(c2, c1)]
-        else:
-            col = 1 + (var % 6)
-            b[idx(15, col)] = germ(c1)
-            b[idx(14, col)] = germ(c1)
-            b[idx(15, (col + 1) % 8)] = single(c2)
-            b[idx(14, (col + 1) % 8)] = single(c2)
-            b[idx(15, (col - 1) % 8)] = single(c3)
-            pid = PILL_ID[(c1, c1)]
-        return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 2
 
 def build_cat1(diff, var):
     b = [0] * 128
@@ -358,16 +346,6 @@ def build_cat1(diff, var):
         b[idx(14, col + 1)] = single(c2)
         q = [PILL_ID[(c1, c2)], PILL_ID[(c2, c1)], PILL_ID[(c3, c3)]]
         return b, q, 2, OBJ_COMBO_2L, 2, 1
-    else:
-        col = 1 + (var % 4)
-        b[idx(15, col)] = germ(c1)
-        b[idx(14, col)] = germ(c1)
-        b[idx(15, col + 1)] = germ(c2)
-        b[idx(14, col + 1)] = single(c2)
-        b[idx(15, (col + 2) % 8)] = single(c3)
-        b[idx(14, (col + 2) % 8)] = single(c3)
-        q = [PILL_ID[(c2, c1)], PILL_ID[(c1, c2)], PILL_ID[(c3, c1)]]
-        return b, q, 2, OBJ_COMBO_2L, 2, 2
 
 def build_cat2(diff, var):
     b = [0] * 128
@@ -407,18 +385,6 @@ def build_cat2(diff, var):
             b[idx(15, 0)] = single(c3)
         q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)]]
         return b, q, 1, OBJ_CHAIN_2X, 2, 1
-    else:
-        c0 = 1 + (var % 3)
-        b[idx(15, c0)] = germ(c1)
-        b[idx(14, c0)] = link_l(c1)
-        b[idx(14, c0 + 1)] = link_r(c2)
-        b[idx(15, c0 + 2)] = germ(c2)
-        b[idx(15, c0 + 3)] = single(c2)
-        b[idx(15, c0 + 4)] = single(c2)
-        if var >= 3:
-            b[idx(15, 0)] = single(c3)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c3, c1)], PILL_ID[(c2, c2)]]
-        return b, q, 2, OBJ_CHAIN_2X, 2, 2
 
 def build_cat3(diff, var):
     b = [0] * 128
@@ -463,29 +429,6 @@ def build_cat3(diff, var):
             b[idx(14, 4)] = link_l(c2)
             pid = PILL_ID[(c3, c1)]
         return b, [pid, PILL_ID[(c2, c2)]], 1, OBJ_CLEAR_ALL, 0, 1
-    else:
-        side = var % 2
-        if side == 0:
-            b[idx(15, 0)] = germ(c1)
-            b[idx(15, 1)] = single(c1)
-            b[idx(15, 2)] = single(c1)
-            b[idx(14, 2)] = link_l(c3)
-            b[idx(14, 3)] = link_r(c2)
-            b[idx(15, 7)] = germ(c2)
-            b[idx(14, 7)] = single(c2)
-            b[idx(13, 7)] = single(c2)
-            q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
-        else:
-            b[idx(15, 7)] = germ(c1)
-            b[idx(15, 6)] = single(c1)
-            b[idx(15, 5)] = single(c1)
-            b[idx(14, 5)] = link_r(c3)
-            b[idx(14, 4)] = link_l(c2)
-            b[idx(15, 0)] = germ(c2)
-            b[idx(14, 0)] = single(c2)
-            b[idx(13, 0)] = single(c2)
-            q = [PILL_ID[(c3, c1)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
-        return b, q, 2, OBJ_CLEAR_ALL, 0, 2
 
 def build_cat4(diff, var):
     b = [0] * 128
@@ -493,7 +436,6 @@ def build_cat4(diff, var):
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
     col = 3 + (var % 2)
-    ocol = 7 - col
     if diff == 0:
         for r in range(15, 5, -1):
             b[idx(r, col)] = single(c2 if (r % 2 == 0) else c3)
@@ -516,22 +458,6 @@ def build_cat4(diff, var):
             b[idx(15, 0 if var % 2 == 0 else 7)] = single(c3)
         q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
         return b, q, 2, OBJ_NECK_CLR, 0, 1
-    else:
-        for r in range(15, 4, -1):
-            b[idx(r, col)] = single(c2 if (r % 2 == 0) else c3)
-        b[idx(4, col)] = single(c1)
-        b[idx(3, col)] = germ(c1)
-        b[idx(2, col)] = single(c1)
-        for r in range(15, 5, -1):
-            b[idx(r, ocol)] = single(c3 if (r % 2 == 0) else c1)
-        b[idx(5, ocol)] = single(c2)
-        b[idx(4, ocol)] = single(c2)
-        b[idx(3, ocol)] = germ(c2)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
-        return b, q, 2, OBJ_NECK_CLR, 0, 2
-
-
-import random
 
 def replay_solution(board, queue, sol, obj_type, obj_param):
     """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
@@ -542,50 +468,20 @@ def replay_solution(board, queue, sol, obj_type, obj_param):
         if (x, y, o) not in reachable_locks(b):
             return False, b, mw, ml, cleared
         pid = queue[depth]
-        nb = list(b)
-        ca, cb = PILL_A[pid], PILL_B[pid]
-        if o == 0:
-            nb[idx(y, x)] = link_l(ca); nb[idx(y, x + 1)] = link_r(cb)
-        elif o == 2:
-            nb[idx(y, x)] = link_l(cb); nb[idx(y, x + 1)] = link_r(ca)
-        elif o == 1:
-            nb[idx(y, x)] = link_d(ca); nb[idx(y - 1, x)] = link_u(cb)
-        else:
-            nb[idx(y, x)] = link_d(cb); nb[idx(y - 1, x)] = link_u(ca)
-        # settle, tracking cleared cells
-        waves = lines_total = 0
-        while True:
-            mask, lines = find_clears(nb)
-            if lines == 0:
-                break
-            waves += 1
-            lines_total += lines
-            for i, m in enumerate(mask):
-                if m:
-                    cleared.add(i)
-            nb = apply_clear(nb, mask)
-            while True:
-                nb, moved = gravity_step(nb)
-                if not moved:
-                    break
+        nb = place_capsule(b, pid, x, y, o)
+        nb, waves, lines_total = settle_board(nb, cleared)
         mw = max(mw, waves)
         ml = max(ml, lines_total)
         b = nb
-        if check_objective(b, mw, ml, obj_type, obj_param):
-            return True, b, mw, ml, cleared
+        if not count_viruses(b):  # ST_WIN ends play even on a missed objective
+            break
     return check_objective(b, mw, ml, obj_type, obj_param), b, mw, ml, cleared
 
-def _supported_ok(board):
-    return is_board_clean(board)
-
-def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed, cat):
+def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed):
     """Add non-interfering clutter for Medium/Hard. Keeps the recorded solution,
-    forbids solutions shorter than par, keeps the board settled, and preserves
-    the tuck-only requirement of tuck puzzles."""
+    and keeps the board settled. Check shortcuts and tucks on the final board."""
     rng = random.Random(seed)
-    target = 12 if diff == 1 else 30
-    if diff == 2 and cat == 4:
-        target = 22
+    target = 12 if diff == 1 else 52 - sum(bool(v) for v in board)
     b = list(board)
     added = 0
     attempts = 0
@@ -604,11 +500,11 @@ def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed, ca
         ok, _, _, _, _ = replay_solution(nb, queue, sol, obj_type, obj_param)
         if not ok:
             continue
-        if par >= 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
+        if par == 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
             continue
         b = nb
 
-    while added < target and attempts < 400:
+    while added < target and attempts < (1800 if diff == 2 else 400):
         attempts += 1
         nb = list(b)
         kind = rng.choice(("single", "single", "vpair", "hpair", "virus"))
@@ -659,15 +555,125 @@ def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed, ca
         ok, _, _, _, _ = replay_solution(nb, queue, sol, obj_type, obj_param)
         if not ok:
             continue
-        if par >= 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
-            continue
-        if par == 1 and solve_puzzle(nb, queue, obj_type, obj_param, 1) is None:
+        if par == 2 and solve_puzzle(nb, queue, obj_type, obj_param, par - 1) is not None:
             continue
         b = nb
         added += cells_added
     return b, added
 
 BUILDERS = [build_cat0, build_cat1, build_cat2, build_cat3, build_cat4]
+
+def controller_route(board, target):
+    """Return (row, button) taps for a real gravity window.
+
+    Use single-frame edges separated by a neutral frame. Even HI starts
+    at gravity 12 (13 frames/row, ref/medsim.py), with no speedup in
+    these queues. Reserve two frames for release/drop. A descent always
+    enters a new row with a reset counter. Free lateral/rotation BFS is
+    an overestimate for excluding shortcuts, never a timing certificate.
+    """
+    start = (3, 0, 0)
+    assert can_place(board, *start) and is_grounded(board, *target)
+    todo = deque([(start, (), 0)])
+    best = {}
+    while todo:
+        state, route, taps = todo.popleft()
+        x, y, o = state
+        if state == target:
+            return route
+        if best.get(state, 6) <= taps:
+            continue
+        best[state] = taps
+        if can_place(board, x, y+1, o):
+            todo.append(((x, y+1, o), route, 0))
+        if taps == 5:
+            continue
+        for key, dx, turn in (('L',-1,0), ('R',1,0), ('A',0,-1), ('B',0,1)):
+            nx, no = x+dx, (o+turn) & 3
+            if not can_place(board, nx, y, no):
+                if not turn or no & 1 or not can_place(board, x-1, y, no):
+                    continue
+                nx = x-1
+            todo.append(((nx,y,no), route + ((y,key),), taps+1))
+    raise ValueError(f"No timed path to {target}")
+
+
+def hard_case(cat, var):
+    """Compose the working part of a Hard board, bottom-up. Lowercase
+    halves are loose, uppercase are germs. Reflect each layout as a pair.
+    Plans are anchors and orientations, with row determined by physics.
+    """
+    red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
+    colors = dict(r=red, y=yellow, b=blue)
+    cols = [''] * 8
+    pair = None
+    k = var // 2
+    obj, param = OBJ_CLEAR_ALL, 0
+    if cat == 0:
+        # Fill the gap in a shelf and the column beneath it together.
+        h = 3 + k
+        cols[k:k+3] = ['byrby'[:h] + 'R', 'yrybr'[:h] + 'r', 'bybry'[:h] + 'r']
+        cols[k+3] = 'ybryb'[:h-3] + 'Rrr'
+        cols[k+4] = 'rbrby'[:h-3] + 'Yyy'
+        queue, moves = ['yr'], [(k+3, 2)]
+    elif cat == 1:
+        # Peel two junk columns to reach the aligned virus stacks.
+        x = 1 + k
+        cols[x:x+2] = ['Rrrbbb', 'Yyyrrr']
+        cols[6] = 'bbb'
+        queue, moves = ['rb','ry'], [(x,2),(x,0)]
+        obj, param = OBJ_COMBO_2L, 2
+    elif cat == 2:
+        # The first bridge frees yellow when red pops. Losing yellow
+        # removes the pedestal supporting blue. Vary the pedestal height
+        # and which of the three colors acts as the trigger.
+        cols[1:7] = ['Rr', '', 'Y', 'y', 'y' + 'b' * k + 'rrr', 'r' * k + 'Bbb']
+        queue, moves = ['yr','bb','rr'], [(1,2),(5,0),(1,1)]
+        if k == 1:
+            queue[:2], moves[:2] = queue[1::-1], moves[1::-1]
+        obj, param = OBJ_CHAIN_2X, 3
+    elif cat == 3:
+        # Excavate the entry shaft before sliding under the fixed lip.
+        cols[:3] = ['R','r','rb']
+        pair = (14, 2, 'by')
+        cols[4] = 'Bb'
+        cols[7] = 'Yy'
+        queue, moves = ['bb','rb','yy'], [(4,1),(3,0),(7,1)]
+        if k == 1:
+            queue[1:], moves[1:] = queue[:0:-1], moves[:0:-1]
+    else:
+        # Two necks require different treatments, plus a buried side stack.
+        cols[3:5] = ['by'*5+'bRrr', 'rb'*5+'Yyy']
+        cols[k] = 'Bb'
+        queue, moves = ['rb','yb','bb'], [(3,1),(4,1),(k,1)]
+        obj = OBJ_NECK_CLR
+
+    b = [0]*128
+    for x, col in enumerate(cols):
+        for h, ch in enumerate(col):
+            color = colors[ch.lower()]
+            b[idx(15-h,x)] = germ(color) if ch.isupper() else color
+    if pair:
+        y, x, (a, d) = pair
+        b[idx(y,x)] = link_l(colors[a])
+        b[idx(y,x+1)] = link_r(colors[d])
+    if var % 2:
+        b = [b[i ^ 7] for i in range(128)]
+        for i,v in enumerate(b):
+            if v >> 4 in (3,4):
+                b[i] = v ^ 0x70
+        moves = [(7-x if o & 1 else 6-x, o if o & 1 else o ^ 2) for x,o in moves]
+    pills = [PILL_ID[colors[a], colors[d]] for a,d in queue] + [PILL_ID[red, blue]]
+    assert is_board_clean(b), (cat,var)
+    board = b
+    sol = []
+    for pid, (x,o) in zip(pills, moves):
+        y = max(y for cx,y,co in reachable_locks(board) if (cx,co) == (x,o))
+        sol.append((x,y,o))
+        board,_,_ = lock_capsule(board,pid,x,y,o)
+    assert replay_solution(b,pills,sol,obj,param)[0], (cat,var,sol)
+    return b,pills,len(sol),obj,param,2,sol
+
 
 def main():
     puzzles = []
@@ -676,34 +682,36 @@ def main():
     for cat in range(5):
         for diff in range(3):
             for var in range(6):
-                board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
-                assert is_board_clean(board), f"Dirty initial board cat={cat} diff={diff} var={var}"
-                assert count_viruses(board) >= 1, f"No viruses cat={cat} diff={diff} var={var}"
-                if par >= 2:
-                    s1 = solve_puzzle(board, queue, obj_type, obj_param, 1)
-                    assert s1 is None, f"Par-{par} puzzle solvable in 1 move: cat={cat} diff={diff} var={var} -> {s1}"
-                sol = solve_puzzle(board, queue, obj_type, obj_param, par)
-                assert sol is not None, f"Unsolvable puzzle! cat={cat} diff={diff} var={var}"
-                if diff >= 1:
-                    board, n_added = add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, 1000 * cat + 100 * diff + var, cat)
-                    assert is_board_clean(board), f"Clutter unsettled cat={cat} diff={diff} var={var}"
-                    ok, _, _, _, _ = replay_solution(board, queue, sol, obj_type, obj_param)
-                    assert ok, f"Recorded solution broken by clutter cat={cat} diff={diff} var={var}"
-                    if par >= 2:
-                        s1 = solve_puzzle(board, queue, obj_type, obj_param, par - 1)
-                        assert s1 is None, f"Clutter created a shortcut cat={cat} diff={diff} var={var} -> {s1}"
-                    sol2 = solve_puzzle(board, queue, obj_type, obj_param, par)
-                    assert sol2 is not None, f"Clutter made puzzle unsolvable cat={cat} diff={diff} var={var}"
-                if cat == 3 and par == 1:
-                    tuck_sol = None
-                    for (x, y, o) in reachable_locks(board):
-                        nb, w, l = lock_capsule(board, queue[0], x, y, o)
-                        if check_objective(nb, w, l, obj_type, obj_param):
-                            assert not is_straight_drop_reachable(board, x, y, o), f"Tuck solvable by straight drop! diff={diff} var={var}"
-                            tuck_sol = [(x, y, o)]
-                            break
-                    assert tuck_sol is not None
-                    sol = tuck_sol
+                if diff == 2:
+                    board, queue, par, obj_type, obj_param, speed, sol = hard_case(cat, var)
+                else:
+                    board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
+                    sol = solve_puzzle(board, queue, obj_type, obj_param, par)
+                case = cat, diff, var
+                assert sol and len(sol) == par and len(queue) == par + 1, case
+                if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):
+                    assert obj_param >= 2, case
+                base = board
+                for attempt in range(20):
+                    if diff:
+                        seed = 10000 * attempt + 1000 * cat + 100 * diff + var
+                        board, _ = add_busy_clutter(base, queue, par, obj_type, obj_param,
+                                                    sol, diff, seed)
+                    assert is_board_clean(board) and count_viruses(board), case
+                    assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
+                    if diff == 2 and sum(bool(v) for v in board) < 48:
+                        continue
+                    if par > 1 and solve_puzzle(board, queue, obj_type, obj_param, par - 1):
+                        continue
+                    if cat == 3 and solve_puzzle(board, queue, obj_type, obj_param, par, straight=True):
+                        continue
+                    break
+                else:
+                    raise ValueError(f"No valid layout for {case}")
+                current = board
+                for pill, target in zip(queue, sol):
+                    controller_route(current, target)
+                    current, _, _ = lock_capsule(current, pill, *target)
                 sig = (tuple(board), tuple(queue[:par]), obj_type)
                 assert sig not in seen_boards, f"Duplicate puzzle sig cat={cat} diff={diff} var={var}"
                 seen_boards.add(sig)
@@ -735,10 +743,9 @@ def main():
     for p in puzzles:
         cat_diff = (p["cat"] << 2) | p["diff"]
         q_bytes = p["queue"][:p["par"] + 1]
-        while len(q_bytes) < p["par"] + 1:
-            q_bytes.append(0)
         hdr = [cat_diff, p["par"], p["obj_type"], p["obj_param"], p["speed"], len(p["cells"])]
         rec_size = len(hdr) + len(q_bytes) + len(p["cells"]) * 2
+        assert rec_size <= 256  # the 6502 indexes this record with Y
         total_bytes += rec_size
         out.append(f"puz_rec_{p['id']}: ; cat={p['cat']} diff={p['diff']} par={p['par']} cells={len(p['cells'])} ({rec_size}B)")
         out.append("  .byte " + ", ".join(f"${b:02X}" for b in hdr))

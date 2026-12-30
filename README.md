@@ -1,6 +1,6 @@
-# Med School (NES), Phase 1
+# Med School (NES)
 
-A clean-room falling-capsule puzzle for real NES hardware (NROM-256). See CLEANROOM.md for provenance.
+A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB battery SRAM). See CLEANROOM.md for provenance.
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
@@ -10,6 +10,27 @@ A clean-room falling-capsule puzzle for real NES hardware (NROM-256). See CLEANR
 Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
+
+## Residency and Case Files
+
+Training has 16 lessons and 48 stars. Choose a lesson with UP/DOWN, open the
+coach card with A, then press A again to play. SELECT retries the drill.
+Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
+overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
+An S earns three stars. A successful retry earns two and preserves a higher best.
+The extra grades use reserved records in the original version 1 save.
+
+Puzzle has 90 cases. The picker shows the capsule budget and any required
+chain length. A chain counts successive waves from one lock. Hard includes
+three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
+The original case numbers and saved grades carry over to the revised boards.
+
+Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
+The generator checks settled starts, rules out shorter solutions, excludes
+straight-only clears for tuck cases and finds a timed route for each placement.
+After rebuilding, `python test/puzzle_mode.py` plays all 90 cases with controller
+input and checks the board after every lock. `python test/training_mode.py`
+checks drills, grading and loading a nine-lesson save.
 
 ## Versus
 Menu modes: 1P, VS CPU, 2P, CPU vs CPU (attract after ~17 s idle). Best of 3. CPU requires the copro window ($5000/$5200).

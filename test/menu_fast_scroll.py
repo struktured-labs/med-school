@@ -289,7 +289,12 @@ local function main()
   -- Category changes update all selector rows, including variable-length text.
   tap("up"); idle(4)
   check(rd(0x7825)==0,"did not reach puzzle category")
-  for _=1,5 do tap("right"); idle(3) end
+  tap("right"); idle(3); tap("right"); idle(3)
+  tap("down"); idle(4)
+  while rd(0x7814)~=2 do tap("right"); idle(4) end
+  check(rowtext(11):find("HARD PAR 3 3X",1,true),rowtext(11))
+  tap("up"); idle(4)
+  for _=1,3 do tap("right"); idle(3) end
   check(rd(0x7813)==5,"did not reach random puzzle category")
   check(string.find(rowtext(14),"RANDOM / 90",1,true)~=nil,"random category display: "..rowtext(14))
   check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
@@ -310,11 +315,13 @@ local function main()
   wr(0x0305,4)
   tap("start",2); idle(12)
   check(rd(MODE)==3 and rd(0x7811)==1,"did not enter training picker")
+  check(rowtext(15):find("10. READ THE NEXT",1,true),rowtext(15))
+  check(rowtext(21):find("16. NIGHT SHIFT",1,true),rowtext(21))
   local lesson=rd(0x7812)
   run(100,"right"); idle()
   check(rd(0x7812)==lesson,"Left/Right unexpectedly changed training lesson")
   tap("down")
-  check(rd(0x7812)==(lesson+1)%5 or rd(0x7812)~=lesson,"training Down stopped working")
+  check(rd(0x7812)==(lesson+1)%16,"training Down stopped working")
   log("OK training picker retains Up/Down navigation")
 end
 

@@ -101,8 +101,7 @@ def retry_from_result(r):
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
     assert r.r("mode") == 2, "SELECT on result card should retry the drill"
 
-def main():
-    r = Rom(ROM, LAB)
+def enter_picker(r):
     to_menu(r)
     for _ in range(4):
         r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=3)
@@ -111,6 +110,40 @@ def main():
     assert r.r("mode") == 3 and r.nes[0x7811] == 1, f"not on TRN_PICK: mode={r.r('mode')} scr={r.nes[0x7811]}"
     print("OK  Entered Residency Lesson Picker (ESCR_TRN_PICK)")
 
+
+def legacy_save(final_moves):
+    """Load a v1 nine-lesson profile and write the last reserved record."""
+    from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, slot_crc_python, verify_slot, write_sram
+    r = Rom(ROM, LAB)
+    profile = bytearray(SLOT_SIZE)
+    profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+    profile[0x15:0x17] = bytes([9, 27])
+    for i, caps in enumerate((2, 1, 2, 1, 1, 2, 1, 3, 1)):
+        profile[0x80+i*4:0x84+i*4] = bytes([1, 5, caps, 3])
+    profile[0x11] = 2
+    profile[0xC0], profile[0x119] = 0x85, 0x84
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2, "little"))
+    enter_picker(r)
+    verify_slot(r, SLOT_A, 7)
+    select_lesson(r, 15)
+    for move in final_moves:
+        steer_and_drop(r, *move)
+    assert on_result(r) and r.nes[0x781E] == 1
+    r.nes.reset()
+    r.step(0, 40)
+    assert active_slot_base(r) == SLOT_B
+    verify_slot(r, SLOT_B, 8)
+    assert r.ram(SLOT_B+0x15, 2) == [10, 30]
+    assert bytes(r.ram(SLOT_B+0x80, 60)) == profile[0x80:0xBC]
+    assert r.ram(SLOT_B+0xBC, 4) == [1, 5, 4, 3]
+    assert bytes(r.ram(SLOT_B+0xC0, 90)) == profile[0xC0:0x11A]
+    print("OK  Nine-lesson v1 save retained grades and both puzzle boundaries")
+
+
+def main():
+    r = Rom(ROM, LAB)
+    enter_picker(r)
     # Cursor wraps through all 16 lessons
     r.step(0, 6); r.press(BTN_UP, hold=1, gap=4)
     assert r.nes[0x7812] == TRN_LESSONS - 1, f"UP from lesson 1 should wrap to lesson {TRN_LESSONS}, got {r.nes[0x7812]}"
@@ -229,6 +262,7 @@ def main():
             play(r, *move)
         r.step(0, 12)
         assert on_result(r) and r.nes[0x781E] == 2, (idx, r.r("mode"), r.nes[0x781E])
+        assert r.nes[0x7817] == len(mistake), idx
         assert r.nes[active_slot_base(r) + 0x80 + idx*4] == 0
         retry_from_result(r)
         for move in solution:
@@ -251,6 +285,7 @@ def main():
     assert stars == 30, f"expected SV_RES_STARS=30 after reset, got {stars}"
     assert grades == [5, 0, 0, 4, 4, 4, 5, 4, 4] + [4]*7, f"unexpected grades {grades}"
     print(f"OK  SRAM persistence verified across reset (cleared={cleared}/16, stars={stars}, grades={grades})")
+    legacy_save(drills[-1][1])
     print("PASS test/training_mode.py")
 
 if __name__ == "__main__":
