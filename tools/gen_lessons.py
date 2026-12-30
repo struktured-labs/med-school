@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pack bottom-aligned Training maps for the common case and drill loader."""
+from collections import Counter
 from pathlib import Path
 from gen_puzzles import LINK_DELTA, PILL_ID, is_board_clean, pack_cells
 
@@ -8,10 +9,57 @@ def color(c):
     return 1 + "ryb".index(c.lower())
 
 
-def lessons(source):
+def cards(source):
     blocks = "\n".join(line for line in source.splitlines() if not line.startswith("#"))
-    for idx, block in enumerate(blocks.strip().split("\n\n")):
-        title, header, *rows = block.splitlines()
+    for block in blocks.strip().split("\n\n"):
+        title, first, second, third, goal, header, *rows = block.splitlines()
+        tips = [title[3:], first, second, third, goal]
+        for line, limit in zip(tips, (17,26,26,26,21)):
+            assert 0 < len(line) <= limit and line.isascii(), (title, line)
+        yield title, tips, header, rows
+
+
+def coach_text(source):
+    """Each high byte expands to two earlier symbols. Limit stack use."""
+    labels = ("name", "tip1", "tip2", "tip3", "obj")
+    strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
+    packed = strings.copy()
+    phrases = [bytes([i]) for i in range(128)]
+    depth = [0]*128
+    pairs = []
+    for symbol in range(128, 256):
+        freq = Counter((a,b) for s in packed for a,b in zip(s,s[1:])
+                       if max(depth[a],depth[b]) < 8)
+        if not freq:
+            break
+        (a,b), times = freq.most_common(1)[0]
+        if times <= 2:
+            break
+        pairs.extend((a,b))
+        phrases.append(phrases[a]+phrases[b])
+        depth.append(1+max(depth[a],depth[b]))
+        packed = [s.replace(bytes([a,b]), bytes([symbol])) for s in packed]
+
+    def data(values):
+        return "  .byte " + ", ".join(f"${v:02X}" for v in values)
+
+    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_pairs:']
+    for start in range(0, len(pairs), 16):
+        lines.append(data(pairs[start:start+16]))
+    for i, (original, encoded) in enumerate(zip(strings, packed)):
+        assert b"".join(phrases[k] for k in encoded) == original
+        if original not in strings[:i]:
+            lines += [f"trn_line_{i}:", data(encoded + b"\0")]
+    for j, label in enumerate(labels):
+        for part, op in (("lo","<"), ("hi",">")):
+            lines.append(f"trn_{label}_{part}:")
+            for line in strings[j::len(labels)]:
+                lines.append(f"  .byte {op}trn_line_{strings.index(line)}")
+    return lines + [".popseg"]
+
+
+def lessons(source):
+    for idx, (title, _, header, rows) in enumerate(cards(source)):
         assert int(title.split()[0]) == idx+1, title
         objective, param, speed, *pairs = header.split()
         pills = [PILL_ID[color(a), color(b)] for a, b in pairs]
@@ -38,7 +86,7 @@ def lessons(source):
 
 
 def assemble(source):
-    lines = []
+    lines = coach_text(source)
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
         lines += [f"; {title}",

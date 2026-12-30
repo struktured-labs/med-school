@@ -453,6 +453,24 @@ exp_save_training_b2:
   sta exp_ui_ptr
   lda sram_target_ptr+1
   sta exp_ui_ptr+1
+  ; Commit the new time in the same CRC slot as the grade.
+  ldx trn_faster
+  beq @grades
+  clc
+  adc #>SV_TRN_TIME
+  sta exp_ui_ptr+1
+  lda exp_lesson
+  asl
+  adc #<SV_TRN_TIME
+  tay
+  lda gframe
+  sta (exp_ui_ptr),y
+  iny
+  lda gframe+1
+  sta (exp_ui_ptr),y
+  lda sram_target_ptr+1
+  sta exp_ui_ptr+1
+@grades:
   ; Older records stay in place. Advance the page for Fellowship.
   lda exp_lesson
   cmp #TRN_FIRST_PAGE

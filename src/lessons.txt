@@ -1,46 +1,78 @@
-# Number, name, objective, target, speed, queue (last pair is NEXT).
+# Number and title, three tips, goal, then objective, target, speed and queue (last pair is NEXT).
 # Boards are bottom aligned. Capitals are germs, lowercase are loose.
 # A direction after a half points to its partner.
 
 01 ORIENTATION
+MATCH 4 OF ONE COLOR IN
+A ROW OR COLUMN TO CLEAR
+THE RED AND YELLOW GERMS.
+CLEAR BOTH VIRUSES
 OBJ_CLEAR_ALL 0 0 rb yb rr
 .  .  r  .  .  .  .  .
 .  .  r  .  .  .  .  .
 .  .  R  .  Y  y  y  .
 
 02 ROTATION & TUCKS
+DROP BESIDE THE OVERHANG
+AND SLIDE LEFT INTO THE
+BOTTOM POCKET TO CLEAR!
+TUCK & CLEAR VIRUS
 OBJ_CLEAR_ALL 0 0 ry bb
 .  .  b> y< .  .  .  .
 .  .  b  .  .  .  .  .
 R  r  r  .  .  .  .  .
 
 03 COLOR PAIRS
+KEEP COLORS SEPARATE SO
+YOU NEVER BURY A VIRUS.
+CLEAR BOTH COLUMNS CLEAN.
+CLEAR BOTH COLUMNS
 OBJ_CLEAR_ALL 0 0 ry ry bb
 .  .  .  r  y  .  .  .
 .  .  .  R  Y  .  .  .
 
 04 HORIZONTAL CLEAR
+LAY THE CAPSULE FLAT IN
+THE GAP. ONE FLAT DROP
+SHAVES BOTH SIDES AT ONCE.
+SHAVE THE WIDE ROW
 OBJ_CLEAR_ALL 0 0 ry rr
 R  r  r  .  .  Y  y  y
 
 05 VERTICAL DRILL
+STAND THE CAPSULE UP AND
+DRILL STRAIGHT DOWN ONE
+COLUMN. NO HALF LEFT OVER.
+DRILL ONE COLUMN
 OBJ_CLEAR_ALL 0 0 rr rr
 .  .  .  .  .  .  r  .
 .  .  .  .  .  .  R  .
 
 06 JUNK CAPSULE PARK
+FIRST CAPSULE IS JUNK.
+PARK IT ON A SIDE WALL,
+NEVER ON THE VIRUS STACK.
+PARK JUNK, CLEAR
 OBJ_CLEAR_ALL 0 0 yb rr rr
 .  .  .  .  r  .  .  .
 .  .  .  .  r  .  .  .
 .  .  .  .  R  .  .  .
 
 07 2X CHAIN REACTION
+CLEAR COL 2 RED TO UNLINK
+THE YELLOW HALF. IT DROPS
+INTO A 2X GRAVITY CHAIN!
+TRIGGER 2X CASCADE
 OBJ_CHAIN_2X 2 0 rb yb
 .  r> y< .  .  .  .  .
 .  r  .  .  .  .  .  .
 .  R  .  Y  y  y  .  .
 
 08 BUILD A 3X COMBO
+STAGE RED-YELLOW BRIDGE
+AND THE BLUE OVERHANG.
+THEN TRIGGER A 3X CASCADE.
+BUILD A 3X CASCADE
 OBJ_CHAIN_2X 3 0 ry bb rr rr
 .  .  .  .  .  r  .  .
 .  .  .  .  .  r  b  .
@@ -48,6 +80,10 @@ OBJ_CHAIN_2X 3 0 ry bb rr rr
 .  R  .  Y  y  y  B  .
 
 09 NECK RESCUE
+THE BOTTLE NECK IS CHOKED!
+CLEAR COL 4 IMMEDIATELY
+TO REOPEN THE CENTER.
+CLEAR NECK & VIRUS
 OBJ_NECK_CLR 0 0 ry yb
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -64,6 +100,10 @@ OBJ_NECK_CLR 0 0 ry yb
 .  .  .  y  .  .  .  .
 
 10 READ THE NEXT
+NEXT IS DOUBLE RED.
+SAVE THE SHORT RED STACK.
+PAIR THE TALL TWO FIRST.
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry rr yb
 .  .  .  .  y  .  .  .
 r  r  y  .  r  .  .  b
@@ -71,6 +111,10 @@ y  r  y  r  b  r  y  y
 b  R  Y  b  y  R  b  r
 
 11 BURIED RED
+YELLOW JUNK COVERS RED.
+PEEL IT OFF WITH A PAIR.
+KEEP THE SHAFT OPEN.
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 yy rb yb
 .  .  .  .  .  y  .  .
 r  .  .  b  .  y  y  .
@@ -79,6 +123,10 @@ y  y  .  y  b  r  r  r
 r  b  r  b  y  R  b  y
 
 12 VOLLEY CLEANUP
+TWO COLORS LANDED ON TOP.
+LEVEL BOTH STACKS AT ONCE.
+THEN SPLIT THE BLUE PAIR.
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 yr bb yb
 .  .  r  y  .  .  .  .
 .  .  r  y  .  .  .  .
@@ -88,6 +136,10 @@ r  y  b  b  y  y  r  r
 y  r  B  B  r  b  y  b
 
 13 UNDER THE LIP
+THE ROOF BLOCKS A DROP.
+DESCEND FLAT ON ITS RIGHT.
+RELEASE DOWN AND TAP LEFT.
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry yb
 .  .  .  .  .  .  .  y
 .  .  b> y< .  .  r  b
@@ -95,6 +147,10 @@ OBJ_CLEAR_ALL 0 1 ry yb
 R  r  r  .  .  .  b  y
 
 14 FAST RETURN
+HI SPEED. DROP LEFT OF
+THE ROOF. LET GO OF DOWN
+AND SLIDE RIGHT AT FLOOR.
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 2 by yb
 r  .  .  .  .  .  .  .
 b  r  .  .  b> r< .  .
@@ -102,6 +158,10 @@ y  y  .  .  .  r  .  .
 r  b  .  .  .  y  y  Y
 
 15 CRITICAL NECK
+THE CENTER CAN ONLY TAKE
+ONE MORE ROW. SHAVE RED
+BEFORE TREATING THE WALL.
+CLEAR NECK & GERMS
 OBJ_NECK_CLR 0 2 ry bb yb
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -120,6 +180,10 @@ y  y  y  b  y  r  b  b
 b  r  b  y  r  b  y  B
 
 16 NIGHT SHIFT
+CURE THE WALL FIRST.
+HANG BLUE OVER BLUE. LEAVE
+YELLOW ON THE RED FUSE.
+CLEAR ALL WITH 3X
 OBJ_CHAIN_2X 3 2 yy yr bb rr yb
 .  .  .  .  .  .  .  y
 .  .  r  .  .  .  .  b
@@ -128,12 +192,20 @@ y  b  r  .  .  .  r  y
 Y  B  Y  y  y  .  R  b
 
 17 CLEAN SWEEP
+LOOSE BLUE HALVES COUNT.
+CLEAR RED AND YELLOW AS
+A PAIR. FINISH FLAT TOO.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 1 ry bb yb
 .  r  y  .  .  b  b  .
 .  r  y  .  .  b  b  .
 .  R  Y  .  .  B  b  .
 
 18 DOUBLE SEND
+TWO LINES IN ONE DROP
+MAKE A VS ATTACK. SEND
+TWO ATTACKS THIS TIME.
+SEND TWO ATTACKS
 OBJ_SEND 2 1 yr by yb
 .  .  .  r  .  .  .  .
 .  r  y  b  .  b  y  b
@@ -141,6 +213,10 @@ y  r  y  y  b  b  y  y
 b  R  y  b  y  b  Y  r
 
 19 BEAT THE CLOCK
+ROTATE EARLY AND USE DOWN.
+THE THROW AND THE CLEAR
+BOTH COST TIME.
+CLEAR IN 4 SECONDS
 OBJ_TIME 4 1 rr bb yb
 .  .  .  .  b  .  .  .
 .  y  .  .  y  .  y  .
@@ -149,6 +225,10 @@ r  y  r  b  y  y  r  b
 R  b  y  r  b  b  y  B
 
 20 WALL KICK
+GO UPRIGHT DOWN THE WALL.
+AT THE FLOOR ROTATE FLAT.
+THE WALL SHIFTS YOU LEFT.
+CLEAR UNDER LIP
 OBJ_CLEAR_ALL 0 1 ry yb
 y  .  .  .  .  .  .  .
 b  .  y  .  .  .  .  .
@@ -157,11 +237,19 @@ r  y  y  .  .  y> b< .
 b  r  b  R  r  r  .  .
 
 21 TWIN TUCKS
+DROP FLAT DOWN THE CENTER.
+WAIT FOR THE FLOOR BEFORE
+SLIDING UNDER EACH ROOF.
+CLEAR BOTH SIDES
 OBJ_CLEAR_ALL 0 2 rr bb yb
 .  y> b< .  .  r> y< .
 R  r  .  .  .  .  b  B
 
 22 CHAIN RELAY
+ONE TOWER IN EACH PAIR
+IS TALLER. BREAK IT FIRST
+TO DROP ITS PARTNER.
+TWO 2X CASCADES
 OBJ_RELAY 2 2 yr yb yb
 .  r  .  y  .  .  y  .
 .  r  y  b  b  b  y  .
@@ -169,6 +257,10 @@ r  R  y  r  y  b  Y  r
 b  b  y  y  r  b  r  b
 
 23 RAPID RESCUE
+STAND RED AT THE NECK.
+CLIP OFF THE TOP HALF.
+RACE TO BOTH WALLS.
+CLEAR IN 6 SECONDS
 OBJ_TIME 6 2 ry bb yy yb
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -187,6 +279,10 @@ y  y  b  y  y  r  r  b
 Y  b  r  b  r  b  y  B
 
 24 GRAND ROUNDS
+UNCOVER RED. STACK BLUE
+ON YELLOW AND RED ON BLUE.
+SPLIT THE LAST PAIR LEFT.
+BUILD A 4X CASCADE
 OBJ_CHAIN_2X 4 2 yy bb rb ry yb
 y  .  .  .  .  .  .  .
 y  .  .  .  .  .  .  .
@@ -198,12 +294,20 @@ y  y  y  r  y  b  r  r
 b  b  r  b  r  y  y  R
 
 25 NO DEAD DROPS
+CLEAR ON EVERY DROP.
+USE THE SPARE REDS ON
+JUNK BEFORE THE GERMS.
+3 CLEARING DROPS
 OBJ_RUN 3 1 rr ry bb yb
 .  .  r  .  y  .  .  .
 y  r  y  b  y  b  b  r
 r  r  b  y  Y  r  B  y
 
 26 TRIPLE OFFENSE
+SEND THREE VS ATTACKS.
+PAIR UP EQUAL HEIGHTS.
+CHECK BOTH COLORS.
+SEND THREE ATTACKS
 OBJ_SEND 3 2 yr rb by yb
 .  .  .  .  .  r  y  b
 r  y  .  .  .  y  y  b
@@ -212,6 +316,10 @@ R  y  y  b  r  y  r  r
 b  b  r  B  r  y  b  y
 
 27 AFTERSHOCKS
+CLEAR THE TALLER STACK.
+LET THE OTHER HALF DROP
+TO COMPLETE A SECOND LINE.
+THREE 2X CASCADES
 OBJ_RELAY 3 2 rb yr br yb
 .  .  y  .  .  b  .  .
 r  .  y  r  .  b  r  .
@@ -220,6 +328,10 @@ R  b  r  r  r  y  r  y
 y  b  b  b  y  r  b  b
 
 28 CATCH THE JUNK
+AFTER ONE DROP YELLOW AND
+BLUE HIT THE TWO GERMS.
+REMOVE THE RED LID FIRST.
+USE THE FALLING JUNK
 OBJ_CLEAR_ALL 0 1 rr yb yb yb
 .  r  .  .  .  .  y  .
 r  r  r  .  r  .  b  .
@@ -227,6 +339,10 @@ y  y  b  b  y  b  y  r
 b  Y  y  r  b  B  r  y
 
 29 FREE FINISH
+RED AND BLUE WILL LAND ON
+THE TWO GERM TOWERS.
+BUILD THE SHORT ONE NOW.
+WIN ON THEIR ATTACK
 OBJ_CLEAR_ALL 0 1 ry yb
 .  .  .  .  y  .  .  .
 b  .  .  .  r  r  b  r
@@ -234,6 +350,10 @@ r  r  r  y  b  y  b  b
 y  b  R  b  r  b  B  y
 
 30 NECK IMPACT
+CLEAR SPACE OR TOP OUT.
+YELLOW HITS THE NECK AND
+BLUE HITS THE RIGHT WALL.
+SURVIVE THE IMPACT
 OBJ_CLEAR_ALL 0 2 rb ry yb
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -252,6 +372,10 @@ b  b  y  b  b  r  y  b
 r  y  b  y  r  y  b  B
 
 31 FOUR CORNERS
+FOUR HITS AFTER ONE DROP.
+UNSEAL RED. LET THE HITS
+WORK. SWEEP THE FAR WALL.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 yy yy yb
 .  y  .  .  .  .  .  .
 .  y  .  .  .  .  .  .
@@ -260,6 +384,10 @@ OBJ_EMPTY 0 2 yy yy yb
 .  R  .  B  .  R  .  Y
 
 32 FINAL CONSULT
+SAVE THE BOTTOM YELLOWS.
+FEED RED TO THE FAR WALL.
+TRIGGER FROM THE RIGHT.
+BUILD A 5X CASCADE
 OBJ_CHAIN_2X 5 2 yy ry bb ry yb
 .  .  .  .  .  .  .  y
 .  .  .  .  .  .  .  y
@@ -271,6 +399,10 @@ r  r  b  r  r  y  y  y
 R  y  y  Y  b  r  b  b
 
 33 CROSS CUT
+FIND THE MISSING CORNER.
+SLIDE RED UNDER THE GAP.
+HIT BOTH LINES AT ONCE.
+SEND ONE ATTACK
 OBJ_SEND 1 1 ry yb
 .  .  .  R  .  .  r  .
 .  .  .  R  .  .  b  y
@@ -278,6 +410,10 @@ OBJ_SEND 1 1 ry yb
 R  r  r  .  .  .  b  y
 
 34 TWIN CROSSES
+ENTER DOWN THE MIDDLE.
+SLIDE JUST ONCE EACH WAY.
+TWO CROSSES SEND TWICE.
+SEND TWO ATTACKS
 OBJ_SEND 2 2 rr yy yb
 .  .  R  .  .  Y  .  .
 .  .  R  .  .  Y  .  .
@@ -285,6 +421,10 @@ OBJ_SEND 2 2 rr yy yb
 R  r  .  .  .  .  y  Y
 
 35 FAST ENTRY
+CLEAR THE TWO TOWERS.
+HOLD DOWN INTO THE SHAFT.
+SLIDE LEFT AT THE FLOOR.
+CLEAR IN 4 SECONDS
 OBJ_TIME 4 2 by ry yb
 .  .  .  .  .  .  y  b
 .  .  .  R  .  .  r  r
@@ -293,6 +433,10 @@ OBJ_TIME 4 2 by ry yb
 R  r  r  .  B  Y  r  b
 
 36 ZERO WASTE
+THREE PAIRS. NO SCRAPS.
+PEEL TWO CAPS TOGETHER.
+FINISH WITH TWO CROSSES.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 rb rr yy yb
 .  .  R  .  .  Y  .  .
 .  .  R  b  r  Y  .  .
@@ -300,6 +444,10 @@ OBJ_EMPTY 0 2 rb rr yy yb
 R  r  .  B  r  .  y  Y
 
 37 RAIN CHECK
+TWO VOLLEYS ARE COMING.
+UNCAP YELLOW THEN BLUE.
+THE SECOND HIT CAN WIN.
+WIN ON SECOND HIT
 OBJ_CLEAR_ALL 0 2 rr yb yb
 b  .  r  r  .  .  y  .
 r  b  r  b  .  y  y  .
@@ -307,6 +455,10 @@ y  r  y  y  r  b  b  b
 r  b  Y  r  b  r  B  y
 
 38 CLEAN RECOVERY
+TWO HITS ON EACH SIDE.
+UNSEAL RED. CLEAR BLUE IN
+THE MIDDLE. SAVE YELLOW.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 yy bb yy yb
 .  .  .  .  .  r  .  .
 .  .  .  .  .  r  .  .
@@ -316,6 +468,10 @@ OBJ_EMPTY 0 2 yy bb yy yb
 .  R  .  B  .  B  .  Y
 
 39 COUNTERPUNCH
+COUNTER WITH A DOUBLE.
+TAKE THE TALL PAIR FIRST.
+JUNK WILL EVEN THE REST.
+SEND THREE ATTACKS
 OBJ_SEND 3 2 ry ry br yb
 y  r  y  .  .  .  .  .
 r  r  y  .  .  .  .  y
@@ -324,6 +480,10 @@ y  b  r  y  r  r  y  y
 r  B  r  b  y  R  Y  b
 
 40 NIGHT WATCH
+SEND AFTER EVERY HIT.
+CLEAR HIGH THEN FAR RIGHT.
+SLIDE UNDER RED TO FINISH.
+SEND FOUR ATTACKS
 OBJ_SEND 4 2 yb br by ry yb
 .  .  .  .  y  .  .  .
 .  .  .  .  y  b  .  .
@@ -333,29 +493,49 @@ OBJ_SEND 4 2 yb br by ry yb
 R  r  r  .  B  Y  B  R
 
 41 BREAK THE LINK
+RED HOLDS YELLOW UP.
+CUT RED FROM ABOVE.
+WATCH THE FREE HALF FALL.
+CHAIN TWO WAVES
 OBJ_CHAIN_2X 2 1 rb rb
 r> y< .  .  .  .  .  .
 r  .  .  .  .  .  .  .
 R  .  Y  y  y  .  .  .
 
 42 BRIDGE DROP
+CLEAR THE RED SUPPORT.
+BOTH HALVES FALL AS ONE.
+AIM FOR TWO ROWS AT ONCE.
+CHAIN TWO WAVES
 OBJ_CHAIN_2X 2 1 ry rb
 .  .  .  y> b< .  .  .
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  b  b  B
 
 43 BUILD A BRIDGE
+MAKE THE MISSING BRIDGE.
+HANG BLUE OVER THE GAP.
+THEN CUT THE RED ROW.
+CHAIN TWO WAVES
 OBJ_CHAIN_2X 2 1 by rb rb
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  b  b  B
 
 44 SPLIT LANDING
+RED STOPS THE LEFT HALF.
+YELLOW MUST BREAK FIRST.
+BLUE THEN FALLS AGAIN.
+CHAIN THREE WAVES
 OBJ_CHAIN_2X 3 2 yb ry rb
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  .  .  .
 b  r  b  r  .  b  b  B
 
 45 TWIN LEVERS
+READ BOTH HANGING ENDS.
+CUT THE RED PIN FIRST.
+FREE BLUE WITH YELLOW.
+START TWO CHAINS
 OBJ_RELAY 2 2 ry by rb
 y> r< .  .  .  .  y> b<
 .  r  .  .  .  .  y  .
@@ -364,6 +544,10 @@ y  y  y  .  .  b  b  b
 Y  b  b  .  .  y  r  B
 
 46 LOW RELEASE
+DROP RIGHT OF THE ROOF.
+SLIDE RED UNDER RED.
+SWEEP THE LONG ROW.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 ry rb
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .
@@ -372,6 +556,10 @@ OBJ_EMPTY 0 2 ry rb
 Y  y  .  .  .  .  .  .
 
 47 UNDERPASS
+OPEN THE OUTER LANES.
+SAVE THE MIDDLE FOR LAST.
+SLIDE LEFT TO CUT RED.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 br by yr rb
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .
@@ -380,6 +568,10 @@ OBJ_EMPTY 0 2 br by yr rb
 Y  y  .  .  B  Y  R  B
 
 48 LAST LINK
+STACK BLUE OVER YELLOW.
+CLEAR A LANE UNDER RED.
+LEAVE NO LOOSE HALVES.
+EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 bb br by yr rb
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .

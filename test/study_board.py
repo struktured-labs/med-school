@@ -7,7 +7,8 @@ from training_mode import (Rom, ROM, LAB, TRN_LESSONS, enter_picker, wait_for_pl
 from fellowship import frames
 
 sys.path.insert(0, "tools")
-from gen_lessons import lessons
+from gen_lessons import cards, lessons
+from pause_commentary import nt, NT0
 
 
 def opening(r):
@@ -17,7 +18,9 @@ def opening(r):
 
 
 def main():
-    maps = list(lessons(Path("src/lessons.txt").read_text()))
+    source = Path("src/lessons.txt").read_text()
+    maps = list(lessons(source))
+    coach = list(cards(source))
     assert len(maps) == TRN_LESSONS
     for idx, (title, _, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
@@ -30,6 +33,11 @@ def main():
         saved = r.ram(0x6000, 0x1800)
         r.press(BTN_A, gap=10)
         assert r.ram(0x7810, 3) == [0, 2, idx]
+        # Compare all 240 on-screen strings with their uncompressed source.
+        screen = nt(r, NT0)
+        for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
+            start = row*32+x
+            assert screen[start:start+len(line)] == line.encode(), (title, line, screen[start:start+26])
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         before = opening(r)

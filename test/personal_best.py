@@ -1,0 +1,68 @@
+"""Race an existing clear with the same inputs, then beat it on retry."""
+from training_mode import (Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_START, active_slot_base,
+                           back_to_picker, retry_from_result, wait_for_play, enter_picker)
+from pause_commentary import nt, NT0, pause
+from fellowship import attempt, frames, old_profile
+from mmc1_sram import verify_slot
+
+MOVES = [(2,0), (7,1)]
+
+
+def best(r):
+    return int.from_bytes(r.ram(active_slot_base(r)+0x280, 2), "little")
+
+
+def main():
+    r = Rom(ROM, LAB)
+    old_profile(r)
+    enter_picker(r)
+    r.press(BTN_A, gap=12)
+    assert not best(r) and b"LEFT: RACE" not in nt(r, NT0)
+    r.press(BTN_LEFT, gap=9)
+    assert r.ram(0x7811,2) == [2,0]
+    r.press(BTN_A, gap=9)
+    wait_for_play(r)
+    attempt(r, MOVES, delay=60)
+    r.step(0,12)
+    t = frames(r)
+    assert t > 255 and best(r) == t and b"NEW BEST" in nt(r, NT0)
+    r.nes.reset()
+    enter_picker(r)
+    r.press(BTN_A, gap=12)
+    stamp = f"{t/60:05.2f}S".encode()
+    assert b"BEST "+stamp in nt(r,NT0) and b"LEFT: RACE" in nt(r,NT0)
+    r.press(BTN_LEFT, gap=9)
+    wait_for_play(r)
+    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    saved = r.ram(0x6000,0x1800)
+    attempt(r, MOVES, delay=60)
+    r.step(0,12)
+    assert frames(r) == t and r.nes[0x781E] == 2 and not r.r("P1::vcount")
+    assert b"TIME NOT BEATEN" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
+    retry_from_result(r)
+    assert b"RACE " in nt(r,NT0)
+    before = frames(r)
+    pause(r)
+    r.step(0,300)
+    pause(r)
+    assert frames(r) == before
+    attempt(r, MOVES)
+    r.step(0,12)
+    new = frames(r)
+    assert new < t and best(r) == new and r.nes[0x781E] == 1
+    assert r.ram(active_slot_base(r)+0x80,4) == [1,5,2,3]
+    verify_slot(r, active_slot_base(r))
+    # A slower ordinary clear must still pass and preserve the faster clock.
+    back_to_picker(r)
+    r.press(BTN_A, gap=12)
+    r.press(BTN_START, gap=9)
+    wait_for_play(r)
+    attempt(r, MOVES, delay=80)
+    r.step(0,12)
+    assert frames(r) > t and best(r) == new and r.nes[0x781E] == 1
+    assert b"NEW BEST" not in nt(r,NT0)
+    print("PASS personal clock, tie, retry, pause, reset and slower ordinary clear")
+
+
+if __name__ == "__main__":
+    main()

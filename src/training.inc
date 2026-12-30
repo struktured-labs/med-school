@@ -28,7 +28,12 @@ b1_preset_labels:
   ldx #0
   lda exp_mode
   cmp #EXP_TRAINING
+  bne @case
+  lda trn_race
   beq :+
+  ldx #10
+  bne :+
+@case:
   ldx #5
 :
   ldy #5
@@ -62,6 +67,16 @@ b1_preset_labels:
   clc
   adc #'0'
   sta PPUDATA
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne :+
+  lda trn_race
+  beq :+
+  lda #18
+  ldx #2
+  jsr b1_set_rc
+  jmp trn_print_best
+:
   lda exp_obj_type
   cmp #OBJ_SEND
   bne :+
@@ -102,7 +117,7 @@ b1_preset_labels:
   bne @text
 @done:
   rts
-@titles: .byte "DRILL","CASE "
+@titles: .byte "DRILL","CASE ","RACE "
 @goals:  .byte "X CHAIN","S LIMIT"
 
 b1_load_ui_pal:
@@ -172,14 +187,32 @@ b1_set_rc:
   rts
 
 b1_puts:
+  txa
+  pha
   ldy #0
 @l:
   lda (exp_ui_ptr),y
   beq @d
-  sta PPUDATA
+  jsr @expand
   iny
   bne @l
 @d:
+  pla
+  tax
+  rts
+; High bytes name two earlier symbols. The generator bounds recursion.
+@expand:
+  bpl @literal
+  asl
+  tax
+  lda trn_pairs+1,x
+  pha
+  lda trn_pairs,x
+  jsr @expand
+  pla
+  jmp @expand
+@literal:
+  sta PPUDATA
   rts
 
 b1_hline:
@@ -573,7 +606,41 @@ trn_picker_tick:
 ; -------------------------------------------------------------
 ;  Mascot Instructor Coach Card (ESCR_TRN_COACH)
 ; -------------------------------------------------------------
+trn_load_best:
+  lda #0
+  sta trn_faster
+  sta trn_best
+  sta trn_best+1
+  lda sram_status
+  bpl @done
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  clc
+  adc #>SV_TRN_TIME
+  sta exp_ui_ptr+1
+  lda exp_lesson
+  asl
+  adc #<SV_TRN_TIME
+  tay
+  lda (exp_ui_ptr),y
+  sta trn_best
+  iny
+  lda (exp_ui_ptr),y
+  sta trn_best+1
+@done:
+  rts
+
+trn_print_best:
+  lda trn_best+1
+  sta exp_tmp1
+  lda trn_best
+  jmp trn_print_frames
+
 trn_coach_enter:
+  lda #0
+  sta trn_race
+  jsr trn_load_best
   lda #3
   sta mode
   lda #ESCR_TRN_COACH
@@ -671,6 +738,24 @@ trn_coach_draw:
   jsr b1_set_rc
   jsr b1_puts
 
+  lda trn_best
+  ora trn_best+1
+  beq :+
+  lda #17
+  ldx #3
+  jsr b1_set_rc
+  lda #<st_best
+  sta exp_ui_ptr
+  lda #>st_best
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  jsr trn_print_best
+  lda #<st_race
+  sta exp_ui_ptr
+  lda #>st_race
+  sta exp_ui_ptr+1
+  jsr b1_puts
+:
   ; Divider row 18
   lda #UI_H
   sta exp_tmp3
@@ -777,6 +862,16 @@ trn_coach_tick:
   cmp #2
   beq @tips
   lda padnew
+  and #BTN_LEFT
+  beq :+
+  lda trn_best
+  ora trn_best+1
+  beq :+
+  lda #1
+  sta trn_race
+  bne @launch
+:
+  lda padnew
   and #BTN_RIGHT
   beq @start
   jmp trn_study
@@ -791,6 +886,7 @@ trn_coach_tick:
   lda padnew
   and #(BTN_START|BTN_A)
   beq @ret
+@launch:
   lda #11
   jsr audio_sfx
   jmp trn_launch_play
@@ -1185,6 +1281,7 @@ trn_study:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
 trn_launch_play:
+  jsr trn_load_best
   lda #EXP_TRAINING
   sta exp_mode
   lda #ESCR_NONE
@@ -1272,6 +1369,7 @@ trn_eval_lock:
   beq @expired
   lda P1::vcount
   beq :+
+@miss:
   jmp @not_met
 :
   lda exp_obj_type
@@ -1284,7 +1382,7 @@ trn_eval_lock:
 @count:
   lda exp_successes
   cmp exp_obj_param
-  bcc @not_met
+  bcc @miss
   jmp @passed
 @empty:
   cmp #OBJ_EMPTY
@@ -1292,7 +1390,7 @@ trn_eval_lock:
   ldx #127
 @scan:
   lda board1,x
-  bne @not_met
+  bne @miss
   dex
   bpl @scan
   jmp @passed
@@ -1301,7 +1399,7 @@ trn_eval_lock:
   bne @chk_neck
   lda exp_max_chain
   cmp exp_obj_param
-  bcc @not_met
+  bcc @miss
   jmp @passed
 @chk_neck:
   cmp #OBJ_NECK_CLR
@@ -1316,6 +1414,24 @@ trn_eval_lock:
   ora board1+28
   bne @not_met
 @passed:
+  ; Resolution is part of the time. Ties keep the old clock.
+  lda trn_best
+  ora trn_best+1
+  beq @best
+  lda gframe
+  cmp trn_best
+  lda gframe+1
+  sbc trn_best+1
+  bcc @best
+  lda trn_race
+  beq @success
+  lda #$FF                 ; objective met, time to beat missed
+  sta trn_faster
+  jmp @failed
+@best:
+  lda #1
+  sta trn_faster
+@success:
   lda #1
   sta exp_result
   lda exp_retries
@@ -1416,6 +1532,14 @@ trn_result_draw:
   sta exp_ui_ptr+1
   jmp @pt
 @ft:
+  lda trn_faster
+  bpl :+
+  lda #<st_late
+  sta exp_ui_ptr
+  lda #>st_late
+  sta exp_ui_ptr+1
+  jmp @pt
+:
   lda #<str_trn_fail
   sta exp_ui_ptr
   lda #>str_trn_fail
@@ -1435,6 +1559,7 @@ trn_result_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 :
+  jsr trn_clock_result
   ; Lesson name (row 7)
   lda #7
   ldx #5
@@ -1609,6 +1734,7 @@ trn_feedback:
   lda gframe+1
   sta exp_tmp1
   lda gframe
+trn_print_frames:
   ldx #0
 @sec:
   ldy exp_tmp1
@@ -1647,6 +1773,49 @@ trn_feedback:
   lda #'S'
   sta PPUDATA
   rts
+
+trn_clock_result:
+  lda #8
+  ldx #3
+  jsr b1_set_rc
+  lda #<st_elapsed
+  sta exp_ui_ptr
+  lda #>st_elapsed
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  lda gframe+1
+  sta exp_tmp1
+  lda gframe
+  jsr trn_print_frames
+  lda trn_faster
+  cmp #1
+  bne @old
+  lda #<st_new
+  sta exp_ui_ptr
+  lda #>st_new
+  sta exp_ui_ptr+1
+  jmp b1_puts
+@old:
+  lda trn_best
+  ora trn_best+1
+  beq @done
+  lda #' '
+  sta PPUDATA
+  sta PPUDATA
+  lda #<st_best
+  sta exp_ui_ptr
+  lda #>st_best
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  jmp trn_print_best
+@done:
+  rts
+
+st_best: .byte "BEST ",0
+st_late: .byte "TIME NOT BEATEN",0
+st_elapsed: .byte "TIME ",0
+st_new: .byte "  NEW BEST",0
+st_race: .byte "   LEFT: RACE",0
 
 trn_put_number:
   ldx #'0'
@@ -1784,26 +1953,6 @@ trn_limit_hi:
 .endrepeat
 trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0, 1, 2, 2, 3, 4, 2, 4, 0
 
-trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8, <trn_n9, <trn_n10, <trn_n11, <trn_n12, <trn_n13, <trn_n14, <trn_n15
-  .byte <trn_n16, <trn_n17, <trn_n18, <trn_n19, <trn_n20, <trn_n21, <trn_n22, <trn_n23
-  .byte <trn_n24, <trn_n25, <trn_n26, <trn_n27, <trn_n28, <trn_n29, <trn_n30, <trn_n31
-  .byte <trn_n32, <trn_n33, <trn_n34, <trn_n35, <trn_n36, <trn_n37, <trn_n38, <trn_n39
-  .byte <trn_n40, <trn_n41, <trn_n42, <trn_n43, <trn_n44, <trn_n45, <trn_n46, <trn_n47
-trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8, >trn_n9, >trn_n10, >trn_n11, >trn_n12, >trn_n13, >trn_n14, >trn_n15
-  .byte >trn_n16, >trn_n17, >trn_n18, >trn_n19, >trn_n20, >trn_n21, >trn_n22, >trn_n23
-  .byte >trn_n24, >trn_n25, >trn_n26, >trn_n27, >trn_n28, >trn_n29, >trn_n30, >trn_n31
-  .byte >trn_n32, >trn_n33, >trn_n34, >trn_n35, >trn_n36, >trn_n37, >trn_n38, >trn_n39
-  .byte >trn_n40, >trn_n41, >trn_n42, >trn_n43, >trn_n44, >trn_n45, >trn_n46, >trn_n47
-trn_n0: .byte "ORIENTATION",0
-trn_n1: .byte "ROTATION & TUCKS",0
-trn_n2: .byte "COLOR PAIRS",0
-trn_n3: .byte "HORIZONTAL CLEAR",0
-trn_n4: .byte "VERTICAL DRILL",0
-trn_n5: .byte "JUNK CAPSULE PARK",0
-trn_n6: .byte "2X CHAIN REACTION",0
-trn_n7: .byte "BUILD A 3X COMBO",0
-trn_n8: .byte "NECK RESCUE",0
-
 trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
   .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i5, <trn_i1, <trn_i5, <trn_i0, <trn_i3, <trn_i5, <trn_i0
@@ -1823,93 +1972,6 @@ trn_i5: .byte "PETRI  - DISPOSAL",0
 trn_i6: .byte "GRAD   - DIRECTOR",0
 trn_i7: .byte "PILL   - TRIAGE",0
 trn_i8: .byte "BANDGE - ER SPEC.",0
-
-trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8, <t1_9, <t1_10, <t1_11, <t1_12, <t1_13, <t1_14, <t1_15
-  .byte <t1_16, <t1_17, <t1_18, <t1_19, <t1_20, <t1_21, <t1_22, <t1_23
-  .byte <t1_24, <t1_25, <t1_26, <t1_27, <t1_28, <t1_29, <t1_30, <t1_31
-  .byte <t1_32, <t1_33, <t1_34, <t1_35, <t1_36, <t1_37, <t1_38, <t1_39
-  .byte <t1_40, <t1_41, <t1_42, <t1_43, <t1_44, <t1_45, <t1_46, <t1_47
-trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8, >t1_9, >t1_10, >t1_11, >t1_12, >t1_13, >t1_14, >t1_15
-  .byte >t1_16, >t1_17, >t1_18, >t1_19, >t1_20, >t1_21, >t1_22, >t1_23
-  .byte >t1_24, >t1_25, >t1_26, >t1_27, >t1_28, >t1_29, >t1_30, >t1_31
-  .byte >t1_32, >t1_33, >t1_34, >t1_35, >t1_36, >t1_37, >t1_38, >t1_39
-  .byte >t1_40, >t1_41, >t1_42, >t1_43, >t1_44, >t1_45, >t1_46, >t1_47
-trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8, <t2_9, <t2_10, <t2_11, <t2_12, <t2_13, <t2_14, <t2_15
-  .byte <t2_16, <t2_17, <t2_18, <t2_19, <t2_20, <t2_21, <t2_22, <t2_23
-  .byte <t2_24, <t2_25, <t2_26, <t2_27, <t2_28, <t2_29, <t2_30, <t2_31
-  .byte <t2_32, <t2_33, <t2_34, <t2_35, <t2_36, <t2_37, <t2_38, <t2_39
-  .byte <t2_40, <t2_41, <t2_42, <t2_43, <t2_44, <t2_45, <t2_46, <t2_47
-trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8, >t2_9, >t2_10, >t2_11, >t2_12, >t2_13, >t2_14, >t2_15
-  .byte >t2_16, >t2_17, >t2_18, >t2_19, >t2_20, >t2_21, >t2_22, >t2_23
-  .byte >t2_24, >t2_25, >t2_26, >t2_27, >t2_28, >t2_29, >t2_30, >t2_31
-  .byte >t2_32, >t2_33, >t2_34, >t2_35, >t2_36, >t2_37, >t2_38, >t2_39
-  .byte >t2_40, >t2_41, >t2_42, >t2_43, >t2_44, >t2_45, >t2_46, >t2_47
-trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8, <t3_9, <t3_10, <t3_11, <t3_12, <t3_13, <t3_14, <t3_15
-  .byte <t3_16, <t3_17, <t3_18, <t3_19, <t3_20, <t3_21, <t3_22, <t3_23
-  .byte <t3_24, <t3_25, <t3_26, <t3_27, <t3_28, <t3_29, <t3_30, <t3_31
-  .byte <t3_32, <t3_33, <t3_34, <t3_35, <t3_36, <t3_37, <t3_38, <t3_39
-  .byte <t3_40, <t3_41, <t3_42, <t3_43, <t3_44, <t3_45, <t3_46, <t3_47
-trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8, >t3_9, >t3_10, >t3_11, >t3_12, >t3_13, >t3_14, >t3_15
-  .byte >t3_16, >t3_17, >t3_18, >t3_19, >t3_20, >t3_21, >t3_22, >t3_23
-  .byte >t3_24, >t3_25, >t3_26, >t3_27, >t3_28, >t3_29, >t3_30, >t3_31
-  .byte >t3_32, >t3_33, >t3_34, >t3_35, >t3_36, >t3_37, >t3_38, >t3_39
-  .byte >t3_40, >t3_41, >t3_42, >t3_43, >t3_44, >t3_45, >t3_46, >t3_47
-
-t1_0: .byte "MATCH 4 OF ONE COLOR IN",0
-t2_0: .byte "A ROW OR COLUMN TO CLEAR",0
-t3_0: .byte "THE RED AND YELLOW GERMS.",0
-
-t1_1: .byte "DROP BESIDE THE OVERHANG",0
-t2_1: .byte "AND SLIDE LEFT INTO THE",0
-t3_1: .byte "BOTTOM POCKET TO CLEAR!",0
-
-t1_2: .byte "KEEP COLORS SEPARATE SO",0
-t2_2: .byte "YOU NEVER BURY A VIRUS.",0
-t3_2: .byte "CLEAR BOTH COLUMNS CLEAN.",0
-
-t1_3: .byte "LAY THE CAPSULE FLAT IN",0
-t2_3: .byte "THE GAP. ONE FLAT DROP",0
-t3_3: .byte "SHAVES BOTH SIDES AT ONCE.",0
-
-t1_4: .byte "STAND THE CAPSULE UP AND",0
-t2_4: .byte "DRILL STRAIGHT DOWN ONE",0
-t3_4: .byte "COLUMN. NO HALF LEFT OVER.",0
-
-t1_5: .byte "FIRST CAPSULE IS JUNK.",0
-t2_5: .byte "PARK IT ON A SIDE WALL,",0
-t3_5: .byte "NEVER ON THE VIRUS STACK.",0
-
-t1_6: .byte "CLEAR COL 1 RED TO UNLINK",0
-t2_6: .byte "THE YELLOW HALF. IT DROPS",0
-t3_6: .byte "INTO A 2X GRAVITY CHAIN!",0
-
-t1_7: .byte "STAGE RED-YELLOW BRIDGE",0
-t2_7: .byte "AND THE BLUE OVERHANG.",0
-t3_7: .byte "THEN TRIGGER A 3X CASCADE.",0
-
-t1_8: .byte "THE BOTTLE NECK IS CHOKED!",0
-t2_8: .byte "CLEAR COL 3 IMMEDIATELY",0
-t3_8: .byte "TO REOPEN THE CENTER.",0
-
-trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8, <to_9, <to_10, <to_11, <to_12, <to_13, <to_14, <to_15
-  .byte <to_16, <to_17, <to_18, <to_19, <to_20, <to_21, <to_22, <to_23
-  .byte <to_24, <to_25, <to_26, <to_27, <to_28, <to_29, <to_30, <to_31
-  .byte <to_32, <to_33, <to_34, <to_35, <to_36, <to_37, <to_38, <to_39
-  .byte <to_40, <to_41, <to_42, <to_43, <to_44, <to_45, <to_46, <to_47
-trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8, >to_9, >to_10, >to_11, >to_12, >to_13, >to_14, >to_15
-  .byte >to_16, >to_17, >to_18, >to_19, >to_20, >to_21, >to_22, >to_23
-  .byte >to_24, >to_25, >to_26, >to_27, >to_28, >to_29, >to_30, >to_31
-  .byte >to_32, >to_33, >to_34, >to_35, >to_36, >to_37, >to_38, >to_39
-  .byte >to_40, >to_41, >to_42, >to_43, >to_44, >to_45, >to_46, >to_47
-to_0: .byte "CLEAR BOTH VIRUSES",0
-to_1: .byte "TUCK & CLEAR VIRUS",0
-to_2: .byte "CLEAR BOTH COLUMNS",0
-to_3: .byte "SHAVE THE WIDE ROW",0
-to_4: .byte "DRILL ONE COLUMN",0
-to_5: .byte "PARK JUNK, CLEAR",0
-to_6: .byte "TRIGGER 2X CASCADE",0
-to_7: .byte "BUILD A 3X CASCADE",0
-to_8: .byte "CLEAR NECK & VIRUS",0
 
 trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay,<st_run
 trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay,>st_run
@@ -1963,281 +2025,5 @@ trn_budgets:
 .repeat TRN_LESSONS, number
   .byte .ident(.sprintf("trn_par_%d",number))
 .endrepeat
-
-; Lesson 10 - READ THE NEXT
-trn_n9: .byte "READ THE NEXT",0
-t1_9: .byte "NEXT IS DOUBLE RED.",0
-t2_9: .byte "SAVE THE SHORT RED STACK.",0
-t3_9: .byte "PAIR THE TALL TWO FIRST.",0
-to_9: .byte "CLEAR ALL GERMS",0
-
-; Lesson 11 - BURIED RED
-trn_n10: .byte "BURIED RED",0
-t1_10: .byte "YELLOW JUNK COVERS RED.",0
-t2_10: .byte "PEEL IT OFF WITH A PAIR.",0
-t3_10: .byte "KEEP THE SHAFT OPEN.",0
-to_10: .byte "CLEAR ALL GERMS",0
-
-; Lesson 12 - VOLLEY CLEANUP
-trn_n11: .byte "VOLLEY CLEANUP",0
-t1_11: .byte "TWO COLORS LANDED ON TOP.",0
-t2_11: .byte "LEVEL BOTH STACKS AT ONCE.",0
-t3_11: .byte "THEN SPLIT THE BLUE PAIR.",0
-to_11: .byte "CLEAR ALL GERMS",0
-
-; Lesson 13 - UNDER THE LIP
-trn_n12: .byte "UNDER THE LIP",0
-t1_12: .byte "THE ROOF BLOCKS A DROP.",0
-t2_12: .byte "DESCEND FLAT ON ITS RIGHT.",0
-t3_12: .byte "RELEASE DOWN AND TAP LEFT.",0
-to_12: .byte "CLEAR ALL GERMS",0
-
-; Lesson 14 - FAST RETURN
-trn_n13: .byte "FAST RETURN",0
-t1_13: .byte "HI SPEED. DROP LEFT OF",0
-t2_13: .byte "THE ROOF. LET GO OF DOWN",0
-t3_13: .byte "AND SLIDE RIGHT AT FLOOR.",0
-to_13: .byte "CLEAR ALL GERMS",0
-
-; Lesson 15 - CRITICAL NECK
-trn_n14: .byte "CRITICAL NECK",0
-t1_14: .byte "THE CENTER CAN ONLY TAKE",0
-t2_14: .byte "ONE MORE ROW. SHAVE RED",0
-t3_14: .byte "BEFORE TREATING THE WALL.",0
-to_14: .byte "CLEAR NECK & GERMS",0
-
-; Lesson 16 - NIGHT SHIFT
-trn_n15: .byte "NIGHT SHIFT",0
-t1_15: .byte "CURE THE WALL FIRST.",0
-t2_15: .byte "HANG BLUE OVER BLUE. LEAVE",0
-t3_15: .byte "YELLOW ON THE RED FUSE.",0
-to_15: .byte "CLEAR ALL WITH 3X",0
-
-
-; Lesson 17 - CLEAN SWEEP
-trn_n16: .byte "CLEAN SWEEP",0
-t1_16: .byte "LOOSE BLUE HALVES COUNT.",0
-t2_16: .byte "CLEAR RED AND YELLOW AS",0
-t3_16: .byte "A PAIR. FINISH FLAT TOO.",0
-to_16: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 18 - DOUBLE SEND
-trn_n17: .byte "DOUBLE SEND",0
-t1_17: .byte "TWO LINES IN ONE DROP",0
-t2_17: .byte "MAKE A VS ATTACK. SEND",0
-t3_17: .byte "TWO ATTACKS THIS TIME.",0
-to_17: .byte "SEND TWO ATTACKS",0
-
-; Lesson 19 - BEAT THE CLOCK
-trn_n18: .byte "BEAT THE CLOCK",0
-t1_18: .byte "ROTATE EARLY AND USE DOWN.",0
-t2_18: .byte "THE THROW AND THE CLEAR",0
-t3_18: .byte "BOTH COST TIME.",0
-to_18: .byte "CLEAR IN 4 SECONDS",0
-
-; Lesson 20 - WALL KICK
-trn_n19: .byte "WALL KICK",0
-t1_19: .byte "GO UPRIGHT DOWN THE WALL.",0
-t2_19: .byte "AT THE FLOOR ROTATE FLAT.",0
-t3_19: .byte "THE WALL SHIFTS YOU LEFT.",0
-to_19: .byte "CLEAR UNDER LIP",0
-
-; Lesson 21 - TWIN TUCKS
-trn_n20: .byte "TWIN TUCKS",0
-t1_20: .byte "DROP FLAT DOWN THE CENTER.",0
-t2_20: .byte "WAIT FOR THE FLOOR BEFORE",0
-t3_20: .byte "SLIDING UNDER EACH ROOF.",0
-to_20: .byte "CLEAR BOTH SIDES",0
-
-; Lesson 22 - CHAIN RELAY
-trn_n21: .byte "CHAIN RELAY",0
-t1_21: .byte "ONE TOWER IN EACH PAIR",0
-t2_21: .byte "IS TALLER. BREAK IT FIRST",0
-t3_21: .byte "TO DROP ITS PARTNER.",0
-to_21: .byte "TWO 2X CASCADES",0
-
-; Lesson 23 - RAPID RESCUE
-trn_n22: .byte "RAPID RESCUE",0
-t1_22: .byte "STAND RED AT THE NECK.",0
-t2_22: .byte "CLIP OFF THE TOP HALF.",0
-t3_22: .byte "RACE TO BOTH WALLS.",0
-to_22: .byte "CLEAR IN 6 SECONDS",0
-
-; Lesson 24 - GRAND ROUNDS
-trn_n23: .byte "GRAND ROUNDS",0
-t1_23: .byte "UNCOVER RED. STACK BLUE",0
-t2_23: .byte "ON YELLOW AND RED ON BLUE.",0
-t3_23: .byte "SPLIT THE LAST PAIR LEFT.",0
-to_23: .byte "BUILD A 4X CASCADE",0
-
-
-; Lesson 25 - NO DEAD DROPS
-trn_n24: .byte "NO DEAD DROPS",0
-t1_24: .byte "CLEAR ON EVERY DROP.",0
-t2_24: .byte "USE THE SPARE REDS ON",0
-t3_24: .byte "JUNK BEFORE THE GERMS.",0
-to_24: .byte "3 CLEARING DROPS",0
-
-; Lesson 26 - TRIPLE OFFENSE
-trn_n25: .byte "TRIPLE OFFENSE",0
-t1_25: .byte "SEND THREE VS ATTACKS.",0
-t2_25: .byte "PAIR UP EQUAL HEIGHTS.",0
-t3_25: .byte "CHECK BOTH COLORS.",0
-to_25: .byte "SEND THREE ATTACKS",0
-
-; Lesson 27 - AFTERSHOCKS
-trn_n26: .byte "AFTERSHOCKS",0
-t1_26: .byte "CLEAR THE TALLER STACK.",0
-t2_26: .byte "LET THE OTHER HALF DROP",0
-t3_26: .byte "TO COMPLETE A SECOND LINE.",0
-to_26: .byte "THREE 2X CASCADES",0
-
-; Lesson 28 - CATCH THE JUNK
-trn_n27: .byte "CATCH THE JUNK",0
-t1_27: .byte "AFTER ONE DROP YELLOW AND",0
-t2_27: .byte "BLUE HIT THE TWO GERMS.",0
-t3_27: .byte "REMOVE THE RED LID FIRST.",0
-to_27: .byte "USE THE FALLING JUNK",0
-
-; Lesson 29 - FREE FINISH
-trn_n28: .byte "FREE FINISH",0
-t1_28: .byte "RED AND BLUE WILL LAND ON",0
-t2_28: .byte "THE TWO GERM TOWERS.",0
-t3_28: .byte "BUILD THE SHORT ONE NOW.",0
-to_28: .byte "WIN ON THEIR ATTACK",0
-
-; Lesson 30 - NECK IMPACT
-trn_n29: .byte "NECK IMPACT",0
-t1_29: .byte "CLEAR SPACE OR TOP OUT.",0
-t2_29: .byte "YELLOW HITS THE NECK AND",0
-t3_29: .byte "BLUE HITS THE RIGHT WALL.",0
-to_29: .byte "SURVIVE THE IMPACT",0
-
-; Lesson 31 - FOUR CORNERS
-trn_n30: .byte "FOUR CORNERS",0
-t1_30: .byte "FOUR HITS AFTER ONE DROP.",0
-t2_30: .byte "UNSEAL RED. LET THE HITS",0
-t3_30: .byte "WORK. SWEEP THE FAR WALL.",0
-to_30: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 32 - FINAL CONSULT
-trn_n31: .byte "FINAL CONSULT",0
-t1_31: .byte "SAVE THE BOTTOM YELLOWS.",0
-t2_31: .byte "FEED RED TO THE FAR WALL.",0
-t3_31: .byte "TRIGGER FROM THE RIGHT.",0
-to_31: .byte "BUILD A 5X CASCADE",0
-
-
-; Lesson 33 - CROSS CUT
-trn_n32: .byte "CROSS CUT",0
-t1_32: .byte "FIND THE MISSING CORNER.",0
-t2_32: .byte "SLIDE RED UNDER THE GAP.",0
-t3_32: .byte "HIT BOTH LINES AT ONCE.",0
-to_32: .byte "SEND ONE ATTACK",0
-
-; Lesson 34 - TWIN CROSSES
-trn_n33: .byte "TWIN CROSSES",0
-t1_33: .byte "ENTER DOWN THE MIDDLE.",0
-t2_33: .byte "SLIDE JUST ONCE EACH WAY.",0
-t3_33: .byte "TWO CROSSES SEND TWICE.",0
-to_33: .byte "SEND TWO ATTACKS",0
-
-; Lesson 35 - FAST ENTRY
-trn_n34: .byte "FAST ENTRY",0
-t1_34: .byte "CLEAR THE TWO TOWERS.",0
-t2_34: .byte "HOLD DOWN INTO THE SHAFT.",0
-t3_34: .byte "SLIDE LEFT AT THE FLOOR.",0
-to_34: .byte "CLEAR IN 4 SECONDS",0
-
-; Lesson 36 - ZERO WASTE
-trn_n35: .byte "ZERO WASTE",0
-t1_35: .byte "THREE PAIRS. NO SCRAPS.",0
-t2_35: .byte "PEEL TWO CAPS TOGETHER.",0
-t3_35: .byte "FINISH WITH TWO CROSSES.",0
-to_35: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 37 - RAIN CHECK
-trn_n36: .byte "RAIN CHECK",0
-t1_36: .byte "TWO VOLLEYS ARE COMING.",0
-t2_36: .byte "UNCAP YELLOW THEN BLUE.",0
-t3_36: .byte "THE SECOND HIT CAN WIN.",0
-to_36: .byte "WIN ON SECOND HIT",0
-
-; Lesson 38 - CLEAN RECOVERY
-trn_n37: .byte "CLEAN RECOVERY",0
-t1_37: .byte "TWO HITS ON EACH SIDE.",0
-t2_37: .byte "UNSEAL RED. CLEAR BLUE IN",0
-t3_37: .byte "THE MIDDLE. SAVE YELLOW.",0
-to_37: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 39 - COUNTERPUNCH
-trn_n38: .byte "COUNTERPUNCH",0
-t1_38: .byte "COUNTER WITH A DOUBLE.",0
-t2_38: .byte "TAKE THE TALL PAIR FIRST.",0
-t3_38: .byte "JUNK WILL EVEN THE REST.",0
-to_38: .byte "SEND THREE ATTACKS",0
-
-; Lesson 40 - NIGHT WATCH
-trn_n39: .byte "NIGHT WATCH",0
-t1_39: .byte "SEND AFTER EVERY HIT.",0
-t2_39: .byte "CLEAR HIGH THEN FAR RIGHT.",0
-t3_39: .byte "SLIDE UNDER RED TO FINISH.",0
-to_39: .byte "SEND FOUR ATTACKS",0
-
-; Lesson 41 BREAK THE LINK
-trn_n40: .byte "BREAK THE LINK",0
-t1_40: .byte "RED HOLDS YELLOW UP.",0
-t2_40: .byte "CUT RED FROM ABOVE.",0
-t3_40: .byte "WATCH THE FREE HALF FALL.",0
-to_40: .byte "CHAIN TWO WAVES",0
-
-; Lesson 42 BRIDGE DROP
-trn_n41: .byte "BRIDGE DROP",0
-t1_41: .byte "CLEAR THE RED SUPPORT.",0
-t2_41: .byte "BOTH HALVES FALL AS ONE.",0
-t3_41: .byte "AIM FOR TWO ROWS AT ONCE.",0
-to_41: .byte "CHAIN TWO WAVES",0
-
-; Lesson 43 BUILD A BRIDGE
-trn_n42: .byte "BUILD A BRIDGE",0
-t1_42: .byte "MAKE THE MISSING BRIDGE.",0
-t2_42: .byte "HANG BLUE OVER THE GAP.",0
-t3_42: .byte "THEN CUT THE RED ROW.",0
-to_42: .byte "CHAIN TWO WAVES",0
-
-; Lesson 44 SPLIT LANDING
-trn_n43: .byte "SPLIT LANDING",0
-t1_43: .byte "RED STOPS THE LEFT HALF.",0
-t2_43: .byte "YELLOW MUST BREAK FIRST.",0
-t3_43: .byte "BLUE THEN FALLS AGAIN.",0
-to_43: .byte "CHAIN THREE WAVES",0
-
-; Lesson 45 TWIN LEVERS
-trn_n44: .byte "TWIN LEVERS",0
-t1_44: .byte "READ BOTH HANGING ENDS.",0
-t2_44: .byte "CUT THE RED PIN FIRST.",0
-t3_44: .byte "FREE BLUE WITH YELLOW.",0
-to_44: .byte "START TWO CHAINS",0
-
-; Lesson 46 LOW RELEASE
-trn_n45: .byte "LOW RELEASE",0
-t1_45: .byte "DROP RIGHT OF THE ROOF.",0
-t2_45: .byte "SLIDE RED UNDER RED.",0
-t3_45: .byte "SWEEP THE LONG ROW.",0
-to_45: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 47 UNDERPASS
-trn_n46: .byte "UNDERPASS",0
-t1_46: .byte "OPEN THE OUTER LANES.",0
-t2_46: .byte "SAVE THE MIDDLE FOR LAST.",0
-t3_46: .byte "SLIDE LEFT TO CUT RED.",0
-to_46: .byte "EMPTY THE BOTTLE",0
-
-; Lesson 48 LAST LINK
-trn_n47: .byte "LAST LINK",0
-t1_47: .byte "STACK BLUE OVER YELLOW.",0
-t2_47: .byte "CLEAR A LANE UNDER RED.",0
-t3_47: .byte "LEAVE NO LOOSE HALVES.",0
-to_47: .byte "EMPTY THE BOTTLE",0
 
 .include "lesson_boards.inc"

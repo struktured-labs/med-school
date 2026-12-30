@@ -1,7 +1,7 @@
 """Link Lab from a complete v1 On Call save. Play each near miss and full clear."""
 from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, BTN_RIGHT, BTN_LEFT, enter_picker,
                            active_slot_base, select_lesson, retry_from_result, back_to_picker)
-from fellowship import old_profile, attempt
+from fellowship import old_profile, attempt, frames
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
 
 # Change one placement on each line, including a missed slide in 46 and 47.
@@ -61,10 +61,13 @@ def main():
         if i >= 5:
             assert not any(r.ram(0x400,128))
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
+        first_time = frames(r)
+        assert int.from_bytes(r.ram(active_slot_base(r)+0x2D0+2*i,2), "little") == first_time
         back_to_picker(r)
         select_lesson(r, 40+i)
         attempt(r, good)
         assert r.ram(active_slot_base(r)+offset,4) == [1,5,len(good),3]
+        assert int.from_bytes(r.ram(active_slot_base(r)+0x2D0+2*i,2), "little") == min(first_time, frames(r))
         if i < 7:
             back_to_picker(r)
     r.step(0,8)

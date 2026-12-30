@@ -24,6 +24,11 @@ board. LEFT returns to the score, SELECT retries and B returns to the list.
 
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
+Every successful drill records your fastest time. On a coach card with
+a saved best, press LEFT to race it. Finish the original goal in fewer
+active frames. A tie misses the target. Pausing stops the clock. A or
+START on the coach card still plays the ordinary drill.
+
 An S earns three stars. A successful retry earns two and preserves a higher best.
 
 Fellowship (17–24) adds an empty-bottle challenge, consecutive attacks, timed
@@ -57,7 +62,9 @@ capsules can still leave a winning volley in flight.
 The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
 $200–$21F and Link Lab at $220–$23F use the same CRC and dual-slot recovery as the rest of the profile.
-The four-byte lesson records follow the reserved puzzle space.
+Personal bests use two bytes per lesson at $280–$2DF in each slot.
+They count active frames and update with the grade in the same save.
+Older profiles start with no time to beat.
 
 Puzzle has 162 cases in nine categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
@@ -109,7 +116,9 @@ compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rou
 for missed and successful routes, VS delivery and recovery to 96 stars.
 Run `python test/link_lab.py` for bridge physics and the full 144-star save.
 Run `python test/study_board.py` to compare all previews with their drills.
-Training maps in `src/lessons.txt` compile during the build with the same
+Run `python test/personal_best.py` for tie, pause, retry and timing checks.
+Coach text in `src/lessons.txt` uses a generated dictionary of repeated
+character pairs. The maps compile during the build with the same
 packing as puzzle boards. Each arrow points to the linked partner.
 
 Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
