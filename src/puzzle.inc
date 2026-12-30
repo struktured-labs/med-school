@@ -1,15 +1,16 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (162 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (180 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
 
 ; Volatile per-case hint state, outside the graduation cutscene work area.
-hint_target = $7848     ; four anchor cells, high bit for a blocked drop
+hint_high   = $7848     ; orientation of the fifth lock
+hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
-PUZ_RANDOM = 9
+PUZ_RANDOM = 10
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -51,7 +52,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 162-case bucket fits in a byte. Reject the partial tail.
+; One full 180-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -89,7 +90,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..161) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..179) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -285,6 +286,10 @@ puz_picker_selectors:
   sta PPUDATA
   iny
   lda (exp_ui_ptr),y
+  and #$0F
+  ldx #4
+  cmp #OBJ_RELAY
+  beq @send
   cmp #OBJ_SEND
   bne :+
   ldx #0
@@ -292,10 +297,11 @@ puz_picker_selectors:
   lda @send_text,x
   sta PPUDATA
   inx
-  cpx #4
+  txa
+  and #3
   bne @send
   beq @row_case
-@send_text: .byte " 2L+"
+@send_text: .byte " 2L+"," 2X+"
 :
   cmp #OBJ_CHAIN_2X
   bne @row_case
@@ -676,7 +682,7 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Category nine has its own flag.
+  ; run can start with any specialty. Categories 9 and 10 use a second mask.
   sta exp_tmp2
   sta exp_tmp3
   ldx #0
@@ -693,9 +699,12 @@ puz_picker_tick:
 @check:
   cpy #8
   bcc @low
-  lda exp_tmp3
+  lda puz_cat_bits-8,y
+  and exp_tmp3
   bne @draw
-  inc exp_tmp3
+  lda puz_cat_bits-8,y
+  ora exp_tmp3
+  sta exp_tmp3
   bne @accepted
 @low:
   lda puz_cat_bits,y
@@ -871,7 +880,15 @@ apply_preset_b2:
   sta exp_obj_param
   iny
   lda (exp_ui_ptr),y
+  pha
+  and #$0F
   sta exp_obj_type
+  pla
+  lsr
+  lsr
+  lsr
+  lsr
+  sta hint_high
   iny
   lda (exp_ui_ptr),y
   sta exp_tmp0             ; number of cell tags
@@ -967,6 +984,26 @@ apply_preset_b2:
 @place:
   sta exp_tmp1
   ; 8..16 are horizontal pairs, 17..25 are vertical pairs.
+  cpx #26
+  bcc @pair
+  ; 26..28 repeat a loose color twice, 29..31 three times.
+  txa
+  ldx exp_tmp1
+  cmp #29
+  bcc @double
+  sbc #28
+  sta board1,x
+  inx
+  bne @repeat
+@double:
+  sec
+  sbc #25
+@repeat:
+  sta board1,x
+  inx
+  stx exp_tmp1
+  jmp @write
+@pair:
   cpx #8
   bcc @single
   stx exp_tmp2
@@ -983,6 +1020,7 @@ apply_preset_b2:
 @single:
   lda puz_cell_value,x
   ldx exp_tmp1
+@write:
   sta board1,x
   and #4
   beq :+
@@ -1033,11 +1071,19 @@ puz_eval_lock:
   bcc @nc
   sta exp_max_chain
 @nc:
+  lda exp_obj_type
+  cmp #OBJ_RELAY
+  bne @lines
+  lda exp_cur_waves
+  jmp @credit
+@lines:
   lda exp_cur_lines
+@credit:
   cmp #2
   bcc :+
   inc exp_successes
 :
+  lda exp_cur_lines
   cmp exp_max_lines
   bcc @nl
   sta exp_max_lines
@@ -1056,10 +1102,15 @@ puz_eval_lock:
 
   ; Check if objective satisfied!
   lda P1::vcount
-  bne @not_met
+  beq :+
+  jmp @not_met
+:
   lda exp_obj_type
+  cmp #OBJ_RELAY
+  beq @multi
   cmp #OBJ_SEND
   bne :+
+@multi:
   lda exp_successes
   cmp exp_obj_param
   bcc @not_met
@@ -1217,11 +1268,19 @@ puz_result_draw:
   lda exp_obj_type
   cmp #OBJ_CHAIN_2X
   beq @chain
+  cmp #OBJ_RELAY
+  bne :+
+  lda #<str_relay
+  sta exp_ui_ptr
+  lda #>str_relay
+  jmp @total
+:
   cmp #OBJ_SEND
   bne @grade
   lda #<str_puz_attacks
   sta exp_ui_ptr
   lda #>str_puz_attacks
+@total:
   sta exp_ui_ptr+1
   lda exp_successes
   jmp @progress
@@ -1372,8 +1431,10 @@ puz_track_route:
   bne @ret
 @same:
   inc hint_turn
-  lsr hint_turns
-  lsr hint_turns
+  lsr hint_high
+  ror hint_turns
+  lsr hint_high
+  ror hint_turns
 @ret:
   rts
 
@@ -1609,6 +1670,7 @@ puz_cat_names:
   .byte "CASCADE LAB "
   .byte "CROSS FIRE  "
   .byte "LINK BREAK  "
+  .byte "CHAIN RELAY "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1623,12 +1685,13 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 162",0
+str_puz_rnd_desc: .byte "RANDOM / 180",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0
 str_puz_pass:     .byte "CASE SOLVED!",0
 str_puz_fail:     .byte "CASE MISSED",0
+str_relay:        .byte "CASCADES:     ",0
 str_puz_attacks:  .byte "ATTACKS:      ",0
 str_puz_chain:    .byte "BEST CHAIN:   ",0
 str_puz_rcase:    .byte "CASE NUMBER:  N",0

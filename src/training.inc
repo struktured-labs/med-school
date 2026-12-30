@@ -78,6 +78,18 @@ b1_preset_labels:
   jmp trn_print_best
 :
   lda exp_obj_type
+  cmp #OBJ_RELAY
+  bne @send
+  lda #18
+  ldx #2
+  jsr b1_set_rc
+  lda #<@relay
+  sta exp_ui_ptr
+  lda #>@relay
+  sta exp_ui_ptr+1
+  jmp b1_puts
+@relay: .byte "2X/DROP",0
+@send:
   cmp #OBJ_SEND
   bne :+
   lda #18

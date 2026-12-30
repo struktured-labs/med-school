@@ -71,7 +71,7 @@ Personal bests use two bytes per lesson at $280–$2EF in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
-Puzzle has 162 cases in nine categories. On the picker, SELECT jumps
+Puzzle has 180 cases in ten categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
@@ -92,8 +92,12 @@ intersection.
 Link Break adds 18 cases where a suspended pair supplies the second wave.
 Cut one end free or remove its support to drop both halves. Six cases
 require a slide under the overhang. Hard takes four capsules and starts
-with at least 52 filled cells. The first 144 cases and saved grades carry
-over. Daily Dose draws five distinct categories in a random order each run.
+with at least 52 filled cells.
+
+Chain Relay adds 18 cases. Make at least two waves on every drop and clear
+all germs. Two lines at once count as one wave. Easy takes two drops,
+Medium three and Hard five. Six cases require a tuck. The first 162 cases
+and saved grades carry over. Daily Dose draws five distinct categories in a random order each run.
 
 After a miss, press RIGHT on the result card to see one suggested move.
 The coach follows a verified route up to the first different placement.
@@ -105,14 +109,16 @@ winning route earns the same grade. Viewing a hint leaves your save alone.
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 162 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 180 cases with controller
 input and checks the board after every lock. The first header byte packs
-two rotation bits per move. The second byte packs the target, speed and
+two rotation bits per move for moves one through four. The fifth uses
+the high nibble of the objective byte. The second byte packs the target, speed and
 capsule budget in three, two and three bits respectively. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
 per move with a high bit for obstructed drops. The board uses one tag
-per germ, loose half or linked pair. The low five bits identify type and
+per germ, loose half, linked pair or run of two or three loose halves
+of one color. The low five bits identify type and
 colors. The high three bits count skipped positions from the previous
-tag’s starting cell plus one, with seven signaling an
+tag’s starting cell (last cell for runs) plus one, with seven signaling an
 absolute index in the following byte.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
