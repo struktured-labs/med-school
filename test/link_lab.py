@@ -1,5 +1,5 @@
 """Link Lab from a complete v1 On Call save. Play each near miss and full clear."""
-from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, enter_picker,
+from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, BTN_RIGHT, BTN_LEFT, enter_picker,
                            active_slot_base, select_lesson, retry_from_result, back_to_picker)
 from fellowship import old_profile, attempt
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
@@ -35,10 +35,24 @@ def main():
         print("Lesson", 41+i)
         offset = 0x220+4*i
         select_lesson(r, 40+i)
+        opening = r.ram(0x400,128)
         attempt(r, bad)
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
         assert not r.nes[active_slot_base(r)+offset]
+        final = r.ram(0x400,128)
+        assert final != opening
+        stats = r.ram(0x7817,9)
+        saved = r.ram(0x6000,0x1800)
+        r.step(0,8)
+        for button, page in ((BTN_RIGHT,2), (BTN_LEFT,1), (BTN_RIGHT,2)):
+            r.press(button, gap=10)
+            assert r.nes[0x7811] == 3 and r.nes[0x782F] == page
+            assert r.ram(0x580,128) == opening
+            assert r.ram(0x400,128) == final
+            assert r.ram(0x7817,9) == stats
+            assert r.ram(0x6000,0x1800) == saved
         retry_from_result(r)
+        assert r.ram(0x400,128) == opening
         attempt(r, good)
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
         assert r.nes[0x781B] == (2,2,2,3,2,2,2,2)[i]

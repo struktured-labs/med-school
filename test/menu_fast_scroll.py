@@ -316,6 +316,32 @@ local function main()
   check(string.find(rowtext(11),"MIXED",1,true)==nil,"stale difficulty text: "..rowtext(11))
   check(string.find(rowtext(14),"RANDOM",1,true)==nil,"stale case text: "..rowtext(14))
 
+  -- Start in RANDOM with an almost complete file. The first open case
+  -- is beyond the SRAM page boundary. The second is the last record.
+  tap("right"); idle(4)
+  local grades=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
+  for id=0,161 do wr(grades+id,0x85) end
+  wr(grades+64,0)
+  wr(grades+161,0)
+  tap("select"); idle(5)
+  check(rd(0x7815)==64 and rd(0x7825)==2,"SELECT missed first ungraded case")
+  check(rowtext(8):find("TUCK & SLIDE",1,true),rowtext(8))
+  check(rowtext(11):find("MED",1,true),rowtext(11))
+  check(rowtext(14):find("5/6 N65 (-)",1,true),rowtext(14))
+  tap("select"); idle(5)
+  check(rd(0x7815)==161 and rowtext(14):find("6/6 N162 (-)",1,true),rowtext(14))
+  check(rowtext(8):find("LINK BREAK",1,true),rowtext(8))
+  check(rowtext(11):find("HARD PAR 4 2X",1,true),rowtext(11))
+  tap("select"); idle(5)
+  check(rd(0x7815)==64,"SELECT did not wrap to case 65")
+  wr(grades+64,0x84)
+  wr(grades+161,0x84)
+  tap("select"); idle(5)
+  check(rd(0x7815)==64 and rd(0x7825)==2,"complete file changed selection")
+  tap("left"); idle(5)
+  check(rd(0x7815)==63 and rowtext(14):find("N64 (S)",1,true),rowtext(14))
+  log("OK next unsolved crosses pages, wraps and stops on a complete file")
+
   run(30,"right")
   run(2,"right+b")
   idle(40)
@@ -426,7 +452,29 @@ local function main()
   check(frames>240,"timer failed early")
   local stamp=string.format("TIME: %05.2fS",frames/60)
   check(rowtext(21):find(stamp,1,true),rowtext(21).." expected "..stamp)
-  log("OK Fellowship paging, grade rows, coach cards and timed feedback")
+  check(rowtext(5):find("RIGHT: REVIEW BOARD",1,true),rowtext(5))
+  local function review_tile(c)
+    local color=c%4
+    if color==0 then return 0xE0 end
+    if c<4 then return 0xE0+color end
+    if c<8 then return 0xF4+color end
+    return ({0xF0,0xEC,0xE8,0xE4})[math.floor(c/16)]+color
+  end
+  local changed=0
+  tap("right"); idle(12)
+  check(rowtext(4):find("BEFORE",1,true) and rowtext(4):find("AFTER",1,true),rowtext(4))
+  for i=0,127 do
+    local start=rd(0x580+i)
+    local finish=rd(0x400+i)
+    if start~=finish then changed=changed+1 end
+    tile(4+i%8,6+math.floor(i/8),review_tile(start))
+    tile(20+i%8,6+math.floor(i/8),review_tile(finish))
+  end
+  check(changed>0,"no change after a natural lock")
+  tap("left"); idle(12)
+  check(rowtext(21):find(stamp,1,true),"review lost result time")
+  tap("right"); idle(12)
+  log("OK Training paging, grade rows, coach cards, timed feedback and review")
   tap("b"); idle(12); tap("b"); idle(45)
   check(rd(MODE)==1,"did not leave training")
   wr(MENU_ROW,0)
@@ -468,7 +516,7 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>4500 then
+  elseif f>5000 then
     finish(false,"test timed out")
   end
 end,emu.eventType.endFrame)

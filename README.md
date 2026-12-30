@@ -19,6 +19,9 @@ then press RIGHT to study the board without starting the clock. Check the
 first two capsules, speed and par. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. During a drill, SELECT retries it.
+After a miss, press RIGHT to compare the opening bottle with your final
+board. LEFT returns to the score, SELECT retries and B returns to the list.
+
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
 An S earns three stars. A successful retry earns two and preserves a higher best.
@@ -56,7 +59,10 @@ Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
 $200–$21F and Link Lab at $220–$23F use the same CRC and dual-slot recovery as the rest of the profile.
 The four-byte lesson records follow the reserved puzzle space.
 
-Puzzle has 162 cases in nine categories. The picker shows the capsule budget and any required
+Puzzle has 162 cases in nine categories. On the picker, SELECT jumps
+to the next unsolved case, wrapping around at the end. From Random or
+Daily Dose it starts at case 1. A complete file keeps the current selection.
+The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
 three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes

@@ -520,6 +520,57 @@ puz_clear_selector:
 .endrepeat
   rts
 
+; SELECT finds the next ungraded case in cartridge order. Mixed
+; categories start at case 1. Keep the cursor if the file is complete.
+puz_next_open:
+  ldx exp_puz_idx
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc @begin
+  ldx #PUZ_COUNT-1
+@begin:
+  lda #PUZ_COUNT
+  sta exp_tmp4
+@find:
+  inx
+  cpx #PUZ_COUNT
+  bcc :+
+  ldx #0
+:
+  txa
+  jsr puz_get_solved_byte
+  bpl @found
+  dec exp_tmp4
+  bne @find
+  rts
+@found:
+  stx exp_puz_idx
+  txa
+  ldy #0
+@cat:
+  cmp #18
+  bcc @diff
+  sbc #18
+  iny
+  bne @cat
+@diff:
+  sty exp_puz_cat
+  ldy #0
+@bucket:
+  cmp #6
+  bcc @case
+  sbc #6
+  iny
+  bne @bucket
+@case:
+  sty exp_puz_diff
+  sta exp_puz_sub
+  lda #2
+  sta exp_cursor
+  lda #9
+  jsr audio_sfx
+  jmp puz_picker_refresh
+
 puz_picker_tick:
   lda exp_arm
   bne @armed
@@ -580,6 +631,11 @@ puz_picker_tick:
   jsr puz_calc_idx
   jmp puz_picker_refresh
 @chk_btn:
+  lda padnew
+  and #BTN_SELECT
+  beq :+
+  jmp puz_next_open
+:
   lda padnew
   and #BTN_B
   beq @nstart
@@ -912,6 +968,14 @@ apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
   bne :+
+  ; Solo drills leave P2's match mask idle. Keep the opening
+  ; position there for the side-by-side review after a miss.
+  ldx #127
+@copy:
+  lda board1,x
+  sta mask2,x
+  dex
+  bpl @copy
   lda exp_lesson
   jmp @number
 :
@@ -1524,7 +1588,7 @@ str_puz_all:      .byte "MIXED",0
 str_puz_rnd_desc: .byte "RANDOM / 162",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
-str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0
+str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0
 str_puz_pass:     .byte "CASE SOLVED!",0
 str_puz_fail:     .byte "CASE MISSED",0
 str_puz_attacks:  .byte "ATTACKS:      ",0

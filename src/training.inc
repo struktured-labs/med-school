@@ -258,21 +258,9 @@ b1_put_grade:
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
 trn_number:
-  ; Zero-based index to a two-digit display, including page boundaries.
   clc
   adc #1
-  ldx #'0'
-@ten:
-  cmp #10
-  bcc @digits
-  sbc #10
-  inx
-  bne @ten
-@digits:
-  stx PPUDATA
-  ora #'0'
-  sta PPUDATA
-  rts
+  jmp trn_put_number
 
 trn_picker_enter:
   lda #3
@@ -850,6 +838,9 @@ trn_volley:
 trn_study:
   jsr screen_off
   jsr hide_sprites
+  lda exp_screen
+  cmp #ESCR_TRN_RES
+  beq @display
   lda exp_mode
   pha
   lda #EXP_TRAINING
@@ -857,6 +848,7 @@ trn_study:
   jsr call_study_b2
   pla
   sta exp_mode
+@display:
   lda #2
   sta exp_arm
   jsr b1_load_ui_pal
@@ -896,55 +888,47 @@ trn_study:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  lda #5
-  ldx #3
+  lda exp_screen
+  cmp #ESCR_TRN_RES
+  bne @opening
+  lda #4
+  ldx #5
   jsr b1_set_rc
-  lda #UI_TL
-  sta PPUDATA
-  jsr @rule
-  lda #UI_TR
-  sta PPUDATA
-  lda #0
-  sta exp_tmp5
-@row:
-  lda exp_tmp5
-  lsr
-  lsr
-  lsr
-  clc
-  adc #6
-  ldx #3
-  jsr b1_set_rc
-  lda #UI_V
-  sta PPUDATA
-  ldx exp_tmp5
-@cell:
-  ldy board1,x
-  lda cell_tile,y
-  ora #$60
-  sta PPUDATA
-  inx
+  ldx #11
+  jsr @text
+  ; Mirror the left bottle's attributes onto columns 20..27.
+  ldx #9
+@mirror:
+  lda #$23
+  sta PPUADDR
   txa
-  and #7
-  bne @cell
-  lda #UI_V
+  clc
+  adc #$C3
+  sta PPUADDR
+  lda #$AA
   sta PPUDATA
-  stx exp_tmp5
-  cpx #128
-  bne @row
-  lda #22
+  lda @attr,x
+  sta PPUDATA
+  sta PPUDATA
+  lda #$AA
+  sta PPUDATA
+  txa
+  adc #8
+  tax
+  cpx #48
+  bcc @mirror
+  lda #<mask2
+  sta exp_ui_ptr
+  lda #>mask2
+  sta exp_ui_ptr+1
   ldx #3
-  jsr b1_set_rc
-  lda #UI_BL
-  sta PPUDATA
-  jsr @rule
-  lda #UI_BR
-  sta PPUDATA
-  lda #23
-  ldx #4
-  jsr b1_set_rc
-  jsr @numbers
-
+  jsr @bottle
+  ldx #19
+  jsr @live
+  jmp @foot
+@opening:
+  ldx #3
+  jsr @live
   lda #6
   ldx #15
   jsr b1_set_rc
@@ -1073,8 +1057,71 @@ trn_study:
   ldx #3
   jsr b1_set_rc
   ldx #10
+  lda exp_screen
+  cmp #ESCR_TRN_RES
+  bne :+
+  ldx #12
+:
   jsr @text
   jmp screen_on
+@live:
+  lda #<board1
+  sta exp_ui_ptr
+  lda #>board1
+  sta exp_ui_ptr+1
+@bottle:
+  stx exp_tmp6
+  lda #5
+  ldx exp_tmp6
+  jsr b1_set_rc
+  lda #UI_TL
+  sta PPUDATA
+  jsr @rule
+  lda #UI_TR
+  sta PPUDATA
+  lda #0
+  sta exp_tmp5
+@row:
+  lda exp_tmp5
+  lsr
+  lsr
+  lsr
+  clc
+  adc #6
+  ldx exp_tmp6
+  jsr b1_set_rc
+  lda #UI_V
+  sta PPUDATA
+  ldy exp_tmp5
+@cell:
+  lda (exp_ui_ptr),y
+  tax
+  lda cell_tile,x
+  ora #$60
+  sta PPUDATA
+  iny
+  tya
+  and #7
+  bne @cell
+  lda #UI_V
+  sta PPUDATA
+  sty exp_tmp5
+  cpy #128
+  bne @row
+  lda #22
+  ldx exp_tmp6
+  jsr b1_set_rc
+  lda #UI_BL
+  sta PPUDATA
+  jsr @rule
+  lda #UI_BR
+  sta PPUDATA
+  lda #23
+  ldx exp_tmp6
+  inx
+  jsr b1_set_rc
+  jmp @numbers
+
 @pill:
   lda pill_a,y
   ora #$E4
@@ -1112,8 +1159,8 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back
 @first: .byte "FIRST    ",0
 @next: .byte "NEXT     ",0
 @par: .byte "PAR ",0
@@ -1124,6 +1171,8 @@ trn_study:
 @junk: .byte "LOOSE   ",0
 @link: .byte "LINK    ",0
 @after: .byte "AFTER DROP",0
+@compare: .byte "BEFORE          AFTER",0
+@back: .byte "LEFT: SCORE  SELECT: RETRY",0
 @controls: .byte "LEFT: TIPS  A/START: PLAY",0
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
@@ -1374,6 +1423,18 @@ trn_result_draw:
 @pt:
   jsr b1_puts
 
+  lda exp_result
+  cmp #2
+  bne :+
+  lda #5
+  ldx #5
+  jsr b1_set_rc
+  lda #<str_review
+  sta exp_ui_ptr
+  lda #>str_review
+  sta exp_ui_ptr+1
+  jsr b1_puts
+:
   ; Lesson name (row 7)
   lda #7
   ldx #5
@@ -1614,6 +1675,22 @@ trn_result_tick:
 @wait:
   rts
 @armed:
+  lda exp_result
+  cmp #2
+  bne @buttons
+  lda exp_arm
+  cmp #2
+  beq @review
+  lda padnew
+  and #BTN_RIGHT
+  beq @buttons
+  jmp trn_study
+@review:
+  lda padnew
+  and #BTN_LEFT
+  beq @buttons
+  jmp trn_result_enter
+@buttons:
   lda padnew
   and #BTN_B
   beq @nsel
@@ -1872,6 +1949,7 @@ str_coach_caps: .byte " CAPSULE(S)",0
 str_study: .byte "RIGHT: STUDY BOARD",0
 str_coach_foot: .byte "A/START: START   B: BACK",0
 str_trn_pass:   .byte "LESSON COMPLETE!",0
+str_review:     .byte "RIGHT: REVIEW BOARD",0
 str_trn_fail:   .byte "DRILL FAILED",0
 str_trn_rcaps:  .byte "CAPSULES:  ",0
 str_trn_rgrade: .byte "GRADE:     ",0
