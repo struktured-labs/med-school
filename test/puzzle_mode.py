@@ -184,6 +184,7 @@ def replay_buckets(recs, sols):
     for _ in range(5):
         tap(BTN_RIGHT)
     tap(BTN_START)
+    initial_attempts = r.ram(r.L["attempts"], 2)
     for first in range(0, 108, 6):
         if first:
             tap(BTN_B)
@@ -203,6 +204,8 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
                 tap(BTN_SEL)
             solve_active(r, pid, recs[pid], sols[pid])
+            # A preset must never spend frames placing a throwaway random board.
+            assert r.ram(r.L["attempts"], 2) == initial_attempts, pid
         assert r.nes[active_slot_base(r) + 0x11] == first + 6
         print(f"OK  Controller routes {first} through {first+5}", flush=True)
 

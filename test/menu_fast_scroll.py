@@ -319,9 +319,14 @@ local function main()
   wr(base+0x11,108)
   wr(base+0x12,199)
   wr(base+0x13,255)
+  wr(base+0x15,24)
+  wr(base+0x16,72)
+  for i=0,7 do wr(base+0x1C1+i*4, i%2==0 and 5 or 4) end
   wr(MENU_ROW,0)
   wr(0x0305,6)
   tap("start",2); idle(15)
+  check(rowtext(14)=="CLEARED: 24/24 STARS: 72/72",rowtext(14))
+  check(rowtext(17):find("17-24 S A S A S A S A",1,true),rowtext(17))
   check(rowtext(21)=="SOLVED: 108/108 STREAK: 199",rowtext(21))
   check(rowtext(22):find("BEST: 255",1,true),rowtext(22))
   tap("b",2); idle(45)
@@ -338,8 +343,57 @@ local function main()
   run(100,"right"); idle()
   check(rd(0x7812)==lesson,"Left/Right unexpectedly changed training lesson")
   tap("down")
-  check(rd(0x7812)==(lesson+1)%16,"training Down stopped working")
-  log("OK training picker retains Up/Down navigation")
+  check(rd(0x7812)==(lesson+1)%24,"training Down stopped working")
+  tap("select"); idle(10)
+  check(rd(0x7812)==16,"SELECT did not switch to Fellowship")
+  check(rowtext(6):find("17. CLEAN SWEEP",1,true) and rowtext(6):find("(S)",1,true),rowtext(6))
+  check(rowtext(13):find("24. GRAND ROUNDS",1,true) and rowtext(13):find("(A)",1,true),rowtext(13))
+  check(rowtext(16):find("EMPTY THE BOTTLE",1,true),rowtext(16))
+  tap("select"); idle(10)
+  check(rd(0x7812)==0 and rowtext(6):find("01. ORIENTATION",1,true),rowtext(6))
+  tap("up"); idle(8)
+  check(rd(0x7812)==23 and rowtext(16):find("BUILD A 4X CASCADE",1,true),rowtext(16))
+  tap("a"); idle(10)
+  check(rowtext(5):find("GRAND ROUNDS",1,true),rowtext(5))
+  check(rowtext(22):find("4 CAPSULE",1,true),rowtext(22))
+  tap("b"); idle(10)
+  tap("select"); idle(8); tap("select"); idle(8)
+  tap("down"); idle(8); tap("down"); idle(8)
+  tap("a"); idle(10)
+  check(rowtext(5):find("BEAT THE CLOCK",1,true),rowtext(5))
+  tap("a"); idle(20)
+  local function panel(row, n)
+    local s=""
+    for x=2,n+1 do s=s..string.char(ppu(0x2000+row*32+x)) end
+    return s
+  end
+  check(panel(4,5)=="DRILL",panel(4,5))
+  check(panel(16,5)=="PAR 2",panel(16,5))
+  check(panel(18,8)=="4S LIMIT",panel(18,8))
+  -- Let the first capsule lock at natural speed, over the four-second budget.
+  for _=1,500 do
+    if rd(0x7811)==3 then break end
+    idle(1)
+  end
+  idle(10)
+  check(rd(0x7811)==3 and rd(0x781E)==2,"timer did not fail a slow lock")
+  local frames=rd(GFRAME)+256*rd(GFRAME+1)
+  check(frames>240,"timer failed early")
+  local stamp=string.format("TIME: %05.2fS",frames/60)
+  check(rowtext(21):find(stamp,1,true),rowtext(21).." expected "..stamp)
+  log("OK Fellowship paging, grade rows, coach cards and timed feedback")
+  tap("b"); idle(12); tap("b"); idle(45)
+  check(rd(MODE)==1,"did not leave training")
+  wr(MENU_ROW,0)
+  wr(0x0305,5)
+  wr(0x7813,5); wr(0x7814,2); wr(0x7816,5)
+  tap("start",2); idle(15)
+  check(rowtext(14):find("N108",1,true),rowtext(14))
+  tap("a",2); idle(30)
+  check(rd(MODE)==2 and rd(0x7815)==107,"case 108 never launched")
+  check(panel(4,4)=="CASE" and panel(5,3)=="108",panel(4,4).." "..panel(5,3))
+  check(panel(16,5)=="PAR 4",panel(16,5))
+  log("OK case 108 HUD and capsule budget")
 end
 
 local co=coroutine.create(main)
@@ -395,6 +449,7 @@ def main():
         result = tmp / "result.txt"
         header = (
             f"local OUT={json.dumps(str(result))}\n"
+            f"local GFRAME={labels['gframe']}\n"
             f"local MODE={labels['mode']}\n"
             f"local MENU_ROW={labels['menu_row']}\n"
             f"local TIMER={timer}\n"

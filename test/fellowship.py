@@ -1,0 +1,161 @@
+"""Play Fellowship lessons from a populated version 1 save, using the pad."""
+from training_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_DOWN, BTN_RIGHT,
+                           BTN_SEL, BTN_START, active_slot_base, enter_picker,
+                           back_to_picker, select_lesson, retry_from_result, on_result,
+                           wait_for_play)
+from puzzle_mode import steer_and_drop
+from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, write_sram, verify_slot, slot_crc_python
+
+
+def old_profile(r):
+    profile = bytearray(SLOT_SIZE)
+    profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+    profile[0x15:0x17] = bytes([16, 48])
+    for i, caps in enumerate((2, 1, 2, 1, 1, 2, 1, 3, 1, 2, 2, 2, 1, 1, 2, 4)):
+        profile[0x80+i*4:0x84+i*4] = bytes([1, 5, caps, 3])
+    profile[0x11] = 108
+    profile[0xC0:0x12C] = bytes([0x84, 0x85])*54
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2, "little"))
+    return profile
+
+
+def frames(r):
+    return r.r("gframe") + 256*r.r("gframe", 1)
+
+
+def kick(r):
+    for _ in range(80):
+        if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+            break
+        r.step(0)
+    r.press(BTN_B, hold=1, gap=1)
+    for _ in range(4):
+        r.press(BTN_RIGHT, hold=1, gap=1)
+    for _ in range(50):
+        if r.r("P1::py") == 15:
+            break
+        r.step(BTN_DOWN)
+    assert (r.r("P1::px"), r.r("P1::py"), r.r("P1::po")) == (7, 15, 1)
+    r.step(BTN_A)
+    assert (r.r("P1::px"), r.r("P1::po")) == (6, 0)
+    r.step(BTN_DOWN, 4)
+
+
+def attempt(r, moves, delay=0):
+    for i, move in enumerate(moves):
+        assert r.r("mode") == 2
+        if delay and i == len(moves)-1:
+            r.step(0, delay)
+        if move == "kick":
+            kick(r)
+        else:
+            steer_and_drop(r, *move)
+    for _ in range(150):
+        if on_result(r):
+            return
+        r.step(0)
+    raise AssertionError((moves, r.ram(0x7810, 16)))
+
+
+def main():
+    r = Rom(ROM, LAB)
+    profile = old_profile(r)
+    enter_picker(r)
+    verify_slot(r, SLOT_A, 7)
+    r.press(BTN_SEL, hold=2, gap=10)
+    assert r.nes[0x7812] == 16
+
+    # Each row is a near miss, the winning sequence and extra frames
+    # before the last capsule on a late attempt. Third coordinate = entry shaft.
+    drills = [
+        ([(1,0),(5,1)], [(1,0),(5,0)], 0),
+        ([(1,3),(6,3)], [(1,2),(5,0)], 0),
+        ([(0,1),(7,1)], [(0,1),(7,1)], 125),
+        ([(6,0)], ["kick"], 0),
+        ([(2,0,3),(4,0)], [(2,0,3),(4,0,3)], 0),
+        ([(1,3),(6,1)], [(1,2),(5,2)], 0),
+        ([(3,0),(7,1),(0,1)], [(3,1),(7,1),(0,1)], 0),
+        ([(0,1),(0,0),(7,1),(0,0)], [(0,1),(4,1),(7,1),(0,0)], 0),
+    ]
+    for idx, (bad, good, delay) in enumerate(drills, 16):
+        if idx > 16:
+            back_to_picker(r)
+        select_lesson(r, idx)
+        assert r.nes[0x7818] == len(good)
+        attempt(r, bad, delay)
+        print("Miss", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
+        assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
+        if idx in (16, 17, 18, 21, 22):
+            assert r.r("P1::vcount") == 0  # clearing germs alone is insufficient
+        if idx in (18, 22):
+            assert frames(r) > (240 if idx == 18 else 360)
+        assert not r.nes[active_slot_base(r)+0x1C0+4*(idx-16)]
+        retry_from_result(r)
+        attempt(r, good)
+        print("Pass", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
+        assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
+        if idx in (18, 22):
+            assert frames(r) <= (240 if idx == 18 else 360)
+        if idx == 16:
+            assert not any(r.ram(0x400, 128))
+        if idx in (17, 21):
+            assert r.nes[0x783E] == 2
+        if idx == 23:
+            assert r.nes[0x781B] == 4
+        base = active_slot_base(r)
+        assert r.ram(base+0x1C0+4*(idx-16), 4) == [1, 4, len(good), 2]
+        verify_slot(r, base, 8 + idx - 16)
+    r.step(0, 8)
+    r.press(BTN_START, hold=2, gap=12)
+    assert r.nes[0x7811] == 1 and r.nes[0x7812] == 0
+    r.nes.reset()
+    r.step(0, 40)
+    base = active_slot_base(r)
+    assert base == SLOT_A
+    assert r.ram(base+0x15, 2) == [24, 64]
+    assert bytes(r.ram(base+0x80, 0x140)) == profile[0x80:0x1C0]
+    # Damage just the extension in the latest slot. Reset must fall back
+    # to the previous seven completions without losing any puzzle flags.
+    r.w(base+0x1DC, 0)
+    r.nes.reset()
+    r.step(0, 40)
+    assert active_slot_base(r) == SLOT_B
+    assert r.ram(SLOT_B+0x15, 2) == [23, 62]
+    assert bytes(r.ram(SLOT_B+0x80, 0x140)) == profile[0x80:0x1C0]
+    # On the recovered profile, use NEXT to walk every coach card.
+    # Upgrade all eight grades, then check that a retry cannot downgrade.
+    enter_picker(r)
+    r.press(BTN_SEL, hold=2, gap=10)
+    for step, (_, good, _) in enumerate(drills):
+        r.step(0, 8)
+        r.press(BTN_A, hold=2, gap=10)
+        assert r.nes[0x7811] == 2 and r.nes[0x7812] == 16 + step
+        r.press(BTN_A, hold=2, gap=10)
+        wait_for_play(r)
+        if step == 2:
+            r.step(0, 6)
+            r.press(BTN_START, hold=2, gap=12)
+            assert r.r("paused")
+            frozen = frames(r)
+            r.step(0, 250)
+            assert frames(r) == frozen
+            r.press(BTN_START, hold=2, gap=8)
+            assert not r.r("paused")
+        attempt(r, good)
+        assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3, step
+    retry_from_result(r)
+    attempt(r, drills[-1][1])
+    assert r.nes[0x781F] == 4
+    r.nes.reset()
+    r.step(0, 40)
+    base = active_slot_base(r)
+    verify_slot(r, base)
+    assert r.ram(base+0x15, 2) == [24, 72]
+    assert r.ram(base+0x1DC, 4) == [1, 5, 4, 3]
+    assert bytes(r.ram(base+0x80, 0x140)) == profile[0x80:0x1C0]
+    print("PASS Fellowship, v1 profile upgrade, CRC fallback and 72-star recovery")
+
+
+if __name__ == "__main__":
+    main()

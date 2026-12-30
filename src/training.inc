@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-16)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-24)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -7,6 +7,92 @@
 ; -------------------------------------------------------------
 ;  Bank 1 Pattern Table 1 UI Helpers (compact, mirrors Bank 2)
 ; -------------------------------------------------------------
+; draw_nt leaves ptr just past the compressed stream. Only patch the
+; solo playfield, never the menu, title or a versus board. These labels
+; live in the static left panel and cost no additional vblank writes.
+b1_preset_labels:
+  lda ptr
+  cmp #<nt_game_end
+  bne @return
+  lda ptr+1
+  cmp #>nt_game_end
+  bne @return
+  lda exp_mode
+  bne :+
+@return:
+  rts
+:
+  lda #4
+  ldx #2
+  jsr b1_set_rc
+  ldx #0
+  lda exp_mode
+  cmp #EXP_TRAINING
+  beq :+
+  ldx #5
+:
+  ldy #5
+@title:
+  lda @titles,x
+  sta PPUDATA
+  inx
+  dey
+  bne @title
+  lda P1::level
+  cmp #100
+  bcc @par
+  lda #5
+  ldx #2
+  jsr b1_set_rc
+  lda #'1'
+  sta PPUDATA
+@par:
+  lda #16
+  ldx #2
+  jsr b1_set_rc
+  lda #'P'
+  sta PPUDATA
+  lda #'A'
+  sta PPUDATA
+  lda #'R'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda exp_caps_par
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda exp_obj_type
+  cmp #OBJ_CHAIN_2X
+  beq @goal
+  cmp #OBJ_TIME
+  bne @done
+@goal:
+  lda #18
+  ldx #2
+  jsr b1_set_rc
+  lda exp_obj_param
+  clc
+  adc #'0'
+  sta PPUDATA
+  ldx #0
+  lda exp_obj_type
+  cmp #OBJ_TIME
+  bne :+
+  ldx #7
+:
+  ldy #7
+@text:
+  lda @goals,x
+  sta PPUDATA
+  inx
+  dey
+  bne @text
+@done:
+  rts
+@titles: .byte "DRILL","CASE "
+@goals:  .byte "X CHAIN","S LIMIT"
+
 b1_load_ui_pal:
   bit PPUSTATUS
   lda #$3F
@@ -166,8 +252,8 @@ trn_number:
   lda trn_units,x
   sta PPUDATA
   rts
-trn_tens:  .byte "0000000001111111"
-trn_units: .byte "1234567890123456"
+trn_tens:  .byte "000000000111111111122222"
+trn_units: .byte "123456789012345678901234"
 
 trn_picker_enter:
   lda #3
@@ -199,22 +285,33 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; Story header (row 5)
+  ; Curriculum header (row 5)
   lda #5
   ldx #3
   jsr b1_set_rc
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcc @basic
+  lda #<str_fellow
+  sta exp_ui_ptr
+  lda #>str_fellow
+  jmp @subtitle
+@basic:
   lda #<str_trn_sub
   sta exp_ui_ptr
   lda #>str_trn_sub
+@subtitle:
   sta exp_ui_ptr+1
   jsr b1_puts
 
   ; Lesson rows (rows 6..21, one per lesson)
-  lda #0
-  sta exp_tmp6             ; lesson 0..15
+  lda exp_lesson
+  and #$10
+  sta exp_tmp6
 @lrow:
-  ; row = 6 + lesson
+  ; row = 6 + lesson within page
   lda exp_tmp6
+  and #$0F
   clc
   adc #6
   ldx #3
@@ -234,7 +331,7 @@ trn_picker_draw:
   sta PPUDATA
   lda #' '
   sta PPUDATA
-  ; Lesson name (16 chars each)
+  ; Lesson name (up to 17 characters)
   ldx exp_tmp6
   lda trn_name_lo,x
   sta exp_ui_ptr
@@ -242,8 +339,9 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; Grade badge from active SRAM slot (+SV_TRN_BASE + lesson*4 + 1)
+  ; Fellowship records are one page above the linear offset.
   lda exp_tmp6
+  and #$0F
   clc
   adc #6
   ldx #25
@@ -255,6 +353,10 @@ trn_picker_draw:
   lda sram_slot_ptr+1
   sta exp_ui_ptr+1
   lda exp_tmp6
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  inc exp_ui_ptr+1
+:
   asl a
   asl a
   clc
@@ -268,8 +370,36 @@ trn_picker_draw:
 
   inc exp_tmp6
   lda exp_tmp6
-  cmp #TRN_LESSONS
+  cmp #TRN_FIRST_PAGE
   beq @lrow_done
+  cmp #TRN_LESSONS
+  bne @more_rows
+  ; Show the selected Fellowship objective below the shorter list.
+  lda #16
+  ldx #3
+  jsr b1_set_rc
+  lda #<str_coach_obj
+  sta exp_ui_ptr
+  lda #>str_coach_obj
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  ldx exp_lesson
+  lda trn_obj_lo,x
+  sta exp_ui_ptr
+  lda trn_obj_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  lda #19
+  ldx #3
+  jsr b1_set_rc
+  lda #<str_coach_par
+  sta exp_ui_ptr
+  lda #>str_coach_par
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  jsr trn_draw_par
+  jmp @lrow_done
+@more_rows:
   jmp @lrow
 @lrow_done:
 
@@ -329,6 +459,18 @@ trn_picker_tick:
 @wait:
   rts
 @armed:
+  lda padnew
+  and #BTN_SELECT
+  beq @vertical
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  lda #TRN_FIRST_PAGE
+  bcc :+
+  lda #0
+:
+  sta exp_lesson
+  jmp @rd
+@vertical:
   lda padnew
   and #BTN_DOWN
   beq @nup
@@ -509,21 +651,7 @@ trn_coach_draw:
   lda #>str_coach_par
   sta exp_ui_ptr+1
   jsr b1_puts
-  ldx exp_lesson
-  lda trn_rec_lo,x
-  sta exp_ui_ptr
-  lda trn_rec_hi,x
-  sta exp_ui_ptr+1
-  ldy #1                   ; par_caps
-  lda (exp_ui_ptr),y
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #<str_coach_caps
-  sta exp_ui_ptr
-  lda #>str_coach_caps
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_draw_par
 
   ; Footer (row 26)
   lda #UI_H
@@ -550,6 +678,25 @@ trn_coach_draw:
   lda #0
   jsr trn_tutor_tutor_ui_draw
   jmp screen_on
+
+trn_draw_par:
+  ldx exp_lesson
+  lda trn_rec_lo,x
+  sta exp_ui_ptr
+  lda trn_rec_hi,x
+  sta exp_ui_ptr+1
+  ldy #1                   ; par_caps
+  lda (exp_ui_ptr),y
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #<str_coach_caps
+  sta exp_ui_ptr
+  lda #>str_coach_caps
+  sta exp_ui_ptr+1
+  jsr b1_puts
+
+  rts
 
 trn_coach_tick:
   lda exp_arm
@@ -694,6 +841,7 @@ trn_apply_preset:
   sta P1::level
   lda #0
   sta exp_caps_used
+  sta trn_successes
   sta exp_max_chain
   sta exp_max_lines
   sta exp_cur_waves
@@ -707,6 +855,21 @@ trn_apply_preset:
 ;  Live Training Objective Evaluator
 ; -------------------------------------------------------------
 trn_eval_lock:
+  ; Count qualifying locks, not lines within a single attack.
+  lda exp_obj_type
+  cmp #OBJ_SEND
+  bne @relay
+  lda exp_cur_lines
+  jmp @qualify
+@relay:
+  cmp #OBJ_RELAY
+  bne @track
+  lda exp_cur_waves
+@qualify:
+  cmp #2
+  bcc @track
+  inc trn_successes
+@track:
   lda exp_cur_waves
   cmp exp_max_chain
   bcc @nc
@@ -723,23 +886,55 @@ trn_eval_lock:
   sta exp_lock_flag
   lda P1::state
   cmp #ST_LOSE
-  beq @failed              ; blocked spawn is not another lock
+  bne :+
+  jmp @failed              ; blocked spawn is not another lock
+:
   inc exp_caps_used
 
-  lda P1::vcount
-  bne @not_met
   lda exp_obj_type
+  cmp #OBJ_TIME
+  bne @germs
+  ; Active frame counter resets on launch, freezes on pause.
+  ldx exp_obj_param
+  lda gframe+1
+  cmp trn_limit_hi,x
+  bcc @germs
+  bne @expired
+  lda gframe
+  cmp trn_limit_lo,x
+  bcc @germs
+@expired:
+  jmp @failed
+@germs:
+  lda P1::vcount
+  beq :+
+  jmp @not_met
+:
+  lda exp_obj_type
+  cmp #OBJ_SEND
+  beq @count
+  cmp #OBJ_RELAY
+  bne @empty
+@count:
+  lda trn_successes
+  cmp exp_obj_param
+  bcc @not_met
+  jmp @passed
+@empty:
+  cmp #OBJ_EMPTY
+  bne @chain
+  ldx #127
+@scan:
+  lda board1,x
+  bne @not_met
+  dex
+  bpl @scan
+  jmp @passed
+@chain:
   cmp #OBJ_CHAIN_2X
   bne @chk_neck
-  ; Required waves = obj_param (min 2). The 3x combo lesson sets 3.
-  lda exp_obj_param
-  cmp #2
-  bcs @needw
-  lda #2
-@needw:
-  sta exp_tmp0
   lda exp_max_chain
-  cmp exp_tmp0
+  cmp exp_obj_param
   bcc @not_met
   jmp @passed
 @chk_neck:
@@ -895,6 +1090,7 @@ trn_result_draw:
   sta PPUDATA
   lda #'3'
   sta PPUDATA
+  jsr trn_feedback
 
   lda #UI_H
   sta exp_tmp3
@@ -944,6 +1140,122 @@ trn_result_draw:
 @tutor_fail:
   jsr trn_tutor_tutor_ui_draw
   jmp screen_on
+
+; Keep the objective visible on the result screen. Report what
+; actually happened, including zero-germ failures.
+trn_feedback:
+  lda #19
+  ldx #3
+  jsr b1_set_rc
+  lda #<str_coach_obj
+  sta exp_ui_ptr
+  lda #>str_coach_obj
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  ldx exp_lesson
+  lda trn_obj_lo,x
+  sta exp_ui_ptr
+  lda trn_obj_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  lda #21
+  ldx #3
+  jsr b1_set_rc
+  ldx exp_obj_type
+  lda trn_stat_lo,x
+  sta exp_ui_ptr
+  lda trn_stat_hi,x
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  cpx #OBJ_TIME
+  beq @time
+  cpx #OBJ_EMPTY
+  beq @debris
+  cpx #OBJ_RELAY
+  beq @count
+  cpx #OBJ_SEND
+  beq @count
+  cpx #OBJ_CHAIN_2X
+  bne @germs
+  lda exp_max_chain
+  jmp trn_put_number
+@germs:
+  lda P1::vcount
+  jmp trn_put_number
+@count:
+  lda trn_successes
+  jmp trn_put_number
+@debris:
+  lda #0
+  ldx #127
+@cell:
+  ldy board1,x
+  beq :+
+  clc
+  adc #1
+:
+  dex
+  bpl @cell
+  jmp trn_put_number
+@time:
+  ; Divide active frames by 60. Round the fractional part to
+  ; hundredths so even one frame over the limit is visible.
+  lda gframe+1
+  sta exp_tmp1
+  lda gframe
+  ldx #0
+@sec:
+  ldy exp_tmp1
+  bne @sub
+  cmp #60
+  bcc @frac
+@sub:
+  sec
+  sbc #60
+  bcs :+
+  dec exp_tmp1
+:
+  inx
+  jmp @sec
+@frac:
+  sta exp_tmp0
+  txa
+  jsr trn_put_number
+  lda #'.'
+  sta PPUDATA
+  ; hundredths = frames + floor((2 * frames + 1) / 3)
+  lda exp_tmp0
+  asl
+  clc
+  adc #1
+  ldx exp_tmp0
+@third:
+  cmp #3
+  bcc @decimal
+  sbc #3
+  inx
+  jmp @third
+@decimal:
+  txa
+  jsr trn_put_number
+  lda #'S'
+  sta PPUDATA
+  rts
+
+trn_put_number:
+  ldx #'0'
+@tens:
+  cmp #10
+  bcc @units
+  sbc #10
+  inx
+  jmp @tens
+@units:
+  stx PPUDATA
+  clc
+  adc #'0'
+  sta PPUDATA
+  rts
 
 trn_result_tick:
   lda exp_arm
@@ -1001,7 +1313,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-16 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-24 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1037,10 +1349,21 @@ b1_coach_attr:
 
 b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 ; Mascot avatar IDs: 0=GRAD, 1=PILL, 2=MONITR, 3=BANDGE, 4=PETRI
-trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0
+; First frame past each whole-second limit (NTSC).
+trn_limit_lo:
+.repeat 7, secno
+  .byte <(60*secno+1)
+.endrepeat
+trn_limit_hi:
+.repeat 7, secno
+  .byte >(60*secno+1)
+.endrepeat
+trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0
 
 trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8, <trn_n9, <trn_n10, <trn_n11, <trn_n12, <trn_n13, <trn_n14, <trn_n15
+  .byte <trn_n16, <trn_n17, <trn_n18, <trn_n19, <trn_n20, <trn_n21, <trn_n22, <trn_n23
 trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8, >trn_n9, >trn_n10, >trn_n11, >trn_n12, >trn_n13, >trn_n14, >trn_n15
+  .byte >trn_n16, >trn_n17, >trn_n18, >trn_n19, >trn_n20, >trn_n21, >trn_n22, >trn_n23
 trn_n0: .byte "ORIENTATION",0
 trn_n1: .byte "ROTATION & TUCKS",0
 trn_n2: .byte "COLOR PAIRS",0
@@ -1052,7 +1375,9 @@ trn_n7: .byte "BUILD A 3X COMBO",0
 trn_n8: .byte "NECK RESCUE",0
 
 trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
+  .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
 trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
+  .byte >trn_i0, >trn_i5, >trn_i1, >trn_i3, >trn_i3, >trn_i2, >trn_i1, >trn_i0
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
 trn_i2: .byte "PILL   - TRIAGE",0
@@ -1064,11 +1389,17 @@ trn_i7: .byte "PILL   - TRIAGE",0
 trn_i8: .byte "BANDGE - ER SPEC.",0
 
 trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8, <t1_9, <t1_10, <t1_11, <t1_12, <t1_13, <t1_14, <t1_15
+  .byte <t1_16, <t1_17, <t1_18, <t1_19, <t1_20, <t1_21, <t1_22, <t1_23
 trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8, >t1_9, >t1_10, >t1_11, >t1_12, >t1_13, >t1_14, >t1_15
+  .byte >t1_16, >t1_17, >t1_18, >t1_19, >t1_20, >t1_21, >t1_22, >t1_23
 trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8, <t2_9, <t2_10, <t2_11, <t2_12, <t2_13, <t2_14, <t2_15
+  .byte <t2_16, <t2_17, <t2_18, <t2_19, <t2_20, <t2_21, <t2_22, <t2_23
 trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8, >t2_9, >t2_10, >t2_11, >t2_12, >t2_13, >t2_14, >t2_15
+  .byte >t2_16, >t2_17, >t2_18, >t2_19, >t2_20, >t2_21, >t2_22, >t2_23
 trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8, <t3_9, <t3_10, <t3_11, <t3_12, <t3_13, <t3_14, <t3_15
+  .byte <t3_16, <t3_17, <t3_18, <t3_19, <t3_20, <t3_21, <t3_22, <t3_23
 trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8, >t3_9, >t3_10, >t3_11, >t3_12, >t3_13, >t3_14, >t3_15
+  .byte >t3_16, >t3_17, >t3_18, >t3_19, >t3_20, >t3_21, >t3_22, >t3_23
 
 t1_0: .byte "MATCH 4 OF ONE COLOR IN",0
 t2_0: .byte "A ROW OR COLUMN TO CLEAR",0
@@ -1107,7 +1438,9 @@ t2_8: .byte "CLEAR COL 3 IMMEDIATELY",0
 t3_8: .byte "TO REOPEN THE CENTER.",0
 
 trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8, <to_9, <to_10, <to_11, <to_12, <to_13, <to_14, <to_15
+  .byte <to_16, <to_17, <to_18, <to_19, <to_20, <to_21, <to_22, <to_23
 trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8, >to_9, >to_10, >to_11, >to_12, >to_13, >to_14, >to_15
+  .byte >to_16, >to_17, >to_18, >to_19, >to_20, >to_21, >to_22, >to_23
 to_0: .byte "CLEAR BOTH VIRUSES",0
 to_1: .byte "TUCK & CLEAR VIRUS",0
 to_2: .byte "CLEAR BOTH COLUMNS",0
@@ -1118,11 +1451,21 @@ to_6: .byte "TRIGGER 2X CASCADE",0
 to_7: .byte "BUILD A 3X CASCADE",0
 to_8: .byte "CLEAR NECK & VIRUS",0
 
+trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay
+trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay
+st_germs: .byte "GERMS LEFT: ",0
+st_waves: .byte "BEST CHAIN: ",0
+st_cells: .byte "CELLS LEFT: ",0
+st_sends: .byte "ATTACKS: ",0
+st_time:  .byte "TIME: ",0
+st_relay: .byte "CASCADES: ",0
+
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
-str_trn_sub:    .byte "SELECT CLINICAL LESSON:",0
+str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
+str_fellow:     .byte "FELLOWSHIP   LESSONS 17-24",0
 str_trn_coach:  .byte "COACH: ",0
 str_trn_f1:     .byte "A/START: BRIEFING  B: MENU",0
-str_trn_f2:     .byte "IN DRILL: SELECT: RETRY",0
+str_trn_f2:     .byte "SELECT: SWAP LESSON LISTS",0
 str_coach_hdr:  .byte "LESSON ",0
 str_coach_hdr2: .byte " - COACH CARD",0
 str_coach_obj:  .byte "GOAL: ",0
@@ -1140,7 +1483,9 @@ str_trn_rp2:    .byte "SELECT: RETRY   B: LIST",0
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
 trn_rec_lo: .byte <trn_rec_0, <trn_rec_1, <trn_rec_2, <trn_rec_3, <trn_rec_4, <trn_rec_5, <trn_rec_6, <trn_rec_7, <trn_rec_8, <trn_rec_9, <trn_rec_10, <trn_rec_11, <trn_rec_12, <trn_rec_13, <trn_rec_14, <trn_rec_15
+  .byte <trn_rec_16, <trn_rec_17, <trn_rec_18, <trn_rec_19, <trn_rec_20, <trn_rec_21, <trn_rec_22, <trn_rec_23
 trn_rec_hi: .byte >trn_rec_0, >trn_rec_1, >trn_rec_2, >trn_rec_3, >trn_rec_4, >trn_rec_5, >trn_rec_6, >trn_rec_7, >trn_rec_8, >trn_rec_9, >trn_rec_10, >trn_rec_11, >trn_rec_12, >trn_rec_13, >trn_rec_14, >trn_rec_15
+  .byte >trn_rec_16, >trn_rec_17, >trn_rec_18, >trn_rec_19, >trn_rec_20, >trn_rec_21, >trn_rec_22, >trn_rec_23
 
 ; Lesson 1: Orientation (par=2, OBJ_CLEAR_ALL, speed=LOW, 6 cells)
 trn_rec_0:
@@ -1322,5 +1667,126 @@ trn_rec_15:
   .byte $6F, $01, $70, $02, $71, $03, $72, $01, $76, $01
   .byte $77, $02, $78, $06, $79, $07, $7A, $06, $7B, $02
   .byte $7C, $02, $7E, $05, $7F, $03
+
+
+; Lesson 17 - CLEAN SWEEP
+trn_n16: .byte "CLEAN SWEEP",0
+t1_16: .byte "LOOSE BLUE HALVES COUNT.",0
+t2_16: .byte "CLEAR RED AND YELLOW AS",0
+t3_16: .byte "A PAIR. FINISH FLAT TOO.",0
+to_16: .byte "EMPTY THE BOTTLE",0
+trn_rec_16:
+  .byte 16, 2, OBJ_EMPTY, 0, 1, 12
+  .byte 1, 8, 5
+  .byte $69, $01, $6A, $02, $6D, $03, $6E, $03, $71, $01
+  .byte $72, $02, $75, $03, $76, $03, $79, $05, $7A, $06
+  .byte $7D, $07, $7E, $03
+
+; Lesson 18 - DOUBLE SEND
+trn_n17: .byte "DOUBLE SEND",0
+t1_17: .byte "TWO LINES IN ONE DROP",0
+t2_17: .byte "MAKE A VS ATTACK. SEND",0
+t3_17: .byte "TWO ATTACKS THIS TIME.",0
+to_17: .byte "SEND TWO ATTACKS",0
+trn_rec_17:
+  .byte 17, 2, OBJ_SEND, 2, 1, 23
+  .byte 3, 7, 5
+  .byte $63, $01, $69, $01, $6A, $02, $6B, $03, $6D, $03
+  .byte $6E, $02, $6F, $03, $70, $02, $71, $01, $72, $02
+  .byte $73, $02, $74, $03, $75, $03, $76, $02, $77, $02
+  .byte $78, $03, $79, $05, $7A, $02, $7B, $03, $7C, $02
+  .byte $7D, $03, $7E, $06, $7F, $01
+
+; Lesson 19 - BEAT THE CLOCK
+trn_n18: .byte "BEAT THE CLOCK",0
+t1_18: .byte "ROTATE EARLY AND USE DOWN.",0
+t2_18: .byte "THE THROW AND THE CLEAR",0
+t3_18: .byte "BOTH COST TIME.",0
+to_18: .byte "CLEAR IN 4 SECONDS",0
+trn_rec_18:
+  .byte 18, 2, OBJ_TIME, 4, 1, 24
+  .byte 0, 8, 5
+  .byte $5C, $03, $61, $02, $64, $02, $66, $02, $69, $01
+  .byte $6A, $03, $6C, $01, $6E, $03, $70, $01, $71, $02
+  .byte $72, $01, $73, $03, $74, $02, $75, $02, $76, $01
+  .byte $77, $03, $78, $05, $79, $03, $7A, $02, $7B, $01
+  .byte $7C, $03, $7D, $03, $7E, $02, $7F, $07
+
+; Lesson 20 - WALL KICK
+trn_n19: .byte "WALL KICK",0
+t1_19: .byte "GO UPRIGHT DOWN THE WALL.",0
+t2_19: .byte "AT THE FLOOR ROTATE FLAT.",0
+t3_19: .byte "THE WALL SHIFTS YOU LEFT.",0
+to_19: .byte "CLEAR UNDER LIP",0
+trn_rec_19:
+  .byte 19, 1, OBJ_CLEAR_ALL, 0, 1, 17
+  .byte 1, 5
+  .byte $58, $02, $60, $03, $62, $02, $68, $02, $69, $03
+  .byte $6A, $01, $70, $01, $71, $02, $72, $02, $75, $42
+  .byte $76, $33, $78, $03, $79, $01, $7A, $03, $7B, $05
+  .byte $7C, $01, $7D, $01
+
+; Lesson 21 - TWIN TUCKS
+trn_n20: .byte "TWIN TUCKS",0
+t1_20: .byte "DROP FLAT DOWN THE CENTER.",0
+t2_20: .byte "WAIT FOR THE FLOOR BEFORE",0
+t3_20: .byte "SLIDING UNDER EACH ROOF.",0
+to_20: .byte "CLEAR BOTH SIDES",0
+trn_rec_20:
+  .byte 20, 2, OBJ_CLEAR_ALL, 0, 2, 8
+  .byte 0, 8, 5
+  .byte $71, $42, $72, $33, $75, $41, $76, $32, $78, $05
+  .byte $79, $01, $7E, $03, $7F, $07
+
+; Lesson 22 - CHAIN RELAY
+trn_n21: .byte "CHAIN RELAY",0
+t1_21: .byte "ONE TOWER IN EACH PAIR",0
+t2_21: .byte "IS TALLER. BREAK IT FIRST",0
+t3_21: .byte "TO DROP ITS PARTNER.",0
+to_21: .byte "TWO 2X CASCADES",0
+trn_rec_21:
+  .byte 21, 2, OBJ_RELAY, 2, 2, 25
+  .byte 3, 5, 5
+  .byte $61, $01, $63, $02, $66, $02, $69, $01, $6A, $02
+  .byte $6B, $03, $6C, $03, $6D, $03, $6E, $02, $70, $01
+  .byte $71, $05, $72, $02, $73, $01, $74, $02, $75, $03
+  .byte $76, $06, $77, $01, $78, $03, $79, $03, $7A, $02
+  .byte $7B, $02, $7C, $01, $7D, $03, $7E, $01, $7F, $03
+
+; Lesson 23 - RAPID RESCUE
+trn_n22: .byte "RAPID RESCUE",0
+t1_22: .byte "STAND RED AT THE NECK.",0
+t2_22: .byte "CLIP OFF THE TOP HALF.",0
+t3_22: .byte "RACE TO BOTH WALLS.",0
+to_22: .byte "CLEAR IN 6 SECONDS",0
+trn_rec_22:
+  .byte 22, 3, OBJ_TIME, 6, 2, 43
+  .byte 1, 8, 4, 5
+  .byte $0B, $05, $13, $01, $1B, $01, $23, $02, $2B, $03
+  .byte $33, $02, $3B, $03, $43, $02, $4B, $03, $53, $02
+  .byte $55, $01, $59, $03, $5A, $02, $5B, $03, $5D, $03
+  .byte $61, $02, $62, $03, $63, $02, $64, $02, $65, $02
+  .byte $66, $03, $69, $01, $6A, $01, $6B, $03, $6C, $03
+  .byte $6D, $03, $6E, $02, $70, $02, $71, $02, $72, $03
+  .byte $73, $02, $74, $02, $75, $01, $76, $01, $77, $03
+  .byte $78, $06, $79, $03, $7A, $01, $7B, $03, $7C, $01
+  .byte $7D, $03, $7E, $02, $7F, $07
+
+; Lesson 24 - GRAND ROUNDS
+trn_n23: .byte "GRAND ROUNDS",0
+t1_23: .byte "UNCOVER RED. STACK BLUE",0
+t2_23: .byte "ON YELLOW AND RED ON BLUE.",0
+t3_23: .byte "SPLIT THE LAST PAIR LEFT.",0
+to_23: .byte "BUILD A 4X CASCADE",0
+trn_rec_23:
+  .byte 23, 4, OBJ_CHAIN_2X, 4, 2, 35
+  .byte 4, 8, 2, 1, 5
+  .byte $40, $02, $48, $02, $50, $01, $58, $01, $60, $05
+  .byte $62, $06, $63, $02, $64, $02, $65, $07, $66, $03
+  .byte $67, $03, $68, $03, $69, $01, $6A, $03, $6B, $03
+  .byte $6C, $03, $6D, $01, $6E, $03, $6F, $01, $70, $02
+  .byte $71, $02, $72, $02, $73, $01, $74, $02, $75, $03
+  .byte $76, $01, $77, $01, $78, $03, $79, $03, $7A, $01
+  .byte $7B, $03, $7C, $01, $7D, $02, $7E, $02, $7F, $05
 
 trn_tutor_img_load:          ; TUTORIMG1 is linked right after BANK1_RO

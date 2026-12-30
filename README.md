@@ -13,12 +13,23 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 16 lessons and 48 stars. Choose a lesson with UP/DOWN, open the
-coach card with A, then press A again to play. SELECT retries the drill.
+Training has 24 lessons and 72 stars. Choose a lesson with UP/DOWN or use
+SELECT to switch between Residency and Fellowship. Open the coach card with A,
+then press A again to play. During a drill, SELECT retries it.
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
 An S earns three stars. A successful retry earns two and preserves a higher best.
-The extra grades use reserved records in the original version 1 save.
+
+Fellowship (17–24) adds an empty-bottle challenge, consecutive attacks, timed
+clears, wall kicks, twin tucks and a four-wave final. Double Send counts separate
+locks that each clear at least two lines. Chain Relay requires two different
+capsules to start cascades. Timed drills count active frames at 60 per second,
+including the throw and falling debris. Pausing freezes the timer. Result cards
+show the measured time, attack count or other objective feedback.
+
+The version 1 save keeps the original 16 grades at slot offset $80. The eight
+Fellowship records at $1C0–$1DF follow the reserved puzzle table and use the
+same CRC and dual-slot recovery as the rest of the profile.
 
 Puzzle has 108 cases in six categories. The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
@@ -35,7 +46,9 @@ After rebuilding, `python test/puzzle_mode.py` plays all 108 cases with controll
 input and checks the board after every lock.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
-checks drills, grading and loading a nine-lesson save.
+checks drills, grading and loading a nine-lesson save. Run
+`python test/fellowship.py` to exercise the new objectives, 108-case save
+compatibility, CRC fallback and recovery to 72 stars.
 
 ## Versus
 Menu modes: 1P, VS CPU, 2P, CPU vs CPU (attract after ~17 s idle). Best of 3. CPU requires the copro window ($5000/$5200).

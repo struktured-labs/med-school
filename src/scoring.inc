@@ -442,16 +442,23 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..4), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..23), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
-  bpl @ret
+  bmi :+
+  rts
+:
   jsr sram_begin_save
   lda sram_target_ptr
   sta exp_ui_ptr
   lda sram_target_ptr+1
   sta exp_ui_ptr+1
-  ; Offset = SV_TRN_BASE + exp_lesson * 4
+  ; Older records stay in place. Advance the page for Fellowship.
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  inc exp_ui_ptr+1
+:
   lda exp_lesson
   asl a
   asl a
@@ -491,8 +498,14 @@ exp_save_training_b2:
   lda #0
   sta exp_tmp0             ; cleared count
   sta exp_tmp1             ; stars sum
+  lda sram_target_ptr+1
+  sta exp_ui_ptr+1
   ldx #0
 @sum:
+  cpx #TRN_FIRST_PAGE
+  bne :+
+  inc exp_ui_ptr+1
+:
   txa
   asl a
   asl a
@@ -513,6 +526,8 @@ exp_save_training_b2:
   inx
   cpx #TRN_LESSONS
   bne @sum
+  lda sram_target_ptr+1
+  sta exp_ui_ptr+1
   ldy #SV_RES_CLEARED
   lda exp_tmp0
   sta (exp_ui_ptr),y
@@ -757,8 +772,8 @@ exp_records_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
 
-  ; Row 15: CLEARED: 0X/05   STARS: XX/15
-  lda #15
+  ; Row 14: totals, rows 15..17: eight grades each
+  lda #14
   ldx #3
   jsr b2_set_rc
   lda #<str_rec_clr
@@ -806,7 +821,7 @@ exp_records_draw:
   lsr
   lsr
   clc
-  adc #16
+  adc #15
   ldx #3
   jsr b2_set_rc
   lda exp_tmp6
@@ -827,6 +842,10 @@ exp_records_draw:
   lda sram_slot_ptr+1
   sta exp_ui_ptr+1
   lda exp_tmp6
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  inc exp_ui_ptr+1
+:
   asl a
   asl a
   clc

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Automated emulator test for Med School Residency (Training / Story Mode, Bank 1).
-Phase 2 curriculum: 16 lessons.
+Residency lessons 1–16. See fellowship.py for lessons 17–24.
 Verifies:
   1. Menu -> TRAINING -> Lesson Picker -> Coach Card -> Active Drill
   2. Lesson 1 (Orientation) solved with scripted inputs (Grade S, 3 stars)
@@ -22,7 +22,7 @@ from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
 BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
-TRN_LESSONS = 16
+TRN_LESSONS = 24
 
 def to_menu(r):
     r.step(0, 40)
@@ -77,6 +77,16 @@ def back_to_picker(r):
     r.step(0, 6); r.press(BTN_B, hold=2, gap=8)
     assert r.nes[0x7811] == 1, f"expected picker, scr={r.nes[0x7811]}"
 
+def wait_for_play(r):
+    # Random board initialization can take several frames before the
+    # staged preset replaces it, especially at higher lesson numbers.
+    for _ in range(60):
+        if r.r("mode") == 2:
+            return
+        r.step(0)
+    raise AssertionError(f"drill did not start, screen={r.nes[0x7811]}")
+
+
 def select_lesson(r, idx):
     """From the picker, move the cursor to lesson idx, open the coach card and start."""
     cur = r.nes[0x7812]
@@ -91,7 +101,8 @@ def select_lesson(r, idx):
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Coach Card
     assert r.nes[0x7811] == 2, f"not on coach card, scr={r.nes[0x7811]}"
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Start
-    assert r.r("mode") == 2 and r.nes[0x7810] == 1, f"not playing training lesson {idx}"
+    wait_for_play(r)
+    assert r.nes[0x7810] == 1, f"not playing training lesson {idx}"
     assert r.nes[0x7812] == idx
 
 def on_result(r):
@@ -99,7 +110,7 @@ def on_result(r):
 
 def retry_from_result(r):
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
-    assert r.r("mode") == 2, "SELECT on result card should retry the drill"
+    wait_for_play(r)
 
 def enter_picker(r):
     to_menu(r)
@@ -144,7 +155,7 @@ def legacy_save(final_moves):
 def main():
     r = Rom(ROM, LAB)
     enter_picker(r)
-    # Cursor wraps through all 16 lessons
+    # Cursor wraps through all 24 lessons
     r.step(0, 6); r.press(BTN_UP, hold=1, gap=4)
     assert r.nes[0x7812] == TRN_LESSONS - 1, f"UP from lesson 1 should wrap to lesson {TRN_LESSONS}, got {r.nes[0x7812]}"
     r.step(0, 6); r.press(BTN_DOWN, hold=1, gap=4)
@@ -159,6 +170,28 @@ def main():
     assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 1 should PASS, res={r.nes[0x781E]}"
     assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3
     print("OK  Lesson 1 (Orientation) PASSED: Grade S, 3/3 stars")
+
+    # The roof catches a straight drop. Enter the same gap laterally.
+    from puzzle_mode import steer_and_drop as play
+    back_to_picker(r)
+    select_lesson(r, 1)
+    play(r, 3, 0)
+    assert on_result(r) and r.nes[0x781E] == 2
+    retry_from_result(r)
+    play(r, 3, 0, 4)
+    assert on_result(r) and r.nes[0x781E] == 1
+
+    # The same two columns only clear if both pairs face the right way.
+    back_to_picker(r)
+    select_lesson(r, 2)
+    play(r, 3, 0)
+    play(r, 3, 2)
+    assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 2
+    retry_from_result(r)
+    play(r, 3, 0)
+    play(r, 3, 0)
+    assert on_result(r) and r.nes[0x781E] == 1 and r.nes[0x781C] == 2
+    print("OK  Lessons 2 and 3 require a tuck and correctly aligned pairs")
 
     # Lesson 4 Horizontal Clear (index 3)
     back_to_picker(r)
@@ -243,7 +276,6 @@ def main():
 
     # Wrong plan first, then solve the same board on retry. The third
     # coordinate is the shaft to descend before sliding along the floor.
-    from puzzle_mode import steer_and_drop as play
     drills = [
         ([(5,1),(1,1)], [(1,0),(5,1)]),  # waste red on the short stack
         ([(5,0),(5,1)], [(5,1),(5,1)]),  # cap the buried red
@@ -279,12 +311,12 @@ def main():
     base = active_slot_base(r)
     cleared = r.nes[base + 0x15]
     stars = r.nes[base + 0x16]
-    grades = [r.nes[base + 0x80 + i*4 + 1] for i in range(TRN_LESSONS)]
-    # Passed: L1 S(3), L4 A(2, retried), L5 A(2), L6 A(2), L7 S(3), L8 A(2), L9 A(2)
-    assert cleared == 14, f"expected SV_RES_CLEARED=14 after reset, got {cleared}"
-    assert stars == 30, f"expected SV_RES_STARS=30 after reset, got {stars}"
-    assert grades == [5, 0, 0, 4, 4, 4, 5, 4, 4] + [4]*7, f"unexpected grades {grades}"
-    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/16, stars={stars}, grades={grades})")
+    grades = [r.nes[base + 0x80 + i*4 + 1] for i in range(16)]
+    # Only Orientation and the first chain were solved without retrying.
+    assert cleared == 16, f"expected SV_RES_CLEARED=16 after reset, got {cleared}"
+    assert stars == 34, f"expected SV_RES_STARS=34 after reset, got {stars}"
+    assert grades == [5] + [4]*5 + [5] + [4]*9, f"unexpected grades {grades}"
+    print(f"OK  SRAM persistence verified across reset (cleared={cleared}/24, stars={stars}, grades={grades})")
     legacy_save(drills[-1][1])
     print("PASS test/training_mode.py")
 

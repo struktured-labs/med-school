@@ -608,6 +608,7 @@ draw_nt:
 @i1:
   rts
 @done:
+  jsr b1_preset_labels     ; still in bank 1 with rendering off
   pla
   jsr mmc1_set_bank
   ; fall through to hide_sprites so the LZSS window in OAM ($0200-$02FF) is cleared
@@ -2011,6 +2012,10 @@ hud_1p:
   lda #$A3
   sta hudbuf+2
   lda P1::level
+  cmp #100
+  bcc :+
+  sbc #100                 ; static hundreds digit in b1_preset_labels
+:
   jsr two_digits
   sta hudbuf+4
   stx hudbuf+3
@@ -3061,6 +3066,7 @@ copro_enc:
 nt_title: .incbin "build/nt_title.bin"
 nt_menu:  .incbin "build/nt_menu.bin"
 nt_game:  .incbin "build/nt_game.bin"
+nt_game_end:
 nt_vs:    .incbin "build/nt_vs.bin"
 
 .include "commentary.inc"

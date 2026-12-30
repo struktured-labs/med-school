@@ -80,7 +80,14 @@ new_round:
   sta mask,x
   inx
   bpl @cb
+.if PNUM = 0
+  ; Presets replace the board and vcount before the first frame. A
+  ; case number used as level can cause thousands of rejected placements.
+  lda exp_mode
+  bne @preset
+.endif
   jsr place_viruses
+@preset:
   lda #0
   sta speedups
   sta locked
