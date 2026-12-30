@@ -4,6 +4,11 @@
 ; =====================================================================
 .segment "BANK2"
 
+; Volatile per-case hint state, outside the graduation cutscene work area.
+hint_target = $7848     ; four anchor cells, high bit for a blocked drop
+hint_turns  = $784C     ; remaining orientations packed low bits first
+hint_turn   = $784D     ; number of consecutive placements matching the route
+
 PUZ_RANDOM = 8
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
@@ -773,8 +778,12 @@ apply_preset_b2:
   lda puz_ptr_hi,x
 @header:
   sta exp_ui_ptr+1
-  ; Header: [lesson ID or cat_diff, par, obj_type, obj_param, speed, ncells]
-  ldy #1
+  ; Header: [lesson ID or orientations, par, objective, parameter, speed, count]
+  ldy #0
+  sty hint_turn
+  lda (exp_ui_ptr),y
+  sta hint_turns
+  iny
   lda (exp_ui_ptr),y
   sta exp_caps_par
   iny
@@ -850,6 +859,14 @@ apply_preset_b2:
   bne @raw
   jmp @done_cells
 @packed:
+  ldx #0
+@anchors:
+  lda (exp_ui_ptr),y
+  sta hint_target,x
+  iny
+  inx
+  cpx exp_caps_par
+  bne @anchors
   ; Each tag carries a five-bit cell code and a three-bit gap from
   ; the previous index + 1. Gap 7 escapes to an absolute index byte.
   lda #0
@@ -941,6 +958,7 @@ puz_eval_lock:
   bne :+
   jmp @failed              ; blocked spawn is not another lock
 :
+  jsr puz_track_route
   inc exp_caps_used
 
   ; Check if objective satisfied!
@@ -1162,6 +1180,8 @@ puz_result_draw:
   lda (exp_ui_ptr),y
   jsr b2_put_count
 
+  jsr puz_hint
+
   ; Daily Dose status if active (row 19)
   lda exp_in_daily
   beq @foot
@@ -1232,6 +1252,139 @@ puz_result_draw:
   jsr puz_tutor_tutor_ui_draw
   jmp screen_on
 
+; Follow one verified solution until the first different lock. The hint
+; applies to the same board the player encountered at that point. A flip
+; of a single-color capsule is equivalent, even when its top is clipped.
+puz_track_route:
+  ldx exp_caps_used
+  cpx hint_turn
+  bne @ret
+  lda P1::py
+  asl
+  asl
+  asl
+  ora P1::px
+  eor hint_target,x
+  and #$7F
+  bne @ret
+  lda P1::po
+  eor hint_turns
+  and #3
+  beq @same
+  cmp #2
+  bne @ret
+  ldy pills+1,x
+  lda pill_a,y
+  cmp pill_b,y
+  bne @ret
+@same:
+  inc hint_turn
+  lsr hint_turns
+  lsr hint_turns
+@ret:
+  rts
+
+puz_hint:
+  lda exp_result
+  cmp #2
+  bne @ret
+  lda #21
+  ldx #4
+  jsr b2_set_rc
+  lda exp_arm
+  cmp #2
+  beq @show
+  ldx #0
+  jmp @word
+@ret:
+  rts
+@show:
+  ldx #1
+  jsr @word
+  ldy hint_turn
+  tya
+  clc
+  adc #'1'
+  sta PPUDATA
+  ldx #2
+  jsr @word
+  ldy hint_turn
+  lda hint_target,y
+  and #7
+  clc
+  adc #'1'
+  sta PPUDATA
+  ldx #3
+  jsr @word
+  ldy hint_turn
+  lda hint_target,y
+  and #$7F
+  lsr
+  lsr
+  lsr
+  clc
+  adc #1
+  jsr b2_put2d
+  ldy hint_turn
+  lda hint_target,y
+  bpl :+
+  ldx #4
+  jsr @word
+:
+  lda #22
+  ldx #4
+  jsr b2_set_rc
+  ldx hint_turn
+  ldy pills+1,x
+  lda pill_a,y
+  ldx pill_b,y
+  pha
+  lda hint_turns
+  and #3
+  beq @normal
+  cmp #3
+  beq @normal
+  stx exp_tmp3
+  pla
+  tax
+  lda exp_tmp3
+  pha
+@normal:
+  stx exp_tmp3
+  pla
+  tax
+  jsr @color
+  lda hint_turns
+  and #1
+  clc
+  adc #5
+  tax
+  jsr @word
+  ldx exp_tmp3
+@color:
+  txa
+  clc
+  adc #6
+  tax
+@word:
+  lda @lo,x
+  sta exp_ui_ptr
+  lda @hi,x
+  sta exp_ui_ptr+1
+  jmp b2_puts
+@lo: .byte <@ask,<@move,<@col,<@row,<@tuck,<@flat,<@up,<@r,<@y,<@b
+@hi: .byte >@ask,>@move,>@col,>@row,>@tuck,>@flat,>@up,>@r,>@y,>@b
+@ask:  .byte "RIGHT: SHOW MOVE HINT",0
+@move: .byte "MOVE ",0
+@col:  .byte " COL ",0
+@row:  .byte " ROW ",0
+@tuck: .byte " TUCK",0
+@flat: .byte " LEFT OF ",0
+@up:   .byte " OVER ",0
+@r:    .byte "RED",0
+@y:    .byte "YELLOW",0
+@b:    .byte "BLUE",0
+
 puz_result_tick:
   lda exp_arm
   bne @armed
@@ -1244,6 +1397,19 @@ puz_result_tick:
 @wait:
   rts
 @armed:
+  lda exp_result
+  cmp #2
+  bne @buttons
+  lda padnew
+  and #BTN_RIGHT
+  beq @buttons
+  lda exp_arm
+  cmp #2
+  beq @buttons
+  lda #2
+  sta exp_arm
+  jmp puz_result_draw
+@buttons:
   lda padnew
   and #BTN_B
   beq @nsel

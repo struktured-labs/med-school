@@ -421,6 +421,14 @@ local function main()
   check(rd(0x7811)==5 and rd(0x781E)==2,"straight drops should miss case 144")
   check(rowtext(7):find("N144",1,true),rowtext(7))
   check(rowtext(11):find("ATTACKS:      00/04",1,true),rowtext(11))
+  check(rowtext(21):find("RIGHT: SHOW MOVE HINT",1,true),rowtext(21))
+  local gen=rd(0x7802)+rd(0x7803)*256
+  tap("right"); idle(12)
+  check(rowtext(21):find("MOVE 1 COL 3 ROW 10",1,true),rowtext(21))
+  check(rowtext(22):find("YELLOW LEFT OF RED",1,true),rowtext(22))
+  check(rd(0x7802)+rd(0x7803)*256==gen,"hint rewrote the save")
+  tap("select"); idle(26)
+  check(rd(MODE)==2 and rd(0x7815)==143 and rd(0x784D)==0,"hint retry did not reset")
   log("OK case 144 HUD, capsule budget and missed attack feedback")
 end
 

@@ -2,7 +2,7 @@
 """Automated emulator test for Case Files (Puzzle Mode, Bank 2).
 Verifies:
   1. Menu -> PUZZLE -> Case Files Selector (categories, difficulties, Random, Daily Dose)
-  2. Solving puzzles across all 6 categories using verified solutions from test/puzzle_solutions.json
+  2. Solving puzzles across all 8 categories using verified solutions from test/puzzle_solutions.json
      (including 2-move combo, 2x gravity chain, lateral tuck under overhang, neck escape)
   3. Out-of-moves fail detection, streak reset, and SELECT instant retry
   4. SRAM persistence of solved flags, SV_PUZ_SOLVED, and SV_PUZ_BEST_STR across reset
@@ -84,7 +84,10 @@ def puzzle_records():
     for rec in recs.values():
         bs = rec["bytes"]
         n = bs[5]
-        vals = bs[6 + rec["par"] + 1:]
+        assert bs[1] == rec["par"]
+        start = 7 + rec["par"]
+        rec["targets"] = bs[start:start + rec["par"]]
+        vals = bs[start + rec["par"]:]
         # Decode independently from the generator. Each escape supplies
         # one absolute address, otherwise the high bits count empty cells.
         rec["cells"] = []
@@ -116,6 +119,15 @@ def verify_all_puzzles_offline(recs, sols):
         sol = [tuple(m) for m in sols[pid]["solution"]]
         ok, _, _, _, _ = gp.replay_solution(board, rec["queue"], sol, rec["obj"], rec["obj_param"])
         assert len(sol) == rec["par"]
+        # Audit the ROM's hint bytes against the independent route file.
+        current = board
+        for step, (x, y, orientation) in enumerate(sol):
+            anchor = rec["targets"][step]
+            assert anchor & 127 == y*8+x, (pid, step)
+            assert rec["bytes"][0] >> (step*2) & 3 == orientation, (pid, step)
+            assert bool(anchor & 128) != gp.is_straight_drop_reachable(
+                current, x, y, orientation), (pid, step)
+            current, _, _ = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
         if rec["cat"] == 7:
             assert rec["par"] == rec["diff"] + 2, pid
             assert rec["obj"] == gp.OBJ_SEND and rec["obj_param"] == rec["par"], pid
@@ -193,6 +205,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
         pid, r.r("mode"), r.r("P1::state"), r.r("P1::vcount"), r.ram(0x7810, 32))
     assert r.nes[0x7817] == rec["par"], pid
     assert r.ram(0x0400, 128) == board, pid
+    if expect_pass:
+        assert r.nes[0x784D] == rec["par"], (pid, "correct lock mistaken for a miss")
     if expect_pass and rec["obj"] == gp.OBJ_SEND:
         assert r.nes[0x783E] == rec["par"], pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
@@ -233,10 +247,16 @@ def replay_buckets(recs, sols):
             if pid == 120:
                 # Park the yellow pair over the center instead of priming
                 # the last tower. The cascade stops one wave short.
-                miss = {"solution": [(3, 8, 1), (2, 2, 0), (3, 10, 1), (0, 8, 1)]}
+                # Flip the first solid-color capsule. It still matches.
+                miss = {"solution": [(3, 8, 3), (2, 2, 0), (3, 10, 1), (0, 8, 1)]}
                 solve_active(r, pid, recs[pid], miss, expect_pass=False)
                 assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 4
                 assert not r.nes[active_slot_base(r) + 0xC0 + pid]
+                assert r.nes[0x784D] == 1  # first miss stays put after later correct moves
+                before = r.ram(0x6000, 0x1800)
+                tap(BTN_RIGHT)
+                assert r.nes[0x7811] == 5 and r.nes[0x784D] == 1
+                assert r.ram(0x6000, 0x1800) == before
                 tap(BTN_SEL)
             if pid == 49:
                 # This alternate setup clears every germ but peaks at

@@ -919,16 +919,24 @@ def main():
                     break
                 else:
                     raise ValueError(f"No valid layout for {case}")
+                # Record a route for optional coaching. One byte stores
+                # up to four rotations. Each move adds its anchor cell
+                # (left or bottom half) and a flag for an obstructed drop.
+                assert par <= 4, case
+                targets = []
                 current = board
                 for pill, target in zip(queue, sol):
                     controller_route(current, target)
+                    x, y, _ = target
+                    blocked = not is_straight_drop_reachable(current, *target)
+                    targets.append(idx(y, x) | (0x80 if blocked else 0))
                     current, _, _ = lock_capsule(current, pill, *target)
                 sig = (tuple(board), tuple(queue[:par]), obj_type)
                 assert sig not in seen_boards, f"Duplicate puzzle sig cat={cat} diff={diff} var={var}"
                 seen_boards.add(sig)
                 cells = [(i, v) for i, v in enumerate(board) if v != 0]
                 pid_idx = len(puzzles)
-                puzzles.append({"id": pid_idx, "cat": cat, "diff": diff, "var": var, "par": par, "obj_type": obj_type, "obj_param": obj_param, "speed": speed, "queue": queue, "cells": cells})
+                puzzles.append({"id": pid_idx, "cat": cat, "diff": diff, "var": var, "par": par, "obj_type": obj_type, "obj_param": obj_param, "speed": speed, "queue": queue, "cells": cells, "targets": targets})
                 solutions.append({"id": pid_idx, "cat": cat, "diff": diff, "par": par, "obj_type": obj_type, "queue": queue, "solution": sol})
     os.makedirs("src", exist_ok=True)
     os.makedirs("test", exist_ok=True)
@@ -952,10 +960,11 @@ def main():
     total_bytes += len(puzzles) * 2
     out.append("")
     for p in puzzles:
-        cat_diff = (p["cat"] << 2) | p["diff"]
+        route = solutions[p["id"]]["solution"]
+        rotations = sum(o << (2*i) for i, (_, _, o) in enumerate(route))
         q_bytes = p["queue"][:p["par"] + 1]
-        hdr = [cat_diff, p["par"], p["obj_type"], p["obj_param"], p["speed"], len(p["cells"])]
-        packed = pack_cells(p["cells"])
+        hdr = [rotations, p["par"], p["obj_type"], p["obj_param"], p["speed"], len(p["cells"])]
+        packed = p["targets"] + pack_cells(p["cells"])
         rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size <= 256  # the 6502 indexes this record with Y
         total_bytes += rec_size

@@ -64,11 +64,20 @@ require sliding under a suspended column to complete two lines at an
 intersection. The first 126 cases and saved grades carry over. Daily Dose
 draws five distinct categories in a random order each run.
 
+After a miss, press RIGHT on the result card to see one suggested move.
+The coach follows a verified route up to the first different placement.
+Columns count from the left and rows from the top, starting at 1. The
+coordinates refer to the left half of a flat capsule or the bottom half
+of an upright one. TUCK means the straight drop is blocked. A different
+winning route earns the same grade. Viewing a hint leaves your save alone.
+
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
 After rebuilding, `python test/puzzle_mode.py` plays all 144 cases with controller
-input and checks the board after every lock. The generator stores one tag
+input and checks the board after every lock. The first header byte packs
+two rotation bits per move. Each queue is followed by one position byte
+per move with a high bit for obstructed drops. The board uses one tag
 per cell. The low five bits identify its type and color. The high three
 bits count empty cells since the previous cell, with seven signaling an
 absolute index in the following byte.
