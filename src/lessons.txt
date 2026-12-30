@@ -1,0 +1,388 @@
+# Number, name, objective, target, speed, queue (last pair is NEXT).
+# Boards are bottom aligned. Capitals are germs, lowercase are loose.
+# A direction after a half points to its partner.
+
+01 ORIENTATION
+OBJ_CLEAR_ALL 0 0 rb yb rr
+.  .  r  .  .  .  .  .
+.  .  r  .  .  .  .  .
+.  .  R  .  Y  y  y  .
+
+02 ROTATION & TUCKS
+OBJ_CLEAR_ALL 0 0 ry bb
+.  .  b> y< .  .  .  .
+.  .  b  .  .  .  .  .
+R  r  r  .  .  .  .  .
+
+03 COLOR PAIRS
+OBJ_CLEAR_ALL 0 0 ry ry bb
+.  .  .  r  y  .  .  .
+.  .  .  R  Y  .  .  .
+
+04 HORIZONTAL CLEAR
+OBJ_CLEAR_ALL 0 0 ry rr
+R  r  r  .  .  Y  y  y
+
+05 VERTICAL DRILL
+OBJ_CLEAR_ALL 0 0 rr rr
+.  .  .  .  .  .  r  .
+.  .  .  .  .  .  R  .
+
+06 JUNK CAPSULE PARK
+OBJ_CLEAR_ALL 0 0 yb rr rr
+.  .  .  .  r  .  .  .
+.  .  .  .  r  .  .  .
+.  .  .  .  R  .  .  .
+
+07 2X CHAIN REACTION
+OBJ_CHAIN_2X 2 0 rb yb
+.  r> y< .  .  .  .  .
+.  r  .  .  .  .  .  .
+.  R  .  Y  y  y  .  .
+
+08 BUILD A 3X COMBO
+OBJ_CHAIN_2X 3 0 ry bb rr rr
+.  .  .  .  .  r  .  .
+.  .  .  .  .  r  b  .
+.  r  .  .  .  r  b  .
+.  R  .  Y  y  y  B  .
+
+09 NECK RESCUE
+OBJ_NECK_CLR 0 0 ry yb
+.  .  .  R  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+
+10 READ THE NEXT
+OBJ_CLEAR_ALL 0 1 ry rr yb
+.  .  .  .  y  .  .  .
+r  r  y  .  r  .  .  b
+y  r  y  r  b  r  y  y
+b  R  Y  b  y  R  b  r
+
+11 BURIED RED
+OBJ_CLEAR_ALL 0 1 yy rb yb
+.  .  .  .  .  y  .  .
+r  .  .  b  .  y  y  .
+b  y  .  r  .  r  b  .
+y  y  .  y  b  r  r  r
+r  b  r  b  y  R  b  y
+
+12 VOLLEY CLEANUP
+OBJ_CLEAR_ALL 0 1 yr bb yb
+.  .  r  y  .  .  .  .
+.  .  r  y  .  .  .  .
+y  .  r  y  .  b  .  .
+b  .  b  b  .  r  .  y
+r  y  b  b  y  y  r  r
+y  r  B  B  r  b  y  b
+
+13 UNDER THE LIP
+OBJ_CLEAR_ALL 0 1 ry yb
+.  .  .  .  .  .  .  y
+.  .  b> y< .  .  r  b
+.  .  b  .  .  .  y  r
+R  r  r  .  .  .  b  y
+
+14 FAST RETURN
+OBJ_CLEAR_ALL 0 2 by yb
+r  .  .  .  .  .  .  .
+b  r  .  .  b> r< .  .
+y  y  .  .  .  r  .  .
+r  b  .  .  .  y  y  Y
+
+15 CRITICAL NECK
+OBJ_NECK_CLR 0 2 ry bb yb
+.  .  .  R  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+b  .  .  y  .  y  .  .
+y  r  .  b  y  b  .  .
+r  b  .  y  b  y  .  .
+y  y  y  b  y  r  b  b
+b  r  b  y  r  b  y  B
+
+16 NIGHT SHIFT
+OBJ_CHAIN_2X 3 2 yy yr bb rr yb
+.  .  .  .  .  .  .  y
+.  .  r  .  .  .  .  b
+.  b  r  .  .  .  .  r
+y  b  r  .  .  .  r  y
+Y  B  Y  y  y  .  R  b
+
+17 CLEAN SWEEP
+OBJ_EMPTY 0 1 ry bb yb
+.  r  y  .  .  b  b  .
+.  r  y  .  .  b  b  .
+.  R  Y  .  .  B  b  .
+
+18 DOUBLE SEND
+OBJ_SEND 2 1 yr by yb
+.  .  .  r  .  .  .  .
+.  r  y  b  .  b  y  b
+y  r  y  y  b  b  y  y
+b  R  y  b  y  b  Y  r
+
+19 BEAT THE CLOCK
+OBJ_TIME 4 1 rr bb yb
+.  .  .  .  b  .  .  .
+.  y  .  .  y  .  y  .
+.  r  b  .  r  .  b  .
+r  y  r  b  y  y  r  b
+R  b  y  r  b  b  y  B
+
+20 WALL KICK
+OBJ_CLEAR_ALL 0 1 ry yb
+y  .  .  .  .  .  .  .
+b  .  y  .  .  .  .  .
+y  b  r  .  .  .  .  .
+r  y  y  .  .  y> b< .
+b  r  b  R  r  r  .  .
+
+21 TWIN TUCKS
+OBJ_CLEAR_ALL 0 2 rr bb yb
+.  y> b< .  .  r> y< .
+R  r  .  .  .  .  b  B
+
+22 CHAIN RELAY
+OBJ_RELAY 2 2 yr yb yb
+.  r  .  y  .  .  y  .
+.  r  y  b  b  b  y  .
+r  R  y  r  y  b  Y  r
+b  b  y  y  r  b  r  b
+
+23 RAPID RESCUE
+OBJ_TIME 6 2 ry bb yy yb
+.  .  .  R  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  r  .  .
+.  b  y  b  .  b  .  .
+.  y  b  y  y  y  b  .
+.  r  r  b  b  b  y  .
+y  y  b  y  y  r  r  b
+Y  b  r  b  r  b  y  B
+
+24 GRAND ROUNDS
+OBJ_CHAIN_2X 4 2 yy bb rb ry yb
+y  .  .  .  .  .  .  .
+y  .  .  .  .  .  .  .
+r  .  .  .  .  .  .  .
+r  .  .  .  .  .  .  .
+R  .  Y  y  y  B  b  b
+b  r  b  b  b  r  b  r
+y  y  y  r  y  b  r  r
+b  b  r  b  r  y  y  R
+
+25 NO DEAD DROPS
+OBJ_RUN 3 1 rr ry bb yb
+.  .  r  .  y  .  .  .
+y  r  y  b  y  b  b  r
+r  r  b  y  Y  r  B  y
+
+26 TRIPLE OFFENSE
+OBJ_SEND 3 2 yr rb by yb
+.  .  .  .  .  r  y  b
+r  y  .  .  .  y  y  b
+r  y  .  b  r  b  Y  b
+R  y  y  b  r  y  r  r
+b  b  r  B  r  y  b  y
+
+27 AFTERSHOCKS
+OBJ_RELAY 3 2 rb yr br yb
+.  .  y  .  .  b  .  .
+r  .  y  r  .  b  r  .
+r  b  Y  r  b  B  r  .
+R  b  r  r  r  y  r  y
+y  b  b  b  y  r  b  b
+
+28 CATCH THE JUNK
+OBJ_CLEAR_ALL 0 1 rr yb yb yb
+.  r  .  .  .  .  y  .
+r  r  r  .  r  .  b  .
+y  y  b  b  y  b  y  r
+b  Y  y  r  b  B  r  y
+
+29 FREE FINISH
+OBJ_CLEAR_ALL 0 1 ry yb
+.  .  .  .  y  .  .  .
+b  .  .  .  r  r  b  r
+r  r  r  y  b  y  b  b
+y  b  R  b  r  b  B  y
+
+30 NECK IMPACT
+OBJ_CLEAR_ALL 0 2 rb ry yb
+.  .  .  R  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  r  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  Y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  .  b  .  .  .  .
+.  .  .  y  .  .  .  .
+.  .  y  b  .  .  .  .
+.  r  r  y  .  b  .  b
+b  b  y  b  b  r  y  b
+r  y  b  y  r  y  b  B
+
+31 FOUR CORNERS
+OBJ_EMPTY 0 2 yy yy yb
+.  y  .  .  .  .  .  .
+.  y  .  .  .  .  .  .
+.  r  .  b  .  r  .  .
+.  r  .  b  .  r  .  .
+.  R  .  B  .  R  .  Y
+
+32 FINAL CONSULT
+OBJ_CHAIN_2X 5 2 yy ry bb ry yb
+.  .  .  .  .  .  .  y
+.  .  .  .  .  .  .  y
+.  .  .  .  .  .  .  r
+.  .  .  .  .  .  .  r
+b  b  B  y  y  Y  .  R
+r  b  r  b  b  b  r  b
+r  r  b  r  r  y  y  y
+R  y  y  Y  b  r  b  b
+
+33 CROSS CUT
+OBJ_SEND 1 1 ry yb
+.  .  .  R  .  .  r  .
+.  .  .  R  .  .  b  y
+.  .  .  R  .  .  y  b
+R  r  r  .  .  .  b  y
+
+34 TWIN CROSSES
+OBJ_SEND 2 2 rr yy yb
+.  .  R  .  .  Y  .  .
+.  .  R  .  .  Y  .  .
+.  .  R  .  .  Y  .  .
+R  r  .  .  .  .  y  Y
+
+35 FAST ENTRY
+OBJ_TIME 4 2 by ry yb
+.  .  .  .  .  .  y  b
+.  .  .  R  .  .  r  r
+.  .  .  R  b  y  b  y
+.  .  .  R  b  y  y  r
+R  r  r  .  B  Y  r  b
+
+36 ZERO WASTE
+OBJ_EMPTY 0 2 rb rr yy yb
+.  .  R  .  .  Y  .  .
+.  .  R  b  r  Y  .  .
+.  .  R  b  r  Y  .  .
+R  r  .  B  r  .  y  Y
+
+37 RAIN CHECK
+OBJ_CLEAR_ALL 0 2 rr yb yb
+b  .  r  r  .  .  y  .
+r  b  r  b  .  y  y  .
+y  r  y  y  r  b  b  b
+r  b  Y  r  b  r  B  y
+
+38 CLEAN RECOVERY
+OBJ_EMPTY 0 2 yy bb yy yb
+.  .  .  .  .  r  .  .
+.  .  .  .  .  r  .  .
+.  y  .  .  .  R  .  .
+.  y  .  b  .  b  .  .
+.  r  .  b  .  b  .  y
+.  R  .  B  .  B  .  Y
+
+39 COUNTERPUNCH
+OBJ_SEND 3 2 ry ry br yb
+y  r  y  .  .  .  .  .
+r  r  y  .  .  .  .  y
+b  R  Y  .  b  .  y  r
+y  b  r  y  r  r  y  y
+r  B  r  b  y  R  Y  b
+
+40 NIGHT WATCH
+OBJ_SEND 4 2 yb br by ry yb
+.  .  .  .  y  .  .  .
+.  .  .  .  y  b  .  .
+.  .  .  R  Y  b  .  .
+.  .  .  R  b  B  .  r
+.  .  .  R  b  y  b  r
+R  r  r  .  B  Y  B  R
+
+41 BREAK THE LINK
+OBJ_CHAIN_2X 2 1 rb rb
+r> y< .  .  .  .  .  .
+r  .  .  .  .  .  .  .
+R  .  Y  y  y  .  .  .
+
+42 BRIDGE DROP
+OBJ_CHAIN_2X 2 1 ry rb
+.  .  .  y> b< .  .  .
+.  r  r  R  .  .  .  .
+Y  y  y  .  .  b  b  B
+
+43 BUILD A BRIDGE
+OBJ_CHAIN_2X 2 1 by rb rb
+.  r  r  R  .  .  .  .
+Y  y  y  .  .  b  b  B
+
+44 SPLIT LANDING
+OBJ_CHAIN_2X 3 2 yb ry rb
+.  r  r  R  .  .  .  .
+Y  y  y  .  .  .  .  .
+b  r  b  r  .  b  b  B
+
+45 TWIN LEVERS
+OBJ_RELAY 2 2 ry by rb
+y> r< .  .  .  .  y> b<
+.  r  .  .  .  .  y  .
+y  R  .  .  .  .  Y  b
+y  y  y  .  .  b  b  b
+Y  b  b  .  .  y  r  B
+
+46 LOW RELEASE
+OBJ_EMPTY 0 2 ry rb
+.  .  y> y< .  .  .  .
+.  .  .  R  .  .  .  .
+.  .  .  R  .  .  .  .
+.  .  .  R  .  .  .  .
+Y  y  .  .  .  .  .  .
+
+47 UNDERPASS
+OBJ_EMPTY 0 2 br by yr rb
+.  .  y> y< .  .  .  .
+.  .  .  R  .  .  .  .
+.  .  .  R  b  y  r  b
+.  .  .  R  b  y  r  b
+Y  y  .  .  B  Y  R  B
+
+48 LAST LINK
+OBJ_EMPTY 0 2 bb br by yr rb
+.  .  y> y< .  .  .  .
+.  .  .  R  .  .  .  .
+.  .  .  R  b  y  r  b
+b  b  .  R  b  y  r  b
+Y  y  .  .  B  Y  R  B

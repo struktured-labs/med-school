@@ -91,7 +91,7 @@ def main():
         if _ == 1:
             break
         back_to_picker(r)
-        for page in (0, 16, 24):
+        for page in (40, 0, 16, 24):
             r.press(BTN_SEL, hold=2, gap=10)
             assert r.nes[0x7812] == page
         for idx, (bad, good) in enumerate(DRILLS, 24):

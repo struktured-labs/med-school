@@ -3,11 +3,13 @@ AUDIO ?= 1
 PASTEL ?= 0
 NAME ?= medschool
 all: build/$(NAME).nes
+build/lesson_data.inc: tools/gen_lessons.py tools/gen_puzzles.py src/lessons.txt
+	python3 tools/gen_lessons.py
 build/chr.bin: tools/mkassets.py
 	python3 tools/mkassets.py build
 build/audio.o: music/engine/med_school_audio.s music/engine/famistudio_ca65.s music/export/med_school_sfx.s music/export/med_school_music.s
 	mkdir -p build && cd music/engine && ca65 -g med_school_audio.s -o ../../build/audio.o
-build/$(NAME).nes: src/main.s src/menu_ui.inc src/player.inc src/commentary.inc src/throw_tab.inc src/audio.inc src/mmc1.inc src/sram.inc src/exp_state.inc src/exp_trampolines.inc src/training.inc src/lesson_boards.inc src/tutor_b1.inc src/tutor_b2.inc src/scoring.inc src/puzzle.inc src/puzzle_data.inc src/menu_repeat.inc src/mmc1.cfg build/chr.bin $(if $(filter 1,$(AUDIO)),build/audio.o)
+build/$(NAME).nes: src/main.s src/menu_ui.inc src/player.inc src/commentary.inc src/throw_tab.inc src/audio.inc src/mmc1.inc src/sram.inc src/exp_state.inc src/exp_trampolines.inc src/training.inc src/lesson_boards.inc build/lesson_data.inc src/tutor_b1.inc src/tutor_b2.inc src/scoring.inc src/puzzle.inc src/puzzle_data.inc src/menu_repeat.inc src/mmc1.cfg build/chr.bin $(if $(filter 1,$(AUDIO)),build/audio.o)
 	ca65 -g -I src -I . -D PASTEL=$(PASTEL) -D AUDIO=$(AUDIO) src/main.s -o build/$(NAME).o
 	ld65 -C src/mmc1.cfg build/$(NAME).o $(if $(filter 1,$(AUDIO)),build/audio.o) -o $@ -Ln build/$(NAME).labels -m build/$(NAME).map
 	md5sum $@

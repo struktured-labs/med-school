@@ -87,12 +87,13 @@ def main():
         verify_slot(r, base)
         assert r.ram(base+offset, 4) == [1,4,len(good),2]
     assert r.ram(base+0x15, 2) == [40,112]
-    # Finish the last lesson, wrap to the picker, and take the entire
+    # Advance to Link Lab, return to On Call, and take the entire
     # series again through the NEXT LESSON path for the top grades.
     r.step(0, 8)
     r.press(BTN_START, hold=2, gap=10)
-    assert r.nes[0x7811] == 1 and r.nes[0x7812] == 0
-    for page in (16, 24, 32):
+    assert r.nes[0x7811] == 2 and r.nes[0x7812] == 40
+    back_to_picker(r)
+    for page in (0, 16, 24, 32):
         r.press(BTN_SEL, hold=2, gap=10)
         assert r.nes[0x7812] == page
     for idx, (_, good) in enumerate(DRILLS, 32):

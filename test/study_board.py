@@ -1,7 +1,13 @@
-"""Check the untimed coach page against all forty actual drill openings."""
+"""Check the untimed coach page against all forty-eight actual drill openings."""
+import sys
+from pathlib import Path
+
 from training_mode import (Rom, ROM, LAB, TRN_LESSONS, enter_picker, wait_for_play,
                            BTN_LEFT, BTN_RIGHT, BTN_START, BTN_A, BTN_B, BTN_SEL, BTN_DOWN)
 from fellowship import frames
+
+sys.path.insert(0, "tools")
+from gen_lessons import lessons
 
 
 def opening(r):
@@ -11,10 +17,12 @@ def opening(r):
 
 
 def main():
-    for idx in range(TRN_LESSONS):
+    maps = list(lessons(Path("src/lessons.txt").read_text()))
+    assert len(maps) == TRN_LESSONS
+    for idx, (title, _, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
         enter_picker(r)
-        for page in (16, 24, 32):
+        for page in (16, 24, 32, 40):
             if idx >= page:
                 r.press(BTN_SEL, gap=8)
         for _ in range(idx-r.nes[0x7812]):
@@ -25,6 +33,8 @@ def main():
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         before = opening(r)
+        assert before[:2] == (board, queue), title
+        assert (before[2][2], before[3]) == (param, speed), title
         assert any(before[0]) and before[4] == sum(bool(c & 4) for c in before[0])
         if idx in (0, 18, 39):
             time = frames(r)

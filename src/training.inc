@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-40)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-48)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -258,14 +258,21 @@ b1_put_grade:
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
 trn_number:
-  tax
-  lda trn_tens,x
-  sta PPUDATA
-  lda trn_units,x
+  ; Zero-based index to a two-digit display, including page boundaries.
+  clc
+  adc #1
+  ldx #'0'
+@ten:
+  cmp #10
+  bcc @digits
+  sbc #10
+  inx
+  bne @ten
+@digits:
+  stx PPUDATA
+  ora #'0'
   sta PPUDATA
   rts
-trn_tens:  .byte "0000000001111111111222222222233333333334"
-trn_units: .byte "1234567890123456789012345678901234567890"
 
 trn_picker_enter:
   lda #3
@@ -308,6 +315,13 @@ trn_picker_draw:
   bcc @fellow
   cmp #TRN_CALL
   bcc :+
+  cmp #TRN_LINK
+  bcc @call
+  lda #<str_link
+  sta exp_ui_ptr
+  lda #>str_link
+  jmp @subtitle
+@call:
   lda #<str_call
   sta exp_ui_ptr
   lda #>str_call
@@ -411,6 +425,8 @@ trn_picker_draw:
   cmp #TRN_CHIEF
   beq :+
   cmp #TRN_CALL
+  beq :+
+  cmp #TRN_LINK
   beq :+
   cmp #TRN_LESSONS
   bne @more_rows
@@ -797,6 +813,8 @@ trn_coach_tick:
 ; offset in Y, or set Z if none. The study card and the game share this.
 trn_volley:
   lda exp_lesson
+  cmp #TRN_LINK
+  bcs @none
   cmp #36
   bcs @series
   cpx #1
@@ -1642,7 +1660,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-40 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-48 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1687,16 +1705,18 @@ trn_limit_hi:
 .repeat 7, secno
   .byte >(60*secno+1)
 .endrepeat
-trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0
+trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0, 1, 2, 2, 3, 4, 2, 4, 0
 
 trn_name_lo: .byte <trn_n0, <trn_n1, <trn_n2, <trn_n3, <trn_n4, <trn_n5, <trn_n6, <trn_n7, <trn_n8, <trn_n9, <trn_n10, <trn_n11, <trn_n12, <trn_n13, <trn_n14, <trn_n15
   .byte <trn_n16, <trn_n17, <trn_n18, <trn_n19, <trn_n20, <trn_n21, <trn_n22, <trn_n23
   .byte <trn_n24, <trn_n25, <trn_n26, <trn_n27, <trn_n28, <trn_n29, <trn_n30, <trn_n31
   .byte <trn_n32, <trn_n33, <trn_n34, <trn_n35, <trn_n36, <trn_n37, <trn_n38, <trn_n39
+  .byte <trn_n40, <trn_n41, <trn_n42, <trn_n43, <trn_n44, <trn_n45, <trn_n46, <trn_n47
 trn_name_hi: .byte >trn_n0, >trn_n1, >trn_n2, >trn_n3, >trn_n4, >trn_n5, >trn_n6, >trn_n7, >trn_n8, >trn_n9, >trn_n10, >trn_n11, >trn_n12, >trn_n13, >trn_n14, >trn_n15
   .byte >trn_n16, >trn_n17, >trn_n18, >trn_n19, >trn_n20, >trn_n21, >trn_n22, >trn_n23
   .byte >trn_n24, >trn_n25, >trn_n26, >trn_n27, >trn_n28, >trn_n29, >trn_n30, >trn_n31
   .byte >trn_n32, >trn_n33, >trn_n34, >trn_n35, >trn_n36, >trn_n37, >trn_n38, >trn_n39
+  .byte >trn_n40, >trn_n41, >trn_n42, >trn_n43, >trn_n44, >trn_n45, >trn_n46, >trn_n47
 trn_n0: .byte "ORIENTATION",0
 trn_n1: .byte "ROTATION & TUCKS",0
 trn_n2: .byte "COLOR PAIRS",0
@@ -1711,10 +1731,12 @@ trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6
   .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i5, <trn_i1, <trn_i5, <trn_i0, <trn_i3, <trn_i5, <trn_i0
   .byte <trn_i3, <trn_i5, <trn_i1, <trn_i2, <trn_i0, <trn_i5, <trn_i1, <trn_i0
+  .byte <trn_i2, <trn_i3, <trn_i3, <trn_i1, <trn_i5, <trn_i3, <trn_i5, <trn_i0
 trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
   .byte >trn_i0, >trn_i5, >trn_i1, >trn_i3, >trn_i3, >trn_i2, >trn_i1, >trn_i0
   .byte >trn_i2, >trn_i5, >trn_i1, >trn_i5, >trn_i0, >trn_i3, >trn_i5, >trn_i0
   .byte >trn_i3, >trn_i5, >trn_i1, >trn_i2, >trn_i0, >trn_i5, >trn_i1, >trn_i0
+  .byte >trn_i2, >trn_i3, >trn_i3, >trn_i1, >trn_i5, >trn_i3, >trn_i5, >trn_i0
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
 trn_i2: .byte "PILL   - TRIAGE",0
@@ -1729,26 +1751,32 @@ trn_tip1_lo: .byte <t1_0, <t1_1, <t1_2, <t1_3, <t1_4, <t1_5, <t1_6, <t1_7, <t1_8
   .byte <t1_16, <t1_17, <t1_18, <t1_19, <t1_20, <t1_21, <t1_22, <t1_23
   .byte <t1_24, <t1_25, <t1_26, <t1_27, <t1_28, <t1_29, <t1_30, <t1_31
   .byte <t1_32, <t1_33, <t1_34, <t1_35, <t1_36, <t1_37, <t1_38, <t1_39
+  .byte <t1_40, <t1_41, <t1_42, <t1_43, <t1_44, <t1_45, <t1_46, <t1_47
 trn_tip1_hi: .byte >t1_0, >t1_1, >t1_2, >t1_3, >t1_4, >t1_5, >t1_6, >t1_7, >t1_8, >t1_9, >t1_10, >t1_11, >t1_12, >t1_13, >t1_14, >t1_15
   .byte >t1_16, >t1_17, >t1_18, >t1_19, >t1_20, >t1_21, >t1_22, >t1_23
   .byte >t1_24, >t1_25, >t1_26, >t1_27, >t1_28, >t1_29, >t1_30, >t1_31
   .byte >t1_32, >t1_33, >t1_34, >t1_35, >t1_36, >t1_37, >t1_38, >t1_39
+  .byte >t1_40, >t1_41, >t1_42, >t1_43, >t1_44, >t1_45, >t1_46, >t1_47
 trn_tip2_lo: .byte <t2_0, <t2_1, <t2_2, <t2_3, <t2_4, <t2_5, <t2_6, <t2_7, <t2_8, <t2_9, <t2_10, <t2_11, <t2_12, <t2_13, <t2_14, <t2_15
   .byte <t2_16, <t2_17, <t2_18, <t2_19, <t2_20, <t2_21, <t2_22, <t2_23
   .byte <t2_24, <t2_25, <t2_26, <t2_27, <t2_28, <t2_29, <t2_30, <t2_31
   .byte <t2_32, <t2_33, <t2_34, <t2_35, <t2_36, <t2_37, <t2_38, <t2_39
+  .byte <t2_40, <t2_41, <t2_42, <t2_43, <t2_44, <t2_45, <t2_46, <t2_47
 trn_tip2_hi: .byte >t2_0, >t2_1, >t2_2, >t2_3, >t2_4, >t2_5, >t2_6, >t2_7, >t2_8, >t2_9, >t2_10, >t2_11, >t2_12, >t2_13, >t2_14, >t2_15
   .byte >t2_16, >t2_17, >t2_18, >t2_19, >t2_20, >t2_21, >t2_22, >t2_23
   .byte >t2_24, >t2_25, >t2_26, >t2_27, >t2_28, >t2_29, >t2_30, >t2_31
   .byte >t2_32, >t2_33, >t2_34, >t2_35, >t2_36, >t2_37, >t2_38, >t2_39
+  .byte >t2_40, >t2_41, >t2_42, >t2_43, >t2_44, >t2_45, >t2_46, >t2_47
 trn_tip3_lo: .byte <t3_0, <t3_1, <t3_2, <t3_3, <t3_4, <t3_5, <t3_6, <t3_7, <t3_8, <t3_9, <t3_10, <t3_11, <t3_12, <t3_13, <t3_14, <t3_15
   .byte <t3_16, <t3_17, <t3_18, <t3_19, <t3_20, <t3_21, <t3_22, <t3_23
   .byte <t3_24, <t3_25, <t3_26, <t3_27, <t3_28, <t3_29, <t3_30, <t3_31
   .byte <t3_32, <t3_33, <t3_34, <t3_35, <t3_36, <t3_37, <t3_38, <t3_39
+  .byte <t3_40, <t3_41, <t3_42, <t3_43, <t3_44, <t3_45, <t3_46, <t3_47
 trn_tip3_hi: .byte >t3_0, >t3_1, >t3_2, >t3_3, >t3_4, >t3_5, >t3_6, >t3_7, >t3_8, >t3_9, >t3_10, >t3_11, >t3_12, >t3_13, >t3_14, >t3_15
   .byte >t3_16, >t3_17, >t3_18, >t3_19, >t3_20, >t3_21, >t3_22, >t3_23
   .byte >t3_24, >t3_25, >t3_26, >t3_27, >t3_28, >t3_29, >t3_30, >t3_31
   .byte >t3_32, >t3_33, >t3_34, >t3_35, >t3_36, >t3_37, >t3_38, >t3_39
+  .byte >t3_40, >t3_41, >t3_42, >t3_43, >t3_44, >t3_45, >t3_46, >t3_47
 
 t1_0: .byte "MATCH 4 OF ONE COLOR IN",0
 t2_0: .byte "A ROW OR COLUMN TO CLEAR",0
@@ -1790,10 +1818,12 @@ trn_obj_lo: .byte <to_0, <to_1, <to_2, <to_3, <to_4, <to_5, <to_6, <to_7, <to_8,
   .byte <to_16, <to_17, <to_18, <to_19, <to_20, <to_21, <to_22, <to_23
   .byte <to_24, <to_25, <to_26, <to_27, <to_28, <to_29, <to_30, <to_31
   .byte <to_32, <to_33, <to_34, <to_35, <to_36, <to_37, <to_38, <to_39
+  .byte <to_40, <to_41, <to_42, <to_43, <to_44, <to_45, <to_46, <to_47
 trn_obj_hi: .byte >to_0, >to_1, >to_2, >to_3, >to_4, >to_5, >to_6, >to_7, >to_8, >to_9, >to_10, >to_11, >to_12, >to_13, >to_14, >to_15
   .byte >to_16, >to_17, >to_18, >to_19, >to_20, >to_21, >to_22, >to_23
   .byte >to_24, >to_25, >to_26, >to_27, >to_28, >to_29, >to_30, >to_31
   .byte >to_32, >to_33, >to_34, >to_35, >to_36, >to_37, >to_38, >to_39
+  .byte >to_40, >to_41, >to_42, >to_43, >to_44, >to_45, >to_46, >to_47
 to_0: .byte "CLEAR BOTH VIRUSES",0
 to_1: .byte "TUCK & CLEAR VIRUS",0
 to_2: .byte "CLEAR BOTH COLUMNS",0
@@ -1827,6 +1857,7 @@ st_relay: .byte "CASCADES: ",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
 str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
+str_link:       .byte "LINK LAB     LESSONS 41-48",0
 str_call:       .byte "ON CALL      LESSONS 33-40",0
 str_chief:      .byte "CHIEF ROUNDS LESSONS 25-32",0
 str_fellow:     .byte "FELLOWSHIP   LESSONS 17-24",0
@@ -2074,5 +2105,61 @@ t1_39: .byte "SEND AFTER EVERY HIT.",0
 t2_39: .byte "CLEAR HIGH THEN FAR RIGHT.",0
 t3_39: .byte "SLIDE UNDER RED TO FINISH.",0
 to_39: .byte "SEND FOUR ATTACKS",0
+
+; Lesson 41 BREAK THE LINK
+trn_n40: .byte "BREAK THE LINK",0
+t1_40: .byte "RED HOLDS YELLOW UP.",0
+t2_40: .byte "CUT RED FROM ABOVE.",0
+t3_40: .byte "WATCH THE FREE HALF FALL.",0
+to_40: .byte "CHAIN TWO WAVES",0
+
+; Lesson 42 BRIDGE DROP
+trn_n41: .byte "BRIDGE DROP",0
+t1_41: .byte "CLEAR THE RED SUPPORT.",0
+t2_41: .byte "BOTH HALVES FALL AS ONE.",0
+t3_41: .byte "AIM FOR TWO ROWS AT ONCE.",0
+to_41: .byte "CHAIN TWO WAVES",0
+
+; Lesson 43 BUILD A BRIDGE
+trn_n42: .byte "BUILD A BRIDGE",0
+t1_42: .byte "MAKE THE MISSING BRIDGE.",0
+t2_42: .byte "HANG BLUE OVER THE GAP.",0
+t3_42: .byte "THEN CUT THE RED ROW.",0
+to_42: .byte "CHAIN TWO WAVES",0
+
+; Lesson 44 SPLIT LANDING
+trn_n43: .byte "SPLIT LANDING",0
+t1_43: .byte "RED STOPS THE LEFT HALF.",0
+t2_43: .byte "YELLOW MUST BREAK FIRST.",0
+t3_43: .byte "BLUE THEN FALLS AGAIN.",0
+to_43: .byte "CHAIN THREE WAVES",0
+
+; Lesson 45 TWIN LEVERS
+trn_n44: .byte "TWIN LEVERS",0
+t1_44: .byte "READ BOTH HANGING ENDS.",0
+t2_44: .byte "CUT THE RED PIN FIRST.",0
+t3_44: .byte "FREE BLUE WITH YELLOW.",0
+to_44: .byte "START TWO CHAINS",0
+
+; Lesson 46 LOW RELEASE
+trn_n45: .byte "LOW RELEASE",0
+t1_45: .byte "DROP RIGHT OF THE ROOF.",0
+t2_45: .byte "SLIDE RED UNDER RED.",0
+t3_45: .byte "SWEEP THE LONG ROW.",0
+to_45: .byte "EMPTY THE BOTTLE",0
+
+; Lesson 47 UNDERPASS
+trn_n46: .byte "UNDERPASS",0
+t1_46: .byte "OPEN THE OUTER LANES.",0
+t2_46: .byte "SAVE THE MIDDLE FOR LAST.",0
+t3_46: .byte "SLIDE LEFT TO CUT RED.",0
+to_46: .byte "EMPTY THE BOTTLE",0
+
+; Lesson 48 LAST LINK
+trn_n47: .byte "LAST LINK",0
+t1_47: .byte "STACK BLUE OVER YELLOW.",0
+t2_47: .byte "CLEAR A LANE UNDER RED.",0
+t3_47: .byte "LEAVE NO LOOSE HALVES.",0
+to_47: .byte "EMPTY THE BOTTLE",0
 
 .include "lesson_boards.inc"

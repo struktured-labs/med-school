@@ -860,14 +860,6 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Divider row 19
-  lda #UI_H
-  sta exp_tmp3
-  lda #19
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
-
   ; Section 3: CASE FILES PUZZLES (rows 20..24)
   lda #20
   ldx #3

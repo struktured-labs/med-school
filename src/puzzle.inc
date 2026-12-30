@@ -838,27 +838,7 @@ apply_preset_b2:
 
   lda exp_mode
   cmp #EXP_TRAINING
-  bne @packed
-  ; Training records store explicit position and cell pairs.
-  lda #0
-  sta P1::vcount
-  lda exp_tmp0
-  beq @done_cells
-@raw:
-  lda (exp_ui_ptr),y
-  tax
-  iny
-  lda (exp_ui_ptr),y
-  sta board1,x
-  and #$04
-  beq @nv
-  inc P1::vcount
-@nv:
-  iny
-  dec exp_tmp0
-  bne @raw
-  jmp @done_cells
-@packed:
+  beq @cells
   ldx #0
 @anchors:
   lda (exp_ui_ptr),y
@@ -867,6 +847,7 @@ apply_preset_b2:
   inx
   cpx exp_caps_par
   bne @anchors
+@cells:
   ; Each tag carries a five-bit cell code and a three-bit gap from
   ; the previous index + 1. Gap 7 escapes to an absolute index byte.
   lda #0

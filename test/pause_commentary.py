@@ -378,6 +378,24 @@ def test_oam_clean_and_board_toggle():
         assert np.array_equal(resumed_fr[0, 0], play_frame[0, 0]), f"mode {mode}: resumed backdrop mismatch"
     print("== OAM clean + SELECT board-view toggle OK")
 
+def test_start_edges():
+    # Either pad can pause the match. Holding through the chart redraw
+    # must not unpause, and a new one-frame tap must work on release.
+    for port in (0, 1):
+        r = boot(2)
+        original = gameplay(r)
+        r.step(START if port == 0 else 0, 8, btn2=START if port else 0)
+        assert r.r("paused") and r.r("pc_view") == 1
+        r.step(0)
+        pause(r, p2=bool(port))
+        assert not r.r("paused") and gameplay(r) == original
+        r.step(0, 4)
+        pause(r, p2=bool(port))
+        assert r.r("paused") and not (r.r("pad2" if port else "pad1") & START)
+        pause(r, p2=bool(port))
+        assert not r.r("paused")
+
+
 def test_soft_reset():
     r = boot(0)
     pause(r)
@@ -401,6 +419,7 @@ if __name__ == "__main__":
     if not selected:
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
+        test_start_edges()
         test_soft_reset()
     if failures:
         print(f"FAIL ({len(failures)})")

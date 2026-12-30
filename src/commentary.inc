@@ -175,6 +175,9 @@ pc_start:
   lda #1
   sta pc_state
   sta pc_view
+  ; Sample the release while drawing is still blanked. Waiting for
+  ; the final vblank first can swallow a fresh START on the chart.
+  jsr read_pads
   bit PPUSTATUS
 @w2:
   bit PPUSTATUS
@@ -186,9 +189,7 @@ pc_start:
   sta PPUCTRL
   lda #%00001110           ; background only
   sta PPUMASK
-  jmp read_pads            ; the styled screen takes longer to draw with NMI off;
-                           ; refresh the pad state so a released START is seen
-                           ; on the next frame, as before
+  rts
 
 upload_full_1p_or_vs:
   lda layout

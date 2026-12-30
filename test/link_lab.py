@@ -1,0 +1,75 @@
+"""Link Lab from a complete v1 On Call save. Play each near miss and full clear."""
+from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, enter_picker,
+                           active_slot_base, select_lesson, retry_from_result, back_to_picker)
+from fellowship import old_profile, attempt
+from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
+
+# Change one placement on each line, including a missed slide in 46 and 47.
+DRILLS = [
+    ([(0,3)], [(0,1)]),
+    ([(0,3)], [(0,1)]),
+    ([(3,0),(0,1)], [(3,2),(0,1)]),
+    ([(3,2),(0,1)], [(3,0),(0,1)]),
+    ([(1,1),(6,1)], [(1,1),(6,3)]),
+    ([(4,0)], [(3,0,4)]),
+    ([(6,2),(4,0),(4,2)], [(6,2),(4,0),(3,2,4)]),
+    ([(1,0),(6,2),(4,0),(3,2,4)], [(2,0),(6,2),(4,0),(3,2,4)]),
+]
+
+
+def main():
+    r = Rom(ROM, LAB)
+    profile = old_profile(r)
+    profile[0x15:0x17] = bytes([40, 120])
+    profile[0x11] = 144
+    profile[0xC0:0x150] = bytes([0x85,0x84])*72
+    for i, caps in enumerate((2,2,2,1,2,2,3,4,3,3,3,3,1,2,2,4,1,2,2,3,2,3,3,4)):
+        profile[0x1C0+i*4:0x1C4+i*4] = bytes([1,5,caps,3])
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2, "little"))
+    enter_picker(r)
+    for page in (16, 24, 32, 40):
+        r.press(BTN_SEL, gap=10)
+        assert r.nes[0x7812] == page
+    for i, (bad, good) in enumerate(DRILLS):
+        print("Lesson", 41+i)
+        offset = 0x220+4*i
+        select_lesson(r, 40+i)
+        attempt(r, bad)
+        assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
+        assert not r.nes[active_slot_base(r)+offset]
+        retry_from_result(r)
+        attempt(r, good)
+        assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
+        assert r.nes[0x781B] == (2,2,2,3,2,2,2,2)[i]
+        if i == 4:
+            assert r.nes[0x783E] == 2
+        if i >= 5:
+            assert not any(r.ram(0x400,128))
+        assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
+        back_to_picker(r)
+        select_lesson(r, 40+i)
+        attempt(r, good)
+        assert r.ram(active_slot_base(r)+offset,4) == [1,5,len(good),3]
+        if i < 7:
+            back_to_picker(r)
+    r.step(0,8)
+    r.press(BTN_START, gap=12)
+    assert r.ram(0x7811,2) == [1,0]
+    r.nes.reset()
+    r.step(0,40)
+    base = active_slot_base(r)
+    verify_slot(r, base, 23)
+    assert r.ram(base+0x15,2) == [48,144]
+    assert bytes(r.ram(base+0x80,0x1A0)) == profile[0x80:0x220]
+    r.w(base+0x23F,0)
+    r.nes.reset()
+    r.step(0,40)
+    prev = active_slot_base(r)
+    verify_slot(r, prev, 22)
+    assert prev != base and r.ram(prev+0x15,2) == [48,143]
+    print("PASS 48 drills, 144 stars, old records and CRC fallback")
+
+
+if __name__ == "__main__":
+    main()
