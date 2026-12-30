@@ -442,7 +442,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..23), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..31), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+

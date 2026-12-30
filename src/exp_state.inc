@@ -31,7 +31,7 @@ OBJ_SEND        = 5      ; count locks sending two or more lines
 OBJ_TIME        = 6      ; obj_param seconds of active play, including resolution
 OBJ_RUN         = 8      ; count capsules that clear a line
 OBJ_RELAY       = 7      ; count locks with at least two waves
-trn_successes   = $783E  ; qualifying attacks or cascades this attempt
+trn_successes   = $783E  ; qualifying locks this attempt
 
 ; --- Grade codes
 GR_NONE = 0
@@ -55,7 +55,7 @@ exp_obj_type    = $7819  ; OBJ_*
 exp_obj_param   = $781A
 exp_max_chain   = $781B  ; max gravity waves in any single lock
 exp_max_lines   = $781C  ; max lines cleared in any single lock
-exp_retries     = $781D  ; retries on current drill/puzzle
+exp_retries     = $781D  ; nonzero after any retry on this drill/puzzle
 exp_result      = $781E  ; 0 playing, 1 pass, 2 fail
 exp_grade       = $781F  ; GR_*
 exp_daily_step  = $7820  ; 0..4 in Daily Dose gauntlet

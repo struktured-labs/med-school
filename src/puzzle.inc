@@ -721,7 +721,6 @@ puz_launch_play:
   sta vs_mode
   sta layout
   sta attract
-  sta demo
   sta paused
   sta P1::cpu
   sta P2::cpu
@@ -1137,7 +1136,8 @@ puz_result_tick:
   lda padnew
   and #BTN_SELECT
   beq @ngo
-  inc exp_retries
+  lda #1
+  sta exp_retries
   lda #11
   jsr audio_sfx
   jmp puz_launch_play
@@ -1183,7 +1183,8 @@ puz_result_tick:
   jsr puz_calc_idx
   jmp puz_launch_play
 @retry:
-  inc exp_retries
+  lda #1
+  sta exp_retries
   jmp puz_launch_play
 @ret:
   rts

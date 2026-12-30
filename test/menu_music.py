@@ -201,10 +201,10 @@ def main():
     r.w(r.L["copro_ok"], 0)
     for _ in range(1300):
         r.step(0)
-        if r.r("demo") and r.r("mode") == 2:
+        if r.r("attract") and r.r("mode") == 2:
             break
     r.step(0, 8)
-    assert r.r("demo") == 1
+    assert r.r("attract") == 1
     assert r.r("song_cur") == 3, r.r("song_cur")
     print("PASS attract title music")
     print("PASS")

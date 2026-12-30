@@ -151,13 +151,10 @@ boards: .res 1
 paused: .res 1
 pause_last: .res 1
 pause_nmi: .res 1         ; nmi_count saved on pause so unpause can restore it
-demo: .res 1
+show_pair: .res 1   ; index into the ten title matchups
 sr_hold: .res 1     ; frames the soft-reset chord has been held
 sr_gap:  .res 1     ; consecutive unheld frames (bounce grace)
-dptr: .res 2
-dcnt: .res 1
-demo_b1: .res 1
-demo_b2: .res 1
+show_seed: .res 2   ; independent of menu seeds and character rolls
 pl_sa: .res 4
 pl_sb: .res 4
 pl_sc: .res 4
@@ -258,6 +255,18 @@ reset:
 @cp:
   stx copro_ok
   jsr sram_boot
+  ; Vary the opening exhibition with saved progress, without a save write.
+  lda sram_gen+1
+  sta show_seed+1
+  lda sram_gen
+  sta show_seed
+@pair:
+  cmp #10
+  bcc :+
+  sbc #10
+  bcs @pair
+:
+  sta show_pair
   jsr exp_init_ram
   lda #$3D                 ; after exp_init_ram, which clears $7810-$784F
   sta cpu_rng
@@ -735,7 +744,6 @@ enter_title:
   lda #0
   sta mode
   sta attract
-  sta demo
   sta paused
   sta title_idle
   sta title_idle+1
@@ -781,84 +789,44 @@ title_tick:
   lda title_idle+1
   cmp #4                 ; ~17 s idle -> CPU vs CPU attract
   bcc @r
-  lda copro_ok
-  bne @live
-  jmp start_demo           ; no copro: scripted CPU-vs-CPU demo (recorded inputs)
-@live:
   lda #1
   sta attract
-  sta boards               ; attract: independent boards
-  lda #3
-  sta game_mode
-  lda nmi_count
-  sta s0
-  eor #$A7
-  sta s1
-  lda #4
-  sta P1::level
-  sta P2::level
-  lda #1
+  sta boards               ; independent boards at equal level
   sta P1::speed
   sta P2::speed
+  lda #3
+  sta game_mode            ; normal CPU drivers on both sides
+  ldx show_pair
+  lda @left,x
+  sta P1::avatar
+  lda @right,x
+  sta P2::avatar
+  lda @level,x
+  sta P1::level
+  sta P2::level
+  inx
+  cpx #10
+  bcc :+
+  ldx #0
+:
+  stx show_pair
+  ; Step by an odd word for a fresh deal even after the lineup wraps.
+  clc
+  lda show_seed
+  adc #$37
+  sta show_seed
+  sta s0
+  lda show_seed+1
+  adc #$9E
+  sta show_seed+1
+  sta s1
   jmp start_match
 @r: rts
 
-; recorded demo: both players are "human" and their pads come from demo_data
-start_demo:
-  lda #1
-  sta attract
-  sta demo
-  lda #DEMO_BOARDS
-  sta boards
-  lda #2
-  sta game_mode
-  lda #DEMO_S0
-  sta s0
-  sta seed_s0
-  lda #DEMO_S1
-  sta s1
-  sta seed_s1
-  lda #DEMO_LV
-  sta P1::level
-  sta P2::level
-  lda #DEMO_SP
-  sta P1::speed
-  sta P2::speed
-  lda #<demo_data
-  sta dptr
-  lda #>demo_data
-  sta dptr+1
-  lda #0
-  sta dcnt
-  jmp start_match
-
-; next recorded input pair -> demo_b1/demo_b2; C=1 at the end of the stream
-demo_next:
-  lda dcnt
-  bne @have
-  ldy #2
-  lda (dptr),y
-  bne @load
-  sec
-  rts
-@load:
-  sta dcnt
-  ldy #0
-  lda (dptr),y
-  sta demo_b1
-  iny
-  lda (dptr),y
-  sta demo_b2
-  lda dptr
-  clc
-  adc #3
-  sta dptr
-  bcc @have
-  inc dptr+1
-@have:
-  dec dcnt
-  clc
-  rts
+  ; Every unordered pairing once, two appearances per side per mascot.
+@left:  .byte 0,1,2,3,4,0,1,2,3,4
+@right: .byte 2,3,4,0,1,1,2,3,4,0
+@level: .byte 4,7,3,6,5,8,4,6,3,7
 
 ; ------------------------------------------------------------- menu
 ; back to the menu from a finished game: the cursor starts on MODE, so ignore the pad for
@@ -1155,7 +1123,6 @@ menu_tick:
   sta P2::speed
   lda #0
   sta attract
-  sta demo
   sta paused
   lda #$FF
   sta oam+252
@@ -1575,15 +1542,17 @@ game_tick:
   lda padnew
   and #BTN_SELECT
   beq @noretry
-  inc exp_retries
+  lda #1
+  sta exp_retries
   jmp start_round
 @noretry:
-  lda demo
-  beq @nodemo
-  jsr demo_next
-  bcc @nodemo
+  lda attract
+  beq :+
+  lda gframe+1
+  cmp #4                   ; limit the preview to 1024 active ticks
+  bcc :+
   jmp enter_title
-@nodemo:
+:
   lda P1::cpu
   beq @h1
   jsr P1::drive
@@ -1596,10 +1565,6 @@ game_tick:
   bcs @h1d
   ora pad2
 @h1d:
-  ldx demo
-  beq @h1p
-  lda demo_b1
-@h1p:
   sta P1::btn
 @t1:
   jsr P1::throw_lock       ; neck throw: no moves/rotations/drops until the capsule lands
@@ -1613,10 +1578,6 @@ game_tick:
   jmp @t2
 @h2:
   lda pad2
-  ldx demo
-  beq @h2p
-  lda demo_b2
-@h2p:
   sta P2::btn
 @t2:
   jsr P2::throw_lock
@@ -1866,8 +1827,6 @@ round_over_tick:
   lda padnew
   and #BTN_START
   bne @tt
-  lda demo                 ; demo covers one round: back to the title after it
-  beq @auto
   lda mtimer
   cmp #200
   bcc @auto
@@ -2083,7 +2042,120 @@ hud_1p:
   bne @m
   lda #0
   sta hudbuf+51
+  lda exp_mode
+  beq :+
+  jmp preset_status
+:
   rts
+
+; The solo HUD already uploads two nine-tile message rows every frame.
+; During a preset use those same slots for the budget and live objective.
+.segment "BANK0"
+preset_status:
+  lda exp_caps_par
+  sec
+  sbc exp_caps_used
+  ora #'0'
+  sta hudbuf+38
+  ldx #7
+@budget:
+  lda @caps,x
+  sta hudbuf+30,x
+  dex
+  bpl @budget
+
+  lda exp_obj_type
+  cmp #OBJ_TIME
+  beq @time
+  cmp #OBJ_CHAIN_2X
+  bne @multi
+  ldx #0
+  lda exp_max_chain
+  cmp exp_cur_waves           ; show the cascade as each wave starts
+  bcs @count
+  lda exp_cur_waves
+  jmp @count
+@multi:
+  ldx #6
+  cmp #OBJ_RUN
+  beq @locks
+  ldx #12
+  cmp #OBJ_SEND
+  beq @locks
+  ldx #18
+  cmp #OBJ_RELAY
+  bne @done
+@locks:
+  lda trn_successes
+@count:
+  cmp #10
+  bcc :+
+  lda #9
+:
+  ora #'0'
+  sta hudbuf+48
+  lda #'/'
+  sta hudbuf+49
+  lda exp_obj_param
+  ora #'0'
+  sta hudbuf+50
+  ldy #0
+@name:
+  lda @goals,x
+  sta hudbuf+42,y
+  inx
+  iny
+  cpy #6
+  bne @name
+@done:
+  rts
+@time:
+  ; Remaining tenths, rounded up. A lock at exactly zero still qualifies.
+  ldx #8
+@stamp:
+  lda @clock,x
+  sta hudbuf+42,x
+  dex
+  bpl @stamp
+  ldx exp_obj_param
+  lda gframe+1
+  sta tmp0
+  lda gframe
+@seconds:
+  ldy tmp0
+  bne @subtract
+  cmp #60
+  bcc @fraction
+@subtract:
+  sec
+  sbc #60
+  bcs :+
+  dec tmp0
+:
+  dex
+  bne @seconds
+  rts
+@fraction:
+  ldy #'0'
+  cmp #6
+  bcc @write
+  dex
+  ldy #('0'+10)
+@tenths:
+  dey
+  sbc #6
+  cmp #6
+  bcs @tenths
+@write:
+  txa
+  ora #'0'
+  sta hudbuf+47
+  sty hudbuf+49
+  rts
+@caps:  .byte "LEFT    "
+@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY "
+@clock: .byte "TIME 0.0S"
+.segment "CODE"
 
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
 hud_vs:
@@ -2903,8 +2975,6 @@ menu_values_build:
 .include "mmc1.inc"
 .include "exp_trampolines.inc"
 .include "sram.inc"
-.segment "BANK0_RO"
-.include "demo_data.inc"
 .segment "CODE"
 
 ; ------------------------------------------------------------- data

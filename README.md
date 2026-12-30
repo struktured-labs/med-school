@@ -33,6 +33,11 @@ after your first capsule. Open space for the falling colors and let them work.
 In Free Finish you have just one drop to set up a win on the incoming attack.
 Final Consult requires five waves on a single lock.
 
+During a drill or case, LEFT includes the current capsule. The bottom row
+tracks the best chain wave by wave, counts qualifying drops or attacks,
+or shows the remaining time to the nearest tenth rounded up. Reaching zero
+capsules can still leave a winning volley in flight.
+
 The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF and Chief Rounds records at $1E0–$1FF use the
 same CRC and dual-slot recovery as the rest of the profile.
@@ -61,9 +66,20 @@ checks drills, grading and loading a nine-lesson save. Run
 `python test/fellowship.py` to exercise the new objectives, 108-case save
 compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rounds.py`
 for missed and successful routes, VS delivery and recovery to 96 stars.
+Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Versus
-Menu modes: 1P, VS CPU, 2P, CPU vs CPU (attract after ~17 s idle). Best of 3. CPU requires the copro window ($5000/$5200).
+Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
+with three wins. Both players can use the built-in CPU. Each side with a
+coprocessor window can use its own hardware planner.
+
+After about 17 seconds on the title, two CPUs play a live preview. Each
+side gets a different board at the same level. Ten previews cover every
+mascot pairing. Save progress varies the opening matchup without writing to
+either save slot. Press START on either pad to return to the title, then
+press it again for the menu. Run `python test/attract_demo.py` and
+`python test/democheck.py` to check the rotation and return paths.
+
 Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedMatch), `test/shots_vs.py` (headless cynes screenshots).
 
 ## Options added (Oct 2026)
@@ -147,7 +163,7 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   RANDOM chooses ROUNDS, PULSE or VITALS at the start of each round, never repeating the previous random track.
   Danger variants follow the chosen track. Stored IDs: 0 ROUNDS, 1 PULSE, 2 VITALS, 3 OFF, 4 RANDOM.
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
-  (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec. The attract demo was re-recorded.
+  (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.
 
 ## Readability and top-out clarity (Dec 2026)

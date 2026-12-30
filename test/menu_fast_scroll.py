@@ -369,14 +369,17 @@ local function main()
   tap("a"); idle(10)
   check(rowtext(5):find("BEAT THE CLOCK",1,true),rowtext(5))
   tap("a"); idle(20)
-  local function panel(row, n)
+  local function panel(row, n, first)
+    first=first or 2
     local s=""
-    for x=2,n+1 do s=s..string.char(ppu(0x2000+row*32+x)) end
+    for x=first,first+n-1 do s=s..string.char(ppu(0x2000+row*32+x)) end
     return s
   end
   check(panel(4,5)=="DRILL",panel(4,5))
   check(panel(16,5)=="PAR 2",panel(16,5))
   check(panel(18,8)=="4S LIMIT",panel(18,8))
+  check(panel(20,9,1)=="LEFT    2",panel(20,9,1))
+  check(panel(22,9,1):find("TIME 3.",1,true),panel(22,9,1))
   -- Let the first capsule lock at natural speed, over the four-second budget.
   for _=1,500 do
     if rd(0x7811)==3 then break end
@@ -401,6 +404,8 @@ local function main()
   check(panel(4,4)=="CASE" and panel(5,3)=="126",panel(4,4).." "..panel(5,3))
   check(panel(16,5)=="PAR 4",panel(16,5))
   check(panel(18,8)=="5X CHAIN",panel(18,8))
+  check(panel(20,9,1)=="LEFT    4",panel(20,9,1))
+  check(panel(22,9,1)=="CHAIN 0/5",panel(22,9,1))
   log("OK case 126 HUD and capsule budget")
 end
 

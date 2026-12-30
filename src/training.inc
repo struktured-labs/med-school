@@ -758,7 +758,6 @@ trn_launch_play:
   sta vs_mode
   sta layout
   sta attract
-  sta demo
   sta paused
   sta P1::cpu
   sta P2::cpu
@@ -1349,7 +1348,8 @@ trn_result_tick:
   lda padnew
   and #BTN_SELECT
   beq @ngo
-  inc exp_retries
+  lda #1
+  sta exp_retries
   lda #11
   jsr audio_sfx
   jmp trn_launch_play
@@ -1374,7 +1374,8 @@ trn_result_tick:
 @next_coach:
   jmp trn_coach_enter
 @retry:
-  inc exp_retries
+  lda #1
+  sta exp_retries
   jmp trn_launch_play
 @ret:
   rts

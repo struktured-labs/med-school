@@ -5,7 +5,7 @@ L=build/medschool.labels
 a(){ printf "%d" 0x$(grep -E " \.$1\$" $L | head -1 | awk '{print $2}'); }
 mkdir -p shots
 cat > /tmp/ms_s2.lua <<LUA
-local MODE=$(a mode) local DEMO=$(a demo) local COP=$(a copro_ok)
+local MODE=$(a mode) local DEMO=$(a attract) local COP=$(a copro_ok)
 local D="$PWD/shots/"
 local out=io.open("/tmp/ms_s2.txt","w")
 local function adv(n,b1,b2) for i=1,n do joypad.set(1,b1 or {}); joypad.set(2,b2 or {}); emu.frameadvance() end end

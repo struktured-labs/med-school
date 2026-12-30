@@ -1,20 +1,41 @@
-"""Attract with no copro (copro_ok forced 0): the scripted (capped) demo must reproduce the
-recorded input stream (boards on the last demo frame == build/demo_final.txt from tools/mkdemo.py)
-and return to the title within 900 frames."""
-import sys; sys.path[:0] = ["test", "ref"]
-from emu import Rom
-r = Rom("build/medschool.nes", "build/medschool.labels")
-r.step(0, 5); r.w(r.L["copro_ok"], 0)
-for f in range(1300):
-    r.step(0)
-    if r.r("demo"): break
-print("demo started at frame", f, "game_mode", r.r("game_mode"))
-final = None
-for f in range(3000):
-    r.step(0)
-    if r.r("demo") == 0: break
-    final = (r.ram(0x400, 128), r.ram(0x500, 128))
-match = repr(final) == open("build/demo_final.txt").read()
-print("demo ended after", f, "frames; boards match recording:", match)
-print("back at title:", r.r("mode") == 0)
-sys.exit(0 if match and f <= 900 and r.r("mode") == 0 else 1)
+"""Save progress varies the opening exhibition. A CPU win never writes scores."""
+from attract_demo import PLAYERS, wait_mode
+from mmc1_sram import (Rom, ROM, LAB, SLOT_A, SLOT_B, SLOT_SIZE,
+                       write_sram, slot_crc_python, verify_slot)
+
+
+def exhibition(generation):
+    r = Rom(ROM, LAB)
+    profile = bytearray(SLOT_SIZE)
+    profile[:16] = b"MSAV\x01\x00\x00\x00\xf0\x0b\x00\x00OK!\x00"
+    profile[6:8] = generation.to_bytes(2, "little")
+    profile[0x80:0x84] = bytes([1, 5, 2, 3])
+    profile[0x15:0x17] = bytes([1, 3])
+    write_sram(r, SLOT_B, profile)
+    write_sram(r, SLOT_B+10, slot_crc_python(r, SLOT_B).to_bytes(2, "little"))
+    r.step(0, 50)
+    verify_slot(r, SLOT_B, generation)
+    save = r.ram(SLOT_A, 2*SLOT_SIZE)
+    r.w(r.L["copro_ok"], 0)
+    r.w(r.L["title_idle"], 250)
+    r.w(r.L["title_idle"]+1, 3)
+    wait_mode(r, 2, 100)
+    r.step(0, 32)
+    assert r.r("attract") and r.r("vs_mode")
+    pair = tuple(r.r(side+"avatar") for side in PLAYERS)
+    deal = r.ram(0x310, 128)
+    # Exercise the short round-over path before the normal preview timeout.
+    r.w(r.L["P2::state"], 5)
+    r.step(0, 10)
+    assert r.r("mstate") == 1 and r.r("P2::wins") == 1
+    assert 175 < wait_mode(r, 0, 230) < 220
+    r.step(0, 10)
+    assert not r.r("attract") and r.ram(SLOT_A, 2*SLOT_SIZE) == save
+    return pair, deal
+
+
+if __name__ == "__main__":
+    first, deal = exhibition(254)
+    second, other = exhibition(255)
+    assert first != second and deal != other
+    print("PASS save-dependent exhibitions and short round recovery")

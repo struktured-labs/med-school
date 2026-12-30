@@ -1,5 +1,5 @@
 """Built-in (no-copro) CPU: CPU vs CPU and VS CPU run on the 6502; check it plays, clears
-viruses, never lags past a frame, and the frame checker still agrees with the sim."""
+viruses on both sides and finishes each seeded round."""
 import sys, json, random
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
@@ -20,4 +20,6 @@ for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
     out.append(dict(gid=gid, lv=lv, frames=f, v0=v0, v1=(r.r("P1::vcount"), r.r("P2::vcount")),
                     locks=locks, st=(r.r("P1::state"), r.r("P2::state"))))
     print(out[-1], flush=True)
+    assert 5 in out[-1]["st"], out[-1]
+    assert all(end < start for start, end in zip(v0, out[-1]["v1"])), out[-1]
 json.dump(out, open("test/results/builtin_cpu.json", "w"), indent=1)
