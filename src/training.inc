@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-48)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-56)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -338,6 +338,13 @@ trn_picker_draw:
   bcc :+
   cmp #TRN_LINK
   bcc @call
+  cmp #TRN_LONG
+  bcc @link
+  lda #<str_long
+  sta exp_ui_ptr
+  lda #>str_long
+  jmp @subtitle
+@link:
   lda #<str_link
   sta exp_ui_ptr
   lda #>str_link
@@ -448,6 +455,8 @@ trn_picker_draw:
   cmp #TRN_CALL
   beq :+
   cmp #TRN_LINK
+  beq :+
+  cmp #TRN_LONG
   beq :+
   cmp #TRN_LESSONS
   bne @more_rows
@@ -897,6 +906,11 @@ trn_coach_tick:
 ; offset in Y, or set Z if none. The study card and the game share this.
 trn_volley:
   lda exp_lesson
+  cmp #55
+  bne :+
+  lda #40                   ; fifth series follows Night Watch
+  bne @series
+:
   cmp #TRN_LINK
   bcs @none
   cmp #36
@@ -1906,7 +1920,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-48 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-56 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
 
@@ -1952,17 +1966,20 @@ trn_limit_hi:
   .byte >(60*secno+1)
 .endrepeat
 trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0, 1, 2, 2, 3, 4, 2, 4, 0
+  .byte 1, 2, 4, 3, 2, 0, 4, 0
 
 trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
   .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i5, <trn_i1, <trn_i5, <trn_i0, <trn_i3, <trn_i5, <trn_i0
   .byte <trn_i3, <trn_i5, <trn_i1, <trn_i2, <trn_i0, <trn_i5, <trn_i1, <trn_i0
   .byte <trn_i2, <trn_i3, <trn_i3, <trn_i1, <trn_i5, <trn_i3, <trn_i5, <trn_i0
+  .byte <trn_i2, <trn_i3, <trn_i5, <trn_i1, <trn_i3, <trn_i0, <trn_i5, <trn_i0
 trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
   .byte >trn_i0, >trn_i5, >trn_i1, >trn_i3, >trn_i3, >trn_i2, >trn_i1, >trn_i0
   .byte >trn_i2, >trn_i5, >trn_i1, >trn_i5, >trn_i0, >trn_i3, >trn_i5, >trn_i0
   .byte >trn_i3, >trn_i5, >trn_i1, >trn_i2, >trn_i0, >trn_i5, >trn_i1, >trn_i0
   .byte >trn_i2, >trn_i3, >trn_i3, >trn_i1, >trn_i5, >trn_i3, >trn_i5, >trn_i0
+  .byte >trn_i2, >trn_i3, >trn_i5, >trn_i1, >trn_i3, >trn_i0, >trn_i5, >trn_i0
 trn_i0: .byte "GRAD   - DIRECTOR",0
 trn_i1: .byte "BANDGE - ER SPEC.",0
 trn_i2: .byte "PILL   - TRIAGE",0
@@ -1986,6 +2003,8 @@ trn_hits:
   .byte 1*8+1,1*8+5,0,0, 1*8+1,3*8+5,0,0, 0,0,0,0
   .byte 3*8+1,1*8+5,0,0, 1*8+2,3*8+6,0,0, 0,0,0,0
   .byte 3*8+2,3*8+6,0,0, 2*8+1,2*8+5,0,0, 1*8+2,3*8+6,0,0
+  ; Final Shift rebuilds the two lanes after alternating attacks.
+  .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
 st_run:   .byte "CLEARING DROPS: ",0
 st_germs: .byte "GERMS LEFT: ",0
 st_waves: .byte "BEST CHAIN: ",0
@@ -1996,6 +2015,7 @@ st_relay: .byte "CASCADES: ",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
 str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
+str_long:       .byte "ENDURANCE    LESSONS 49-56",0
 str_link:       .byte "LINK LAB     LESSONS 41-48",0
 str_call:       .byte "ON CALL      LESSONS 33-40",0
 str_chief:      .byte "CHIEF ROUNDS LESSONS 25-32",0

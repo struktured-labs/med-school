@@ -928,24 +928,38 @@ def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     return b,pills,len(sol),obj,param,speed,sol
 
 
+def pack_queue(queue):
+    """One nibble per capsule. The unused high nibble is zero."""
+    assert all(0 <= pid < 9 for pid in queue)
+    return [a + (b << 4) for a,b in zip(queue[::2], queue[1::2]+[0])]
+
+
 def pack_cells(cells):
-    """Top three bits skip 0..6 empties, or 7 for an absolute index byte.
-    Low five bits encode single, germ, down, up, right, left and color.
-    Preserve each half independently, including both orientations of a pair.
+    """A three-bit gap followed by a five-bit single, germ or pair code.
+    The cursor advances one cell per record. Omit the second linked half
+    even for vertical pairs, where intervening cells have their own tags.
     """
-    cursor = 0
+    board = dict(cells)
+    cursor = count = 0
     data = []
     for i, value in cells:
+        link = value >> 4
+        if link in (1, 3):
+            continue
         skip = i - cursor
         assert 0 <= skip and i < 128 and value & 3
-        link = value >> 4
-        tag = ((link + 1) << 2 | (value & 3)) if link else value
-        assert tag < 24 and not (link and value & 12)
+        tag = value
+        if link:
+            partner = board[i + LINK_DELTA[link]]
+            assert (link, partner >> 4) in ((4,3), (2,1))
+            tag = (8 if link == 4 else 17) + PILL_ID[value & 3, partner & 3]
+        assert tag < 26
         data.append(min(7, skip) << 5 | tag)
         if skip >= 7:
             data.append(i)
         cursor = i + 1
-    return data
+        count += 1
+    return count, data
 
 
 def main():
@@ -1040,11 +1054,12 @@ def main():
     for p in puzzles:
         route = solutions[p["id"]]["solution"]
         rotations = sum(o << (2*i) for i, (_, _, o) in enumerate(route))
-        q_bytes = p["queue"][:p["par"] + 1]
+        q_bytes = pack_queue(p["queue"])
         assert p["obj_param"] <= 7 and p["speed"] <= 2
         flags = p["par"] | (p["speed"] << 3) | (p["obj_param"] << 5)
-        hdr = [rotations, flags, p["obj_type"], len(p["cells"])]
-        packed = p["targets"] + pack_cells(p["cells"])
+        count, tags = pack_cells(p["cells"])
+        hdr = [rotations, flags, p["obj_type"], count]
+        packed = p["targets"] + tags
         rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size <= 256  # the 6502 indexes this record with Y
         total_bytes += rec_size

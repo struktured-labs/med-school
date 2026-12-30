@@ -86,25 +86,34 @@ def puzzle_records():
         n = bs[3]
         assert bs[1] & 7 == rec["par"]
         rec["speed"] = (bs[1] >> 3) & 3
-        start = 5 + rec["par"]
+        start = 4 + (rec["par"]+2)//2
+        rec["queue"] = [(bs[4+i//2] >> (4*(i%2))) & 15 for i in range(rec["par"]+1)]
+        assert all(pid < 9 for pid in rec["queue"])
         rec["targets"] = bs[start:start + rec["par"]]
         vals = bs[start + rec["par"]:]
         # Decode independently from the generator. Each escape supplies
         # one absolute address, otherwise the high bits count empty cells.
-        rec["cells"] = []
+        cells = {}
         stream = iter(vals)
         cursor = 0
         for _ in range(n):
-            byte = next(stream)
-            gap, code = divmod(byte, 32)
-            group, color = divmod(code, 4)
-            cell = (0, 4, 16, 32, 48, 64)[group] | color
+            gap, code = divmod(next(stream), 32)
             pos = next(stream) if gap == 7 else cursor + gap
-            assert cursor <= pos < 128 and color
-            rec["cells"].append((pos, cell))
-            cursor = pos + 1
+            assert cursor <= pos < 128 and pos not in cells
+            if code < 8:
+                assert code & 3
+                cells[pos] = code
+            else:
+                assert code < 26
+                vertical, pid = divmod(code - 8, 9)
+                partner = pos + (8 if vertical else 1)
+                assert partner < 128 and partner not in cells
+                assert vertical or pos//8 == partner//8
+                cells[pos] = (0x21 if vertical else 0x41) + pid//3
+                cells[partner] = (0x11 if vertical else 0x31) + pid%3
+            cursor = pos+1
         assert next(stream, None) is None
-        rec["queue"] = bs[4:4 + rec["par"] + 1]
+        rec["cells"] = sorted(cells.items())
         rec["obj"] = bs[2]
         rec["obj_param"] = bs[1] >> 5
     return recs

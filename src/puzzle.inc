@@ -874,7 +874,7 @@ apply_preset_b2:
   sta exp_obj_type
   iny
   lda (exp_ui_ptr),y
-  sta exp_tmp0             ; ncells
+  sta exp_tmp0             ; number of cell tags
   iny                      ; Y = 4 (start of capsule queue: par+1 bytes)
 
   ; Clear board1 & mask1
@@ -894,12 +894,24 @@ apply_preset_b2:
   ldx #1
 @ql:
   lda (exp_ui_ptr),y
-  sta pills,x
-  sta exp_tmp2             ; remember last pill ID
   iny
+  sta exp_tmp2
+  and #$0F
+  sta pills,x
+  inx
+  dec exp_tmp1
+  beq @last
+  lda exp_tmp2
+  lsr
+  lsr
+  lsr
+  lsr
+  sta pills,x
   inx
   dec exp_tmp1
   bne @ql
+@last:
+  sta exp_tmp2
   ; Fill rest of pills[x..127] with last pill ID
 @qfill:
   lda exp_tmp2
@@ -954,6 +966,21 @@ apply_preset_b2:
   adc exp_tmp1
 @place:
   sta exp_tmp1
+  ; 8..16 are horizontal pairs, 17..25 are vertical pairs.
+  cpx #8
+  bcc @single
+  stx exp_tmp2
+  lda puz_partner-8,x
+  cpx #17
+  ldx exp_tmp1
+  bcs @vertical
+  sta board1+1,x
+  jmp @origin
+@vertical:
+  sta board1+8,x
+@origin:
+  ldx exp_tmp2
+@single:
   lda puz_cell_value,x
   ldx exp_tmp1
   sta board1,x
@@ -1558,8 +1585,19 @@ b2_puz_attr:
 ; germ, then the bottom, top, right and left halves of linked capsules.
 puz_cell_value:
   .byte 0,1,2,3, 0,5,6,7
-  .byte 0,$11,$12,$13, 0,$21,$22,$23
-  .byte 0,$31,$32,$33, 0,$41,$42,$43
+  .repeat 9, pid
+    .byte $41 + pid / 3
+  .endrepeat
+  .repeat 9, pid
+    .byte $21 + pid / 3
+  .endrepeat
+puz_partner:
+  .repeat 9, pid
+    .byte $31 + pid .mod 3
+  .endrepeat
+  .repeat 9, pid
+    .byte $11 + pid .mod 3
+  .endrepeat
 puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 puz_cat_names:
   .byte "1-MOVE CLEAR"

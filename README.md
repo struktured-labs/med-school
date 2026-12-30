@@ -13,8 +13,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 48 lessons and 144 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the five lists. Open the coach card with A,
+Training has 56 lessons and 168 stars. Choose a lesson with UP/DOWN or use
+SELECT to cycle through the six lists. Open the coach card with A,
 then press RIGHT to study the board without starting the clock. Check the
 first two capsules, speed and par. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
@@ -54,6 +54,11 @@ release its partner, then build a bridge that lands intact. Split Landing
 needs three waves. Last Link combines a bridge, two double clears and a
 slide under a suspended column to leave the bottle empty.
 
+Endurance (49–56) requires five to seven capsules. Alternate flat and
+upright clears, keep a chain going on seven separate locks, or open
+both floor pockets under a pair of roofs. Final Shift asks for seven
+attacks while three volleys refill the lanes you just cleared.
+
 During a drill or case, LEFT includes the current capsule. The bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
@@ -61,8 +66,8 @@ capsules can still leave a winning volley in flight.
 
 The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
-$200–$21F and Link Lab at $220–$23F use the same CRC and dual-slot recovery as the rest of the profile.
-Personal bests use two bytes per lesson at $280–$2DF in each slot.
+$200–$21F, Link Lab at $220–$23F and Endurance at $240–$25F use the same CRC and dual-slot recovery as the rest of the profile.
+Personal bests use two bytes per lesson at $280–$2EF in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
@@ -103,10 +108,11 @@ straight-only clears for tuck cases and finds a timed route for each placement.
 After rebuilding, `python test/puzzle_mode.py` plays all 162 cases with controller
 input and checks the board after every lock. The first header byte packs
 two rotation bits per move. The second byte packs the target, speed and
-capsule budget in three, two and three bits respectively. Each queue is followed by one position byte
+capsule budget in three, two and three bits respectively. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
 per move with a high bit for obstructed drops. The board uses one tag
-per cell. The low five bits identify its type and color. The high three
-bits count empty cells since the previous cell, with seven signaling an
+per germ, loose half or linked pair. The low five bits identify type and
+colors. The high three bits count skipped positions from the previous
+tag’s starting cell plus one, with seven signaling an
 absolute index in the following byte.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
@@ -114,7 +120,8 @@ checks drills, grading and loading a nine-lesson save. Run
 `python test/fellowship.py` to exercise the new objectives, 108-case save
 compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rounds.py`
 for missed and successful routes, VS delivery and recovery to 96 stars.
-Run `python test/link_lab.py` for bridge physics and the full 144-star save.
+Run `python test/link_lab.py` for bridge physics and the 144-star save.
+Run `python test/endurance.py` for extended drills and the full 168-star profile.
 Run `python test/study_board.py` to compare all previews with their drills.
 Run `python test/personal_best.py` for tie, pause, retry and timing checks.
 Coach text in `src/lessons.txt` uses a generated dictionary of repeated

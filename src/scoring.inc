@@ -442,7 +442,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..47), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..55), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -878,16 +878,6 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Section 3: CASE FILES PUZZLES (rows 20..24)
-  lda #20
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_puz
-  sta exp_ui_ptr
-  lda #>str_rec_puz
-  sta exp_ui_ptr+1
-  jsr b2_puts
-
   ; Row 21: SOLVED: XXX/162 STREAK: XXX
   lda #21
   ldx #3
@@ -1046,7 +1036,6 @@ str_rec_1p:    .byte "1P HIGH SCORES",0
 str_rec_empty: .byte "--------  ---  --   -",0
 str_rec_clr:   .byte "CLEAR: ",0
 str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
-str_rec_puz:   .byte "CASE FILES PUZZLES",0
 str_rec_solv:  .byte "SOLVED: ",0
 str_rec_strk:  .byte  " STREAK: ",0
 str_rec_best:  .byte "BEST: ",0

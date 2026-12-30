@@ -2,7 +2,7 @@
 """Pack bottom-aligned Training maps for the common case and drill loader."""
 from collections import Counter
 from pathlib import Path
-from gen_puzzles import LINK_DELTA, PILL_ID, is_board_clean, pack_cells
+from gen_puzzles import LINK_DELTA, PILL_ID, is_board_clean, pack_cells, pack_queue
 
 
 def color(c):
@@ -89,10 +89,10 @@ def assemble(source):
     lines = coach_text(source)
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
+        count, data = pack_cells(cells)
         lines += [f"; {title}",
-                  f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}, {len(cells)}",
-                  "  .byte " + ", ".join(map(str, queue))]
-        data = pack_cells(cells)
+                  f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}, {count}",
+                  "  .byte " + ", ".join(map(str, pack_queue(queue)))]
         for start in range(0, len(data), 12):
             lines.append("  .byte " + ", ".join(f"${v:02X}" for v in data[start:start+12]))
     lines.append(f'.assert TRN_LESSONS = {idx+1}, error, "wrong lesson count"')

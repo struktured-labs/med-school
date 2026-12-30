@@ -123,7 +123,11 @@ def protected(r):
               "song_req", "song_cur", "song_pend", "sfx_q", "sfx_q2", "bar_timer",
               "sfx_last", "mute_shadow"]:
         allowed.add(r.L[n])
-    allowed |= set(range(0xF2, 0xFA))           # FamiStudio zero page
+    # The NMI continues playing audio. Track the four scratch registers
+    # and two pointers by symbol so unrelated bytes stay protected.
+    audio = r.L["famistudio_r0"]
+    assert r.L["famistudio_ptr1"] + 2 == audio + 8
+    allowed.update(range(audio, audio+8))
     return {i: v for i, v in enumerate(ram) if i not in allowed}
 
 def diff(a, b):
