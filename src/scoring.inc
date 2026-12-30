@@ -166,7 +166,7 @@ b2_draw_shell:
   jsr b2_hline
   rts
 
-; Preserve two digits below 100, handle case 144 and streaks to 255.
+; Preserve two digits below 100, handle case 162 and streaks to 255.
 b2_put_count:
   cmp #100
   bcc b2_put2d
@@ -442,7 +442,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..39), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..47), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -545,7 +545,7 @@ exp_save_training_b2:
   rts
 
 ; Record Puzzle solve (A=1) or fail/streak-break (A=0) into SRAM.
-; Inputs: exp_puz_idx (0..143), exp_grade (1..5), exp_in_daily, exp_daily_ok
+; Inputs: exp_puz_idx (0..161), exp_grade (1..5), exp_in_daily, exp_daily_ok
 exp_save_puzzle_b2:
   sta exp_tmp7             ; 1=solved, 0=failed
   lda sram_status
@@ -593,7 +593,7 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
 @nodaily:
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
-  ; Since $C0 + 143 = $14F (> 255), compute 16-bit address in exp_ui_ptr!
+  ; Since $C0 + 161 = $161 (> 255), compute 16-bit address in exp_ui_ptr!
   lda sram_target_ptr
   clc
   adc #SV_PUZ_BASE
@@ -870,7 +870,7 @@ exp_records_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
 
-  ; Row 21: SOLVED: XXX/144 STREAK: XXX
+  ; Row 21: SOLVED: XXX/162 STREAK: XXX
   lda #21
   ldx #3
   jsr b2_set_rc

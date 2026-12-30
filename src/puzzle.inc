@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (144 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (162 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -9,7 +9,7 @@ hint_target = $7848     ; four anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
-PUZ_RANDOM = 8
+PUZ_RANDOM = 9
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -51,7 +51,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 144-case bucket fits in a byte. Reject the partial tail.
+; One full 162-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -89,7 +89,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..143) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..161) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -279,6 +279,7 @@ puz_picker_selectors:
   sta PPUDATA
   ldy #1
   lda (exp_ui_ptr),y
+  and #7
   clc
   adc #'0'
   sta PPUDATA
@@ -300,10 +301,14 @@ puz_picker_selectors:
   bne @row_case
   lda #' '
   sta PPUDATA
-  iny
+  dey
   lda (exp_ui_ptr),y
-  clc
-  adc #'0'
+  lsr
+  lsr
+  lsr
+  lsr
+  lsr
+  ora #'0'
   sta PPUDATA
   lda #'X'
   sta PPUDATA
@@ -586,7 +591,9 @@ puz_picker_tick:
 @nstart:
   lda padnew
   and #(BTN_START|BTN_A)
-  beq @ret
+  bne :+
+  rts
+:
   lda #11
   jsr audio_sfx
   lda #0
@@ -613,8 +620,9 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any of the seven specialties.
+  ; run can start with any specialty. Category nine has its own flag.
   sta exp_tmp2
+  sta exp_tmp3
   ldx #0
 @draw:
   jsr puz_pick_random
@@ -627,20 +635,26 @@ puz_picker_tick:
   iny
   bne @category
 @check:
+  cpy #8
+  bcc @low
+  lda exp_tmp3
+  bne @draw
+  inc exp_tmp3
+  bne @accepted
+@low:
   lda puz_cat_bits,y
   and exp_tmp2
   bne @draw
   lda puz_cat_bits,y
   ora exp_tmp2
   sta exp_tmp2
+@accepted:
   inx
   cpx #5
   bne @draw
   lda exp_puz_list
   sta exp_puz_idx
   jmp puz_launch_play
-@ret:
-  rts
 
 puz_val_inc:
   lda exp_cursor
@@ -778,27 +792,34 @@ apply_preset_b2:
   lda puz_ptr_hi,x
 @header:
   sta exp_ui_ptr+1
-  ; Header: [lesson ID or orientations, par, objective, parameter, speed, count]
+  ; Shared header: ID or rotations, packed target/speed/par, goal, count
   ldy #0
   sty hint_turn
   lda (exp_ui_ptr),y
   sta hint_turns
   iny
   lda (exp_ui_ptr),y
+  pha
+  and #7
   sta exp_caps_par
+  pla
+  lsr
+  lsr
+  lsr
+  pha
+  and #3
+  sta P1::speed
+  pla
+  lsr
+  lsr
+  sta exp_obj_param
   iny
   lda (exp_ui_ptr),y
   sta exp_obj_type
   iny
   lda (exp_ui_ptr),y
-  sta exp_obj_param
-  iny
-  lda (exp_ui_ptr),y
-  sta P1::speed
-  iny
-  lda (exp_ui_ptr),y
   sta exp_tmp0             ; ncells
-  iny                      ; Y = 6 (start of capsule queue: par+1 bytes)
+  iny                      ; Y = 4 (start of capsule queue: par+1 bytes)
 
   ; Clear board1 & mask1
   ldx #0
@@ -1485,6 +1506,7 @@ puz_cat_names:
   .byte "DEEP DIG    "
   .byte "CASCADE LAB "
   .byte "CROSS FIRE  "
+  .byte "LINK BREAK  "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1499,7 +1521,7 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 144",0
+str_puz_rnd_desc: .byte "RANDOM / 162",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0

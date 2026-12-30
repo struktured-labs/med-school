@@ -15,7 +15,7 @@ def lessons(source):
         assert int(title.split()[0]) == idx+1, title
         objective, param, speed, *pairs = header.split()
         pills = [PILL_ID[color(a), color(b)] for a, b in pairs]
-        assert 2 <= len(pills) <= 10 and int(speed) in range(3), title
+        assert 2 <= len(pills) <= 8 and int(speed) in range(3), title
         assert 1 <= len(rows) <= 16, title
         board = [0]*128
         for y, row in enumerate(rows, 16-len(rows)):

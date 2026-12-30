@@ -5,7 +5,7 @@ from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, to
 def launch(seed, category):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(10-category):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(11-category):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     # Fix only the independent selector seed. Let the ROM draw the cases.
@@ -18,19 +18,30 @@ def launch(seed, category):
 
 def main():
     # $E5 falls outside the complete bucket. $8F maps to case 144.
-    random_case = launch(0x0482, 8)
+    random_case = launch(0x0482, 9)
     assert random_case.ram(0x7822, 2) == [0xBA, 0x8F]
     assert random_case.nes[0x7815] == 143
     assert random_case.nes[0x7818] == 4 and random_case.nes[0x781A] == 4
     assert random_case.r("P1::vcount") > 0
 
-    # Draws 129,96,233,46,181,217,47,69,156,108. Skip the repeated
-    # category (47) and reject all four draws outside the full bucket.
-    daily = launch(1, 9)
-    assert daily.ram(0x782A, 5) == [129, 96, 46, 69, 108]
+    # $BD is outside the full bucket. $A1 launches the last Link Break.
+    last = launch(0x10EA, 9)
+    assert last.ram(0x7822, 2) == [0xF0, 0xA1]
+    assert last.nes[0x7815] == 161 and last.ram(0x7818,3) == [4,1,2]
+
+    # Draws 129,96,233,46,181,217,47,69,156. Skip repeated category 47.
+
+    daily = launch(1, 10)
+    assert daily.ram(0x782A, 5) == [129, 96, 46, 69, 156]
     assert daily.nes[0x7815] == 129
-    assert daily.ram(0x7822, 2) == [0xE2, 0x6C]
-    print("PASS Random Case rejection, case 144 and Daily Dose without replacement")
+    assert daily.ram(0x7822, 2) == [0x25, 0x9C]
+    # The ninth category must also be drawn without replacement. Seed
+    # 17 draws 157 first, then offers 154 again before the third pick.
+    daily = launch(17, 10)
+    assert daily.ram(0x782A, 5) == [157, 105, 140, 45, 17]
+    assert daily.nes[0x7815] == 157
+    assert daily.ram(0x7822, 2) == [0xFB, 0x11]
+    print("PASS Random Case rejection, case 162 and Daily Dose without replacement")
 
 
 if __name__ == "__main__":

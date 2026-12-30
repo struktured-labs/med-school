@@ -56,7 +56,7 @@ Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
 $200–$21F and Link Lab at $220–$23F use the same CRC and dual-slot recovery as the rest of the profile.
 The four-byte lesson records follow the reserved puzzle space.
 
-Puzzle has 144 cases in eight categories. The picker shows the capsule budget and any required
+Puzzle has 162 cases in nine categories. The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
 three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
@@ -69,8 +69,13 @@ requires a five-wave chain in four capsules on boards with over 50 filled cells.
 Cross Fire asks you to make a VS attack on every drop. Clear at least two
 lines with one capsule, either together or in successive waves. Some cases
 require sliding under a suspended column to complete two lines at an
-intersection. The first 126 cases and saved grades carry over. Daily Dose
-draws five distinct categories in a random order each run.
+intersection.
+
+Link Break adds 18 cases where a suspended pair supplies the second wave.
+Cut one end free or remove its support to drop both halves. Six cases
+require a slide under the overhang. Hard takes four capsules and starts
+with at least 52 filled cells. The first 144 cases and saved grades carry
+over. Daily Dose draws five distinct categories in a random order each run.
 
 After a miss, press RIGHT on the result card to see one suggested move.
 The coach follows a verified route up to the first different placement.
@@ -82,9 +87,10 @@ winning route earns the same grade. Viewing a hint leaves your save alone.
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 144 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 162 cases with controller
 input and checks the board after every lock. The first header byte packs
-two rotation bits per move. Each queue is followed by one position byte
+two rotation bits per move. The second byte packs the target, speed and
+capsule budget in three, two and three bits respectively. Each queue is followed by one position byte
 per move with a high bit for obstructed drops. The board uses one tag
 per cell. The low five bits identify its type and color. The high three
 bits count empty cells since the previous cell, with seven signaling an

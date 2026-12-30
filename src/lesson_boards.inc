@@ -15,7 +15,8 @@ trn_rec_hi:
 .macro lesson number, budget, objective, param, speed_id, count
   .ident(.sprintf("trn_par_%d",number)) = budget
   .ident(.sprintf("trn_rec_%d",number)):
-  .byte number, budget, objective, param, speed_id, count
+  .assert budget <= 7 .and speed_id <= 2 .and param <= 7, error, "lesson header overflow"
+  .byte number, budget | (speed_id << 3) | (param << 5), objective, count
 .endmacro
 .include "build/lesson_data.inc"
 .popseg

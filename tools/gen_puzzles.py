@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 144 verified puzzles: 8 categories x 3 difficulties x 6 puzzles each:
+Generates 162 verified puzzles: 9 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
@@ -10,6 +10,8 @@ Generates 144 verified puzzles: 8 categories x 3 difficulties x 6 puzzles each:
   Cat 5: DEEP DIG      (2, 3 and 4 moves)
   Cat 6: CASCADE LAB   (3, 4 and 5 waves)
   Cat 7: CROSS FIRE    (2, 3 and 4 attacks)
+
+  Cat 8: LINK BREAK    (release a linked pair)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -822,6 +824,78 @@ def crossfire(diff, var):
     return compose_case(cols, None, queue, moves, OBJ_SEND, len(queue), var, diff)
 
 
+def link_break(diff, var):
+    """Release the overhang, clear the linked pair and trigger a cascade."""
+    shape = var // 2
+    if shape == 0:
+        # An overhanging yellow has to fall past the red pin.
+        cols = ['Rr', '', 'Y', 'y', 'y', '', 'Bbb', '']
+        pair = (13,0,'ry')
+        queue, moves = ['br','rb'], [(6,1),(0,1)]
+        if diff:
+            cols[0] += '.bb'
+            queue.insert(0,'bb')
+            moves.insert(0,(0,1))
+        if diff == 2:
+            cols[6] += 'Yyy'
+            queue.insert(0,'yy')
+            moves.insert(0,(6,1))
+    elif shape == 1:
+        # A single support holds both ends above the double gap.
+        cols = ['Y','yr','yr','.R','','b','b','BYyy']
+        pair = (13,3,'yb')
+        queue, moves = ['yr','rb'], [(7,1),(0,1)]
+        if diff:
+            cols[0] += 'bb'
+            queue.insert(0,'bb')
+            moves.insert(0,(0,1))
+        if diff == 2:
+            cols[5] += 'rr'
+            queue.insert(0,'rr')
+            moves.insert(0,(5,1))
+    else:
+        # Open a lane on the right, tuck to release the hanging pair.
+        cols = ['Y','y','','.RRR','Bbb','Yyy','','']
+        pair = (11,2,'yy')
+        queue, moves = ['by','ry'], [(4,0),(3,0)]
+        if diff:
+            cols[6:8] = ['Rrr','Bbb']
+            queue.insert(0,'br')
+            moves.insert(0,(6,2))
+        if diff == 2:
+            cols[4] += 'yyy'
+            cols[5] += 'rrr'
+            queue.insert(0,'ry')
+            moves.insert(0,(4,2))
+    return compose_case(cols, pair, queue, moves, OBJ_CHAIN_2X, 2, var, diff)
+
+
+def verify_release(before, pill, target, var):
+    """On the final lock the hanging pair must supply the second wave."""
+    # Left cell of each intended overhang, accounting for mirrored layouts.
+    top = (104, 110, 107, 107, 90, 92)[var]
+    assert before[top] >> 4 == 4 and before[top+1] >> 4 == 3
+    assert not (before[top+8] and before[top+9])
+    locked = place_capsule(before, pill, *target)
+    first, _ = find_clears(locked)
+    falling = apply_clear(locked, first)
+    moving = True
+    while moving:
+        falling, moving = gravity_step(falling)
+    second, _ = find_clears(falling)
+    bottom = 120 + top % 8
+    if var < 2:
+        pin = var % 2
+        free = 1 - pin
+        assert first[top+pin] and not first[top+free]
+        assert falling[bottom+free] == before[top+free] & 3
+        assert second[bottom+free]
+    else:
+        assert not any(first[top:top+2])
+        assert falling[bottom:bottom+2] == before[top:top+2]
+        assert all(second[bottom:bottom+2])
+
+
 def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
@@ -878,10 +952,12 @@ def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(8):
+    for cat in range(9):
         for diff in range(3):
             for var in range(6):
-                if cat == 7:
+                if cat == 8:
+                    board, queue, par, obj_type, obj_param, speed, sol = link_break(diff, var)
+                elif cat == 7:
                     board, queue, par, obj_type, obj_param, speed, sol = crossfire(diff, var)
                 elif cat == 6:
                     board, queue, par, obj_type, obj_param, speed, sol = cascade_lab(diff, var)
@@ -906,14 +982,14 @@ def main():
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
                     if diff == 2 and sum(bool(v) for v in board) < 48:
                         continue
-                    # Even ignoring attack counts, no Cross Fire board
-                    # can clear its germs before the final drop.
-                    short_goal = OBJ_CLEAR_ALL if cat == 7 else obj_type
+                    # Check for early germ clears even if the player
+                    # ignores the attack or chain objective.
+                    short_goal = OBJ_CLEAR_ALL if cat in (7,8) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
-                    cross_tuck = cat == 7 and var // 2 == 2
-                    if (cat == 3 or dig_tuck or cross_tuck) and solve_puzzle(
+                    end_tuck = cat in (7,8) and var // 2 == 2
+                    if (cat == 3 or dig_tuck or end_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
                         continue
                     break
@@ -930,6 +1006,8 @@ def main():
                     x, y, _ = target
                     blocked = not is_straight_drop_reachable(current, *target)
                     targets.append(idx(y, x) | (0x80 if blocked else 0))
+                    if cat == 8 and len(targets) == par:
+                        verify_release(current, pill, target, var)
                     current, _, _ = lock_capsule(current, pill, *target)
                 sig = (tuple(board), tuple(queue[:par]), obj_type)
                 assert sig not in seen_boards, f"Duplicate puzzle sig cat={cat} diff={diff} var={var}"
@@ -943,7 +1021,7 @@ def main():
     total_bytes = 0
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (8 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (9 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",
@@ -963,7 +1041,9 @@ def main():
         route = solutions[p["id"]]["solution"]
         rotations = sum(o << (2*i) for i, (_, _, o) in enumerate(route))
         q_bytes = p["queue"][:p["par"] + 1]
-        hdr = [rotations, p["par"], p["obj_type"], p["obj_param"], p["speed"], len(p["cells"])]
+        assert p["obj_param"] <= 7 and p["speed"] <= 2
+        flags = p["par"] | (p["speed"] << 3) | (p["obj_param"] << 5)
+        hdr = [rotations, flags, p["obj_type"], len(p["cells"])]
         packed = p["targets"] + pack_cells(p["cells"])
         rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size <= 256  # the 6502 indexes this record with Y
