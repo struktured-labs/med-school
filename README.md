@@ -37,18 +37,23 @@ The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF and Chief Rounds records at $1E0–$1FF use the
 same CRC and dual-slot recovery as the rest of the profile.
 
-Puzzle has 108 cases in six categories. The picker shows the capsule budget and any required
+Puzzle has 126 cases in seven categories. The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock. Hard includes
 three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
-three-wave chain after digging. The first 90 case numbers and saved grades
-carry over. Daily Dose draws five distinct categories per run.
+three-wave chain after digging.
+
+Cascade Lab adds 18 cases. Easy leaves the triggers exposed for a three-wave
+chain in two capsules. Medium adds a fourth wave and a third capsule. Hard
+requires a five-wave chain in four capsules on boards with over 50 filled cells.
+The first 108 cases and their saved grades carry over. Daily Dose draws five
+distinct categories in a random order each run.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 108 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 126 cases with controller
 input and checks the board after every lock.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`

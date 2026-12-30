@@ -1,10 +1,10 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (108 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (126 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
 
-PUZ_RANDOM = 6
+PUZ_RANDOM = 7
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -87,7 +87,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..107) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..125) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -598,39 +598,30 @@ puz_picker_tick:
   lda #0
   sta exp_daily_step
   sta exp_daily_ok
-  ; Keep a five-case run. Draw one of six categories to sit out,
-  ; then take one random case from each remaining category in order.
-  jsr puz_pick_random
-  ldy #0
-@skip:
-  cmp #18
-  bcc @chosen
-  sbc #18
-  iny
-  bne @skip
-@chosen:
-  sty exp_tmp2
+  ; Draw without replacement by category. Retain draw order so a
+  ; run can start with any of the seven specialties.
+  sta exp_tmp2
   ldx #0
-  ldy #0
-@dl:
-  cpy exp_tmp2
-  bne :+
-  iny
-:
+@draw:
   jsr puz_pick_random
-@dm:
-  cmp #18
-  bcc @dok
-  sbc #18
-  jmp @dm
-@dok:
-  clc
-  adc puz_cat_base,y
   sta exp_puz_list,x
+  ldy #0
+@category:
+  cmp #18
+  bcc @check
+  sbc #18
   iny
+  bne @category
+@check:
+  lda puz_cat_bits,y
+  and exp_tmp2
+  bne @draw
+  lda puz_cat_bits,y
+  ora exp_tmp2
+  sta exp_tmp2
   inx
   cpx #5
-  bne @dl
+  bne @draw
   lda exp_puz_list
   sta exp_puz_idx
   jmp puz_launch_play
@@ -1212,7 +1203,7 @@ b2_puz_attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
-puz_cat_base: .byte 0, 18, 36, 54, 72, 90
+puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64
 puz_cat_names:
   .byte "1-MOVE CLEAR"
   .byte "2-MOVE COMBO"
@@ -1220,6 +1211,7 @@ puz_cat_names:
   .byte "TUCK & SLIDE"
   .byte "NECK ESCAPE "
   .byte "DEEP DIG    "
+  .byte "CASCADE LAB "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1234,7 +1226,7 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 108",0
+str_puz_rnd_desc: .byte "RANDOM / 126",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "IN GAME: SELECT: RETRY",0
