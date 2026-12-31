@@ -282,15 +282,9 @@ trn_picker_enter:
   jmp trn_picker_draw
 
 trn_picker_draw:
-  jsr screen_off
-  jsr hide_sprites
-  jsr ui_load_palette
-  lda #<b1_trn_attr
-  sta exp_ui_ptr
-  lda #>b1_trn_attr
-  sta exp_ui_ptr+1
-  jsr ui_clear_nt
-  jsr ui_draw_shell
+  ldx #<b1_trn_attr
+  ldy #>b1_trn_attr
+  jsr ui_card
 
   ; Gold Banner (row 2)
   b1_text 2, 5, str_trn_title
@@ -785,15 +779,9 @@ trn_coach_enter:
   jmp trn_coach_draw
 
 trn_card_frame:
-  jsr screen_off
-  jsr hide_sprites
-  jsr ui_load_palette
-  lda #<b1_coach_attr
-  sta exp_ui_ptr
-  lda #>b1_coach_attr
-  sta exp_ui_ptr+1
-  jsr ui_clear_nt
-  jmp ui_draw_shell
+  ldx #<b1_coach_attr
+  ldy #>b1_coach_attr
+  jmp ui_card
 
 ; Y indexes the final token of the previous line.
 trn_next_text:

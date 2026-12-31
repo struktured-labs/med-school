@@ -232,6 +232,7 @@ def main():
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         study = nt(r,NT0)
+        assert study[27*32+3:27*32+29] == b"L:TIPS UP:FLIP A:GO B:LIST", title
         check_turns(study, queue)
         plan = study[4*32+3:4*32+28]
         if len(queue) > 3:

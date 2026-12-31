@@ -44,7 +44,8 @@ first two capsules, speed and par. The upright pairs above A and B show
 where each color lands after one turn of the first capsule. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
-A or START plays from either page. During a drill, SELECT retries it.
+A or START plays from either page. B returns to the lesson list from
+either side of the study board. During a drill, SELECT retries it.
 
 Press UP on a coach card to open Mirror practice. The bottle and incoming
 junk switch sides. Your capsule colors stay in the same order, so check

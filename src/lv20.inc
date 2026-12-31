@@ -96,16 +96,10 @@ lv20_enter:
   sta mode
   lda #ESCR_RECORDS
   sta exp_screen
-  jsr screen_off
-  jsr hide_sprites
-  jsr ui_load_palette
+  ldx #<lv20_attr
+  ldy #>lv20_attr
+  jsr ui_card
   jsr lv20_palette
-  lda #<lv20_attr
-  sta exp_ui_ptr
-  lda #>lv20_attr
-  sta exp_ui_ptr+1
-  jsr ui_clear_nt
-  jsr ui_draw_shell
   jsr lv20_stars
 
   b2_text 2, 9, str_lv20_congrats

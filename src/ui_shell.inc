@@ -31,9 +31,16 @@ ui_palette:
   tutor_colors
 
 .segment "CODE"
-ui_clear_nt:
+; X/Y point to eight row attributes in the active UI bank.
+ui_card:
+  jsr screen_off           ; preserves both halves of the pointer
+  stx exp_ui_ptr
+  sty exp_ui_ptr+1
+  jsr hide_sprites
+  jsr ui_load_palette
   jsr ui_blank
-  jmp ui_row_palettes
+  jsr ui_row_palettes
+  jmp ui_draw_shell
 ui_blank:
   bit PPUSTATUS
   lda #$20

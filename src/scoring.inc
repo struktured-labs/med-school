@@ -537,19 +537,11 @@ exp_records_enter:
   lda #0
   sta exp_arm
   sta trn_mirror
-  jsr exp_records_draw
-  rts
 
 exp_records_draw:
-  jsr screen_off
-  jsr hide_sprites
-  jsr ui_load_palette
-  lda #<b2_rec_attr
-  sta exp_ui_ptr
-  lda #>b2_rec_attr
-  sta exp_ui_ptr+1
-  jsr ui_clear_nt
-  jsr ui_draw_shell
+  ldx #<b2_rec_attr
+  ldy #>b2_rec_attr
+  jsr ui_card
 
   ; Gold Banner (row 2)
   b2_text 2, 6, str_rec_title

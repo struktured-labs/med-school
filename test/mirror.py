@@ -77,6 +77,7 @@ def main():
         r.press(BTN_UP,gap=14)
         title, _, _, _, queue, original = source[i]
         board = reflected(original)
+        assert b"L:TIPS UP:FLIP A:GO B:LIST" in nt(r,NT0), title
         assert b'MIRROR GRADE -' in nt(r,NT0), title
         assert r.ram(0x400,128) == board, title
         assert r.ram(0x311,len(queue)) == queue
@@ -87,6 +88,13 @@ def main():
             assert nt(r,NT0)[17*32+18:17*32+26] == bytes(
                 [0xE2,0xE0,0xE1,0xE0,0xE3,0xE0,0xE1,0xE0])
         if i in (1, 41, 84):
+            saved = r.ram(0x6000, 0x1800)
+            r.press(BTN_B, gap=14)
+            assert r.ram(0x7811, 2) == [1, i]
+            assert r.ram(0x6000, 0x1800) == saved
+            r.press(BTN_A, gap=14)
+            r.press(BTN_UP, gap=14)
+            assert r.ram(0x400,128) == board
             r.press(BTN_UP,gap=14)
             assert r.ram(0x400,128) == original
             r.press(BTN_UP,gap=14)

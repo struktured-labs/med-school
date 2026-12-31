@@ -280,15 +280,9 @@ puz_nmi_refresh:
   jmp puz_picker_selectors
 
 puz_draw_frame:
-  jsr screen_off
-  jsr hide_sprites
-  jsr ui_load_palette
-  lda #<b2_puz_attr
-  sta exp_ui_ptr
-  lda #>b2_puz_attr
-  sta exp_ui_ptr+1
-  jsr ui_clear_nt
-  jmp ui_draw_shell
+  ldx #<b2_puz_attr
+  ldy #>b2_puz_attr
+  jmp ui_card
 
 puz_show_category:
   asl a
