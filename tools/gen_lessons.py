@@ -21,61 +21,67 @@ def cards(source):
 
 
 def dictionary(strings, packed, literals):
-    """Compare actual encoded sizes, including dictionary storage.
+    """Learn pairs along all shortest encodings of each message.
 
-    The training goals are shared, so count them once in the ROM even
-    though we return an encoding for every lesson.
+    Each edge costs one ROM byte and points past the text it represents.
+    A pair can save a byte wherever two consecutive edges are on a
+    shortest path, even if a previous greedy split would hide that pair.
+    Count only physical messages (some goals share storage).
     """
-    def size(result):
-        _, pairs, encoded = result
-        table = dict(zip(strings, encoded))
-        return len(pairs) + sum(len(table[line]) for line in packed)
-
-    return min((learn_pairs(strings, packed, literals, weight)
-                for weight in (0, sum(map(len, packed)))), key=size)
-
-
-def learn_pairs(strings, packed, literals, weight):
-    """Learn pairs from the actual ROM occurrences, then encode every string."""
     phrases = [bytes([i]) for i in range(literals)]
     depth = [0]*literals
     pairs = []
+
+    def candidates(edges):
+        cost = [0]*len(edges)
+        for i in range(len(edges)-2, -1, -1):
+            cost[i] = 1 + min(cost[j] for j, _ in edges[i])
+        reachable = {0}
+        for i, first in enumerate(edges):
+            if i not in reachable:
+                continue
+            for j, a in first:
+                if cost[i] != cost[j]+1:
+                    continue
+                reachable.add(j)
+                for k, b in edges[j]:
+                    if cost[j] == cost[k]+1 and max(depth[a],depth[b]) < 8:
+                        yield a, b
+
+    # Only messages containing the new phrase need another pass.
+    graphs = [[[(i+1,c)] for i,c in enumerate(line)] + [[]] for line in packed]
+    local = [list(candidates(edges)) for edges in graphs]
+    freq = Counter(pair for row in local for pair in row)
     for symbol in range(literals, 256):
-        freq = Counter((a,b) for s in packed for a,b in zip(s,s[1:])
-                       if max(depth[a],depth[b]) < 8)
+        # Prefer recent phrases on ties. Break the remaining ties by
+        # code so a different Python hash seed cannot change the ROM.
         if not freq:
             break
-        # Compare plain frequency against a small preference for pairs
-        # involving a common symbol, such as spaces around short words.
-        # Scale the bonus by the initial corpus size using integer math.
-        if weight:
-            counts = Counter(b"".join(packed))
-            _, times, (a,b) = max(
-                (n * (weight + max(counts[a], counts[b])), n, (a,b))
-                for (a,b), n in freq.items())
-        else:
-            times, (a,b) = max((n, pair) for pair, n in freq.items())
-        if times <= 2:
+        a, b = max(freq, key=lambda p: (freq[p], sum(p), p))
+        if freq[a,b] <= 2:  # the dictionary entry itself takes two bytes
             break
-        pairs.extend((a,b))
-        phrases.append(phrases[a]+phrases[b])
+        word = phrases[a] + phrases[b]
+        phrases.append(word)
         depth.append(1+max(depth[a],depth[b]))
-        packed = [s.replace(bytes([a,b]), bytes([symbol])) for s in packed]
+        pairs.extend((a,b))
+        for i, line in enumerate(packed):
+            pos = line.find(word)
+            if pos < 0:
+                continue
+            while pos >= 0:
+                graphs[i][pos].append((pos+len(word),symbol))
+                pos = line.find(word,pos+1)
+            freq.subtract(local[i])
+            local[i] = list(candidates(graphs[i]))
+            freq.update(local[i])
 
-    # A longer phrase can straddle the greedy replacement boundaries.
-    # Use the shortest encoding for each suffix with the final dictionary.
-    options = {p[0]: [] for p in phrases}
-    for symbol, word in enumerate(phrases):
-        options[word[0]].append((word,bytes([symbol])))
-    packed = strings.copy()
-    for i,line in enumerate(strings):
-        best = [b""]*(len(line)+1)
-        for j in reversed(range(len(line))):
-            best[j] = min((token+best[j+len(word)] for word,token in options[line[j]]
-                           if line.startswith(word,j)),key=len)
-        packed[i] = best[0]
-
-    return phrases, pairs, packed
+    table = {}
+    for line, edges in zip(packed, graphs):
+        best = [b""]*len(edges)
+        for i in range(len(line)-1, -1, -1):
+            best[i] = min((bytes([token])+best[j] for j,token in edges[i]), key=len)
+        table[line] = best[0]
+    return phrases, pairs, [table[line] for line in strings]
 
 
 def case_text():

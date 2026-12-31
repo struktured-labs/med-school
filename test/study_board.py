@@ -293,7 +293,22 @@ def check_live_turns(r, study):
     r.nes.load(state)
 
 
+def check_text_pairs():
+    from gen_lessons import dictionary
+    # Left-to-right packing turns five spaces into two pairs and a
+    # single space. Moving the single to the front exposes a third
+    # occurrence of "  A", enough to pay for a dictionary entry.
+    lines = [b"     A", b"  A  ", b"A  A"]
+    _, pairs, encoded = dictionary(lines, lines, 128)
+    assert len(pairs)+sum(map(len,encoded)) <= 11
+    words = [bytes([i]) for i in range(128)]
+    for left,right in zip(pairs[::2],pairs[1::2]):
+        words.append(words[left]+words[right])
+    assert [b"".join(words[c] for c in line) for line in encoded] == lines
+
+
 def main():
+    check_text_pairs()
     source = Path("src/lessons.txt").read_text()
     objectives = ["OBJ_CLEAR_ALL", "OBJ_CHAIN_2X", "OBJ_COMBO_2L", "OBJ_NECK_CLR",
                   "OBJ_EMPTY", "OBJ_SEND", "OBJ_TIME", "OBJ_RELAY", "OBJ_RUN",
