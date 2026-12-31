@@ -311,7 +311,7 @@ def check_replay_updates():
     r.w(active_slot_base(r)+0xC0+251,0x84)
     original = r.ram(0x6000,0x1800)
     r.press(BTN_SEL, hold=2, gap=18)
-    for turn, (grade, daily) in enumerate(((4,0), (5,0), (5,1), (5,1))):
+    for turn, (grade, daily) in enumerate(((4,0), (5,0), (5,1), (5,1), (5,1))):
         if turn:
             r.press(BTN_B, hold=2, gap=14)
             if turn == 2:
@@ -319,6 +319,8 @@ def check_replay_updates():
             r.w(0x7822,17)
             r.w(0x7823,0)
             r.press(BTN_A, hold=2, gap=24)
+        if turn == 4:
+            r.press(BTN_SEL, hold=2, gap=18)
         solve_active(r,pid,case,solution)
         r.step(0,14)
         base = active_slot_base(r)
@@ -326,8 +328,10 @@ def check_replay_updates():
         assert r.ram(base+0x11,4) == [2,1,1,daily], turn
         assert r.nes[base+0xC0+pid] == 0x80+grade, turn
         after = r.ram(0x6000,0x1800)
-        assert (after == original) == (turn == 3), turn
+        assert (after == original) == (turn >= 3), turn
         from pause_commentary import nt, NT0
+        assert r.nes[0x781F] == (4 if turn == 4 else grade)
+        assert (b"BEST GRADE:   S" in nt(r,NT0)) == (turn == 4)
         assert b"NEXT UNSOLVED" not in nt(r,NT0)
         assert b"IMPROVE" not in nt(r,NT0)
         r.press(BTN_DOWN,hold=2,gap=12)

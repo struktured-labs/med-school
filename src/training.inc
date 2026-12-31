@@ -2157,6 +2157,20 @@ trn_result_grade:
   b1_text 13, 5, str_trn_rgrade
   lda exp_grade
   jsr ui_put_grade
+  ; A miss or a lower replay grade leaves the saved mark intact.
+  ldx exp_lesson
+  jsr trn_grade
+  cmp #6
+  bcs :+
+  cmp exp_grade
+  beq :+
+  bcc :+
+  pha
+  b1_text 14, 5, str_trn_prior
+  pla
+  jsr ui_put_grade
+:
+
 
   b1_text 16, 5, str_trn_rstars
   lda exp_stars

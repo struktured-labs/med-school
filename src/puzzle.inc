@@ -1479,6 +1479,22 @@ puz_result_grade:
   b2_text 13, 5, str_puz_rgrade
   lda exp_grade
   jsr ui_put_grade
+  ; A miss or a lower replay grade leaves the saved mark intact.
+  lda exp_puz_idx
+  jsr puz_get_solved_byte
+  bpl :+
+  and #7
+  cmp #6
+  bcs :+
+  cmp exp_grade
+  beq :+
+  bcc :+
+  pha
+  b2_text 14, 5, str_puz_prior
+  pla
+  jsr ui_put_grade
+:
+
 
   ; Streak (row 16)
   b2_text 16, 5, str_puz_rstrk

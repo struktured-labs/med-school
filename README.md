@@ -408,7 +408,9 @@ is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
 Consecutive wins on the same case count once toward the streak. A replay
-can improve the grade. A miss breaks the streak. Slot byte $18 records
+can improve the grade. If a replay earns a lower grade or misses the goal,
+Training and Puzzle result cards show the better saved grade below it.
+A miss breaks the streak. Slot byte $18 records
 the last case in the streak, counting from 1. Zero means no previous case,
 including older saves.
 A repeat miss with no streak or a replay with no new record leaves

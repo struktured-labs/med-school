@@ -109,6 +109,7 @@ def study_race():
     attempt(r, mirror, delay=60)
     r.step(0,12)
     clock = frames(r)
+    assert b"BEST GRADE:" not in nt(r,NT0)
     assert not best(r) and r.nes[0x781E] == 1
     r.nes.reset()
     enter_picker(r)
@@ -130,6 +131,7 @@ def study_race():
     attempt(r, mirror, delay=60)
     r.step(0,12)
     assert frames(r) == clock and r.nes[0x781E] == 2
+    assert b"BEST GRADE: S" in nt(r,NT0)
     assert b"TIED BEST" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
     retry_from_result(r)
     assert nt(r,NT0)[130:136] == b"M RACE"
@@ -194,6 +196,7 @@ def main():
     r.step(0,12)
     assert frames(r) == t and r.nes[0x781E] == 2 and not r.r("P1::vcount")
     assert b"TIME NOT BEATEN" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
+    assert b"BEST GRADE: S" in nt(r,NT0)
     assert b"TIED BEST" in nt(r,NT0)
     retry_from_result(r)
     attempt(r, MOVES, delay=61)
