@@ -764,6 +764,16 @@ upload_palette:
 ; The last 256 output bytes are kept in the OAM shadow ($0200) as the
 ; match window, then cleared back to $FF via hide_sprites on exit.
 LZ_RING = oam
+; Inline the shared literal and match output. A full-screen redraw
+; previously spent 12,288 cycles on a JSR and RTS for every tile.
+.macro emit_nt_byte
+  sta PPUDATA
+  sta LZ_RING,x
+  inx
+  bne :+
+  dec tmp1
+:
+.endmacro
 draw_nt:
   ; The compressed nametables live in bank 1 (bank 0 tail is reserved for music).
   ; Screen is off at every call site; restore the caller's bank before returning.
@@ -803,22 +813,14 @@ draw_nt:
 @match:
   lda LZ_RING,y
   iny
-  jsr @put
+  emit_nt_byte
   dec tmp5
   bne @match
   jmp @cmd
 @lit:
   jsr @read
-  jsr @put
+  emit_nt_byte
   jmp @cmd
-@put:
-  sta PPUDATA
-  sta LZ_RING,x
-  inx
-  bne :+
-  dec tmp1
-:
-  rts
 @read:
   ldy #0
   lda (ptr),y

@@ -378,7 +378,40 @@ def check_transitions():
     print("OK clean transitions through Training, Study, Puzzle, play and Records")
 
 
+def check_launch_budget():
+    # Isolate record decoding and the bookmark write from navigation.
+    # Restore a fresh picker each time so every launch changes its slot.
+    from still import picker, BTN_LEFT, BTN_SEL, BTN_A
+    r = picker()
+    for stationary in (False, True):
+        if stationary:
+            r.press(BTN_LEFT | BTN_SEL, gap=20)
+        state = r.nes.save()
+        for pid in range(252):
+            r.nes.load(state)
+            for offset, value in enumerate((pid//18, pid//6 % 3, pid, pid % 6)):
+                r.w(0x7813+offset, value)
+            r.step()
+            r.step(BTN_A)
+            dark = 0
+            for _ in range(8):
+                frame = r.step()
+                if not frame.any():
+                    dark += 1
+                else:
+                    assert np.count_nonzero(np.any(frame != 0, axis=2)) > 3000, (stationary, pid)
+                    if dark:
+                        break
+            else:
+                raise AssertionError(("late launch", stationary, pid+1, dark))
+            assert r.r("mode") == 2 and r.nes[0x7815] == pid
+            assert bool(r.nes[0x786F]) == stationary
+        r.nes.load(state)
+    print("OK all 504 NORMAL and STILL launches reach a full bottle within eight frames")
+
+
 def main():
+    check_launch_budget()
     check_transitions()
     check_training_launch()
     check_puzzle_ports()
