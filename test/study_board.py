@@ -125,6 +125,22 @@ def check_par(title, objective, opening, study):
         assert sorted(gp.count_viruses(b) for b,_ in paths) == [0,1,1,2]
         assert [p for b,p in paths if not gp.count_viruses(b)] == [
             ((0,8,2),(3,8,2),(6,9,2))]
+    if lesson == 27:
+        # Exactly one continuation earns a cascade at each step.
+        # Follow the half released by the previous cascade, first
+        # yellow into the column, then blue onto the next stack.
+        state = board
+        for pill, required, cell, color in zip(queue,
+                [(0,6,0),(2,10,0),(6,11,0)], [90,102,102], [2,3,0]):
+            cascades = {}
+            for pose in gp.reachable_locks(state):
+                after, waves, lines = gp.lock_capsule(state, pill, *pose)
+                if waves >= 2:
+                    cascades[pose] = after
+            assert set(cascades) == {required}, cascades.keys()
+            state = cascades[required]
+            assert state[cell] == color
+        assert not gp.count_viruses(state)
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

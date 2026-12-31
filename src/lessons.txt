@@ -335,16 +335,20 @@ y  b  y  b  y  b  b  r
 r  b  b  r  y  y  r  r
 
 27 AFTERSHOCKS
-CLEAR THE TALLER STACK.
-LET THE OTHER HALF DROP
-TO COMPLETE A SECOND LINE.
+RELEASE THE LINKED YELLOW.
+DROP RED INTO THE ROW.
+SAVE THE WALL FOR LAST.
 THREE 2X CASCADES
 OBJ_RELAY 3 2 rb yr br yb BANDGE
-.  .  y  .  .  b  .  .
-r  .  y  r  .  b  r  .
-r  b  Y  r  b  B  r  .
-R  b  r  r  r  y  r  y
-y  b  b  b  y  r  b  b
+r  .  .  .  .  .  .  .
+R  b  .  .  .  .  .  .
+r  B  .  .  .  .  .  .
+b  b> y< .  .  .  .  .
+y  r  .  .  .  .  bv .
+b  b  Y  .  r  R  r^ .
+y  y  y  b  y  b  B  r
+r  b  r  y  b  y  b  r
+b  r  y  r  y  r  y  r
 
 28 CATCH THE JUNK
 AFTER ONE DROP YELLOW AND

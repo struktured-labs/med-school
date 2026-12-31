@@ -180,7 +180,9 @@ met that part of the goal. Check the clock, remaining cells or drop count.
 In Triple Offense, opening the yellow roof lets you reach the blue
 stack. Let red fall off blue into the second roof. Three attacks can
 still leave a germ behind if you stand either of the first two pairs
-upright.
+upright. In Aftershocks, the first two cascades each release a half
+that starts the next one. A cross can score two lines at the wall
+and still miss the required second wave.
 
 Chief Rounds (25–32) asks you to clear on every drop, send three attacks,
 and start three separate cascades. Drills 28–31 deliver a scripted VS attack
@@ -267,8 +269,8 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26 and 19
-use $32A–$361 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26, 19 and 27
+use $32A–$363 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.

@@ -34,4 +34,5 @@ REVISED = {
     21: (b"CHAIN RELAY", [(1,2),(5,2)], 0x35C),
     25: (b"TRIPLE OFFENSE", [(0,2),(3,2),(6,2)], 0x35E),
     18: (b"BEAT THE CLOCK", [(0,1),(7,1)], 0x360),
+    26: (b"AFTERSHOCKS", [(0,0),(2,0),(6,0)], 0x362),
 }
