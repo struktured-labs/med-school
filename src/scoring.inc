@@ -281,102 +281,67 @@ exp_record_1p_score:
 @has_score:
   jsr exp_calc_1p_grade
   sta exp_grade
-  jsr b2_begin_save
-  ; sram_target_ptr points to inactive slot (+$0000); copy active payload already done!
-  ; Increment SV_1P_GAMES
+  ; Find the first strictly lower score before copying a slot. Y walks
+  ; the three little-endian score bytes. Equal entries stay in order.
+  ldy #SV_1P_GAMES
+  jsr b2_profile_byte
+  ldy #SV_1P_BOARD
+@find:
+  sty exp_tmp6
+  iny
+  iny
+  ldx #2
+@byte:
+  lda P1::score,x
+  cmp (exp_ui_ptr),y
+  bne @different
+  dey
+  dex
+  bpl @byte
+  bmi @next
+@different:
+  bcs @save
+@next:
+  lda exp_tmp6
+  clc
+  adc #8
+  tay
+  cpy #SV_1P_BOARD+8*SV_1P_SLOTS
+  bcc @find
+  sty exp_tmp6
+  ; No room on the board. Only the games counter could change.
   ldy #SV_1P_GAMES
   lda (exp_ui_ptr),y
   cmp #$FF
-  beq @noinc
-  clc
-  adc #1
+  bne @save
+  rts
+@save:
+  jsr b2_begin_save
+  ldy #SV_1P_GAMES
+  lda (exp_ui_ptr),y
+  cmp #$FF
+  beq @insert
+  adc #1                  ; CMP cleared carry
   sta (exp_ui_ptr),y
-@noinc:
-  ; Find insertion slot 0..5 where P1::score > slot.score
-  lda #0
-  sta exp_tmp6             ; slot index 0..5
-@find:
-  lda exp_tmp6
-  asl a
-  asl a
-  asl a
-  clc
-  adc #SV_1P_BOARD
-  tay                      ; Y = offset of entry
-  ; Compare P1::score (3B LE) vs entry[0..2]
-  lda (exp_ui_ptr),y
-  sta exp_tmp0
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp1
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp2
-  ; Compare high -> mid -> low
-  lda P1::score+2
-  cmp exp_tmp2
-  bcc @next
-  bne @insert
-  lda P1::score+1
-  cmp exp_tmp1
-  bcc @next
-  bne @insert
-  lda P1::score
-  cmp exp_tmp0
-  bcc @next
-  beq @next
-  jmp @insert
-@next:
-  inc exp_tmp6
-  lda exp_tmp6
-  cmp #SV_1P_SLOTS
-  bcc @find
-  jmp @commit              ; still commit SV_1P_GAMES increment
 @insert:
-  ; Shift entries [exp_tmp6 .. 4] down to [exp_tmp6+1 .. 5]
-  lda #SV_1P_SLOTS-1
-  sta exp_tmp7
-@sh_loop:
-  lda exp_tmp7
-  cmp exp_tmp6
-  beq @write_new
-  sec
-  sbc #1
-  asl a
-  asl a
-  asl a
-  clc
-  adc #SV_1P_BOARD
-  tax                      ; src offset
-  lda exp_tmp7
-  asl a
-  asl a
-  asl a
-  clc
-  adc #SV_1P_BOARD
-  sta exp_tmp3             ; dst offset
+  ldy exp_tmp6
+  cpy #SV_1P_BOARD+8*SV_1P_SLOTS
+  bcs @commit
+  ; Copy backward by one entry inside the inactive slot. Source
+  ; and destination overlap except when filling the last rank.
   lda #8
-  sta exp_tmp4
-@cp8:
-  txa
-  tay
+  sta ptr
+  lda exp_ui_ptr+1
+  sta ptr+1
+  ldy #SV_1P_BOARD+8*(SV_1P_SLOTS-1)
+@shift:
+  cpy exp_tmp6
+  beq @write_new
+  dey
   lda (exp_ui_ptr),y
-  ldy exp_tmp3
-  sta (exp_ui_ptr),y
-  inx
-  inc exp_tmp3
-  dec exp_tmp4
-  bne @cp8
-  dec exp_tmp7
-  jmp @sh_loop
+  sta (ptr),y
+  jmp @shift
 @write_new:
-  lda exp_tmp6
-  asl a
-  asl a
-  asl a
-  clc
-  adc #SV_1P_BOARD
-  tay
   lda P1::score
   sta (exp_ui_ptr),y
   iny

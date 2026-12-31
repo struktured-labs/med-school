@@ -108,7 +108,42 @@ def check_grade_pages():
     print("OK  All 85 grade positions on both Records pages")
 
 
+def check_full_board():
+    from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
+    # Exercise both byte carries, a tied score, last place, and a miss
+    # on either side of counter saturation. Give every old row its own avatar/level.
+    scores = [65536, 65535, 256, 255, 100, 20]
+    entries = [score.to_bytes(3,"little") + bytes((i+5,1,5,i%5,1))
+               for i,score in enumerate(scores)]
+    for score,games in ((65537,1),(65536,2),(257,3),(101,4),(21,255),(20,254),(19,255)):
+        r = Rom(ROM, LAB)
+        profile = bytearray(SLOT_SIZE)
+        profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+        profile[0x10] = games
+        profile[0x20:0x50] = b"".join(entries)
+        profile[0x50:0x58] = b"reserved"
+        write_sram(r,SLOT_A,profile)
+        write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+        r.start_game(1,0,0x56,0x78,mode=0)
+        before = r.ram(SLOT_A,2*SLOT_SIZE)
+        for i,v in enumerate(score.to_bytes(3,"little")):
+            r.w(r.L["P1::score"]+i,v)
+        new = score.to_bytes(3,"little") + bytes((1,0,5 if score>=100 else 3,r.r("P1::avatar"),1))
+        expected = sorted(entries+[new], key=lambda row: -int.from_bytes(row[:3],"little"))[:6]
+        r.w(r.L["P1::state"],6)
+        if games == 255 and expected == entries:
+            r.step(0,20)
+            assert r.r("mstate") and before == r.ram(SLOT_A,2*SLOT_SIZE)
+        else:
+            wait_for_record(r)
+        base = active_slot_base(r)
+        assert r.nes[base+0x10] == min(games+1,255)
+        assert bytes(r.ram(base+0x20,48)) == b"".join(expected), score
+        assert bytes(r.ram(base+0x50,8)) == b"reserved"
+
+
 def main():
+    check_full_board()
     check_grade_pages()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
