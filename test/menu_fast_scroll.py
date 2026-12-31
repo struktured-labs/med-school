@@ -411,6 +411,7 @@ local function main()
   rule(6)
   tap("right"); idle(3)
   rule(8)
+  check(rowtext(14):sub(13)=="5-CASE GAUNTLET",rowtext(14))
   tap("left"); idle(3)
   rule(6)
   check(string.find(rowtext(14),"RANDOM / 252",1,true)~=nil,"random category display: "..rowtext(14))
@@ -420,7 +421,9 @@ local function main()
     tap("left"); idle(4)
     check(rowtext(11):find(name,1,true) and not rowtext(11):find("PAR",1,true),rowtext(11))
     local total = name=="MIXED" and "252" or "84"
-    check(rowtext(14):find("RANDOM / "..total,1,true),rowtext(14))
+    -- Check the entire suffix after switching from the longer Daily line.
+    check(rowtext(14):sub(13)==string.format("%-15s","RANDOM / "..total),rowtext(14))
+    check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
   tap("left"); idle(4)

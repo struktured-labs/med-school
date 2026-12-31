@@ -166,12 +166,14 @@ def puzzle_records():
         for token in stream:
             if token < 48:
                 code, gap = divmod(token, 8)
+            elif token >= 120:
+                assert token < 126
+                code, gap = token-120, 8
             else:
-                assert token < 120
                 pair, position = divmod(token-48, 4)
                 code, gap = pair+6, (0, 1, 6, 7)[position]
-            if gap in (4, 5, 7):
-                index = ((cursor+15)//16)*16 + {4: 16, 5: 1, 7: 0}[gap]
+            if gap in (4, 5, 7, 8):
+                index = ((cursor+15)//16)*16 + {4: 16, 5: 1, 7: 0, 8: 32}[gap]
             else:
                 index = next(stream) if gap == 6 else cursor+gap
             assert cursor <= index < 128
@@ -199,6 +201,11 @@ def verify_all_puzzles_offline(recs, sols):
     # their four position codes have no floor-plus-one abbreviation.
     assert gp.pack_cells([(112, 0x41), (113, 0x31)]) == (1, [49])
     assert gp.pack_cells([(112, 0x11), (104, 0x21)]) == (1, [85])
+    # The first anchor may skip two empty columns. A later skip
+    # starts from the next floor, not the previous occupied column.
+    for tag, value in enumerate((1,2,3,5,6,7)):
+        assert gp.pack_cells([(122,value)]) == (1, [120+tag])
+    assert gp.pack_cells([(120,5),(123,7)]) == (2, [31,125])
     layouts = set()
     for pid, rec in recs.items():
         board = [0] * 128

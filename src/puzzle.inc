@@ -269,9 +269,11 @@ puz_refresh_staged:
 puz_nmi_refresh:
   lda #0
   sta PPUMASK
+  ldy #11
   ldx #<(11*32+19)
   jsr puz_clear_selector
-  ldx #<(14*32+19)
+  ldy #4
+  ldx #<(14*32+26)
   jsr puz_clear_selector
   lda #1
   pha
@@ -406,14 +408,21 @@ puz_chart_line:
   bne @tier
   rts
 
-puz_upload_pairs:
+; Four tiles per iteration. For 4n+2 tiles, enter halfway through.
+puz_upload_four:
+  .repeat 2
+    lda mask1,x
+    sta PPUDATA
+    inx
+  .endrepeat
+puz_upload_tail:
   .repeat 2
     lda mask1,x
     sta PPUDATA
     inx
   .endrepeat
   dey
-  bne puz_upload_pairs
+  bne puz_upload_four
   rts
 
 puz_picker_draw:
@@ -432,8 +441,8 @@ puz_picker_selectors:
   jsr puz_selector_label
   ; Category name (12 chars each)
   ldx #PUZ_CATEGORY_POS
-  ldy #6
-  jsr puz_upload_pairs
+  ldy #3
+  jsr puz_upload_four
 
   ; Row 11: separate difficulty filter for Random and Daily
   ldx #1
@@ -551,23 +560,16 @@ puz_picker_selectors:
   ; objective, since a change of case alone can change the rule.
   ui_position 5, 7
   ldx #PUZ_RULE_POS
-  ldy #9
-  jsr puz_upload_pairs
+  ldy #5
+  jsr puz_upload_tail
   ui_position 16, 5
   ldx #0
-  ldy #11
-  jsr puz_upload_pairs
+  ldy #6
+  jsr puz_upload_tail
   ui_position 23, 5
-  ; Three groups keep the queue within the selector VBlank.
-  ldx #0
-@tiles:
-  .repeat 6
-    lda puz_plan,x
-    sta PPUDATA
-    inx
-  .endrepeat
-  cpx #18
-  bcc @tiles
+  ldx #puz_plan-mask1
+  ldy #5
+  jsr puz_upload_tail
   lda puz_plan+18
   sta PPUDATA
   pla
@@ -676,17 +678,17 @@ puz_selector_label:
     .byte puz_fields-puz_values + row*11
   .endrepeat
 
-; Rows 11 and 14 always replace the selector, label and at least
-; four characters of value. Clear only columns 19..29 in VBlank.
+; The shortest values are four tiles for the tier and eleven for the case.
+; Clear only the suffix that may survive a change of category.
 puz_clear_selector:
   lda #$21
   sta PPUADDR
   stx PPUADDR
-  ; Leave enough VBlank for the rule caption and scroll writes.
   lda #' '
-  .repeat 11
-    sta PPUDATA
-  .endrepeat
+@blank:
+  sta PPUDATA
+  dey
+  bne @blank
   rts
 
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
@@ -1282,6 +1284,15 @@ apply_preset_b2:
   iny
   cmp #48
   bcc @single_tag
+  cmp #120
+  bcc :+
+  ; A single two columns beyond the next floor. Reuse the offset
+  ; slot normally bypassed for absolute coordinates.
+  sbc #120
+  tax
+  lda #6
+  bne @floor
+:
   ; Links have four positions. Recover the original type index 6..23
   ; and map the two high position codes to absolute and floor.
   pha
@@ -1309,7 +1320,7 @@ apply_preset_b2:
 @far:
   cmp #6
   beq @absolute
-  ; The next floor, one cell above it, or one column farther.
+@floor:
   stx exp_tmp2
   tax
   lda exp_tmp1
@@ -1422,7 +1433,7 @@ apply_preset_b2:
   sta exp_successes
   sta hint_turn            ; also first missed drop in Training
   rts
-@offset: .byte 16, 1, 0, 0
+@offset: .byte 16, 1, 32, 0
 ; A = par, Y = first packed pair. Return X after the preview,
 ; Y at the following data, A = last pill. Also used while browsing.
 puz_unpack_queue:

@@ -1687,7 +1687,10 @@ def pack_cells(cells):
             limit, escape = 4, 6
         if gap < limit:
             codes.append(gap)
-        if codes:
+        if not link and j-floor == 32:
+            # Two empty columns before a loose half or germ on the floor.
+            data.append(bytes([120+tag]))
+        elif codes:
             data.append(bytes(base+c for c in codes))
         else:
             data.extend((bytes([base+escape]), bytes([j])))

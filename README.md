@@ -541,7 +541,9 @@ a five-bit index into the tap instructions. A prefix in $F0–$FE gives
 the earlier row for taps above the landing. Board records use byte-pair compression. Codes $80–$FF expand into pairs
 of earlier symbols. Values 0–47 encode single cells with three gap bits.
 Values 48–119 encode linked pairs with two position bits selecting gaps
-0, 1, 6 or 7. Each gap starts one cell past the previous tag’s anchor. The scan goes up each column from the floor,
+0, 1, 6 or 7. Values 120–125 place one of the six single cell types
+two columns beyond the next floor. These values still denote positions
+when read after an absolute skip. Each gap starts one cell past the previous tag’s anchor. The scan goes up each column from the floor,
 starting on the left. Gaps zero through three are literal skips. Seven
 rounds the cursor up to a column floor, five goes one cell above that
 floor and four goes one column farther. Six introduces an absolute
