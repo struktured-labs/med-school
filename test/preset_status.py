@@ -251,7 +251,7 @@ def main():
         assert rows(r) == ("LEFT    3", label+" 0/3"), rows(r)
 
     for idx, move, first, last in (
-        (16,(1,0),"CELLS  12","CELLS  06"),
+        (16,(3,2),"CELLS  11","CELLS  05"),
         (80,(0,1),"NO CLEARS","CLEAR NOW"),
     ):
         r = start(idx)

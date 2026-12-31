@@ -198,14 +198,15 @@ y  b  r  .  .  .  r  y
 Y  B  Y  y  y  .  R  b
 
 17 CLEAN SWEEP
-LOOSE BLUE HALVES COUNT.
-CLEAR RED AND YELLOW AS
-A PAIR. FINISH FLAT TOO.
+HANG YELLOW OFF RED.
+LET THE BLUE HALVES FALL.
+BRIDGE BOTH SIDES FLAT.
 EMPTY THE BOTTLE
 OBJ_EMPTY 0 1 ry bb yb GRAD
-.  r  y  .  .  b  b  .
-.  r  y  .  .  b  b  .
-.  R  Y  .  .  B  b  .
+.  .  .  .  r  .  .  .
+.  .  .  .  r  .  .  .
+b  b  .  .  R  .  .  .
+Y  y  y  .  B  b  b  .
 
 18 DOUBLE SEND
 TWO LINES IN ONE DROP

@@ -150,6 +150,8 @@ An S earns three stars. A successful retry earns two and preserves a higher best
 A slower clear can still improve your grade. Replaying a lesson without
 improving the time, grade, stars or capsule count leaves both save slots intact.
 
+Lesson 17 opens with a cascade. Watch where the two loose halves land
+and leave room to join them to the last germ.
 Fellowship (17–24) adds an empty-bottle challenge, consecutive attacks, timed
 clears, wall kicks, twin tucks and a four-wave final. Twin Tucks needs two
 different heights. Slide the upright pair left at the floor, then
@@ -247,7 +249,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50 and 11 use $32A–$357 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11 and 17 use $32A–$359 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.

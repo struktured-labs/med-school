@@ -52,6 +52,19 @@ def check_par(title, objective, opening, study):
                 if not gp.count_viruses(end):
                     wins.add((first[0], first[1], first[2] % 2, last, lines))
         assert openings == {1,6} and wins == {(6,10,1,(6,12,1),2)}, (openings,wins)
+    if lesson == 17:
+        # All three germs can disappear on either edge of the right
+        # stack. Only the bridge also clears the two fallen halves.
+        finishes = set()
+        for first in gp.reachable_locks(board):
+            after, waves, _ = gp.lock_capsule(board, queue[0], *first)
+            assert gp.count_viruses(after)
+            for last in gp.reachable_locks(after):
+                end, _, _ = gp.lock_capsule(after, queue[1], *last)
+                if not gp.count_viruses(end):
+                    assert first == (3,11,2) and waves == 2
+                    finishes.add((last[0], last[2] % 2, sum(map(bool,end))))
+        assert finishes == {(2,0,0),(3,1,3),(7,1,3)}, finishes
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

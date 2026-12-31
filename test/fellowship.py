@@ -107,7 +107,7 @@ def main():
     # Each row is a near miss, the winning sequence and extra frames
     # before the last capsule on a late attempt. Third coordinate = entry shaft.
     drills = [
-        ([(1,0),(5,1)], [(1,0),(5,0)], 0),
+        ([(3,2),(3,1)], [(3,2),(2,0)], 0),
         ([(1,3),(6,3)], [(1,2),(5,0)], 0),
         ([(0,1),(7,1)], [(0,1),(7,1)], 125),
         ([(6,0)], ["kick"], 0),
@@ -124,6 +124,12 @@ def main():
         attempt(r, bad, delay)
         print("Miss", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
+        if idx == 16:
+            r.step(0, 12)
+            board = r.ram(0x400, 128)
+            assert [i for i,v in enumerate(board) if v] == [120,121,123]
+            assert b"CELLS LEFT: 03" in nt(r,NT0)
+            assert b"GERMS CLEARED" in nt(r,NT0)[11*32:12*32]
         if idx == 20:
             # Clearing both left rows cannot rescue a drop onto the right roof.
             assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [2,0]
