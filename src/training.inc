@@ -271,6 +271,7 @@ PATH_COUNT = TRN_LESSONS / 5
 ; the first button so slightly staggered UP and SELECT still move one page.
 trn_page_from = $057B
 trn_page_grace = $057C
+trn_page_keys = $057D
 trn_picker_enter:
   jsr msr_reset
   lda #3
@@ -282,12 +283,36 @@ trn_picker_enter:
   sta trn_mirror
   sta trn_path_step
   sta trn_page_grace
-  jmp trn_picker_draw
+  sta trn_page_keys
+  jsr screen_off
+  jsr trn_picker_draw
+  jmp screen_on
+
+
+; Rendering a new page takes several frames in forced blank. Sample
+; short confirm/cancel taps between rows without consuming directions
+; or the second edge of an UP+SELECT page chord.
+trn_page_poll:
+  lda nmi_ready
+  cmp #NMI_BLANK+1
+  bcc @ret
+  dec nmi_ready            ; consume the VBlank signal once
+  jsr read_pads
+  and #(BTN_A|BTN_START|BTN_B)
+  ora trn_page_keys
+  sta trn_page_keys
+  lda padprev
+  sta pad1
+  lda padprev2
+  sta pad2
+@ret:
+  rts
 
 trn_picker_draw:
   ldx #<b1_trn_attr
   ldy #>b1_trn_attr
-  jsr ui_card
+  jsr ui_card_blank
+  jsr trn_page_poll
 
   ; Gold Banner (row 2)
   b1_text 2, 5, str_trn_title
@@ -357,6 +382,7 @@ trn_picker_draw:
 
 
   inc exp_tmp6
+  jsr trn_page_poll
   lda exp_tmp6
   cmp #TRN_FIRST_PAGE
   beq @lrow_done
@@ -398,8 +424,7 @@ trn_picker_draw:
   b1_text 25, 3, str_trn_f1
 
   b1_text 26, 3, str_trn_f2
-
-  jmp screen_on
+  jmp trn_page_poll
 
 ; Within a page, only two arrows, coach, objective and pace change.
 ; Expand them before VBlank into unused match RAM, with space padding.
@@ -421,7 +446,19 @@ trn_picker_move:
   cmp #8
   bcc @stage
 @full:
-  jmp trn_picker_draw
+  lda #NMI_BLANK
+  sta nmi_ready
+  jsr b1_wait_blank
+  lda #0
+  sta PPUMASK
+  jsr trn_page_poll
+  jsr trn_picker_draw
+  jsr b1_wait_blank
+  lda #0
+  sta nmi_ready
+  jsr ui_load_palette
+  jsr present_frame
+  jmp trn_resume
 @stage:
   lda #$81
   sta exp_arm
@@ -459,6 +496,7 @@ trn_publish:
 :
   lda nmi_ready
   bne :-
+trn_resume:
   ; Like the puzzle selector, resume input on this same frame.
   pla
   pla
@@ -664,6 +702,12 @@ trn_find:
   jmp trn_publish
 
 trn_picker_tick:
+  ; Deliver taps from the redraw alongside this frame's real edges.
+  lda padnew
+  ora trn_page_keys
+  sta padnew
+  lda #0
+  sta trn_page_keys
   ; Cancel before edits from either port can change the remembered selection.
   bit padnew
   bvc :+

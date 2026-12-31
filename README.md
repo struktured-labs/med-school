@@ -38,8 +38,9 @@ lists. Each heading shows the stars earned on that list and how many
 are available. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 show a message above the controls if no other lesson qualifies.
-Open the coach card with A. Within a list you can press A on the very next
-frame after moving the cursor.
+Press A or START to open the selected coach card. You can tap either
+button on the very next frame after moving the cursor or changing
+lists. B also works while the new list is drawing.
 Check par and speed above the first list or below the shorter lists.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. Check the

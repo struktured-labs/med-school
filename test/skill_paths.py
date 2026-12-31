@@ -42,6 +42,39 @@ def check_fast_open():
     assert r.ram(0x6000,0x1800) == saved
 
 
+def check_redraw_taps():
+    # Test the three page sizes in both directions, with one-frame
+    # edges spanning the blank interval and the new page's first frame.
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    r.step(0,12)
+    saved = r.ram(0x6000,0x1800)
+    for first, key, dest in ((0,BTN_SEL,16),(16,BTN_UP,15),(15,BTN_DOWN,16),
+                             (16,BTN_UP|BTN_SEL,0),(0,BTN_UP,84),(84,BTN_DOWN,0)):
+        assert r.ram(0x7811,2) == [1,first]
+        r.step(key)
+        for delay in range(4):
+            state = r.nes.save()
+            for one,two in ((BTN_A,0),(0,BTN_START),(BTN_A,BTN_B)):
+                r.nes.load(state)
+                r.step(one,btn2=two)
+                r.step(0,14)
+                if two == BTN_B:
+                    assert r.r("mode") == 1, (first,delay)
+                else:
+                    assert r.ram(0x7811,2) == [2,dest], (first,delay,one,two)
+                    assert f"LESSON {dest+1:02} - COACH CARD".encode() in nt(r,NT0)
+            r.nes.load(state)
+            r.step()
+        r.step(0,10)
+        assert r.ram(0x7811,2) == [1,dest]
+    # A held confirm opens exactly one screen.
+    r.step(BTN_SEL)
+    r.step(BTN_A,30)
+    assert r.ram(0x7811,2) == [2,16] and r.r("mode") == 3
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def check_scrolling():
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -173,6 +206,7 @@ def main():
     check_fast_open()
     check_page_stars()
     check_page_steps()
+    check_redraw_taps()
     check_scrolling()
     # Browse from Rotation & Tucks to a different list page, wrap,
     # then leave on lesson 13 and start it without entering a path.

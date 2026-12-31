@@ -23,6 +23,7 @@ ui_palette:
 ; X/Y point to eight row attributes in the active UI bank.
 ui_card:
   jsr screen_off           ; preserves both halves of the pointer
+ui_card_blank:
   stx exp_ui_ptr
   sty exp_ui_ptr+1
   jsr hide_sprites
