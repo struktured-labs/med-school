@@ -59,6 +59,7 @@ sram_compute_slot_crc:
   pha
   lda #1
   jsr mmc1_set_bank
+  jsr sram_expand_crc
   lda #$FF
   sta tmp0                 ; crc_lo
   sta tmp1                 ; crc_hi
@@ -80,20 +81,26 @@ sram_compute_slot_crc:
   ldy #SRAM_HDR_SIZE
   lda #>SRAM_SLOT_SIZE
   sta tmp2
+  ; Keep the high byte in A. Alternate low-byte storage so each
+  ; pair ends with the low byte back in tmp0, including at page wrap.
+  .assert tmp1 = tmp0 + 1, error, "CRC needs consecutive temporaries"
+  .assert SRAM_HDR_SIZE .mod 2 = 0, error, "CRC needs byte pairs"
+  lda tmp1
 @pl:
-  lda (ptr),y
-  eor tmp1
-  tax
-  lda tmp0
-  eor sram_crc_hi,x
-  sta tmp1
-  lda sram_crc_lo,x
-  sta tmp0
-  iny
+  .repeat 2, half
+    eor (ptr),y
+    tax
+    lda sram_crc_lo,x
+    sta tmp1-half
+    lda sram_crc_hi,x
+    eor tmp0+half
+    iny
+  .endrepeat
   bne @pl
   inc ptr+1
   dec tmp2
   bne @pl
+  sta tmp1
   pla
   sta ptr+1
   ldy #$0A
@@ -369,23 +376,28 @@ sram_magic:      .byte "MSAV", SRAM_VERSION, 0
 sram_commit_tag: .byte "OK!", $00
 .segment "BANK1_RO"
 ; CRC-16/CCITT-FALSE tables, read only by sram_compute_slot_crc with bank 1 mapped.
-sram_crc_lo:
-  .byte $00, $21, $42, $63, $84, $A5, $C6, $E7, $08, $29, $4A, $6B, $8C, $AD, $CE, $EF
-  .byte $31, $10, $73, $52, $B5, $94, $F7, $D6, $39, $18, $7B, $5A, $BD, $9C, $FF, $DE
-  .byte $62, $43, $20, $01, $E6, $C7, $A4, $85, $6A, $4B, $28, $09, $EE, $CF, $AC, $8D
-  .byte $53, $72, $11, $30, $D7, $F6, $95, $B4, $5B, $7A, $19, $38, $DF, $FE, $9D, $BC
-  .byte $C4, $E5, $86, $A7, $40, $61, $02, $23, $CC, $ED, $8E, $AF, $48, $69, $0A, $2B
-  .byte $F5, $D4, $B7, $96, $71, $50, $33, $12, $FD, $DC, $BF, $9E, $79, $58, $3B, $1A
-  .byte $A6, $87, $E4, $C5, $22, $03, $60, $41, $AE, $8F, $EC, $CD, $2A, $0B, $68, $49
-  .byte $97, $B6, $D5, $F4, $13, $32, $51, $70, $9F, $BE, $DD, $FC, $1B, $3A, $59, $78
-  .byte $88, $A9, $CA, $EB, $0C, $2D, $4E, $6F, $80, $A1, $C2, $E3, $04, $25, $46, $67
-  .byte $B9, $98, $FB, $DA, $3D, $1C, $7F, $5E, $B1, $90, $F3, $D2, $35, $14, $77, $56
-  .byte $EA, $CB, $A8, $89, $6E, $4F, $2C, $0D, $E2, $C3, $A0, $81, $66, $47, $24, $05
-  .byte $DB, $FA, $99, $B8, $5F, $7E, $1D, $3C, $D3, $F2, $91, $B0, $57, $76, $15, $34
-  .byte $4C, $6D, $0E, $2F, $C8, $E9, $8A, $AB, $44, $65, $06, $27, $C0, $E1, $82, $A3
-  .byte $7D, $5C, $3F, $1E, $F9, $D8, $BB, $9A, $75, $54, $37, $16, $F1, $D0, $B3, $92
-  .byte $2E, $0F, $6C, $4D, $AA, $8B, $E8, $C9, $26, $07, $64, $45, $A2, $83, $E0, $C1
-  .byte $1F, $3E, $5D, $7C, $9B, $BA, $D9, $F8, $17, $36, $55, $74, $93, $B2, $D1, $F0
+; The low byte of the CCITT table for X is the low byte of
+; T XOR (T << 5), where T = X XOR (X >> 4). Rebuild on every
+; call so prior contents of the volatile work page never matter.
+sram_crc_lo = SRAM_WORK+$100
+sram_expand_crc:
+  ldx #0
+@byte:
+  stx tmp0
+  txa
+  .repeat 4
+    lsr
+  .endrepeat
+  eor tmp0
+  sta tmp0
+  .repeat 5
+    asl
+  .endrepeat
+  eor tmp0
+  sta sram_crc_lo,x
+  inx
+  bne @byte
+  rts
 sram_crc_hi:
   .byte $00, $10, $20, $30, $40, $50, $60, $70, $81, $91, $A1, $B1, $C1, $D1, $E1, $F1
   .byte $12, $02, $32, $22, $52, $42, $72, $62, $93, $83, $B3, $A3, $D3, $C3, $F3, $E3

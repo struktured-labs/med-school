@@ -163,6 +163,7 @@ trn_row     = $7870      ; [7]
 trn_credit  = $7877      ; [7] 0 no per-drop goal, 1 hit, $FF miss
 TRN_LAST    = $7880
 TRN_HISTORY = $7A00
+.assert TRN_LAST + 128 <= sram_crc_lo .and sram_crc_lo + 256 <= TRN_HISTORY, error, "review overlaps CRC scratch"
 .assert TRN_HISTORY + 6*$100 = $8000, error, "review buffer boundary"
 
 ; Mirror drills use a second copy of the Training fields in the
