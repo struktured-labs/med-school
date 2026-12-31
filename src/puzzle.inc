@@ -2004,33 +2004,14 @@ puz_result_tick:
   sta exp_arm
   jmp puz_result_draw
 @buttons:
-  lda padnew
-  and #BTN_B
-  beq @nsel
-  lda #11
-  jsr audio_sfx
+  jsr result_action
+  bcc @ret
+  bpl :+
   jmp puz_picker_enter
-@nsel:
-  lda padnew
-  and #BTN_SELECT
-  beq @ngo
-  lda #1
-  sta exp_retries
-  lda #11
-  jsr audio_sfx
+:
+  beq @advance
   jmp puz_launch_play
-@ngo:
-  lda padnew
-  and #(BTN_START|BTN_A)
-  beq @ret
-  lda #11
-  jsr audio_sfx
-  lda exp_result
-  cmp #1
-  bne @retry
-  ; Passed -> advance to next puzzle (or next Daily Dose step)
-  lda #0
-  sta exp_retries
+@advance:
   lda exp_in_daily
   beq @next_norm
   inc exp_daily_step
@@ -2063,10 +2044,6 @@ puz_result_tick:
   sta exp_puz_sub
 @ns_ok:
   jsr puz_calc_idx
-  jmp puz_launch_play
-@retry:
-  lda #1
-  sta exp_retries
   jmp puz_launch_play
 @ret:
   rts

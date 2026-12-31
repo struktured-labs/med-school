@@ -2669,6 +2669,34 @@ nmi_skip:
 irq:
   rti
 
+; Result cards and drop reviews share button priority and grading.
+; Carry clear if idle. Otherwise N means picker, Z advance, positive retry.
+result_action:
+  lda padnew
+  and #(BTN_B|BTN_SELECT|BTN_START|BTN_A)
+  bne :+
+  clc
+  rts
+:
+  lda #11
+  jsr audio_sfx
+  lda padnew
+  asl                       ; B moves to the sign bit
+  sec
+  bmi @done
+  and #(BTN_SELECT*2)
+  bne @retry
+  lda exp_result
+  sbc #1                    ; pass (1) advances, fail (2) retries
+  bcs @save
+@retry:
+  lda #1
+@save:
+  sta exp_retries
+  sec
+@done:
+  rts
+
 ; VS cycles A top, B top, A bottom, B bottom. Solo uses slots 4 and 5.
 ; Both 128-byte tile buffers fit on one page, even at the final unrolled load.
 .assert tile2 = tile1+128 .and <tile1 = 0, error, "board tile page"

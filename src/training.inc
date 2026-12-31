@@ -2512,32 +2512,14 @@ trn_result_tick:
   beq @buttons
   jmp trn_result_enter
 @buttons:
-  lda padnew
-  and #BTN_B
-  beq @nsel
-  lda #11
-  jsr audio_sfx
+  jsr result_action
+  bcc @ret
+  bpl :+
   jmp trn_picker_enter
-@nsel:
-  lda padnew
-  and #BTN_SELECT
-  beq @ngo
-  lda #1
-  sta exp_retries
-  lda #11
-  jsr audio_sfx
+:
+  beq @advance
   jmp trn_launch_play
-@ngo:
-  lda padnew
-  and #(BTN_START|BTN_A)
-  beq @ret
-  lda #11
-  jsr audio_sfx
-  lda exp_result
-  cmp #1
-  bne @retry
-  lda #0
-  sta exp_retries
+@advance:
   lda trn_path_step
   beq :+
   cmp #5
@@ -2556,10 +2538,6 @@ trn_result_tick:
   jmp trn_picker_enter
 @next_coach:
   jmp trn_coach_enter
-@retry:
-  lda #1
-  sta exp_retries
-  jmp trn_launch_play
 @ret:
   rts
 

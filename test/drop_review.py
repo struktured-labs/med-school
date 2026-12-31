@@ -1,6 +1,6 @@
 """Reconstruct every reviewed lock from the live playfield and controller route."""
 import sys
-from training_mode import (check_opposing_edges, Rom, ROM, LAB, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SEL,
+from training_mode import (BTN_A, BTN_B, BTN_START, check_opposing_edges, Rom, ROM, LAB, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SEL,
                            enter_picker, select_lesson, on_result, wait_for_play)
 from pause_commentary import nt, NT0
 from puzzle_mode import steer_and_drop
@@ -45,6 +45,33 @@ def check_preview(screen, pill):
     assert screen[0x3EB:0x3ED] == bytes((0x2A,0x8A))
 
 
+def check_actions(r, puzzle):
+    """Both pads can act. Exit beats retry, and retry beats advance."""
+    state = r.nes.save()
+    saved = r.ram(0x6000, 0x1800)
+    index = 0x7815 if puzzle else 0x7812
+    current = r.nes[index]
+    passed = r.nes[0x781E] == 1
+    for first, second in ((BTN_A, BTN_B), (BTN_B, BTN_SEL), (BTN_A, BTN_SEL),
+                          (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0)):
+        r.nes.load(state)
+        r.step(first, 2, second)
+        r.step(0, 26)
+        if BTN_B in (first, second):
+            assert r.nes[0x7811] == (4 if puzzle else 1)
+        elif BTN_SEL in (first, second) or not passed:
+            assert r.r("mode") == 2 and r.nes[index] == current
+            assert r.nes[0x781D] == 1 and r.nes[0x7817] == 0
+        else:
+            if puzzle:
+                assert r.r("mode") == 2 and r.nes[index] == current - 5
+            else:
+                assert r.nes[0x7811] == 2 and r.nes[index] == current + 1
+            assert not r.nes[0x781D]
+        assert r.ram(0x6000, 0x1800) == saved
+    r.nes.load(state)
+
+
 def check_drill(idx, route, result, missed=None):
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -71,6 +98,8 @@ def check_drill(idx, route, result, missed=None):
     def press(button):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
+    if idx == 63:
+        check_actions(r, False)
     check_opposing_edges(r)
     score = nt(r,NT0)
     assert b"UP:LAST" in score
@@ -164,6 +193,8 @@ def check_case(pid, miss):
     solve_active(r,pid,rec,sol,expect_pass=not miss)
     r.step(0,15)
     saved = r.ram(0x6000,0x1800)
+    if pid in (180, 197):
+        check_actions(r, True)
     check_opposing_edges(r)
     score = nt(r,NT0)
     assert f"CASE NUMBER:  #{pid+1}".encode() in score
