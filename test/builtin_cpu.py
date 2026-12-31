@@ -122,14 +122,21 @@ def check_blocked_candidate():
 
 
 def check_edge_scores():
-    # Isolate the run bonus. Three germs plus one capsule half score
-    # 20 base + 3*48 + 12. Only the floor run has a horizontal neighbour.
+    # Each player scans a different scratch page. Pair a scoring
+    # clear with a setup or a different edge so a stale pointer or
+    # bonus from the previous candidate changes the expected score.
     sides = ("P1::","P2::")
-    for cells,row,bonus in (({120,121,122,119},15,4), ({104,112,120},12,0),
-                            ({8,16,24},0,0)):
+    clear = 3*48 + 12
+    positions = (({120,121,122,119}, 15, clear + 4),  # horizontal neighbour
+                 ({104,112,120}, 12, clear),
+                 ({8,16,24}, 0, clear),
+                 ({120,121}, 15, 16 + 4),            # three with a germ
+                 ({120}, 15, 6 + 4))                 # two with a germ
+    for n in range(len(positions)):
+        pair = positions[n], positions[(n+2) % len(positions)]
         r = Rom(ROM, LAB)
         r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
-        for i in range(2):
+        for i, (cells, _, _) in enumerate(pair):
             # Opposite edges on the two boards. Offset 119 abuts
             # 120 in memory but belongs to a different row.
             for j in range(128):
@@ -152,9 +159,10 @@ def check_edge_scores():
             if all(r.r(p+"ai_have") == 2 for p in sides):
                 break
         for i,p in enumerate(sides):
-            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ty") == row
+            cells, row, bonus = pair[i]
+            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ty") == row, (p,cells,r.r(p+"ai_ty"))
             score = r.nes[0x3AD+10*i]
-            assert score == 20 + 3*48 + 12 + bonus, (p,cells,score)
+            assert score == 20 + bonus, (p,cells,score)
 
 
 def check_trigger_rows():

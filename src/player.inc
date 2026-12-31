@@ -542,8 +542,6 @@ st_spawn:
   sta ai_lo
   lda #0
   sta bi_best
-  sta ev_blo
-  sta ev_bhi
   sta pace_t
   jsr cpu_roll
   jsr cpu_rand             ; human reaction: HUM_REACT floor + personality/difficulty + 0..3 jitter
@@ -1846,10 +1844,7 @@ plan_back:
 ; =====================================================================
 bi_q  = pl_chg
 AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
-EVB     = $7B00 + PNUM * $40
-ev_s0    = EVB+8
-ev_blo   = EVB+20
-ev_bhi   = EVB+21
+.assert <AI_SCR = 0, error, "AI scratch page alignment"
 
 ev_copy:
   ldx #127
@@ -1860,18 +1855,22 @@ ev_copy:
   bpl @l
   rts
 
-; ---- local clear bonus for the built-in CPU ----
-ev_clrv  = EVB+25          ; viruses cleared (local)
-ev_clr   = EVB+26          ; runs of 4+ made
-ev_set2  = EVB+27
-ev_pc    = EVB+28          ; cell being examined
-ev_len   = EVB+31
-ev_vir   = EVB+32
+; A board copy survives between frames. Run counters are only live
+; during one candidate, after bi_cell has finished with bi_k (pl_k).
+; The players evaluate sequentially and NMI does not run a planner.
+ev_clrv  = tmp0            ; germs cleared
+ev_clr   = tmp1            ; runs of at least four
+ev_set2  = tmp2            ; setup bonus
+ev_pc    = tmp3            ; cell under examination
+ev_len   = tmp4
+ev_vir   = tmp5
+ev_s0    = pl_k
 
+.if PNUM = 0
 ; Y is a newly placed half. A capsule half never counts as a virus.
 ev_scan_cell:
   sty ev_pc
-  lda AI_SCR,y
+  lda (ptr),y
   sta ev_s0
   lda #1
   sta ev_len
@@ -1931,12 +1930,12 @@ ev_hrun:
   and #7
   beq @r
   dey
-  lda AI_SCR,y
+  lda (ptr),y
   and #3
   cmp ev_s0
   bne @r
   inc ev_len
-  lda AI_SCR,y
+  lda (ptr),y
   and #4
   beq @l
   inc ev_vir
@@ -1949,12 +1948,12 @@ ev_hrun:
   cmp #7
   bcs @d
   iny
-  lda AI_SCR,y
+  lda (ptr),y
   and #3
   cmp ev_s0
   bne @d
   inc ev_len
-  lda AI_SCR,y
+  lda (ptr),y
   and #4
   beq @r2
   inc ev_vir
@@ -1970,12 +1969,12 @@ ev_vrun:
   sbc #8
   bcc @dn                   ; above the first row
   tay
-  lda AI_SCR,y
+  lda (ptr),y
   and #3
   cmp ev_s0
   bne @dn
   inc ev_len
-  lda AI_SCR,y
+  lda (ptr),y
   and #4
   beq @u
   inc ev_vir
@@ -1988,18 +1987,20 @@ ev_vrun:
   adc #8
   bmi @e                    ; at or below offset 128
   tay
-  lda AI_SCR,y
+  lda (ptr),y
   and #3
   cmp ev_s0
   bne @e
   inc ev_len
-  lda AI_SCR,y
+  lda (ptr),y
   and #4
   beq @d2
   inc ev_vir
   jmp @d2
 @e:
   rts
+
+.endif
 
 ; bi_cell has placed the visible halves. bi_q holds the last visible
 ; index, equal to the anchor for a clipped vertical at the neck.
@@ -2009,11 +2010,11 @@ ev_clear_bonus:
   sta ev_clr
   sta ev_set2
   ldy bi_p
-  jsr ev_scan_cell
+  jsr P1::ev_scan_cell
   ldy bi_q
   cpy bi_p
   beq @sum
-  jsr ev_scan_cell
+  jsr P1::ev_scan_cell
 @sum:
   ldx ev_clrv
   beq @nv
@@ -2095,6 +2096,11 @@ bi_think:
   bne :+
   jsr ev_copy
 :
+  ; Four candidates share the same scratch page on this tick.
+  lda #<AI_SCR
+  sta ptr
+  lda #>AI_SCR
+  sta ptr+1
   lda #4
   sta bi_n
 @loop:
