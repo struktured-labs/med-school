@@ -233,13 +233,18 @@ def main():
     # Lesson 5 Vertical Drill (index 4)
     back_to_picker(r)
     select_lesson(r, 4)
-    assert r.r("P1::vcount") == 1
+    assert r.r("P1::vcount") == 2
+    steer_and_drop(r, target_x=0, target_o=1)
+    assert on_result(r) and r.nes[0x781E] == 2
+    assert r.nes[0x781B] == 1 and r.r("P1::vcount") == 2
+    retry_from_result(r)
     steer_and_drop(r, target_x=5, target_o=0)   # flat: one red lands beside the column
     assert on_result(r) and r.nes[0x781E] == 2, f"flat drop should fail Vertical Drill, res={r.nes[0x781E]}"
     retry_from_result(r)
     steer_and_drop(r, target_x=6, target_o=1)   # upright R-R in col 6
     assert on_result(r) and r.nes[0x781E] == 1, f"upright drop should pass Vertical Drill, res={r.nes[0x781E]}"
-    print("OK  Lesson 5 (Vertical Drill) upright drop PASSED, flat drop failed")
+    assert r.nes[0x781B] == 1 and r.nes[0x781C] == 2
+    print("OK  Lesson 5 crossing cleared both lines, decoy and flat drops failed")
 
     # Lesson 6 Junk Capsule Park (index 5)
     back_to_picker(r)
@@ -265,11 +270,16 @@ def main():
     # Lesson 7 2x Chain (index 6)
     back_to_picker(r)
     select_lesson(r, 6)
-    assert r.r("P1::vcount") == 2
+    assert r.r("P1::vcount") == 3
+    # The old trigger still makes two waves but leaves the blue germ.
     steer_and_drop(r, target_x=1, target_o=1)
-    assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 7 should PASS, res={r.nes[0x781E]}"
-    assert r.nes[0x781B] >= 2, f"expected 2x chain wave, got {r.nes[0x781B]}"
-    print(f"OK  Lesson 7 (2x Chain Reaction) PASSED: max_chain={r.nes[0x781B]}")
+    assert on_result(r) and r.nes[0x781E] == 2
+    assert r.nes[0x781B] == 2 and r.r("P1::vcount") == 1
+    retry_from_result(r)
+    steer_and_drop(r, target_x=0, target_o=2)
+    assert on_result(r) and r.nes[0x781E] == 1
+    assert r.nes[0x781B] == 2 and r.nes[0x781C] == 3
+    print("OK  Lesson 7 single trigger failed, double trigger cascaded")
 
     # Lesson 8 Build a 3x Combo (index 7)
     back_to_picker(r)
@@ -356,10 +366,10 @@ def main():
     cleared = r.nes[base + 0x15]
     stars = r.nes[base + 0x16]
     grades = [r.nes[base + 0x80 + i*4 + 1] for i in range(16)]
-    # Only Orientation and the first chain were solved without retrying.
+    # Only Orientation was solved without retrying.
     assert cleared == 16, f"expected SV_RES_CLEARED=16 after reset, got {cleared}"
-    assert stars == 34, f"expected SV_RES_STARS=34 after reset, got {stars}"
-    assert grades == [5] + [4]*5 + [5] + [4]*9, f"unexpected grades {grades}"
+    assert stars == 33, f"expected SV_RES_STARS=33 after reset, got {stars}"
+    assert grades == [5] + [4]*15, f"unexpected grades {grades}"
     print(f"OK  SRAM persistence verified across reset (cleared={cleared}/85, stars={stars}, grades={grades})")
     legacy_save(drills[-1][1])
     print("PASS test/training_mode.py")

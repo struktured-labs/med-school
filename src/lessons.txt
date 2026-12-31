@@ -44,13 +44,15 @@ b  y  b  b  r  b  r  b
 y  b  y  r  b  y  b  r
 
 05 VERTICAL DRILL
-STAND THE CAPSULE UP AND
-DRILL STRAIGHT DOWN ONE
-COLUMN. NO HALF LEFT OVER.
-DRILL ONE COLUMN
+FIND TWO REDS IN COL 7.
+STAND BOTH REDS ABOVE THEM
+TO CLEAR A ROW AND COLUMN.
+DRILL THE CROSSING
 OBJ_CLEAR_ALL 0 0 rr rr MONITR
-.  .  .  .  .  .  r  .
-.  .  .  .  .  .  R  .
+.  .  .  .  .  .  .  b
+r  .  .  R  r  r  .  y
+r  .  .  b  y  b  r  b
+r  .  .  y  b  y  R  y
 
 06 JUNK CAPSULE PARK
 SKIP THE BLUE CLEAR.
@@ -63,14 +65,14 @@ OBJ_CLEAR_ALL 0 0 yb rr rr PETRI
 .  .  y  b  b  .  b  .
 
 07 2X CHAIN REACTION
-CLEAR COL 2 RED TO UNLINK
-THE YELLOW HALF. IT DROPS
-INTO A 2X GRAVITY CHAIN!
+PUT BLUE LEFT OF RED.
+CLEAR BOTH TOWERS TO FREE
+YELLOW FOR THE NEXT WAVE.
 TRIGGER 2X CASCADE
 OBJ_CHAIN_2X 2 0 rb yb GRAD
-.  r> y< .  .  .  .  .
-.  r  .  .  .  .  .  .
-.  R  .  Y  y  y  .  .
+b  r> y< .  .  .  .  .
+b  r  .  .  .  .  .  .
+B  R  .  Y  y  y  .  .
 
 08 BUILD A 3X COMBO
 STAGE RED-YELLOW BRIDGE

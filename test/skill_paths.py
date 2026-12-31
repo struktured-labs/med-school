@@ -100,6 +100,12 @@ def main():
     for step,(idx,route) in enumerate(zip([0,2,3,4,5],moves),1):
         assert r.ram(0x7811,2) == [2,idx]
         assert f"PATH {step}/5".encode() in card
+        # The row reflects the latest committed grades, including the retry.
+        columns = [f"{num:02}{grade if n < step else '-'}".encode()
+                   for n,(num,grade) in enumerate(zip((1,3,4,5,6),"SSASS"),1)]
+        expected = b"PATH:" + b"".join((b"\x82" if n == step else b" ") + label
+                                       for n,label in enumerate(columns,1))
+        assert card[23*32+3:23*32+28] == expected, (step, card[23*32:24*32])
         if step < 5:
             dest = [3,4,5,6][step-1]
             assert f"PATH {step}/5".encode()+bytes([0x82])+f"{dest:02}".encode() in card

@@ -1,5 +1,5 @@
 """Watch real HUD updates across locks, incoming junk, pause and retry."""
-from training_mode import (Rom, ROM, LAB, BTN_SEL, BTN_START, BTN_B, BTN_LEFT, BTN_DOWN, enter_picker,
+from training_mode import (Rom, ROM, LAB, BTN_SEL, BTN_START, BTN_A, BTN_LEFT, BTN_DOWN, enter_picker,
                            select_lesson, wait_for_play, on_result)
 from puzzle_mode import steer_and_drop
 from fellowship import frames
@@ -62,7 +62,7 @@ def main():
         if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
             break
         r.step()
-    for button in (BTN_B, BTN_LEFT, BTN_LEFT):
+    for button in (BTN_A, BTN_A, BTN_LEFT, BTN_LEFT, BTN_LEFT):
         r.press(button, hold=1, gap=1)
     changes = []
     for _ in range(320):

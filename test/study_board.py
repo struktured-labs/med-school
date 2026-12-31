@@ -57,12 +57,17 @@ def main():
         assert screen[25*32+3:25*32+29] == b"RIGHT:STUDY  SEL: 5 DRILLS", title
         if idx >= 16:
             assert picker[19*32+3:19*32+23] == line.ljust(20), title
+        def preview(current):
+            return b"PATH:" + b"".join((b"\x82" if lesson == current else b" ") +
+                                       f"{lesson+1:02}-".encode() for lesson in paths[idx])
+        assert screen[23*32+3:23*32+28] == preview(idx), title
         # Check the path offered by each card, then restore the emulator
         # to that card to launch its ordinary lesson as well.
         state = r.nes.save()
         r.press(BTN_SEL, gap=12)
         first, second = paths[idx][:2]
         assert r.ram(0x7811,2) == [2,first]
+        assert nt(r,NT0)[23*32+3:23*32+28] == preview(first), title
         assert b"PATH 1/5" + bytes([0x82]) + f"{second+1:02}".encode() in nt(r,NT0)
         assert r.ram(0x6000,0x1800) == saved
         r.nes.load(state)

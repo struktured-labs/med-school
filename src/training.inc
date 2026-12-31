@@ -750,6 +750,7 @@ trn_coach_draw:
   lda exp_tmp4
   jsr trn_print_stars
 @no_grade:
+  jsr trn_path_preview
   b1_text 25, 3, str_study
   lda trn_path_step
   beq @offer
@@ -809,7 +810,42 @@ trn_draw_par:
 @lo: .byte <str_coach_low,<str_coach_med,<str_coach_hi
 @hi: .byte >str_coach_low,>str_coach_med,>str_coach_hi
 
+; Five columns on every coach card. Mark this lesson even if SELECT
+; would start earlier in its path. Grades use the ordinary profile.
+trn_path_preview:
+  b1_text 23, 3, st_path
+  jsr trn_find_path
+@next:
+  sta exp_tmp6
+  tax
+  lda trn_paths,x
+  cmp exp_lesson
+  bne :+
+  lda #UI_ARROW
+  bne @mark
+:
+  lda #' '
+@mark:
+  sta PPUDATA
+  lda trn_paths,x
+  pha
+  jsr trn_number
+  pla
+  tax
+  jsr trn_grade
+  jsr b1_put_grade
+  lda exp_tmp6
+  clc
+  adc #PATH_COUNT
+  cmp #TRN_LESSONS
+  bcc @next
+  rts
+
 trn_path_begin:
+  jsr trn_find_path
+  jmp trn_path_load
+
+trn_find_path:
   ldx #TRN_LESSONS-1
 @find:
   lda trn_paths,x
@@ -821,9 +857,11 @@ trn_path_begin:
   txa
 @first:
   cmp #PATH_COUNT
-  bcc trn_path_load
+  bcc :+
   sbc #PATH_COUNT
   bcs @first
+:
+  rts
 trn_path_load:
   sta trn_path_pos
   tax

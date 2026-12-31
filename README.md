@@ -41,7 +41,9 @@ Mirror has its own grades, best times and 255 stars. Press SELECT in
 Records to switch between regular and mirrored progress. Earlier saves
 keep their regular records and start with an empty Mirror page.
 
-On a coach card, SELECT starts a five-drill path for that skill. You
+The PATH row on each coach card lists five lesson numbers and your
+best grade for each. The arrow marks the open lesson and a dash means
+ungraded. SELECT starts the five-drill path for that skill. You
 begin at the first drill even if you opened the card for a later one.
 The arrow after PATH shows the next lesson. A or START after a pass
 continues the path. Retry a miss without losing your place. B exits to
@@ -83,10 +85,12 @@ the preview you had when you placed that capsule. LEFT returns
 to the score, SELECT retries and B returns to the list.
 
 In lessons 2–4, turn before tucking, read the reversed NEXT colors,
-and fit both halves into the gap. Lesson 6 asks you to pass up a blue
+and fit both halves into the gap. Lesson 5 uses an upright pair to finish
+a row and a column at their crossing. Lesson 6 asks you to pass up a blue
 clear and park the junk flat to support both red halves on the next
-drop. Lesson 9 teaches how to clear two uneven stacks in a single
-drop. These five drills keep their original
+drop. In lesson 7, take both towers together. The red tower releases
+a yellow half for the second wave. Lesson 9 teaches how to clear two uneven stacks in a single
+drop. These seven drills keep their original
 numbers, stars and grades. Set a new time on each revised board before
 racing it. The older times stay in the save.
 
@@ -97,7 +101,7 @@ In Fast Return, turn upright before you drop so both rows clear together.
 Critical Neck asks you to shave two towers together before heading to the wall.
 In both modes, NECK 2X4 marks a rescue goal. BLOCKED counts occupied cells
 in the top four rows of the center two columns. Clear those cells and all germs.
-Both drills retain earlier grades and start fresh race clocks.
+Lessons 13–15 retain earlier grades and start fresh race clocks.
 
 Every successful drill records your fastest time. On a coach card with
 a saved best, press LEFT to race it. Finish the original goal in fewer
@@ -174,7 +178,7 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14 and 15 use $32A–$339 in that order. Mirror totals, grades and clocks use the same
+at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5 and 7 use $32A–$33D in that order. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
