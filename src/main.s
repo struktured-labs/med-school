@@ -3156,6 +3156,7 @@ nt_game_end:
 nt_vs:    .incbin "build/nt_vs.bin"
 
 .include "commentary.inc"
+.include "ui_shell.inc"
 .include "training.inc"
 .include "scoring.inc"
 .include "puzzle_data.inc"

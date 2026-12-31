@@ -201,28 +201,7 @@ b1_row_palettes:
   bne @at
   rts
 
-b1_set_rc:
-  stx exp_tmp0
-  sta exp_tmp1
-  lda #0
-  sta exp_tmp2
-  lda exp_tmp1
-  asl a
-  asl a
-  asl a
-  asl a
-  rol exp_tmp2
-  asl a
-  rol exp_tmp2
-  ora exp_tmp0
-  pha
-  lda exp_tmp2
-  clc
-  adc #$20
-  sta PPUADDR
-  pla
-  sta PPUADDR
-  rts
+ui_shell b1_set_rc, b1_divider, b1_draw_shell
 
 ; Each static label needs just its PPU address and string pointer.
 .pushseg
@@ -255,21 +234,20 @@ b1_puts:
   ldy #0
 @l:
   lda (exp_ui_ptr),y
-  beq @d
-  cmp #'_'
-  beq @period
   jsr @expand
+  bcs @d
   iny
   bne @l
-@period:
-  lda #'.'
-  sta PPUDATA
 @d:
   pla
   tax
   rts
 ; Codes $01..$1F and $60..$FF name two earlier symbols. The generator bounds recursion.
+; Carry returns set at the final symbol. Only a right child can end
+; the string. The literal path inherits clear carry from CMP #96.
 @expand:
+  cmp #0
+  beq @done
   cmp #32
   bcc :+
   cmp #96
@@ -286,63 +264,7 @@ b1_puts:
   jmp @expand
 @literal:
   sta PPUDATA
-  rts
-
-b1_divider:
-  ldx #UI_ML
-  ldy #UI_MR
-b1_hline:
-  stx exp_tmp4
-  sty exp_tmp5
-  ldx #1
-  jsr b1_set_rc
-  lda exp_tmp4
-  sta PPUDATA
-  lda #UI_H
-  ldx #28
-@f:
-  sta PPUDATA
-  dex
-  bne @f
-  lda exp_tmp5
-  sta PPUDATA
-  rts
-
-b1_vbars:
-  sta exp_tmp6
-  stx exp_tmp7
-@r:
-  lda exp_tmp6
-  ldx #1
-  jsr b1_set_rc
-  lda #UI_V
-  sta PPUDATA
-  lda exp_tmp6
-  ldx #30
-  jsr b1_set_rc
-  lda #UI_V
-  sta PPUDATA
-  inc exp_tmp6
-  lda exp_tmp6
-  cmp exp_tmp7
-  bcc @r
-  beq @r
-  rts
-
-b1_draw_shell:
-  lda #1
-  ldx #UI_TL
-  ldy #UI_TR
-  jsr b1_hline
-  lda #2
-  ldx #27
-  jsr b1_vbars
-  lda #3
-  jsr b1_divider
-  lda #28
-  ldx #UI_BL
-  ldy #UI_BR
-  jsr b1_hline
+@done:
   rts
 
 b1_put_grade:
@@ -742,7 +664,7 @@ trn_coach_draw:
   ldx exp_lesson
   jsr trn_show_name
 
-  ; The title leaves the pointer and Y on its terminator.
+  ; The title leaves the pointer and Y on the token containing its terminator.
   lda #11
   sta exp_tmp4
 @tip:
@@ -756,7 +678,7 @@ trn_coach_draw:
   lda exp_tmp4
   ldx #3
   jsr b1_set_rc
-  jsr b1_puts              ; Y points at the terminator
+  jsr b1_puts              ; Y points at the last token
   inc exp_tmp4
   inc exp_tmp4
   lda exp_tmp4
@@ -1953,6 +1875,15 @@ trn_result_draw:
   cmp #1
   bne @ff
   lda trn_path_step
+  bne @in_path
+  lda exp_lesson
+  cmp #TRN_LESSONS-1
+  bne :+
+  lda #<str_trn_end
+  sta exp_ui_ptr
+  lda #>str_trn_end
+  bne @success_text
+@in_path:
   cmp #5
   bne :+
   lda #<str_path_end

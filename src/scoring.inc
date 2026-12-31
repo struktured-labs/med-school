@@ -61,31 +61,8 @@ b2_clear_nt:
   bne @at
   rts
 
-; Set PPUADDR to $2000 + row(A)*32 + col(X). Clobbers A, exp_tmp0, exp_tmp1.
-b2_set_rc:
-  stx exp_tmp0
-  sta exp_tmp1
-  lda #0
-  sta exp_tmp2
-  lda exp_tmp1
-  asl a
-  asl a
-  asl a
-  asl a
-  rol exp_tmp2
-  asl a
-  rol exp_tmp2
-  ora exp_tmp0
-  pha
-  lda exp_tmp2
-  clc
-  adc #$20
-  sta PPUADDR
-  pla
-  sta PPUADDR
-  rts
+ui_shell b2_set_rc, b2_divider, b2_draw_shell
 
-; Write null-terminated string at (exp_ui_ptr) to PPUDATA. Clobbers A, Y.
 ; Each static label needs just its PPU address and string pointer.
 .pushseg
 .segment "TEXT2"
@@ -120,71 +97,6 @@ b2_puts:
   iny
   bne @l
 @d:
-  rts
-
-; Draw outer frame top/bottom/divider/sides on cols 1..30 (width 30)
-; A = row, X = left tile, Y = right tile
-b2_divider:
-  ldx #UI_ML
-  ldy #UI_MR
-b2_hline:
-  stx exp_tmp4
-  sty exp_tmp5
-  ldx #1
-  jsr b2_set_rc
-  lda exp_tmp4
-  sta PPUDATA
-  lda #UI_H
-  ldx #28
-@f:
-  sta PPUDATA
-  dex
-  bne @f
-  lda exp_tmp5
-  sta PPUDATA
-  rts
-
-; Draw vertical side borders on rows A..X (inclusive) at cols 1 and 30
-b2_vbars:
-  sta exp_tmp6
-  stx exp_tmp7
-@r:
-  lda exp_tmp6
-  ldx #1
-  jsr b2_set_rc
-  lda #UI_V
-  sta PPUDATA
-  lda exp_tmp6
-  ldx #30
-  jsr b2_set_rc
-  lda #UI_V
-  sta PPUDATA
-  inc exp_tmp6
-  lda exp_tmp6
-  cmp exp_tmp7
-  bcc @r
-  beq @r
-  rts
-
-; Draw standard outer box (rows 1..28, cols 1..30) with gold banner on row 2
-b2_draw_shell:
-  ; Row 1: top border
-  lda #1
-  ldx #UI_TL
-  ldy #UI_TR
-  jsr b2_hline
-  ; Rows 2..27: side borders
-  lda #2
-  ldx #27
-  jsr b2_vbars
-  ; Row 3: divider under banner
-  lda #3
-  jsr b2_divider
-  ; Row 28: bottom border
-  lda #28
-  ldx #UI_BL
-  ldy #UI_BR
-  jsr b2_hline
   rts
 
 ; Preserve two digits below 100, handle case 252 and streaks to 255.

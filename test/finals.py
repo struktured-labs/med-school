@@ -52,6 +52,10 @@ def main():
             assert r.nes[0x781B] == 2
         times.append(frames(r))
         assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
+        r.step(0,10)
+        footer = nt(r,NT0)[25*32:26*32]
+        action = b"FINISH" if i == 4 else b"NEXT LESSON"
+        assert b"A/START: " + action in footer, footer
         print("OK final clear",i+81)
     r.step(0,8)
     r.press(BTN_START,gap=12)

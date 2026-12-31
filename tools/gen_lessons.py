@@ -29,18 +29,16 @@ def coach_text(source):
         assert literal[0] == literal[-1] == '"' and name not in ui
         ui.append(name)
         strings.append(literal[1:-1].encode("ascii"))
-    # A final period can stand in for a separate zero terminator.
-    # Titles still need an explicit zero so the coach can skip to tip one.
-    assert all(b"_" not in s for s in strings)
-    ends = [s.endswith(b".") and i < count and i % 5 in (1,2,3)
-            for i,s in enumerate(strings)]
     originals = strings
-    strings = [s[:-1] if cut else s for s,cut in zip(strings,ends)]
-    # Reserve zero for terminators and shift printable tile codes down.
-    strings = [bytes(c-31 for c in line) for line in strings]
-    packed = strings.copy()
+    # Include the terminator in dictionary phrases. It can only appear at
+    # the end of a phrase, so the decoder never needs to discard a suffix.
+    assert all(32 <= min(line) and max(line) <= 95 for line in strings)
+    strings = [bytes(c-31 for c in line) + b"\0" for line in strings]
+    # Shared objectives occur just once in ROM.
+    goals = dict.fromkeys(strings[4:count:5])
+    packed = [line for i,line in enumerate(strings) if i >= count or i%5 != 4]
+    packed.extend(goals)
     phrases = [bytes([i]) for i in range(65)]
-    assert all(0 < min(line) and max(line) < 65 for line in strings), "coach text must use uppercase tiles"
     depth = [0]*65
     pairs = []
     for symbol in range(65, 256):
@@ -61,6 +59,7 @@ def coach_text(source):
     options = {p[0]: [] for p in phrases}
     for symbol, word in enumerate(phrases):
         options[word[0]].append((word,bytes([symbol])))
+    packed = strings.copy()
     for i,line in enumerate(strings):
         best = [b""]*(len(line)+1)
         for j in reversed(range(len(line))):
@@ -87,13 +86,10 @@ def coach_text(source):
         assert b"".join(phrases[k] for k in encoded) == original
         # Keep the three tips immediately after each title. The coach
         # advances over each terminator instead of storing three pointers per card.
-        # Internal symbol 64 maps to tile code "_" on the wire. It prints
-        # a final period and returns at the same offset as a zero.
-        end = bytes([64 if ends[i] else 0])
         if i >= count:
-            lines += [f"{ui[i-count]}:", data(encoded + end)]
+            lines += [f"{ui[i-count]}:", data(encoded)]
         elif i % 5 != 4:
-            lines += [f"trn_line_{i}:", data(encoded + end)]
+            lines += [f"trn_line_{i}:", data(encoded)]
 
     # One page byte per eight titles. The picker only has to check
     # the intervening low bytes for wraps within that group.
@@ -114,7 +110,7 @@ def coach_text(source):
     for i in range(4, count, 5):
         if originals[i] not in offsets:
             offsets[originals[i]] = size // 2
-            record = packed[i] + bytes(2 - len(packed[i]) % 2)
+            record = packed[i] + bytes(len(packed[i]) % 2)
             lines.append(data(record))
             size += len(record)
     assert size <= 512

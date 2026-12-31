@@ -315,7 +315,8 @@ Run `python test/endurance.py` for extended drills and the full 168-star profile
 Run `python test/study_board.py` to compare all previews with their drills.
 Run `python test/personal_best.py` for tie, pause, retry and timing checks.
 Coach text in `src/lessons.txt` uses a generated dictionary of repeated
-character pairs. The maps compile during the build with the same
+character pairs. Repeated endings include the end marker, so a single
+byte can print the last few letters and finish a line. The maps compile during the build with the same
 packing as puzzle boards. Each arrow points to the linked partner.
 
 Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
