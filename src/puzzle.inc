@@ -315,7 +315,65 @@ puz_stage_labels:
   jsr puz_text
   pla
   sta exp_arm
+
+; Stage all playable capsules, never the extra preview beyond par.
+; Random and Daily stay blank until their draw. Share the live decoder
+; so a borrowed queue gets exactly the same color rotation.
+puz_plan = mask1+PUZ_RULE_POS+18
+  ldx #18
+  lda #' '
+@blank:
+  sta puz_plan,x
+  dex
+  bpl @blank
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs @done
+  ldx #3
+@title:
+  lda @plan,x
+  sta puz_plan,x
+  dex
+  bpl @title
+  jsr puz_pointer
+  ldx exp_tmp7
+  lda puz_flags,x
+  and #7
+  sta exp_tmp5
+  ldy #1
+  cmp #2
+  bne :+
+  dey                     ; two turns share the last queue byte
+:
+  cmp #5
+  bne :+
+  iny                     ; fifth turn needs a second byte
+:
+  jsr puz_unpack_queue
+  ldx #0
+  ldy #0
+@pill:
+  tya
+  pha
+  lda pills+1,y
+  tay
+  lda pill_a,y
+  ora #$E4
+  sta puz_plan+5,x
+  lda pill_b,y
+  ora #$E8
+  sta puz_plan+6,x
+  inx
+  inx
+  inx
+  pla
+  tay
+  iny
+  cpy exp_tmp5
+  bcc @pill
+@done:
   rts
+@plan: .byte "PLAN"
 puz_label:
   lda puz_text_offsets,x
 puz_text:
@@ -499,6 +557,19 @@ puz_picker_selectors:
   ldx #0
   ldy #11
   jsr puz_upload_pairs
+  ui_position 23, 5
+  ; Three groups keep the queue within the selector VBlank.
+  ldx #0
+@tiles:
+  .repeat 6
+    lda puz_plan,x
+    sta PPUDATA
+    inx
+  .endrepeat
+  cpx #18
+  bcc @tiles
+  lda puz_plan+18
+  sta PPUDATA
   pla
   beq @full_info
   bit PPUSTATUS
@@ -533,7 +604,34 @@ puz_picker_selectors:
   ldx #216
   ldy #56
   jsr call_card_tutor
-  jmp screen_on
+  ; Reserve background palette 3 for the queue icons on this card.
+  ui_position 31, 0
+  lda #$5A
+  ldx #8
+@grades:
+  sta PPUDATA
+  dex
+  bne @grades
+  ui_position 31, 10
+  lda #$D5
+  sta PPUDATA
+  lda #$F5
+  sta PPUDATA
+  sta PPUDATA
+  sta PPUDATA
+  jsr prepare_card
+  lda #$3F
+  sta PPUADDR
+  lda #12
+  sta PPUADDR
+  ldx #0
+@palette:
+  lda palette,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bcc @palette
+  jmp present_frame
 
 puz_write_value:
   lda puz_values,x
@@ -1115,48 +1213,8 @@ apply_preset_b2:
   inx
   bpl @cb
 
-  ; Fill pills[1..par+1] with puzzle queue (repeat last for remaining slots)
   lda exp_caps_par
-  clc
-  adc #1
-  sta exp_tmp1             ; qlen = par + 1
-  ldx #1
-@ql:
-  lda (exp_ui_ptr),y
-  iny
-  sta exp_tmp2
-  and #$0F
-  sta pills,x
-  inx
-  dec exp_tmp1
-  beq @last
-  lda exp_tmp2
-  lsr
-  lsr
-  lsr
-  lsr
-  sta pills,x
-  inx
-  dec exp_tmp1
-  bne @ql
-@last:
-  ; The shared queue advances each color once, including NEXT.
-  sty exp_tmp3
-  ldy exp_tmp4
-  beq @unchanged
-  stx exp_tmp2
-@rotate:
-  dex
-  ldy pills,x
-  lda @color,y
-  sta pills,x
-  cpx #1
-  bne @rotate
-  ldx exp_tmp2
-  lda pills-1,x
-@unchanged:
-  ldy exp_tmp3
-  sta exp_tmp2
+  jsr puz_unpack_queue
   ; Fill rest of pills[x..127] with last pill ID
 @qfill:
   lda exp_tmp2
@@ -1368,6 +1426,51 @@ apply_preset_b2:
   sta hint_turn            ; also first missed drop in Training
   rts
 @offset: .byte 16, 1, 0, 0
+; A = par, Y = first packed pair. Return X after the preview,
+; Y at the following data, A = last pill. Also used while browsing.
+puz_unpack_queue:
+  ; Fill pills[1..par+1] with puzzle queue (repeat last for remaining slots)
+  clc
+  adc #1
+  sta exp_tmp1             ; qlen = par + 1
+  ldx #1
+@ql:
+  lda (exp_ui_ptr),y
+  iny
+  sta exp_tmp2
+  and #$0F
+  sta pills,x
+  inx
+  dec exp_tmp1
+  beq @last
+  lda exp_tmp2
+  lsr
+  lsr
+  lsr
+  lsr
+  sta pills,x
+  inx
+  dec exp_tmp1
+  bne @ql
+@last:
+  ; The shared queue advances each color once, including NEXT.
+  sty exp_tmp3
+  ldy exp_tmp4
+  beq @unchanged
+  stx exp_tmp2
+@rotate:
+  dex
+  ldy pills,x
+  lda @color,y
+  sta pills,x
+  cpx #1
+  bne @rotate
+  ldx exp_tmp2
+  lda pills-1,x
+@unchanged:
+  ldy exp_tmp3
+  sta exp_tmp2
+  rts
 @color: .byte 4,5,3,7,8,6,1,2,0
 
 ; -------------------------------------------------------------

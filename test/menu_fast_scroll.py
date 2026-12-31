@@ -317,7 +317,23 @@ local function main()
   local rules={"CLEAR ALL GERMS","X: WAVES IN 1 DROP","L: LINES IN 1 DROP",
     "KEEP THE NECK OPEN","EMPTY THE BOTTLE","2+ LINES EACH DROP","DRAW ONE CASE",
     "2+ WAVES EACH DROP","5 CATEGORIES","REPEAT 1-2 WAVES","NO EARLY CLEARS"}
+  local function checkPlan(pills)
+    local at=0x2000+23*32+5
+    local want=pills and "PLAN " or ""
+    if pills then
+      for i=1,#pills do
+        local pill=tonumber(pills:sub(i,i))
+        if i>1 then want=want.." " end
+        want=want..string.char(0xE5+math.floor(pill/3),0xE9+pill%3)
+      end
+    end
+    want=want..string.rep(" ",19-#want)
+    for i=1,19 do
+      check(ppu(at+i-1)==string.byte(want,i),"case "..(rd(0x7815)+1).." plan tile "..i)
+    end
+  end
   local function rule(goal)
+    if goal==6 or goal==8 then checkPlan(nil) else checkPlan(PLANS[rd(0x7815)+1]) end
     local line=rowtext(5)
     check(line:match("^%s*(.-)%s*$")==rules[1+goal],line.." goal "..goal)
   end
@@ -800,8 +816,11 @@ def main():
         intro = ",".join('{%d,"%s"}' % (len(row)-5, speeds[int(row[2])]) for row in rows[:16])
         solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
         objectives = ",".join(str(case["obj_type"]) for case in solutions)
+        plans = ["".join(map(str,case["queue"][:case["par"]]))
+                 for case in solutions]
         header = (
             f"local INTRO={{{intro}}}\n"
+            f"local PLANS={{{','.join(map(json.dumps,plans))}}}\n"
             f"local OBJECTIVES={{{objectives}}}\n"
             f"local OUT={json.dumps(str(result))}\n"
             f"local GFRAME={labels['gframe']}\n"

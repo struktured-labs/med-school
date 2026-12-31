@@ -301,7 +301,9 @@ two screens. A or START plays the case on display even if you are still
 holding a direction when the next automatic step falls due. B returns
 to setup. A fresh direction there works immediately after leaving
 Training, Puzzle or Records. Release and press LEFT or RIGHT again to scroll after a jump.
-The picker shows six grades for the selected tier. A dash means unsolved.
+On a numbered case, PLAN shows every playable capsule from left to right
+in its starting orientation. Random and Daily Dose keep the row blank
+until you start. The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock. NECK means
 the top four rows of the two center columns must also be clear. With

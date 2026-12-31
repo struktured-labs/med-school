@@ -122,9 +122,17 @@ def main():
     to_menu(r)
     # Hold Fire, Hard, final case. Both selectors wrap to their last item.
     for b in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*3 + [
-            BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
+            BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(b, hold=2, gap=12)
+    # The picker must use the same colors and pair order as live play.
+    from pause_commentary import nt, NT0
+    screen = nt(r,NT0)
+    assert screen[0x3EA:0x3EE] == bytes((0xD5,0xF5,0xF5,0xF5))
+    assert bytes(r.nes.save())[13558:13561] == bytes((0x25,0x38,0x31))
+    r.press(BTN_A, hold=2, gap=12)
     check_next_box(r)
+    icons = [bytes((0xE5+pid//3,0xE9+pid%3)) for pid in r.ram(0x311,4)]
+    assert screen[23*32+5:23*32+24] == (b"PLAN "+b" ".join(icons)).ljust(19)
     solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
     solve_active(r,251,puzzle_records()[251],solutions[251])
     save = committed(r)
