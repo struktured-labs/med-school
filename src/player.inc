@@ -617,116 +617,117 @@ st_fall:
   lda #0
   sta pcnt
 @lat:
-  jmp fall_input
+  ldx #PLAYER_OFFSET
+  jmp ::P1::fall_input
 @lock:
   jsr lock_pill
   lda #1
   jmp audio_sfx
 
+.if PNUM = 0
+; Gravity already ran. X selects the zero-page player block throughout
+; the shift and turn. Both legal routines leave X and the pose intact.
+input_legal:
+  cpx #0
+  bne :+
+  jmp legal
+:
+  jmp ::p2_legal
+
 fall_input:
-  lda btn
+  lda btn,x
   and #BTN_LEFT
   beq @tryright
   lda #$FF
   sta tmp0
-  lda new
+  lda new,x
   and #BTN_LEFT
   jmp @dir
 @tryright:
-  lda btn
+  lda btn,x
   and #BTN_RIGHT
   beq @nodir
   lda #1
   sta tmp0
-  lda new
+  lda new,x
   and #BTN_RIGHT
 @dir:
   beq @held
   lda #0
-  sta pdas
-  jsr shift
-  bcc @rotate
-  lda #4                   ; move tick, only when a cell was actually moved
-  jsr audio_sfx
-  jmp @rotate
+  sta pdas,x
+  beq @attempt
 @held:
-  inc pdas
-  lda pdas
+  inc pdas,x
+  lda pdas,x
   cmp #16
   bcc @rotate
-  jsr shift
-  bcc @blocked
-  lda #4
-  jsr audio_sfx
-  lda #10
-  sta pdas
-  jmp @rotate
-@blocked:
-  lda #15
-  sta pdas
-  jmp @rotate
-@nodir:
-  lda #0
-  sta pdas
-@rotate:
-  lda new
-  and #BTN_A
-  beq @rb
-  lda po
-  sec
-  sbc #1
-  jmp @rot
-@rb:
-  lda new
-  and #BTN_B
-  beq @done
-  lda po
-  clc
-  adc #1
-@rot:
-  and #3
-  sta tmp1
-  jsr set_l_from_p
-  lda tmp1
+@attempt:
+  lda po,x
   sta lo_
-  jsr legal
-  bcc @kick
-  lda tmp1
-  sta po
-  jmp @rotsfx
-@kick:
-  lda tmp1                 ; vertical result: in place only (no kick)
-  and #1
-  bne @done
-  lda px                   ; horizontal result: ONE left kick (x-1), else revert
-  beq @done
-  jsr set_l_from_p
-  lda tmp1
-  sta lo_
-  dec lx
-  jsr legal
-  bcc @done
-  dec px
-  lda tmp1
-  sta po
-@rotsfx:
-  lda #0
-  jsr audio_sfx
-@done:
-  rts
-
-shift:
-  jsr set_l_from_p
-  lda px
+  lda py,x
+  sta ly
+  lda px,x
   clc
   adc tmp0
   sta lx
-  jsr legal
-  bcc @r
+  jsr input_legal
+  bcs @moved
+  ; A blocked repeat stays primed. A blocked tap waits all 16 ticks.
+  lda pdas,x
+  beq @rotate
+  lda #15
+  bne @reset
+@moved:
   lda lx
-  sta px
-  sec
-@r: rts
+  sta px,x
+  stx tmp1
+  lda #4
+  jsr audio_sfx
+  ldx tmp1
+  lda pdas,x
+  beq @rotate
+  lda #10
+  bne @reset
+@nodir:
+  lda #0
+@reset:
+  sta pdas,x
+@rotate:
+  lda new,x
+  and #(BTN_A|BTN_B)
+  beq @done
+  ; A wins a simultaneous press. Turn around the shifted anchor.
+  bmi @minus
+  lda #1
+  bne @turn
+@minus:
+  lda #$FF
+@turn:
+  clc
+  adc po,x
+  and #3
+  sta lo_
+  lda px,x
+  sta lx
+  lda py,x
+  sta ly
+  jsr input_legal
+  bcs @commit
+  lda lo_
+  and #1
+  bne @done                ; no vertical kick
+  dec lx                   ; one left kick, $FF is out of bounds
+  jsr input_legal
+  bcc @done
+  dec px,x
+@commit:
+  lda lo_
+  sta po,x
+  lda #0
+  jmp audio_sfx
+@done:
+  rts
+.endif
 
 lock_pill:
   lda py

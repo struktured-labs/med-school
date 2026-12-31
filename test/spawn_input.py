@@ -255,6 +255,42 @@ def test_bottle_sprites():
     print("OK  Both shoulders, color order, independent warnings and blocked pairs")
 
 
+def test_shift_turn_order():
+    # x, turn, previous keys, hold age, keys, occupied (row,col),
+    # expected (x, turn, hold age). All anchors start on row four.
+    cases = [
+        (3,0,0,0,BTN_R|BTN_A,[(3,4)],(4,0,0)),   # turn blocked after shift
+        (3,0,0,0,BTN_L|BTN_B,[(3,3)],(2,1,0)),   # shift frees the turn
+        (6,1,0,0,BTN_A,[(4,7)],(5,0,0)),         # kick off a stack
+        (6,1,0,0,BTN_A,[(4,7),(4,5)],(6,1,0)),   # no room to kick
+        (7,3,0,0,BTN_B,[],(6,0,0)),              # right wall
+        (0,1,0,0,BTN_B,[(4,1)],(0,1,0)),         # no wrap past column zero
+        (1,0,BTN_L,15,BTN_L,[(4,0)],(1,0,15)),   # blocked repeat stays ready
+        (1,0,BTN_L,15,BTN_L,[],(0,0,10)),
+        (1,0,0,0,BTN_L,[(4,0)],(1,0,0)),         # fresh press waits full delay
+        (4,0,BTN_R,14,BTN_R|BTN_A,[],(4,3,15)),
+        (4,0,BTN_R,15,BTN_R|BTN_A,[],(5,3,10)),
+        (3,0,0,0,BTN_A|BTN_B,[],(3,3,0)),
+    ]
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37,mode=2,level2=0,speed2=0,nocopro=True)
+    r.step(0,40)
+    start = r.nes.save()
+    # Run every case on both sides against different obstructions.
+    for pair in zip(cases, cases[1:]+cases[:1]):
+        r.nes.load(start)
+        for port, (x,turn,prev,age,_,blocked,_) in enumerate(pair,1):
+            for key,value in (("px",x),("py",4),("po",turn),("pcnt",0),("prev",prev),("pdas",age)):
+                r.w(r.L[f"P{port}::{key}"],value)
+            for row,col in blocked:
+                r.w((port+3)*256+8*row+col,5)
+        r.step(pair[0][4],btn2=pair[1][4])
+        for port,case in enumerate(pair,1):
+            actual = tuple(r.r(f"P{port}::{key}") for key in ("px","po","pdas"))
+            assert actual == case[-1], (port,case,actual)
+    print("PASS independent shift, turn, wall kick and blocked repeat on both pads")
+
+
 def test_gravity_edges():
     # Two different periods on the same frame catch a shared timer,
     # swapped player state and an off-by-one at the speed-up ceiling.
@@ -280,6 +316,7 @@ def test_gravity_edges():
 def main():
     test_landing_edges()
     test_cpu_ages()
+    test_shift_turn_order()
     test_gravity_edges()
     test_bottle_sprites()
     test_arcs()

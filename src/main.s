@@ -188,6 +188,8 @@ pl_row: .res 1
   .include "player.inc"
 .endscope
 
+p2_legal = P2::legal
+
 ; Setup runs before the first round. A is the difficulty and X is
 ; the zero-page offset of this player relative to P1.
 CPU_STRIDE = P2::state - P1::state
