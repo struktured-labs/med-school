@@ -199,6 +199,8 @@ chain length. A chain counts successive waves from one lock.
 The result shows the category and difficulty of the case you played,
 including Random Case and Daily Dose draws. After case 6 in a regular
 set, A or START returns to case 1 of the same category and difficulty.
+On a regular win, RIGHT plays the next unsolved case across tiers and
+categories. It wraps to the beginning and disappears once all 252 are solved.
 
 The first five categories have 30 distinct Easy layouts. Case 6 ends
 two rows with one upright capsule. In case 23, resist clearing the

@@ -617,6 +617,44 @@ puz_clear_selector:
 ; counter takes 256 decrements, longer than the complete file.
 puz_next_open:
   jsr msr_reset
+  jsr puz_find_open
+  bcs @found
+  ; Keep the ordinary grade strip and the case label in sync. Only
+  ; the draw screens have room to replace the entire row.
+  jsr puz_grades
+  ldy #0
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc @message
+  ldx #21
+  lda #' '
+@blank:
+  sta mask1,x
+  dex
+  bpl @blank
+  lda puz_filter
+  beq @message
+  ldy #10
+@message:
+  ldx #0
+@copy:
+  lda @complete,y
+  sta mask1,x
+  iny
+  inx
+  cpx #10
+  bcc @copy
+  jmp puz_refresh_staged
+@complete: .byte "ALL SOLVED","TIER CLEAR"
+@found:
+  lda #2
+  sta exp_cursor
+  lda #9
+  jsr audio_sfx
+  jmp puz_picker_refresh
+
+; Search from the picker or a regular win. Carry set on success.
+puz_find_open:
   lda #0
   sta exp_tmp5
   ldx exp_puz_idx
@@ -658,44 +696,16 @@ puz_next_open:
   beq @skip
   bne @find
 @done:
-  ; Keep the ordinary grade strip and the case label in sync. Only
-  ; the draw screens have room to replace the entire row.
-  jsr puz_grades
-  ldy #0
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcc @message
-  ldx #21
-  lda #' '
-@blank:
-  sta mask1,x
-  dex
-  bpl @blank
-  lda puz_filter
-  beq @message
-  ldy #10
-@message:
-  ldx #0
-@copy:
-  lda @complete,y
-  sta mask1,x
-  iny
-  inx
-  cpx #10
-  bcc @copy
-  jmp puz_refresh_staged
-@complete: .byte "ALL SOLVED","TIER CLEAR"
+  clc
+  rts
 @found:
   stx exp_puz_idx
   jsr puz_split_case
   stx exp_puz_cat
   sty exp_puz_diff
   sta exp_puz_sub
-  lda #2
-  sta exp_cursor
-  lda #9
-  jsr audio_sfx
-  jmp puz_picker_refresh
+  sec
+  rts
 
 ; X category, Y difficulty, A case within the six-case group.
 ; In draw modes the picker still points at Random or Daily.
@@ -1876,10 +1886,28 @@ puz_tuck_cue:
   sta PPUDATA
   rts
 
+; Carry clear while a regular result can skip completed cases.
+puz_can_skip:
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs :+
+  ldy #SV_PUZ_SOLVED
+  jsr b2_profile_byte
+  cmp #PUZ_COUNT
+:
+  rts
+
 puz_hint:
   lda exp_result
   cmp #2
-  bne @ret
+  beq puz_miss_hint
+  jsr puz_can_skip
+  bcc :+
+  rts
+:
+  b2_text 21, 5, str_next_open
+  rts
+puz_miss_hint:
   lda #21
   ldx #4
   jsr b2_set_rc
@@ -1888,8 +1916,6 @@ puz_hint:
   beq @show
   ldx #0
   jmp @word
-@ret:
-  rts
 @show:
   ldx #1
   jsr @word
@@ -2071,12 +2097,25 @@ puz_result_tick:
 @score:
   jmp puz_result_enter
 @hint:
-  lda exp_result
-  cmp #2
-  bne @buttons
   lda padnew
   and #BTN_RIGHT
   beq @buttons
+  lda exp_result
+  cmp #2
+  beq @miss
+  lda exp_arm
+  cmp #3
+  bcs @buttons
+  jsr puz_can_skip
+  bcs @buttons
+  jsr puz_find_open
+  bcc @buttons
+  lda #0
+  sta exp_retries
+  lda #11
+  jsr audio_sfx
+  jmp puz_launch_play
+@miss:
   lda exp_arm
   cmp #2
   bne :+

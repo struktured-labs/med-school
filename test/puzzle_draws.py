@@ -292,11 +292,54 @@ def check_replay_updates():
         assert r.nes[base+0xC0+pid] == 0x80+grade, turn
         after = r.ram(0x6000,0x1800)
         assert (after == original) == (turn == 3), turn
+        from pause_commentary import nt, NT0
+        assert b"NEXT UNSOLVED" not in nt(r,NT0)
+        r.press(BTN_RIGHT,hold=2,gap=12)
+        assert r.nes[0x7811] == 5 and r.nes[0x7815] == pid
         original = after
     print("PASS grade and Daily upgrades on repeated case, no duplicate save")
 
 
+def check_next_unsolved():
+    import json
+    import sys
+    sys.path.insert(0, "tools")
+    from puzzle_mode import BTN_SEL, active_slot_base, puzzle_records, solve_active
+    from pause_commentary import nt, NT0
+    from mmc1_sram import verify_slot
+
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for btn in [BTN_RIGHT]*5 + [BTN_START, BTN_DOWN, BTN_LEFT, BTN_DOWN, BTN_LEFT]:
+        r.press(btn, hold=2, gap=12)
+    base = active_slot_base(r)
+    r.w(base+0x11,249)
+    for pid in range(252):
+        r.w(base+0xC0+pid,0 if pid in (3,17,20) else 0x85)
+    r.press(BTN_A,hold=2,gap=24)
+    r.press(BTN_SEL,hold=2,gap=24)
+    cases = puzzle_records()
+    solutions = json.load(open("test/puzzle_solutions.json"))
+    for count,pid in enumerate((17,20,3),250):
+        assert r.ram(0x7813,4) == [pid//18,pid//6%3,pid,pid%6], (pid,r.ram(0x7810,16))
+        solve_active(r,pid,cases[pid],solutions[pid])
+        r.step(0,16)
+        base = active_slot_base(r)
+        verify_slot(r,base)
+        assert r.nes[base+0x11] == count
+        assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x85)
+        assert (b"RIGHT: NEXT UNSOLVED" in nt(r,NT0)) == (count < 252)
+        before = r.ram(0x6000,0x1800)
+        r.press(BTN_RIGHT,hold=2,gap=24)
+        assert r.ram(0x6000,0x1800) == before
+    assert r.nes[0x7811] == 5 and r.nes[0x7815] == 3
+    r.press(BTN_A,hold=2,gap=24)
+    assert r.r("mode") == 2 and r.nes[0x7815] == 4
+    print("PASS next unsolved skips grades, crosses categories, wraps and stops")
+
+
 def main():
+    check_next_unsolved()
     # $FC falls outside the complete bucket. $8F maps to case 144.
     random_case = launch(3655, 14)
     assert random_case.ram(0x7822, 2) == [0x1B, 0x8F]
