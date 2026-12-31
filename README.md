@@ -845,6 +845,7 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   dealt into the same 128-slot buffer (index 127 down to 0). It is deterministic per seed,
   so FIXED seeds replay. The buffer is shared, so both players get the same sequence.
   The sim mirrors it in `ref/medsim.py: fair_sequence`.
+  Fixed seeds 0000 and 0001 use the 8988 opening for both CLASSIC and FAIR.
 - **Held soft drop**: DOWN held from the previous capsule keeps working; the new capsule
   soft-drops as soon as its throw ends, including in the attract demo (Dec 2026).
 - **NES frame order** (Dec 2026): each frame runs gravity, then left/right, then rotation; a capsule

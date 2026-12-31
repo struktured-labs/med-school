@@ -1591,8 +1591,11 @@ start_round:
   sta ctp                  ; builds the playfield. Leaving it unset uploaded
   lda ctp_hi               ; garbage tiles, which then "scanned in" over the
   sta ctp+1                ; first few visible frames (especially the P2 bottle).
-  lda s0
-  ora s1
+  ; The first RNG step discards bit zero of s1. Both 0000
+  ; and 0001 would sample the same board cell on every try.
+  lda s1
+  lsr
+  ora s0
   bne @seedok
   lda #$89
   sta s0

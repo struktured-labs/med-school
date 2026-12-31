@@ -34,6 +34,48 @@ Image.fromarray(r.frame).save(shots / "smoke_game.png")
 print("PASS title, solo spawn, 24 germs, two linked drops and next throw")
 
 
+def fixed_opening(seed, mode, rng):
+    # Set the four visible digits, leaving the harness seed lock off.
+    r = Rom("build/medschool.nes", "build/medschool.labels")
+    r.step(0, 30)
+    r.press(0x10)
+    r.step(0, 10)
+    r.w(0x300, 20)
+    r.w(0x305, mode)
+    r.w(0x306, 20)
+    r.w(0x308, 1)  # independent boards
+    r.w(0x309, 1)  # fixed
+    r.w(0x3A2, rng)
+    for i, digit in enumerate(f"{seed:04X}"):
+        r.w(0x30A+i, int(digit, 16))
+    r.step(0x10)
+    for _ in range(240):
+        if r.r("mode") == 2:
+            break
+        r.step()
+    assert r.r("mode") == 2 and r.ram(0x302, 2) == [seed >> 8, seed & 255]
+    boards = []
+    for player in range(1, 3 if mode else 2):
+        cells = r.ram(0x300+256*player, 128)
+        assert sum(bool(c) for c in cells) == r.r(f"P{player}::vcount") == 84, (seed, mode, rng)
+        boards.append(cells)
+    if mode:
+        assert boards[0] != boards[1]
+    return boards, r.ram(0x310, 128), (r.r("s0"), r.r("s1"))
+
+
+for mode in (0, 2):
+    for rng in (0, 1):
+        fallback = fixed_opening(0x8988, mode, rng)
+        assert fixed_opening(0, mode, rng) == fallback
+        assert fixed_opening(1, mode, rng) == fallback
+        neighbor = fixed_opening(2, mode, rng)
+        assert neighbor != fallback
+        if not mode and not rng:
+            assert neighbor[2] == (0x65, 0x2D)  # unchanged CLASSIC opening
+print("PASS fixed seeds 0000 and 0001 deal full boards and queues in solo and VS")
+
+
 def versus_opening(level1, level2, same=False):
     r = Rom("build/medschool.nes", "build/medschool.labels")
     r.start_game(level1, 1, 0x12, 0x34, mode=2, level2=level2,
