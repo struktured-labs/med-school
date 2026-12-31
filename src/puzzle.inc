@@ -83,7 +83,8 @@ puz_bucket:
   rts
 
 ; A = group, Y = index within group. A negative goal points to
-; six individual rules instead. Return the actual table index in X.
+; six individual rules instead. Return the goal in A. Keep the rule
+; index in X and exp_tmp7 for puz_pointer and the staged caption.
 puz_rules:
   tax
   lda puz_goals,x
@@ -93,7 +94,9 @@ puz_rules:
   clc
   adc exp_tmp0
   tax
+  lda puz_goals,x
 @done:
+  stx exp_tmp7
   rts
 
 ; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
@@ -307,8 +310,6 @@ puz_stage_labels:
   jsr puz_bucket
   ldy exp_puz_sub
   jsr puz_rules
-  stx exp_tmp7
-  lda puz_goals,x
   tax
 @caption:
   lda puz_text_offsets+16,x
@@ -336,19 +337,7 @@ puz_plan = mask1+PUZ_RULE_POS+18
   dex
   bpl @title
   jsr puz_pointer
-  ldx exp_tmp7
-  lda puz_flags,x
-  and #7
   sta exp_tmp5
-  ldy #1
-  cmp #2
-  bne :+
-  dey                     ; two turns share the last queue byte
-:
-  cmp #5
-  bne :+
-  iny                     ; fifth turn needs a second byte
-:
   jsr puz_unpack_queue
   ldx #0
   ldy #0
@@ -1055,6 +1044,37 @@ puz_pointer:
   inc exp_ui_ptr+1
   bne @walk
 @done:
+; The selector and live loader must agree on the start of the queue.
+; Return par in A. Y skips zero, one or two turn bytes.
+; For par two the turns occupy the top of the preview byte instead.
+  ldx exp_tmp7
+  lda puz_flags,x
+  and #7
+  tax
+  ldy #0
+  sty hint_high
+  cmp #2
+  bne @turns
+  iny
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  sta hint_turns
+  dey
+  beq @ready
+@turns:
+  lda (exp_ui_ptr),y
+  sta hint_turns
+  iny
+  cpx #5
+  bne @ready
+  lda (exp_ui_ptr),y
+  sta hint_high
+  iny
+@ready:
+  txa
   rts
 
 ; Reflect the recorded anchor about the bottle center. A vertical
@@ -1074,8 +1094,8 @@ puz_reflect_route:
   bne :+
   lda hint_high
   sta exp_tmp3
-  and #1
-  bne :+
+  lsr
+  bcs :+
   lda hint_high
   eor #2
   sta hint_high
@@ -1112,43 +1132,25 @@ puz_expand:
   rts
 
 .assert SV_PUZ_BASE + PUZ_COUNT <= $1C0, error, "case table overlaps grades"
-puz_unpack_flags:
-  pha
-  and #7
-  sta exp_caps_par
-  pla
-  lsr
-  lsr
-  lsr
-  pha
-  and #3
-  sta P1::speed
-  pla
-  lsr
-  lsr
-  sta exp_obj_param
-  rts
-
 apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
   bne @case
   ldx exp_lesson
-  lda trn_rec_lo,x
-  sta exp_ui_ptr
-  lda trn_rec_lo+1,x
-  sec
-  sbc exp_ui_ptr
+  lda trn_length,x
   sta exp_tmp0
+  lda #<trn_rec_0
+  sta exp_ui_ptr
   lda #>trn_rec_0
   sta exp_ui_ptr+1
 @walk:
-  cpx #0
-  beq @header
   dex
-  lda trn_rec_lo+1,x
-  cmp trn_rec_lo,x
-  bcs @walk
+  bmi @header
+  lda trn_length,x
+  clc
+  adc exp_ui_ptr
+  sta exp_ui_ptr
+  bcc @walk
   inc exp_ui_ptr+1
   bne @walk
 @case:
@@ -1159,7 +1161,7 @@ apply_preset_b2:
   stx exp_puz_idx
 @ok:
   ; Daily and Random have no individual category selected.
-  lda exp_puz_idx
+  txa
   ldx #$FF
   sec
 @divide:
@@ -1170,41 +1172,26 @@ apply_preset_b2:
   tay
   txa
   jsr puz_rules
-  lda puz_goals,x
   sta exp_obj_type
   lda puz_flags,x
-  jsr puz_unpack_flags
+  lsr
+  lsr
+  lsr
+  pha
+  and #3
+  sta P1::speed
+  pla
+  lsr
+  lsr
+  sta exp_obj_param
   jsr puz_pointer
-  ldy #0
-  sty hint_high
-  lda exp_caps_par
-  cmp #2
-  bne @turns
-  iny
-  lda (exp_ui_ptr),y
-  lsr
-  lsr
-  lsr
-  lsr
-  sta hint_turns
-  dey
-  beq @queue
-@turns:
-  lda (exp_ui_ptr),y
-  sta hint_turns
-  iny
-  lda exp_caps_par
-  cmp #5
-  bne @queue
-  lda (exp_ui_ptr),y
-  sta hint_high
-  iny
-  bne @queue
+  sta exp_caps_par
+  bne @queue               ; par is always positive
 @header:
-  stx exp_tmp4             ; X reached zero, no shared route
+  ldy #0
+  sty exp_tmp4             ; no shared route
   ; Bank 1 supplied par and speed on study or launch. SELECT
   ; during live play keeps both fields and reloads this same record.
-  ldy #0
   lda (exp_ui_ptr),y
   and #15
   sta exp_obj_type
@@ -1408,12 +1395,7 @@ apply_preset_b2:
 :
   ; Solo presets leave P2's match mask idle. Keep the opening
   ; position there for the side-by-side review after a miss.
-  ldx #127
-@copy:
-  lda board1,x
-  sta mask2,x
-  dex
-  bpl @copy
+  jsr puz_snapshot
   lda exp_mode
   cmp #EXP_TRAINING
   bne :+
@@ -1434,12 +1416,7 @@ apply_preset_b2:
   dex
   bpl @flip
   ; Keep the reflected opening for review.
-  ldx #127
-@save:
-  lda board1,x
-  sta mask2,x
-  dex
-  bpl @save
+  jsr puz_snapshot
 @normal:
   lda exp_lesson
   jmp @number
@@ -1461,6 +1438,16 @@ apply_preset_b2:
   sta hint_turn            ; also first missed drop in Training
   rts
 @offset: .byte 16, 1, 32, 0
+
+puz_snapshot:
+  ldx #127
+@save:
+  lda board1,x
+  sta mask2,x
+  dex
+  bpl @save
+  rts
+
 ; A = par, Y = first packed pair. Return X after the preview,
 ; Y at the following data, A = last pill. Also used while browsing.
 puz_unpack_queue:

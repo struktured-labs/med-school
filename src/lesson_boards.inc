@@ -1,10 +1,10 @@
 ; Lesson records stay in the same bank as the common preset loader.
-; The final sentinel supplies the last length by low-byte subtraction.
+; The final sentinel supplies the last record end.
 .pushseg
 .segment "BANK2_RO"
-trn_rec_lo:
-.repeat TRN_LESSONS+1, number
-  .byte <.ident(.sprintf("trn_rec_%d",number))
+trn_length:
+.repeat TRN_LESSONS, number
+  .byte .ident(.sprintf("trn_rec_%d",number+1)) - .ident(.sprintf("trn_rec_%d",number))
 .endrepeat
 
 .macro lesson number, budget, objective, param, speed_id
