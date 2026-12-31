@@ -893,17 +893,6 @@ exp_records_tick:
   beq @lv20_records
   jmp lv20_tick            ; Level 20 graduation cutscene shares this Bank 2 dispatch
 @lv20_records:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   lda padnew
   and #(BTN_B|BTN_START)
   beq @stay
@@ -915,7 +904,9 @@ exp_records_tick:
 @stay:
   lda padnew
   and #BTN_SELECT
-  beq @wait
+  bne :+
+  rts
+:
   lda trn_mirror
   eor #TRN_MIRROR_PAGE
   sta trn_mirror

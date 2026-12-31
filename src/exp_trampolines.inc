@@ -28,8 +28,27 @@ call_exp_ui_tick:
   ldx exp_screen
   dex
   cpx #6
-  bcc exp_dispatch
+  bcs @wait
+  ; Wait for release once at screen entry, before mapping a UI bank.
+  ; Graduation shares the Records dispatch but has its own input timing.
+  lda exp_arm
+  ora lv20_active
+  bne exp_dispatch
+  lda pad1
+  ora pad2
+  and @release,x
+  bne @wait
+  inc exp_arm
+@wait:
   rts
+@release:
+  .repeat ESCR_RECORDS, screen
+    .if screen+1 = ESCR_TRN_COACH .or screen+1 = ESCR_TRN_RES .or screen+1 = ESCR_PUZ_RES
+      .byte BTN_START|BTN_A|BTN_B|BTN_SELECT  ; coach and both results
+    .else
+      .byte BTN_START|BTN_A|BTN_B            ; pickers and Records
+    .endif
+  .endrepeat
 
 exp_dispatch:
   lda @banks,x

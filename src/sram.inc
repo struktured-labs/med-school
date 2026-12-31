@@ -81,25 +81,10 @@ sram_compute_slot_crc:
   iny
   cpy #10
   bne @hdr
-  ; Payload first page: +$10..+$FF ($F0 bytes)
-  ldy #$10
-@p0:
-  lda (ptr),y
-  eor tmp1
-  tax
-  lda tmp0
-  eor sram_crc_hi,x
-  sta tmp1
-  lda sram_crc_lo,x
-  sta tmp0
-  iny
-  bne @p0
-  ; Remaining 11 full pages (+$100..+$BFF)
-  inc ptr+1
-  lda #11
+  ; Skip the slot header. INY wraps to zero for every full page.
+  ldy #SRAM_HDR_SIZE
+  lda #>SRAM_SLOT_SIZE
   sta tmp2
-@pg:
-  ldy #0
 @pl:
   lda (ptr),y
   eor tmp1
@@ -113,7 +98,7 @@ sram_compute_slot_crc:
   bne @pl
   inc ptr+1
   dec tmp2
-  bne @pg
+  bne @pl
   lda tmp0
   sta sram_crc
   lda tmp1
@@ -181,22 +166,16 @@ sram_validate_slot:
 sram_zero_slot_payload:
   jsr sram_set_ptr_slot
   lda #0
-  ldy #$10
-@p0:
-  sta (ptr),y
-  iny
-  bne @p0
-  inc ptr+1
-  ldx #11
-@pg:
-  ldy #0
+  ; Skip the slot header. INY wraps to zero for every full page.
+  ldy #SRAM_HDR_SIZE
+  ldx #>SRAM_SLOT_SIZE
 @pl:
   sta (ptr),y
   iny
   bne @pl
   inc ptr+1
   dex
-  bne @pg
+  bne @pl
   rts
 
 ; Copy active slot payload (+$10..+$BFF) to inactive slot (sram_target).
@@ -207,17 +186,9 @@ sram_copy_active_to_target:
   sta SRAM_DST_ZP
   lda sram_target_ptr+1
   sta SRAM_DST_ZP+1
-  ldy #$10
-@p0:
-  lda (ptr),y
-  sta (SRAM_DST_ZP),y
-  iny
-  bne @p0
-  inc ptr+1
-  inc SRAM_DST_ZP+1
-  ldx #11
-@pg:
-  ldy #0
+  ; Skip the slot header. INY wraps to zero for every full page.
+  ldy #SRAM_HDR_SIZE
+  ldx #>SRAM_SLOT_SIZE
 @pl:
   lda (ptr),y
   sta (SRAM_DST_ZP),y
@@ -226,7 +197,7 @@ sram_copy_active_to_target:
   inc ptr+1
   inc SRAM_DST_ZP+1
   dex
-  bne @pg
+  bne @pl
   rts
 
 ; Write header (+$00..+$09), compute & store CRC (+$0A..+$0B), and write commit marker (+$0C..+$0F) LAST.

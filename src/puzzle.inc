@@ -679,17 +679,6 @@ puz_next_open:
   jmp puz_picker_refresh
 
 puz_picker_tick:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   ; Random and Daily show a description in place of the CASE control.
   ldx #3
   lda exp_puz_cat
@@ -1998,17 +1987,6 @@ puz_compare:
   jmp call_case_review
 
 puz_result_tick:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B|BTN_SELECT)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   lda exp_arm
   cmp #3
   bcs @review

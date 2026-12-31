@@ -410,6 +410,12 @@ irq:
         verify_slot(r, SLOT_B, expect_gen=2)
         assert read_sram(r, SLOT_B + 0x10, 4) == b"MS64"
         assert r.nes[SLOT_B + 0xBFF] == 0xC3
+        # Make every page distinct. A copy that skips a page can still
+        # produce a valid CRC on the destination, especially on a blank save.
+        pattern = bytes((i*17 + i//256) & 255 for i in range(0x14,0xBFF))
+        write_sram(r, SLOT_B+0x14, pattern)
+        write_sram(r, SLOT_B+10, slot_crc_python(r,SLOT_B).to_bytes(2,"little"))
+        expected = read_sram(r, SLOT_B+0x10, PAYLOAD_LEN)
         # Reset -> runs sram_boot (sees gen=2 in Slot B) -> commits gen=3 into Slot A!
         r.nes.reset()
         r.step(0, 30)
@@ -417,6 +423,8 @@ irq:
         assert r.nes[0x7801] == 0, f"expected Slot A active (gen=3) after reset+commit, got {r.nes[0x7801]}"
         verify_slot(r, SLOT_A, expect_gen=3)
         verify_slot(r, SLOT_B, expect_gen=2)
+        for slot in (SLOT_A, SLOT_B):
+            assert read_sram(r, slot+0x10, PAYLOAD_LEN) == expected
         assert read_sram(r, SLOT_A + 0x10, 4) == b"MS64"
         assert r.nes[SLOT_A + 0xBFF] == 0xC3
         print(f"OK  NMI stress + 6502 atomic save (switches={sw}, nmis={nmi_c}, nmi_retries={retries}, gen 1->2->3 verified)")

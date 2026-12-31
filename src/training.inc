@@ -500,17 +500,6 @@ trn_find:
   rts
 
 trn_picker_tick:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   jsr call_msr_tick
   lda padnew
   and #BTN_SELECT
@@ -811,17 +800,6 @@ trn_path_load:
   jmp trn_coach_enter
 
 trn_coach_tick:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B|BTN_SELECT)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   lda padnew
   and #BTN_B
   beq @ngo
@@ -2248,17 +2226,6 @@ trn_put_number:
   rts
 
 trn_result_tick:
-  lda exp_arm
-  bne @armed
-  lda pad1
-  ora pad2
-  and #(BTN_START|BTN_A|BTN_B|BTN_SELECT)
-  bne @wait
-  lda #1
-  sta exp_arm
-@wait:
-  rts
-@armed:
   lda exp_arm
   cmp #2
   beq @review

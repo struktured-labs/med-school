@@ -170,6 +170,33 @@ def check_cpu_rows():
     print("OK CPU labels and cursor stops in all seven modes")
 
 
+def check_card_release():
+    # Hold START on pad one. Pad two must not open, launch or leave a
+    # screen until both controllers release the entry buttons.
+    for mode, screen in ((4,1), (5,4), (6,6)):
+        r = Rom(ROM, LAB)
+        to_menu(r)
+        for _ in range(mode):
+            r.press(0x01, gap=8)
+        r.step(0x10, 20)
+        r.step(0x10, 2, btn2=0x40)
+        r.step(0, 10, btn2=0x40)
+        assert r.r("mode") == 3 and r.nes[0x7811] == screen
+        r.step(0, 6)
+        if mode == 4:
+            # SELECT starts a path on the coach. It also delays arming
+            # until released, even after A is released on the other pad.
+            r.step(0x80, 15)
+            r.step(0x80, 2, btn2=0x20)
+            r.step(0, 4, btn2=0x20)
+            r.step(0x80, 2, btn2=0x20)
+            r.step(0, 10)
+            assert r.nes[0x7811] == 2 and r.r("mode") == 3
+            r.press(0x40, gap=12)
+        r.press(0x40, gap=12)
+        assert r.r("mode") == 1
+
+
 def check_seed_repeat():
     r = Rom(ROM, LAB)
     to_menu(r)
@@ -191,6 +218,7 @@ def check_seed_repeat():
 
 
 def main():
+    check_card_release()
     check_seed_repeat()
     check_cpu_rows()
     all_fails = []
