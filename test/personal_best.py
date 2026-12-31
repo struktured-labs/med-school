@@ -19,7 +19,7 @@ def revised_drill(idx, name, moves, clock):
     profile = old_profile(r)
     # Keep the old clock intact without using it as a target on a new board.
     original = 0x280+2*idx
-    old = (88).to_bytes(2, "little")
+    old = (40 if idx >= 12 else 88).to_bytes(2, "little")
     write_sram(r,SLOT_A+original,old)
     write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
     for visit in range(2):
@@ -39,7 +39,7 @@ def revised_drill(idx, name, moves, clock):
         attempt(r,moves,delay=16)
         r.step(0,14)
         time = frames(r)
-        assert time > 88 and b"NEW BEST" in nt(r,NT0)
+        assert time > int.from_bytes(old, "little") and b"NEW BEST" in nt(r,NT0)
         r.nes.reset()
     base = active_slot_base(r)
     verify_slot(r,base,8)
@@ -76,6 +76,8 @@ def grade_only():
 
 def main():
     grade_only()
+    revised_drill(12, b"UNDER THE LIP", [(3,0,4,13)], 0x334)
+    revised_drill(13, b"FAST RETURN", [(4,3,3)], 0x336)
     revised_drill(8, b"NECK RESCUE", [(2,0)], 0x330)
     revised_drill(5, b"JUNK CAPSULE PARK", [(0,0),(0,0)], 0x332)
     r = Rom(ROM, LAB)

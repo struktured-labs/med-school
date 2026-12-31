@@ -140,25 +140,25 @@ r  y  b  b  y  y  r  r
 y  r  B  B  r  b  y  b
 
 13 UNDER THE LIP
-THE ROOF BLOCKS A DROP.
-DESCEND FLAT ON ITS RIGHT.
-RELEASE DOWN AND TAP LEFT.
-CLEAR ALL GERMS
+DROP FLAT RIGHT OF THE LIP
+ONTO THE TWO BLUE PIECES.
+LET GO OF DOWN. TAP LEFT.
+SLIDE ABOVE THE FLOOR
 OBJ_CLEAR_ALL 0 1 ry yb BANDGE
-.  .  .  .  .  .  .  y
-.  .  b> y< .  .  r  b
-.  .  b  .  .  .  y  r
-R  r  r  .  .  .  b  y
+.  .  b> y< .  .  .  .
+R  r  r  .  .  .  .  y
+y  b  y  .  b  .  .  r
+b  y  b  .  b  .  .  y
 
 14 FAST RETURN
-HI SPEED. DROP LEFT OF
-THE ROOF. LET GO OF DOWN
-AND SLIDE RIGHT AT FLOOR.
-CLEAR ALL GERMS
+TAP A FOR YELLOW BELOW.
+DROP LEFT OF THE ROOF.
+SLIDE RIGHT AT THE FLOOR.
+CLEAR BOTH ROWS
 OBJ_CLEAR_ALL 0 2 by yb BANDGE
 r  .  .  .  .  .  .  .
 b  r  .  .  b> r< .  .
-y  y  .  .  .  r  .  .
+y  y  .  .  .  b  b  B
 r  b  .  .  .  y  y  Y
 
 15 CRITICAL NECK

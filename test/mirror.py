@@ -14,7 +14,7 @@ def routes():
     result = [
         [(2,0),(7,1)], [(3,2,4)], [(2,0),(2,2)], [(3,2)], [(6,1)],
         [(0,0),(0,0)], [(1,1)], [(1,0),(5,0),(1,1)], [(2,0)],
-        [(1,0),(5,1)], [(5,1),(5,1)], [(2,2),(2,0)], [(3,0,4)], [(3,0,2)],
+        [(1,0),(5,1)], [(5,1),(5,1)], [(2,2),(2,0)], [(3,0,4,13)], [(4,3,3)],
         [(3,0),(7,1)], [(0,1),(5,0),(1,0),(6,1)],
         [(1,0),(5,0)], [(1,2),(5,0)], [(0,1),(7,1)], [(6,0,5)],
         [(2,0,3),(4,0,3)], [(1,2),(5,2)], [(3,1),(7,1),(0,1)],
@@ -119,7 +119,7 @@ def main():
                 break
             right = 7 if o & 1 else 6
             steer_and_drop(r,right-x,o if o & 1 else o^2,
-                           right-entry[0] if entry else None)
+                           right-entry[0] if entry else None, *entry[1:])
         for _ in range(480):
             if on_result(r):
                 break
@@ -141,7 +141,7 @@ def main():
     for i, clock in enumerate(clocks):
         offset = 0x480 + 4*i + (0 if i < 16 else 0x100 if i < 64 else 0x200)
         assert r.ram(base+offset,4) == [1,5,len(plans[i]),3], i
-        clock_id = {1:85, 2:86, 3:87, 5:89, 8:88}.get(i,i)
+        clock_id = {1:85, 2:86, 3:87, 5:89, 8:88, 12:90, 13:91}.get(i,i)
         assert r.ram(base+0x680+2*clock_id,2) == list(clock.to_bytes(2,"little")), i
     for _ in range(6):
         r.press(BTN_RIGHT,gap=10)

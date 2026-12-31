@@ -302,13 +302,13 @@ def main():
     print("OK  Lesson 9 (Neck Rescue) SELECT instant-retry + PASS verified (Grade A)")
 
     # Wrong plan first, then solve the same board on retry. The third
-    # coordinate is the shaft to descend before sliding along the floor.
+    # coordinate is the entry column. The fourth changes the slide height.
     drills = [
         ([(5,1),(1,1)], [(1,0),(5,1)]),  # waste red on the short stack
         ([(5,0),(5,1)], [(5,1),(5,1)]),  # cap the buried red
         ([(2,0),(2,0)], [(2,2),(2,0)]),  # reverse the cleanup pair
-        ([(3,0)], [(3,0,4)]),
-        ([(3,0)], [(3,0,2)]),
+        ([(3,0,4)], [(3,0,4,13)]),       # a floor slide misses the raised gap
+        ([(3,0,2)], [(4,3,3)]),          # flat slide clears only yellow
         ([(3,2)], [(3,0),(7,1)]),        # plug the spawn row
         ([(0,1),(6,1),(1,0),(6,1)], [(0,1),(5,0),(1,0),(6,1)]),
     ]
@@ -321,6 +321,8 @@ def main():
             play(r, *move)
         r.step(0, 12)
         assert on_result(r) and r.nes[0x781E] == 2, (idx, r.r("mode"), r.nes[0x781E])
+        if idx == 13:
+            assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 1
         assert r.nes[0x7817] == len(mistake), idx
         assert r.nes[active_slot_base(r) + 0x80 + idx*4] == 0
         retry_from_result(r)

@@ -89,6 +89,10 @@ racing it. The older times stay in the save.
 
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
+Under the Lip uses the blue stack as a landing two rows above the floor.
+In Fast Return, turn upright before you drop so both rows clear together.
+Both drills retain earlier grades and start fresh race clocks.
+
 Every successful drill records your fastest time. On a coach card with
 a saved best, press LEFT to race it. Finish the original goal in fewer
 active frames. A tie misses the target. Pausing stops the clock.
@@ -164,7 +168,7 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot. Revised drills 2, 3, 4, 9 and 6 use $32A–$333 in that order. Mirror totals, grades and clocks use the same
+at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13 and 14 use $32A–$337 in that order. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.

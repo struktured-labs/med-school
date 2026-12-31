@@ -143,7 +143,7 @@ trn_time_address:
   adc #>SV_TRN_TIME
   sta exp_ui_ptr+1
   lda exp_lesson
-  cmp #9
+  cmp #14
   bcs :+
   tax
   lda @ids,x
@@ -155,4 +155,4 @@ trn_time_address:
 :
   tay
   rts
-@ids: .byte 0,85,86,87,4,89,6,7,88
+@ids: .byte 0,85,86,87,4,89,6,7,88,9,10,11,90,91
