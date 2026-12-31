@@ -536,8 +536,8 @@ Triple Play requires at least three lines from one capsule. Each row and
 column counts once, including later waves from that lock. Easy takes two
 drops, Medium three and Hard four. Six cases require sliding a vertical
 capsule beneath a suspended column. In case 218 raise the short stack
-before completing the crossing. In 220 build a landing for the trigger
-and let gravity clear the next two lines. In 222 slide one row above
+before completing the crossing. In 220 stack both pairs upright
+with blue on top to chain all three rows. In 222 slide one row above
 the floor.
 
 Hold Fire ends the attempt if a drop clears even one line and leaves a

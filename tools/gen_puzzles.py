@@ -1475,10 +1475,10 @@ def easy_triples(var):
         cols = ['...R','...R','...R','R','Yyy','','','rrr']
         queue, moves = ['rr','yr'], [(3,1),(3,2)]
     elif var == 3:
-        # Build a rest for the trigger. Red frees blue, then yellow
-        # falls through the empty column and finishes the floor row.
-        cols = ['BbbRby','Y..R','y..R','y','b','','','bbb']
-        queue, moves = ['yb','rb'], [(4,1),(3,0)]
+        # Fit yellow below blue. Red releases the far blue into its
+        # gap, then the yellow above the blue germ drops into place.
+        cols = ['.Y.Rb','r.BRy','.YBR','r','.Y.R','','','bbb']
+        queue, moves = ['yb','rb'], [(3,1),(3,1)]
     else:
         # Slide above the floor. The blue stub catches the upright pair.
         cols = ['.RY','.RY','.RY','b..YYY','Bb','','','']
@@ -2048,9 +2048,8 @@ def main():
                     budget = 6
                 if case == (4,2,2):
                     budget = 9  # reverse, cross to the wall and stand upright
-                if case == (1,1,2):
-                    # Both flat finishes hit the line goal but strand
-                    # the yellow germ. Check every legal pair of locks.
+                if case in ((1,1,2), (12,0,3)):
+                    # Check every legal pair of locks, including tucks.
                     wins = []
                     for first in reachable_locks(board):
                         mid, w, l = lock_capsule(board,queue[0],*first)
@@ -2059,6 +2058,12 @@ def main():
                             if check_objective(end,max(w,depth),max(l,lines),obj_type,obj_param):
                                 wins.append([first,last])
                     assert wins == [sol], wins
+                    after, waves, _ = lock_capsule(board,queue[0],*sol[0])
+                if case == (12,0,3):
+                    assert sum(map(bool, board)) <= 16
+                    assert waves == 0 and lock_capsule(after,queue[1],*sol[1])[1:] == (3,3)
+                if case == (1,1,2):
+                    # Both flat finishes hit the line goal but strand yellow.
                     for flat in ((0,12,0), (1,12,2)):
                         controller_route(after,flat)
                         end, depth, lines = lock_capsule(after,queue[1],*flat)

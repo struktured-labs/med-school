@@ -833,6 +833,8 @@ def replay_buckets(recs, sols):
         167: ([(0,9,2),(3,15,2)], 1),
         183: ([(0,9,0),(0,12,0)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
+        # Reversing the first pair still completes red but breaks the relay.
+        219: ([(4,14,3),(4,12,1)], 5),
     }
     for first in range(0, 252, 6):
         if first:
