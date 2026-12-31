@@ -102,7 +102,9 @@ clears, wall kicks, twin tucks and a four-wave final. Double Send counts separat
 locks that each clear at least two lines. Chain Relay requires two different
 capsules to start cascades. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
-show the measured time, attack count or other objective feedback.
+show your count alongside the target for chains, attacks, pulses and
+clearing drops. Check GERMS LEFT if you beat the deadline or hit the
+target and the drill still failed.
 
 Chief Rounds (25–32) asks you to clear on every drop, send three attacks,
 and start three separate cascades. Drills 28–31 deliver a scripted VS attack

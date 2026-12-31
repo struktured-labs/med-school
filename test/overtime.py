@@ -43,11 +43,17 @@ def main():
         # must both fail without awarding a personal record.
         attempt(r, route[:-1]+[(3,0)])
         assert r.nes[0x781E] == 2 and r.r("P1::vcount")
+        r.step(0,12)
+        left = r.r("P1::vcount")
+        assert f"GERMS LEFT: {left:02d}".encode() in nt(r,NT0)[11*32:12*32]
+        if not i:
+            assert left == 1 and frames(r) < limit and b"UNDER BY" in nt(r,NT0)
         retry_from_result(r)
         attempt(r,route,delay=120)
         r.step(0,12)
         print(i+65, "late", frames(r), r.r("P1::vcount"))
         assert r.nes[0x781E] == 2 and not r.r("P1::vcount")
+        assert b"GERMS LEFT" not in nt(r,NT0)
         assert frames(r) > limit and b"OVER BY" in nt(r,NT0)
         base = active_slot_base(r)
         assert not r.nes[base+grade] and not any(r.ram(base+clock,2))

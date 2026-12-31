@@ -3,6 +3,7 @@ from endurance import play
 from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
                            select_lesson, retry_from_result, back_to_picker, BTN_START)
 from fellowship import old_profile
+from pause_commentary import nt, NT0
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
 
 ROUTES = [
@@ -43,10 +44,14 @@ def main():
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         if idx == 56:
             assert not r.r("P1::vcount") and r.nes[0x781B] == 2 and not r.nes[0x783E]
+            r.step(0,12)
+            assert b"ON BEAT: 00/02" in nt(r,NT0) and b"GERMS LEFT" not in nt(r,NT0)
         retry_from_result(r)
         play(r,idx,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
         assert r.nes[0x783E] == len(route)
+        r.step(0,12)
+        assert f"ON BEAT: {len(route):02d}/{len(route):02d}".encode() in nt(r,NT0)
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(route),2]
         back_to_picker(r)
         select_lesson(r,idx)
