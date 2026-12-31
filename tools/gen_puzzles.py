@@ -23,6 +23,7 @@ Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
   test/puzzle_solutions.json  (verified solution placements for emulator tests)
 """
+from itertools import islice
 import random
 import json
 import os
@@ -289,6 +290,12 @@ def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
     return True
 
 def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False, *, max_tucks=None):
+    """Return the first winning sequence, or None if the budget is too small."""
+    return next(winning_routes(board, queue, obj_type, obj_param, max_caps,
+                               straight, max_tucks=max_tucks), None)
+
+
+def winning_routes(board, queue, obj_type, obj_param, max_caps, straight=False, *, max_tucks=None):
     """Search all winning routes within the capsule and optional tuck budgets."""
     if straight:
         max_tucks = 0
@@ -313,13 +320,11 @@ def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False, *,
             nl = max(max_lines, l)
             npath = path + [(x, y, o)]
             if check_objective(nb, nw, nl, obj_type, obj_param, attacks):
-                return npath
+                yield npath
+                continue
             if depth + 1 < max_caps and count_viruses(nb):
                 if nb[idx(0, 3)] == 0 and nb[idx(0, 4)] == 0:
-                    res = dfs(nb, depth + 1, nw, nl, attacks, npath, budget)
-                    if res is not None:
-                        return res
-        return None
+                    yield from dfs(nb, depth + 1, nw, nl, attacks, npath, budget)
     return dfs(board, 0, 0, 0, 0, [], max_tucks)
 
 def is_straight_drop_reachable(board, x, y, o):
@@ -1062,7 +1067,8 @@ def cascade_lab(diff, var):
         cols = ['bybyRrr', 'yrbyY', 'ybyry', 'rBbby', '', '', '', '']
         queue, moves = ['br', 'ry'], [(3, 1), (0, 1)]
         if diff == 1:
-            cols[4:7] = ['bRbb', 'yr', 'br']
+            # An uncleared side stack must cost the player a germ.
+            cols[4:7] = ['bRBb', 'yr', 'br']
             queue.insert(0, 'bb')
             moves.insert(0, (4, 1))
         if diff == 2:
@@ -2005,6 +2011,13 @@ def main():
                     short_goal = OBJ_CLEAR_ALL if cat in (4,7,8,12,13) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
+                    if cat == 6 and diff == 1 and var in (0,1,4,5):
+                        # Two flats or two uprights can build the switchback.
+                        # The falling shelf needs one precise support and bridge.
+                        limit = 2 if var < 2 else 1
+                        routes = winning_routes(board, queue, obj_type, obj_param, par)
+                        if next(islice(routes, limit, None), None) is not None:
+                            continue
                     dig_tuck = cat == 5 and ((diff, var // 2) in ((0, 1), (2, 0)) or (diff, var) == (2, 4))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     end_tuck |= case == (4,1,1)

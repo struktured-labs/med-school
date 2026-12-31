@@ -401,6 +401,12 @@ def verify_all_puzzles_offline(recs, sols):
         rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
         assert rows not in layouts and tuple(row[::-1] for row in rows) not in layouts, pid
         layouts.add(rows)
+        if pid in (114,115,118,119):
+            paths = list(gp.winning_routes(board,rec["queue"],gp.OBJ_CHAIN_2X,4,3))
+            assert {route[-1] for route in paths} == {sol[-1]}, (pid,paths)
+            assert {tuple(o%2 for x,y,o in route[:2]) for route in paths} == (
+                {(0,0),(1,1)} if pid < 116 else {(1,0)}), (pid,paths)
+            assert len(paths) == (2 if pid < 116 else 1), (pid,paths)
         if rec["diff"] == 0:
             if pid in (145,147,149):
                 opening = gp.lock_capsule(board,rec["queue"][0],*sol[0])
@@ -823,6 +829,12 @@ def replay_buckets(recs, sols):
         95: ([(1,9,0),(1,12,2)], 1),
         111: ([(0,13,1),(6,12,1)], 1),
         113: ([(0,13,1),(6,15,3)], 1),
+        # Parking the opening double still chains but skips the side
+        # stack. Parking the bridge instead stops the shelf at two waves.
+        114: ([(7,14,1),(3,10,1),(0,8,1)], 2),
+        115: ([(5,10,1),(4,10,1),(7,8,1)], 1),
+        118: ([(5,11,1),(5,9,1),(1,9,1)], 3),
+        119: ([(2,11,1),(5,11,1),(6,9,1)], 2),
         127: ([(5,12,1),(0,12,1)], 1),
         129: ([(6,12,2),(0,12,2)], 2),
         131: ([(2,12,2),(3,15,2)], 1),
@@ -1067,7 +1079,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
                 assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
-                assert r.nes[0x784D] == (1 if pid in (26,31,144) else 0)
+                assert r.nes[0x784D] == (1 if pid in (26,31,118,119,144) else 0)
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
                 if pid == 36:
@@ -1078,6 +1090,9 @@ def replay_buckets(recs, sols):
                 if pid in (127,129,131):
                     assert r.ram(0x7877,2) == [0xff,1]
                     assert b"ATTACKS:      01/02" in nt(r,NT0)
+                if pid in (114,115,118,119):
+                    chain = 4 if pid < 116 else 2
+                    assert f"BEST CHAIN:   {chain:02d}/04".encode() in nt(r,NT0)
                 if pid == 144:
                     # A vertical cut earns the chain, leaving the upper row.
                     assert b"BEST CHAIN:   02/02" in nt(r,NT0)

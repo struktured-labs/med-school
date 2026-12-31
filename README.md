@@ -503,8 +503,10 @@ In 93, one double opens a floor slide and another leaves the shaft blocked.
 
 Cascade Lab has 18 cases. Easy asks for three waves in two capsules.
 Watch both goals. Case 110 can lose every germ in a short chain, while
-case 112 can chain three times and still leave a germ. Medium adds a fourth wave and a third capsule. Hard
-requires a five-wave chain in four capsules on boards with over 50 filled cells.
+case 112 can chain three times and still leave a germ. Medium adds a fourth wave and a third capsule.
+In 115 and 116, two upright drops or two flat drops can set up the finish.
+In 119 and 120, save a place for the bridge as you build the support.
+Hard requires a five-wave chain in four capsules on boards with over 50 filled cells.
 Cross Fire asks you to make a VS attack on every drop. Clear at least two
 lines with one capsule, either together or in successive waves. Even the
 three-wave opener in case 130 counts as one attack. Some cases
