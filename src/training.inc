@@ -1026,8 +1026,7 @@ trn_coach_draw:
   b1_text 26, 3, str_trn_rp2
   jmp @tutor
 @brief:
-  ; A new drill starts on its ordinary side. Keep the separate path
-  ; preview on that profile while the current card can show either.
+  ; Paths use the regular profile even on a Mirror list.
   lda trn_mirror
   beq :+
   b1_text 23, 3, st_base_path
@@ -2518,13 +2517,17 @@ trn_show_obj:
   jmp b1_puts
 
 ; Report the absolute difference in active frames before rounding.
-trn_margin:
+trn_difference:
   sec
   sbc gframe
   sta exp_tmp0
   txa
   sbc gframe+1
   sta exp_tmp1
+  rts
+
+trn_margin:
+  jsr trn_difference
   bcc @behind
   ora exp_tmp0
   bne @ahead
@@ -2582,7 +2585,20 @@ trn_clock_result:
   cmp #1
   bne @old
   lda #(st_new-trn_grad)
-  jmp trn_short_text
+  jsr trn_short_text
+  ; First clears have no comparison. Keep the last tile just left
+  ; of the tutor at column 26. A blocked neck cannot set a record.
+  lda trn_best
+  ora trn_best+1
+  beq @done
+  b1_text 9, 3, st_previous
+  jsr trn_print_best
+  b1_text 9, 14, st_saved
+  lda trn_best
+  ldx trn_best+1
+  jsr trn_difference
+  lda exp_tmp0
+  jmp trn_print_frames
 @old:
   lda trn_best
   ora trn_best+1

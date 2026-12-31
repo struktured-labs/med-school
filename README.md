@@ -193,7 +193,9 @@ Night Shift has yellow stacks at both walls. Free the hanging blue
 without covering it so the last wave can reach the blue germ.
 Lessons 10–16 retain earlier grades and start fresh race clocks.
 
-Every successful drill records your fastest time. On a coach card with
+Every successful drill records your fastest time. When you beat a previous
+best, the result shows your old time and how much you saved. The game
+subtracts active frames before rounding to hundredths. On a coach card with
 a saved best, press LEFT to race it. Finish the original goal in fewer
 active frames. In regular and Mirror races, TIME replaces the score
 with your elapsed time. BEST shows the time to beat. A tie misses the

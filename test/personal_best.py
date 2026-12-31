@@ -99,6 +99,46 @@ def revised_drill(idx, name, moves, clock):
     assert bytes(r.ram(base+0x80,64)) == profile[0x80:0xC0]
 
 
+def check_gain(r, previous):
+    # Subtract before rounding. The tutor begins at column 26.
+    now = frames(r)
+    expected = f"WAS {previous/60:05.2f}S SAVED {(previous-now)/60:05.2f}S".encode()
+    actual = nt(r,NT0)[9*32+3:9*32+28]
+    assert actual == expected+b"  ", (actual,expected)
+
+
+def ordinary_record():
+    from mmc1_sram import SLOT_A, write_sram, slot_crc_python
+    from training_mode import BTN_RIGHT
+    # Find the natural clear time, then repeat it from two valid saves.
+    for extra in (0,1,257):
+        r = Rom(ROM,LAB)
+        old_profile(r)
+        if extra:
+            previous = baseline+extra
+            write_sram(r,SLOT_A+0x280,previous.to_bytes(2,"little"))
+            write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+        enter_picker(r)
+        r.press(BTN_A,gap=12)
+        r.press(BTN_START,gap=9)
+        wait_for_play(r)
+        attempt(r,MOVES)
+        r.step(0,12)
+        assert best(r) == frames(r) and b"NEW BEST" in nt(r,NT0)
+        if not extra:
+            baseline = frames(r)
+            assert b"WAS " not in nt(r,NT0)
+            continue
+        assert frames(r) == baseline
+        check_gain(r, previous)
+        saved = r.ram(0x6000,0x1800)
+        r.press(BTN_RIGHT,gap=14)
+        r.press(BTN_LEFT,gap=14)
+        check_gain(r, previous)
+        assert r.ram(0x6000,0x1800) == saved
+        verify_slot(r,active_slot_base(r))
+
+
 def grade_only():
     from mmc1_sram import SLOT_A, write_sram, slot_crc_python
     r = Rom(ROM, LAB)
@@ -179,6 +219,7 @@ def study_race():
     attempt(r, mirror)
     r.step(0,12)
     assert r.nes[0x781E] == 1 and frames(r) < clock
+    check_gain(r,clock)
     assert not best(r)
     assert r.ram(active_slot_base(r)+0x680,2) == list(frames(r).to_bytes(2,"little"))
 
@@ -186,6 +227,7 @@ def study_race():
 def main():
     study_race()
     grade_only()
+    ordinary_record()
     from clock_cases import REVISED
     for idx, (name, moves, clock) in REVISED.items():
         revised_drill(idx, name, moves, clock)
@@ -244,6 +286,7 @@ def main():
     r.step(0,12)
     new = frames(r)
     assert f"UNDER BY {(t-new)/60:05.2f}S".encode() in nt(r, NT0)
+    check_gain(r,t)
     assert new < t and best(r) == new and r.nes[0x781E] == 1
     assert r.ram(active_slot_base(r)+0x80,4) == [1,5,2,3]
     verify_slot(r, active_slot_base(r))
@@ -257,7 +300,7 @@ def main():
     attempt(r, MOVES, delay=80)
     r.step(0,12)
     assert frames(r) > t and best(r) == new and r.nes[0x781E] == 1
-    assert b"NEW BEST" not in nt(r,NT0)
+    assert b"NEW BEST" not in nt(r,NT0) and b"WAS " not in nt(r,NT0)
     assert r.ram(0x6000,0x1800) == saved
     print("PASS personal clock, tie, retry, pause, reset and slower ordinary clear")
 
