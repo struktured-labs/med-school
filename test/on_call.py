@@ -8,7 +8,7 @@ from mmc1_sram import SLOT_A, SLOT_B, verify_slot, write_sram, slot_crc_python
 
 DRILLS = [
     ([(3,0)], [(3,0,4)]),
-    ([(2,0,3),(4,0)], [(2,0,3),(4,0,3)]),
+    ([(6,0),(4,0,3)], [(1,3),(4,0,3)]),
     ([(4,0),(3,0,4)], [(4,0),(3,0,4)]),
     ([(3,2),(2,0),(4,0,3)], [(3,2),(2,0,3),(4,0,3)]),
     ([(2,1),(6,3)], [(2,1),(6,1)]),
@@ -64,7 +64,21 @@ def main():
         select_lesson(r, idx)
         print("Lesson", idx+1)
         assert r.nes[0x7818] == len(good)
+        if idx == 33:
+            # Old double slide, inverted first pair, then a correct cross
+            # followed by a top clear instead of the second slide.
+            for route, germs, attacks in (([(2,0,3),(4,0,3)], 8, 0),
+                                           ([(1,1),(4,0,3)], 8, 0),
+                                           ([(1,3),(4,0)], 1, 1)):
+                play(r, idx, route)
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == germs
+                assert r.nes[0x783E] == attacks
+                retry_from_result(r)
         play(r, idx, bad, idx == 34)
+        if idx == 33:
+            # The far stack matches loose red halves but sends nothing.
+            assert r.nes[0x781C] == 1 and not r.nes[0x783E]
+            assert r.r("P1::vcount") == 8
         print("Miss", r.nes[0x781E], frames(r), r.r("P1::vcount"))
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
         if idx == 34:

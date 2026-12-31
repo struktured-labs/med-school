@@ -144,7 +144,9 @@ In Free Finish you have just one drop to set up a win on the incoming attack.
 Final Consult requires five waves on a single lock.
 
 On Call (33–40) combines floor slides with intersecting clears, a timed
-entry and an empty-bottle challenge. The last four drills deliver two or
+entry and an empty-bottle challenge. In Twin Crosses the far red stack
+only scores one line. Stand the mixed pair in the gap to clear the path
+for the yellow slide. The last four drills deliver two or
 three waves of VS junk on successive turns. Night Watch asks for four
 attacks while you keep a route open under the last red column.
 
@@ -205,7 +207,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83 and 67 use $32A–$343 in that order. Earlier times remain in the
+81, 83, 67 and 34 use $32A–$345 in that order. Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.

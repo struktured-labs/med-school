@@ -416,15 +416,16 @@ OBJ_SEND 1 1 ry yb MONITR
 R  r  r  .  .  .  b  y
 
 34 TWIN CROSSES
-ENTER DOWN THE MIDDLE.
-SLIDE JUST ONCE EACH WAY.
-TWO CROSSES SEND TWICE.
+STAND RED UNDER BLUE.
+FILL THE GAP IN THE ROW.
+SLIDE YELLOW UNDER COVER.
 SEND TWO ATTACKS
-OBJ_SEND 2 2 rr yy yb PETRI
-.  .  R  .  .  Y  .  .
-.  .  R  .  .  Y  .  .
-.  .  R  .  .  Y  .  .
-R  r  .  .  .  .  y  Y
+OBJ_SEND 2 2 br yy yb PETRI
+. . . . . . . r
+R . R R . Y . r
+b r b . . Y . r
+y r y . . Y . b
+b R b . . . y Y
 
 35 FAST ENTRY
 CLEAR THE TWO TOWERS.

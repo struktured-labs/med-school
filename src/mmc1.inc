@@ -108,17 +108,17 @@ bank_call:
   lda #1
   adc #0
   jsr mmc1_set_bank
-  jsr @invoke
+  jsr bank_invoke
   pla
   jmp mmc1_set_bank
-@invoke:
+bank_invoke:
   ; RTS adds one to the popped address. Leave the real return
   ; address underneath it, without borrowing any UI scratch bytes.
-  lda @targets+1,x
+  lda bank_targets+1,x
   pha
-  lda @targets,x
+  lda bank_targets,x
   pha
   rts
-@targets:
+bank_targets:
   .word pc_stop-1, pc_start-1, pc_tick-1, trn_study-1
   .word apply_preset_b2-1, exp_save_training_b2-1, exp_record_1p_score-1, msr_tick-1

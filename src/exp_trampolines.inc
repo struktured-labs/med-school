@@ -1,5 +1,13 @@
 .segment "CODE"
 ; ------------------------------------------------------------- Phase 1 Expansion Trampolines (Bank 3)
+; Continue the MMC1 call table so UI dispatch can use the same RTS stub.
+; Screen ticks come first, followed by entry points in menu order.
+UI_VECTOR_BASE = * - bank_targets
+.assert UI_VECTOR_BASE = 16, error, "UI vectors must follow MMC1 call table"
+  .word trn_picker_tick-1, trn_coach_tick-1, trn_result_tick-1
+  .word puz_picker_tick-1, puz_result_tick-1, exp_records_tick-1
+  .word trn_picker_enter-1, puz_picker_enter-1, exp_records_enter-1
+
 exp_init_ram:
   lda #0
   ldx #$3F
@@ -50,28 +58,20 @@ call_exp_ui_tick:
     .endif
   .endrepeat
 
+exp_ui_banks:
+  .byte 1,1,1,2,2,2,1,2,2
 exp_dispatch:
-  lda @banks,x
+  lda exp_ui_banks,x
   jsr mmc1_set_bank
   txa
-  asl
+  asl                       ; indices 0..8, carry clear
+  adc #UI_VECTOR_BASE
   tax
-  lda @targets,x
-  sta exp_ui_ptr
-  lda @targets+1,x
-  sta exp_ui_ptr+1
   ; Keep the two return addresses expected by puz_picker_refresh.
-  jsr @invoke
+  jsr bank_invoke
+exp_bank_return:
   lda #0
   jmp mmc1_set_bank
-@invoke:
-  jmp (exp_ui_ptr)
-@banks:
-  .byte 1,1,1,2,2,2,1,2,2
-@targets:
-  .word trn_picker_tick, trn_coach_tick, trn_result_tick
-  .word puz_picker_tick, puz_result_tick, exp_records_tick
-  .word trn_picker_enter, puz_picker_enter, exp_records_enter
 
 call_exp_eval_lock:
   lda #1
@@ -84,14 +84,12 @@ call_exp_eval_lock:
   cmp #EXP_TRAINING
   bne @puz
   jsr trn_eval_lock
-  lda #0
-  jmp mmc1_set_bank
+  jmp exp_bank_return
 @puz:
   lda #2
   jsr mmc1_set_bank
   jsr puz_eval_lock
-  lda #0
-  jmp mmc1_set_bank
+  jmp exp_bank_return
 
 call_start_round_b0:
   lda #0
@@ -117,23 +115,17 @@ trn_time_address:
   adc #>SV_TRN_TIME
   sta exp_ui_ptr+1
   lda exp_lesson
-  cmp #66
-  bne :+
-  lda #97                   ; Double Dive used two flat slides
-:
-  cmp #80
-  bne @gap
-  lda #95                   ; Level First once allowed a one-drop finish
-@gap:
-  cmp #82
-  bne @original
-  lda #96                   ; Save the Gap now needs two blue clears
-@original:
-  cmp #15
-  bcs :+
-  tax
-  lda @ids,x
-:
+  ldx #@end-@revised-1
+@find:
+  cmp @revised,x
+  beq @new
+  dex
+  bpl @find
+  bmi @slot
+@new:
+  txa
+  adc #TRN_LESSONS-1       ; carry set by CMP
+@slot:
   asl
   adc #<SV_TRN_TIME
   bcc :+
@@ -141,4 +133,8 @@ trn_time_address:
 :
   tay
   rts
-@ids: .byte 0,85,86,87,93,89,94,7,88,9,10,11,90,91,92
+; Append only. These zero-based IDs own slots 85 onward on both sides.
+.assert TRN_LESSONS = 85, error, "revised clocks start at slot 85"
+@revised: .byte 1,2,3,8,5,12,13,14,4,6,80,82,66,33
+@end:
+.assert SV_TRN_TIME + (TRN_LESSONS + @end - @revised)*2 <= $380, error, "time and extended grades overlap"

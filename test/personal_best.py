@@ -17,9 +17,9 @@ def revised_drill(idx, name, moves, clock):
     from training_mode import BTN_DOWN, BTN_UP
     r = Rom(ROM, LAB)
     profile = old_profile(r)
-    if idx >= 64:
-        drops = {66:2, 80:1, 82:4}[idx]
-        grade = 0x380+4*(idx-64)
+    if idx >= 32:
+        drops = {33:2, 66:2, 80:1, 82:4}[idx]
+        grade = 0x200+4*(idx-32) if idx < 64 else 0x380+4*(idx-64)
         mirror_time = 0x680+2*idx
         write_sram(r,SLOT_A+grade,bytes([1,5,drops,3]))
         write_sram(r,SLOT_A+0x15,bytes([17,51]))
@@ -33,12 +33,12 @@ def revised_drill(idx, name, moves, clock):
     write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
     for visit in range(2):
         enter_picker(r)
-        for _ in range(85-idx if idx >= 64 else idx):
-            r.press(BTN_UP if idx >= 64 else BTN_DOWN,gap=9)
+        for _ in range(85-idx if idx >= 32 else idx):
+            r.press(BTN_UP if idx >= 32 else BTN_DOWN,gap=9)
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
         assert name in card and b"S 3/3" in card
-        if idx >= 64:
+        if idx >= 32:
             r.press(BTN_UP,gap=14)
             study = nt(r,NT0)
             assert b"MIRROR GRADE A" in study and b"DOWN: RACE" not in study
@@ -57,7 +57,7 @@ def revised_drill(idx, name, moves, clock):
         r.nes.reset()
     base = active_slot_base(r)
     verify_slot(r,base,8)
-    if idx >= 64:
+    if idx >= 32:
         assert r.ram(base+grade,4) == [1,5,drops,3]
         assert r.ram(base+0x15,2) == [17,51]
         assert r.ram(base+mirror_time,2) == [47,0]
@@ -143,6 +143,7 @@ def study_race():
 def main():
     study_race()
     grade_only()
+    revised_drill(33, b"TWIN CROSSES", [(1,3),(4,0,3)], 0x344)
     revised_drill(66, b"DOUBLE DIVE", [(2,3,3,13),(4,0,3)], 0x342)
     revised_drill(82, b"SAVE THE GAP", [(2,1),(3,3),(5,3),(4,1)], 0x340)
     revised_drill(80, b"LEVEL FIRST", [(0,1),(0,0)], 0x33E)

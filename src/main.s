@@ -1380,7 +1380,14 @@ game_tick:
   eor #1
   sta paused
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
-  jmp call_pc_start        ; Bank 1 trampoline (pause_nmi already saved)
+  jsr call_pc_start
+  ; Drawing can span an extra frame with the PPU off. Catch a fresh
+  ; edge after the chart comes on, before main_loop waits for NMI.
+  jsr read_pads
+  lda padnew
+  and #(BTN_START|BTN_SELECT)
+  bne @play
+  rts
 @unp:
   jmp call_pc_stop
 @np:

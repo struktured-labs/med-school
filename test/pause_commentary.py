@@ -400,6 +400,22 @@ def test_start_edges():
         assert not r.r("paused")
 
 
+def test_chart_entry_edges():
+    # Sweep the relative timing of the pending VS upload and chart draw.
+    # A fresh one-frame press can arrive just as rendering comes back on.
+    for port in (0,1):
+        for offset in range(24):
+            r = boot(2)
+            if offset:
+                r.step(0, offset)
+            original = gameplay(r)
+            pause(r, p2=bool(port))
+            assert r.r("paused") and r.r("pc_view") == 1, (offset,port)
+            pause(r, p2=bool(port))
+            assert gameplay(r) == original, (offset,port)
+    print("== chart entry: one-frame START at 24 offsets on both ports OK")
+
+
 def test_soft_reset():
     r = boot(0)
     pause(r)
@@ -424,6 +440,7 @@ if __name__ == "__main__":
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
         test_start_edges()
+        test_chart_entry_edges()
         test_soft_reset()
     if failures:
         print(f"FAIL ({len(failures)})")
