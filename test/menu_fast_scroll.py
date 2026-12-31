@@ -46,28 +46,29 @@ watch(0x7816)
 
 -- A long case label could delay the rendering restart until
 -- the pre-render line, which Mesen reports as scanline -1.
+local redraws, late, latest = 0, nil, 0
 local updates, finishing, last, outside = 0, false, 0, nil
 emu.addMemoryCallback(function()
-  if rd(NMI_READY)==5 then finishing=true end
+  local mode=rd(NMI_READY)
+  if mode==4 or mode==5 then finishing=mode end
 end, emu.callbackType.write, 0x2007)
+-- Time the final control write after the scroll reset in both modes.
 emu.addMemoryCallback(function()
   if not finishing then return end
+  local training=finishing==5
   finishing=false
   local s=emu.getState()
   local line,dot=s["ppu.scanline"],s["ppu.cycle"]
-  updates=updates+1
-  if line<241 or line>260 then outside="lesson "..(rd(0x7812)+1).." line "..line.." dot "..dot end
-  last=math.max(last,line*341+dot)
-end,emu.callbackType.write,0x2000)
-local redraws, late, latest = 0, nil, 0
-emu.addMemoryCallback(function(a,v)
-  if rd(NMI_READY) ~= 4 or v ~= 0x1e then return end
-  local s = emu.getState()
-  local line, dot = s["ppu.scanline"], s["ppu.cycle"]
-  redraws = redraws + 1
+  if training then
+    updates=updates+1
+    if line<241 or line>260 then outside="lesson "..(rd(0x7812)+1).." line "..line.." dot "..dot end
+    last=math.max(last,line*341+dot)
+    return
+  end
+  redraws=redraws+1
   if line < 241 or line > 260 then late = line.." dot "..dot.." case "..(rd(0x7815)+1) end
   latest = math.max(latest, line*341 + dot)
-end, emu.callbackType.write, 0x2001)
+end, emu.callbackType.write, 0x2000)
 
 emu.addMemoryCallback(function()
   local s = emu.getState()
@@ -313,6 +314,14 @@ local function main()
 
   -- On an empty profile SELECT cycles through every case and back.
   -- Exercise all display widths and objective tags under the timing check.
+  local rules={"CLEAR ALL GERMS","X: WAVES IN 1 DROP","L: LINES IN 1 DROP",
+    "KEEP THE NECK OPEN","EMPTY THE BOTTLE","2+ LINES EACH DROP","DRAW ONE CASE",
+    "2+ WAVES EACH DROP","5 CATEGORIES","REPEAT 1-2 WAVES","NO EARLY CLEARS"}
+  local function rule(goal)
+    local line=rowtext(5)
+    check(line:match("^%s*(.-)%s*$")==rules[1+goal],line.." goal "..goal)
+  end
+  rule(OBJECTIVES[rd(0x7815)+1])
   local firstCase, prior=rd(0x7815), redraws
   for n=1,252 do
     tap("select")
@@ -320,6 +329,7 @@ local function main()
     check(rd(0x7815)==id,"skipped case "..(id+1))
     check(rowtext(8):find(" CATEGORY: ",1,true),rowtext(8))
     check(rowtext(11):find(" DIFF: ",1,true),rowtext(11))
+    rule(OBJECTIVES[id+1])
     local case=string.format(" CASE:     %d/6 #%02d (-)",id%6+1,id+1)
     check(rowtext(14):sub(2)==case..string.rep(" ",26-#case),rowtext(14))
     check_grades("------",id%6+1)
@@ -382,6 +392,11 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
+  rule(6)
+  tap("right"); idle(3)
+  rule(8)
+  tap("left"); idle(3)
+  rule(6)
   check(string.find(rowtext(14),"RANDOM / 252",1,true)~=nil,"random category display: "..rowtext(14))
   check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
   tap("down"); idle(4)
@@ -740,7 +755,10 @@ def main():
             "Emulation": {"EmulationSpeed": 0},
         }))
         result = tmp / "result.txt"
+        solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
+        objectives = ",".join(str(case["obj_type"]) for case in solutions)
         header = (
+            f"local OBJECTIVES={{{objectives}}}\n"
             f"local OUT={json.dumps(str(result))}\n"
             f"local GFRAME={labels['gframe']}\n"
             f"local MODE={labels['mode']}\n"

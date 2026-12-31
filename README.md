@@ -264,7 +264,10 @@ Older profiles start with no time to beat.
 Press a direction together with START or A to open the newly selected
 Training coach card or play the newly selected puzzle.
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting
-layout, even ignoring color and left-right reflections. On the picker, SELECT jumps
+layout, even ignoring color and left-right reflections. The line above
+CATEGORY explains the selected case. X counts waves on one drop. L counts
+lines on one drop, including simultaneous clears. A rule marked EACH DROP
+applies to every capsule. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it searches from the beginning within the selected difficulty.
 MIXED includes all cases. When every case in the search is solved, the

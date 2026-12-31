@@ -343,9 +343,6 @@ puz_picker_draw:
   ; Banner (row 2)
   b2_text 2, 5, str_puz_title
 
-  ; Subtitle (row 5)
-  b2_text 5, 4, str_puz_sub
-
   lda #0
   pha
 puz_picker_selectors:
@@ -390,7 +387,9 @@ puz_picker_selectors:
   and #7
   ora #'0'
   sta PPUDATA
-  ldy puz_goals,x
+  lda puz_goals,x
+  pha
+  tay
   beq @row_case            ; plain germ clear
   cpy #OBJ_NECK_CLR
   bcs @fixed
@@ -454,6 +453,8 @@ puz_picker_selectors:
   sta PPUDATA
   jmp @info_card
 @case_rnd:
+  lda #OBJ_TIME
+  pha
   ldx #str_filtered-puz_values
   ldy #11
   lda puz_filter
@@ -462,12 +463,30 @@ puz_picker_selectors:
   iny
   bne @draw_value
 @case_day:
+  lda #OBJ_RUN
+  pha
   ldx #str_puz_day_desc-puz_values
   ldy #15
 @draw_value:
   jsr puz_write_value
 
 @info_card:
+  ; Rows 5 and 16 are always fully replaced. Index by the actual
+  ; objective, since a change of case alone can change the rule.
+  ui_position 5, 7
+  pla
+  tax
+  lda puz_caption_offsets,x
+  tax
+  ldy #9
+@caption:
+  .repeat 2
+    lda puz_captions,x
+    sta PPUDATA
+    inx
+  .endrepeat
+  dey
+  bne @caption
   ui_position 16, 5
   ldx #0
 @grades:
@@ -561,12 +580,11 @@ puz_clear_selector:
   lda #$21
   sta PPUADDR
   stx PPUADDR
-  ldx #11
+  ; Leave enough VBlank for the rule caption and scroll writes.
   lda #' '
-:
-  sta PPUDATA
-  dex
-  bne :-
+  .repeat 11
+    sta PPUDATA
+  .endrepeat
   rts
 
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
@@ -2092,3 +2110,22 @@ str_puz_all:      .byte "MIXED"
 str_filtered:     .byte "RANDOM / 84"
 str_puz_rnd_desc: .byte "RANDOM / 252"
 str_puz_day_desc: .byte "5-CASE GAUNTLET"
+
+; Goals 6 and 8 only occur in Training. Use those rows for the draws.
+puz_caption_offsets:
+  .repeat 11, i
+    .byte 18*i
+  .endrepeat
+puz_captions:
+  .byte " CLEAR ALL GERMS  "
+  .byte "X: WAVES IN 1 DROP"
+  .byte "L: LINES IN 1 DROP"
+  .byte "KEEP THE NECK OPEN"
+  .byte " EMPTY THE BOTTLE "
+  .byte "2+ LINES EACH DROP"
+  .byte "  DRAW ONE CASE   "
+  .byte "2+ WAVES EACH DROP"
+  .byte "   5 CATEGORIES   "
+  .byte " REPEAT 1-2 WAVES "
+  .byte " NO EARLY CLEARS  "
+.assert *-puz_captions = 18*11, error, "rule caption width"
