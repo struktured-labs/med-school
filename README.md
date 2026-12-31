@@ -370,6 +370,12 @@ the write, including when the generation counter rolls over to zero.
 
 Press a direction together with START or A to open the newly selected
 Training coach card or play the newly selected puzzle.
+On entering Puzzle from setup, the picker opens on the last case played,
+including the numbered case behind a Random or Daily Dose draw. UP + SELECT
+jumps back to it after browsing. Starting a case saves its number at slot
+offset $19 and marks it played at $800 plus the zero-based case index.
+Old saves open normally. Grades and streaks are independent of this history.
+
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
@@ -392,7 +398,7 @@ to setup. A fresh direction there works immediately after leaving
 Training, Puzzle or Records. Release and press LEFT or RIGHT again to scroll after a jump.
 On a numbered case, PLAN shows every playable capsule from left to right
 in its starting orientation. Random and Daily Dose keep the row blank
-until you start. The picker shows six grades for the selected tier. A dash means unsolved.
+until you start. The picker shows six grades for the selected tier. A dash means unplayed. An exclamation mark means attempted but unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock. NECK means
 the top four rows of the two center columns must also be clear. With

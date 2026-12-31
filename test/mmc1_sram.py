@@ -538,6 +538,9 @@ def test_interrupted_case_save():
         # a complete copy from an old or partially copied payload.
         for slot, generation in ((source,65535), (target,65534)):
             write_sram(r,slot+6,generation.to_bytes(2,"little"))
+            # Preselect the first case so this exercise isolates the
+            # grade commit at wrap from the earlier launch commit.
+            r.nes[slot+0x19] = r.nes[slot+0x800] = 1
             r.nes[slot+SLOT_SIZE-1] = slot >> 8
             write_sram(r,slot+10,slot_crc_python(r,slot).to_bytes(2,"little"))
         original = read_sram(r,source,SLOT_SIZE)

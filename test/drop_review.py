@@ -92,7 +92,15 @@ def check_actions(r, puzzle):
         assert r.r("mode") == 2 and r.nes[index] == current - 5
     else:
         assert r.nes[0x7811] == 2 and r.nes[index] == current + 1
-    assert r.ram(0x6000,0x1800) == saved
+
+    def check_save():
+        if puzzle and passed and r.nes[index] != current:
+            from puzzle_draws import check_bookmark_save
+            check_bookmark_save(r,saved,current-5)
+        else:
+            assert r.ram(0x6000,0x1800) == saved
+
+    check_save()
     for first, second in ((BTN_A, BTN_B), (BTN_B, BTN_SEL), (BTN_A, BTN_SEL),
                           (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0),
                           (BTN_LEFT, BTN_B), (BTN_B, BTN_UP),
@@ -112,7 +120,7 @@ def check_actions(r, puzzle):
             else:
                 assert r.nes[0x7811] == 2 and r.nes[index] == current + 1
             assert not r.nes[0x781D]
-        assert r.ram(0x6000, 0x1800) == saved
+        check_save()
     r.nes.load(state)
 
 

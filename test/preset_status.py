@@ -143,7 +143,11 @@ def check_exit():
         before = frames(r)
         r.step(0,8)
         assert frames(r) == before+8
-        assert saved == r.ram(0x6000,0x1800)
+        if screen == 1:
+            assert saved == r.ram(0x6000,0x1800)
+        else:
+            from puzzle_draws import check_bookmark_save
+            check_bookmark_save(r,saved,r.nes[0x7815])
 
 
 def check_preview():

@@ -218,10 +218,19 @@ puz_grades:
   cmp #6
   bcc :+
 @empty:
+  ; Y is the case ID on an unsolved entry. Solved grades take priority.
+  lda #SV_TRIED_PAGE
+  jsr b2_page_keep_x
+  cmp #1
+  bne @new
+  lda #'!'
+  bne @put
+@new:
   lda #0
 :
   tay
   lda ui_grade_chars,y
+@put:
   sta mask1,x
   pla
   clc
@@ -239,7 +248,23 @@ puz_grades:
   rts
 @label: .byte "GRADES:"
 
+; Reopening from setup selects the actual case, even after a draw.
+; Returning from pause or a result keeps the current draw controls.
+puz_last:
+  ldy #SV_LAST_PUZZLE
+  jsr b2_profile_byte
+  tax
+  dex
+  cpx #PUZ_COUNT
+  rts
+
 puz_picker_enter:
+  lda exp_mode
+  bne :+
+  jsr puz_last
+  bcs :+
+  jsr puz_choose_case
+:
   jsr msr_reset
   ldx #ESCR_PUZ_PICK
   jsr ui_enter_card
@@ -684,6 +709,12 @@ puz_next_open:
   lda pad1
   ora pad2
   and #(BTN_UP|BTN_DOWN)
+  cmp #BTN_UP
+  bne @filter
+  jsr puz_last
+  bcc @found
+  rts
+@filter:
   cmp #BTN_DOWN
   beq :+
   lda #0
@@ -984,7 +1015,33 @@ puz_adjust:
   .byte exp_cursor-exp_puz_cat, exp_cursor-exp_puz_cat
 @limit: .byte PUZ_DAILY+1, 3, PUZ_PER_BUCKET, 4, 3, 2
 
+; Commit on launch so quitting or powering off mid-attempt works.
+; Replaying the same case needs no new slot generation.
+puz_bookmark:
+  lda sram_status
+  bpl @done
+  jsr puz_last
+  cpx exp_puz_idx
+  beq @done
+  jsr b2_begin_save
+  ldy #SV_LAST_PUZZLE
+  lda exp_puz_idx
+  clc
+  adc #1
+  sta (exp_ui_ptr),y
+  lda sram_target_ptr+1
+  clc
+  adc #SV_TRIED_PAGE
+  sta exp_ui_ptr+1
+  ldy exp_puz_idx
+  lda #1
+  sta (exp_ui_ptr),y
+  jmp sram_commit_save
+@done:
+  rts
+
 puz_launch_play:
+  jsr puz_bookmark
   lda #EXP_PUZZLE
   sta exp_mode
   lda cfg_char1

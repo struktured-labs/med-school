@@ -634,7 +634,11 @@ b2_profile_byte:
   lda #0
 b2_page:
   ldx #0
-  stx exp_ui_ptr
+b2_page_keep_x:
+  pha
+  lda #0
+  sta exp_ui_ptr
+  pla
   clc
   adc sram_slot_ptr+1
   sta exp_ui_ptr+1

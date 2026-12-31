@@ -148,9 +148,15 @@ def check_hard_run():
         r.press(button,hold=2,gap=18)
     assert r.r("mode") == 2 and r.nes[0x7813] == 14
     assert nt(r,NT0)[166:169] == b"   "
+    drawn = r.nes[0x7815]
     r.nes.reset()
     to_menu(r)
-    for btn in [BTN_RIGHT]*5+[BTN_START,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
+    for btn in [BTN_RIGHT]*5+[BTN_START]:
+        r.press(btn,hold=2,gap=14)
+    assert r.ram(0x7813,4) == [drawn//18,drawn//6%3,drawn,drawn%6]
+    for btn in ([BTN_LEFT]*(drawn//18) + [BTN_DOWN] +
+                [BTN_RIGHT]*(2-drawn//6%3) + [BTN_DOWN] +
+                [BTN_RIGHT]*(5-drawn%6) + [BTN_A]):
         r.press(btn,hold=2,gap=14)
     assert not r.nes[0x7849]
     solve_active(r,17,cases[17],solutions[17])
@@ -335,7 +341,7 @@ def check_picker_improvement():
             tap(BTN_DOWN|BTN_SEL|BTN_A)
             r.step(0,20)
             assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,tier,target,5]
-            assert r.ram(0x6000,0x1800) == saved
+            check_bookmark_save(r,saved,target)
             r.nes.load(state)
     print("PASS picker improvement wrap, held DOWN and every Random and Daily filter")
 
@@ -397,7 +403,7 @@ def check_filtered_search():
                 assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,tier,last,5]
                 cells = [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v]
                 assert cells == sorted(cases[last]["cells"])
-                assert r.ram(0x6000,0x1800) == before_launch
+                check_bookmark_save(r,before_launch,r.nes[0x7815])
             r.nes.load(state)
             first = tier*6
             r.w(base+first, 0)
@@ -439,7 +445,7 @@ def check_filtered_search():
         assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]
         cells = [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v]
         assert cells == sorted(cases[251]["cells"])
-        assert r.ram(0x6000,0x1800) == before_launch
+        check_bookmark_save(r,before_launch,r.nes[0x7815])
     print("PASS filtered SELECT, full tiers and two-row navigation")
 
 
@@ -530,12 +536,16 @@ def check_next_unsolved():
         assert (b"DOWN: IMPROVE #18" in screen) == (pid != 17), screen[608:640]
         before = r.ram(0x6000,0x1800)
         r.press(BTN_RIGHT,hold=2,gap=24)
-        assert r.ram(0x6000,0x1800) == before
+        if count < 252:
+            check_bookmark_save(r,before,dest-1)
+        else:
+            assert r.ram(0x6000,0x1800) == before
     assert r.nes[0x7811] == 5 and r.nes[0x7815] == 3
     score = r.nes.save()
     r.press(BTN_DOWN,hold=2,gap=24)
     assert r.r("mode") == 2 and r.ram(0x7813,4) == [0,2,17,5]
-    assert not r.nes[0x781D] and r.ram(0x6000,0x1800) == before
+    assert not r.nes[0x781D]
+    check_bookmark_save(r,before,17)
     # The last record is in a different SRAM page. Confirm all three
     # digits and both ends of the selected bucket before restoring.
     start = r.nes.save()
@@ -644,7 +654,97 @@ def main():
     print("PASS Random Case rejection, case 252 and Daily Dose without replacement")
 
 
+def check_bookmark_save(r, before, pid):
+    from mmc1_sram import verify_slot
+    from puzzle_mode import active_slot_base
+    base = active_slot_base(r)
+    verify_slot(r,base)
+    source = 0xC00 if base == 0x6000 else 0
+    assert r.ram(0x6000+source,0xC00) == before[source:source+0xC00]
+    payload = before[source:source+0xC00]
+    payload[0x19] = pid+1
+    payload[0x800+pid] = 1
+    assert r.ram(base+16,0xBF0) == payload[16:]
+
+
+def check_last_case():
+    from puzzle_mode import BTN_B, BTN_UP, BTN_SEL, active_slot_base
+    from mmc1_sram import write_sram
+    from pause_commentary import nt,NT0
+
+    def boot(image):
+        r = Rom(ROM,LAB)
+        write_sram(r,0x6000,image)
+        to_menu(r)
+        for key in [BTN_RIGHT]*5+[BTN_START]:
+            r.press(key,gap=14)
+        return r
+
+    # A populated pre-bookmark save has a streak and grades but no
+    # last case. SELECT with UP must leave the selection alone.
+    from mmc1_sram import slot_crc_python
+    old = boot(bytes(0x1800))
+    base = active_slot_base(old)
+    old.w(base+0x11,1)
+    old.w(base+0x12,1)
+    old.w(base+0x13,1)
+    old.w(base+0x18,1)
+    old.w(base+0xC0,0x85)
+    write_sram(old,base+10,slot_crc_python(old,base).to_bytes(2,"little"))
+    r = boot(old.ram(0x6000,0x1800))
+    r.press(BTN_UP|BTN_SEL,gap=8)
+    assert b"#01 (S)" in nt(r,NT0)
+    for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
+        r.press(key,gap=10)
+    assert b"#252 (-)" in nt(r,NT0)
+    before = r.ram(0x6000,0x1800)
+    # A power cut on each frame of the first launch may reveal only
+    # the untouched profile or the complete new case and attempt flag.
+    seen = set()
+    for tick in range(16):
+        r.step(0 if tick else BTN_A)
+        image = r.ram(0x6000,0x1800)
+        restarted = boot(image)
+        slot = active_slot_base(restarted)
+        status = (restarted.nes[slot+0x19],restarted.nes[slot+0x800+251])
+        assert status in ((0,0),(252,1))
+        assert restarted.nes[slot+0xC0] == 0x85
+        seen.add(status)
+        if r.r("mode") == 2:
+            break
+    assert seen == {(0,0),(252,1)}
+    r.step(0,12)
+    check_bookmark_save(r,before,251)
+    saved = r.ram(0x6000,0x1800)
+    # Power cut while playing. Restore only the two battery slots.
+    cold = boot(saved)
+    for key in (BTN_START,BTN_B,BTN_LEFT,BTN_B,BTN_START):
+        r.press(key,gap=16)
+    for game in (r,cold):
+        assert game.ram(0x7813,4) == [13,2,251,5]
+        assert b"#252 (!)" in nt(game,NT0)
+        game.press(BTN_LEFT,gap=10)
+        assert b"#234 (-)" in nt(game,NT0)
+        game.press(BTN_UP|BTN_SEL,gap=10)
+        assert b"#252 (!)" in nt(game,NT0)
+        game.press(BTN_A,gap=18)
+        assert game.r("mode") == 2 and game.ram(0x6000,0x1800) == saved
+    r.press(BTN_START,gap=10)
+    r.press(BTN_B,gap=16)
+    for key in (BTN_DOWN,BTN_DOWN,BTN_LEFT,BTN_A):
+        r.press(key,gap=16)
+    check_bookmark_save(r,saved,250)
+    image = r.ram(0x6000,0x1800)
+    latest = boot(image)
+    assert b"#251 (!)" in nt(latest,NT0) and b"! !" in nt(latest,NT0)
+    image[active_slot_base(r)-0x6000+0x19] ^= 1
+    rollback = boot(image)
+    assert b"#252 (!)" in nt(rollback,NT0)
+    print("PASS attempted cases, cold boot, setup reentry, LAST and CRC rollback")
+
+
 if __name__ == "__main__":
+    check_last_case()
     check_repeat_actions()
     check_picker_conflicts()
     check_tier_totals()
