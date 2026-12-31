@@ -2205,25 +2205,6 @@ trn_result_grade:
   lda trn_first_miss
   jsr ui_put2d
 :
-  ; Grade & Stars (row 13 & 16)
-  b1_text 13, 5, str_trn_rgrade
-  lda exp_grade
-  jsr ui_put_grade
-  ; A miss or a lower replay grade leaves the saved mark intact.
-  ldx exp_lesson
-  jsr trn_grade
-  cmp #6
-  bcs :+
-  cmp exp_grade
-  beq :+
-  bcc :+
-  pha
-  b1_text 14, 5, str_trn_prior
-  pla
-  jsr ui_put_grade
-:
-
-
   b1_text 16, 5, str_trn_rstars
   lda exp_stars
   jsr trn_print_stars
@@ -2255,16 +2236,9 @@ trn_result_grade:
 @retry_line:
   b1_text 26, 4, str_trn_rp2
 
-  ; professor tutor on the result card: cheering on a pass, thoughtful on a fail
-  lda #$F4
-  ldx exp_result
-  cpx #1
-  bne :+
-  lda #$FA
-:
-  ldx #208
-  ldy #72
-  jsr call_card_tutor
+  ldx exp_lesson
+  jsr trn_grade
+  jsr call_result_tutor
   jmp screen_on
 
 ; Keep the objective visible on the result screen. Report what

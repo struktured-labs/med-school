@@ -68,6 +68,13 @@ def check_actions(r, puzzle):
     index = 0x7815 if puzzle else 0x7812
     current = r.nes[index]
     passed = r.nes[0x781E] == 1
+    # These first attempts either earned S or missed with no prior mark.
+    label = b"GRADE:        " if puzzle else b"GRADE:      "
+    start = 13*32+5
+    assert nt(r,NT0)[start:start+len(label)+1] == label + (b"S" if passed else b"-")
+    assert b"BEST GRADE" not in nt(r,NT0)
+    tile = 0xFA if passed else 0xF4
+    assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]
     for first, second in ((BTN_A, BTN_B), (BTN_B, BTN_SEL), (BTN_A, BTN_SEL),
                           (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0),
                           (BTN_LEFT, BTN_B), (BTN_B, BTN_UP),

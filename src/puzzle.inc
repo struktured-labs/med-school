@@ -1521,28 +1521,6 @@ puz_result_grade:
   lda P1::vcount
   jsr ui_put2d
 :
-  ; Grade (row 13)
-  b2_text 13, 5, str_puz_rgrade
-  lda exp_grade
-  jsr ui_put_grade
-  ; A miss or a lower replay grade leaves the saved mark intact.
-  lda exp_puz_idx
-  jsr puz_get_solved_byte
-  bpl :+
-  and #7
-  cmp #6
-  bcs :+
-  cmp exp_grade
-  beq :+
-  bcc :+
-  pha
-  b2_text 14, 5, str_puz_prior
-  pla
-  jsr ui_put_grade
-:
-
-
-  ; Streak (row 16)
   b2_text 16, 5, str_puz_rstrk
   jsr b2_put_streak
 
@@ -1594,16 +1572,13 @@ puz_result_grade:
 @footer:
   b2_text 26, 4, str_puz_rp2
 
-  ; professor tutor on the puzzle result card: cheering when solved
-  lda #$F4
-  ldx exp_result
-  cpx #1
-  bne :+
-  lda #$FA
+  lda exp_puz_idx
+  jsr puz_get_solved_byte
+  bmi :+
+  lda #0
 :
-  ldx #208
-  ldy #72
-  jsr call_card_tutor
+  and #7
+  jsr call_result_tutor
   jmp screen_on
 
 ; Follow one verified solution until the first different lock. The hint

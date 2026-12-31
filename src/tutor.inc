@@ -12,6 +12,9 @@
 
 .pushseg
 .segment "CODE"
+; A = saved grade. Y = 0 requests the result layout in Bank 0.
+call_result_tutor:
+  ldy #0
 ; A = first tile, X/Y = screen position. mmc1_set_bank preserves X/Y.
 call_card_tutor:
   sta exp_tmp4
@@ -64,7 +67,51 @@ tutor_game:
   stx exp_tmp1
   ldx #16*4                ; NEXT box starts at sprite 16
   bne tutor_emit
+; Both result cards share rows 13 and 14. The grade sits two
+; columns farther right on the puzzle card. Omit BEST on ties.
 tutor_card:
+  tya
+  bne @place
+  lda exp_grade
+  pha
+  lda #13
+  ldy #5
+@line:
+  ldx #5
+  jsr ui_set_rc            ; clears carry
+  lda exp_screen
+  adc #9
+  tax
+  .assert ESCR_TRN_RES+9 = 12 .and ESCR_PUZ_RES+9 = 14, error, "grade columns"
+@print:
+  lda @label,y
+  sta PPUDATA
+  iny
+  dex
+  bne @print
+  pla
+  jsr ui_put_grade         ; preserves Y
+  cpy #17                  ; 17/19 after GRADE, 12/14 after BEST GRADE
+  bcc @pose
+  lda exp_tmp4
+  cmp #6
+  bcs @pose
+  cmp exp_grade
+  bcc @pose
+  beq @pose
+  pha
+  lda #14
+  ldy #0
+  beq @line
+@label: .byte "BEST GRADE:        "
+@tiles: .byte $FA,$F4
+@pose:
+  ldx exp_result
+  lda @tiles-1,x
+  sta exp_tmp4
+  ldx #208
+  ldy #72
+@place:
   stx exp_tmp1
   ldx #0
 tutor_emit:
