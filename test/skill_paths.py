@@ -54,7 +54,44 @@ def check_scrolling():
     assert r.ram(0x6000,0x1800) == saved
 
 
+def check_page_steps():
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    r.step(0,12)
+    saved = r.ram(0x6000,0x1800)
+    starts = [0,16,24,32,40,48,56,64,72,80]
+
+    def check(page,offset=0):
+        screen = nt(r,NT0)
+        assert r.nes[0x7812] == starts[page]+offset, (page,r.nes[0x7812])
+        assert screen[771:798] == f"{page+1:02}/10    UP AND SEL: PREV  ".encode()
+        assert screen[(6+offset)*32+3] == 0x82
+
+    check(0)
+    for page in reversed(range(10)):
+        tap(r,BTN_UP|BTN_SEL)
+        check(page)
+    for page in range(1,10):
+        tap(r,BTN_SEL)
+        check(page)
+    # Jump from inside a list, then keep holding both buttons. A
+    # stale auto-repeat must not move off the selected page.
+    tap(r,BTN_DOWN)
+    check(9,1)
+    r.step(BTN_UP|BTN_SEL,50)
+    check(8)
+    r.step(0,10)
+    tap(r,BTN_SEL)
+    tap(r,BTN_SEL)
+    check(0)
+    assert b"NO OTHER GRADES" in tap(r,BTN_LEFT)
+    tap(r,BTN_DOWN)
+    check(0,1)
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def main():
+    check_page_steps()
     check_scrolling()
     r = Rom(ROM,LAB)
     enter_picker(r)

@@ -16,7 +16,9 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 ## Residency and Case Files
 
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
-hold to scroll, or press SELECT to cycle through the ten lists. RIGHT finds the next lesson
+hold to scroll, or press SELECT for the next list. Press UP and SELECT
+together for the previous list. Both directions wrap across the ten
+lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 show a message above the controls if no other lesson qualifies.
 Open the coach card with A.
@@ -35,7 +37,9 @@ descend upright along the left wall and turn flat at the floor.
 UP on the study screen switches sides again. LEFT returns to the original
 tips and board. A or START plays the side on display. When that side has
 a saved best, press DOWN to race the time shown. SELECT retries that
-side during play. Each new lesson starts on its ordinary coach card.
+side during play. The panel above the drill number reads MIRROR in
+practice and M RACE when racing your mirrored best. Each new lesson
+starts on its ordinary coach card.
 
 Mirror has its own grades, best times and 255 stars. Press SELECT in
 Records to switch between regular and mirrored progress. Earlier saves

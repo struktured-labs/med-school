@@ -92,6 +92,7 @@ def main():
         r.press(BTN_A,gap=6)
         wait_for_play(r)
         assert r.ram(0x400,128) == board
+        assert nt(r,NT0)[130:136] == b"MIRROR", title
         start = r.nes.save()
         # Drop without aiming. For a center clear, repeat against the wall.
         for direction in (0, BTN_LEFT):

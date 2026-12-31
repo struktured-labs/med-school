@@ -124,12 +124,13 @@ def study_race():
             assert b"DOWN: RACE" not in nt(r,NT0)
     r.press(BTN_DOWN, gap=9)
     wait_for_play(r)
-    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    assert nt(r,NT0)[130:136] == b"M RACE" and stamp in nt(r,NT0)
     attempt(r, mirror, delay=60)
     r.step(0,12)
     assert frames(r) == clock and r.nes[0x781E] == 2
     assert b"TIED BEST" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
     retry_from_result(r)
+    assert nt(r,NT0)[130:136] == b"M RACE"
     attempt(r, mirror)
     r.step(0,12)
     assert r.nes[0x781E] == 1 and frames(r) < clock
@@ -173,11 +174,11 @@ def main():
     assert b"DOWN: RACE BEST "+stamp in nt(r,NT0)
     r.press(BTN_DOWN, gap=9)
     wait_for_play(r)
-    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    assert nt(r,NT0)[130:136] == b"RACE  " and stamp in nt(r,NT0)
     r.nes.load(card)
     r.press(BTN_LEFT, gap=9)
     wait_for_play(r)
-    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    assert nt(r,NT0)[130:136] == b"RACE  " and stamp in nt(r,NT0)
     saved = r.ram(0x6000,0x1800)
     attempt(r, MOVES, delay=60)
     r.step(0,12)

@@ -28,15 +28,20 @@ b1_preset_labels:
   ldx #0
   lda exp_mode
   cmp #EXP_TRAINING
-  bne @case
-  lda trn_race
+  bne @header
+  ldx #6
+  lda trn_mirror
   beq :+
-  ldx #10
-  bne :+
-@case:
-  ldx #5
+  ldx #18
 :
-  ldy #5
+  lda trn_race
+  beq @header
+  txa
+  clc
+  adc #6
+  tax
+@header:
+  ldy #6
 @title:
   lda @titles,x
   sta PPUDATA
@@ -151,7 +156,7 @@ b1_preset_labels:
   bne @text
 @done:
   rts
-@titles: .byte "DRILL","CASE ","RACE "
+@titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE"
 @goals:  .byte "X CHAIN","S LIMIT"
 
 ; Each static label needs just its PPU address and string pointer.
@@ -364,6 +369,7 @@ trn_picker_draw:
   lda #23
   jsr ui_divider
 
+  jsr trn_page_hint
   b1_text 25, 3, str_trn_f1
 
   b1_text 26, 3, str_trn_f2
@@ -390,11 +396,7 @@ trn_picker_move:
   jsr @arrow
   lda #UI_ARROW
   sta PPUDATA
-  lda #24
-  ldx #3
-  jsr ui_set_rc
-  ldy #25
-  jsr @spaces
+  jsr trn_page_hint
   lda #22
   ldx #11
   jsr ui_set_rc
@@ -413,6 +415,21 @@ trn_picker_move:
   sta PPUDATA
   dey
   bne :-
+  rts
+
+trn_page_hint:
+  lda #24
+  ldx #3
+  jsr ui_set_rc
+  lda exp_lesson
+  lsr
+  lsr
+  lsr
+  bne :+
+  lda #1                  ; lessons 1 through 16 share the first page
+:
+  jsr trn_put_number
+  b1_text 24, 5, st_prev_page
   rts
 
 trn_picker_coach:
@@ -513,6 +530,23 @@ trn_picker_tick:
   beq @vertical
   jmp trn_find
 :
+  lda pad1
+  ora pad2
+  and #BTN_UP
+  beq @forward
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcs :+
+  lda #((TRN_LESSONS-1) & $F8)
+  bne @page
+:
+  and #$F8
+  sbc #8                  ; carry set above
+  cmp #TRN_FIRST_PAGE
+  bcs @page
+  lda #0
+  beq @page
+@forward:
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
   bcc @fellow
@@ -526,6 +560,7 @@ trn_picker_tick:
 @fellow:
   lda #TRN_FIRST_PAGE
 :
+@page:
   sta exp_lesson
   jmp @rd
 @vertical:
