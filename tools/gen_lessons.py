@@ -159,7 +159,14 @@ def coach_text(source):
                 ["NOCOMBO", "PAIR", "HOR", "VER", "CROSS", "CHAIN"]):
         start = chart.index(run[0])
         assert chart[start:start+len(run)] == run
+    # Substitutions in the first eleven slots are their own byte codes.
+    # Side words use ordinary literals only, so they cannot refer back
+    # to a direction token when expanded during pause or on a coach card.
+    first_glyph = 7 + stride
+    assert all(min(word) >= first_glyph for word in sides)
+    strings.extend(sides)
     alphabet = bytes(sorted(set(b"".join(strings))))
+    assert alphabet[:first_glyph-1] == bytes(range(1, first_glyph))
     code = {c:i for i,c in enumerate(alphabet, 1)}
     strings = [bytes(code[c] for c in line) + b"\0" for line in strings]
     # Shared objectives occur just once in ROM.
@@ -168,21 +175,23 @@ def coach_text(source):
     packed.extend(goals)
     literals = len(alphabet) + 1
     phrases, pairs, packed = dictionary(strings, packed, literals)
+    for original, encoded in zip(strings, packed):
+        assert b"".join(phrases[k] for k in encoded) == original
+    packed, side_codes = packed[:-len(sides)], packed[-len(sides):]
 
     def data(values):
         return "  .byte " + ", ".join(f"${v:02X}" for v in values)
 
     letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     assert alphabet.endswith(letters)
-    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet[:-len(letters)]),
+    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet[first_glyph-1:-len(letters)]),
              f"TRN_LETTER_A = {code[ord('A')]}",
              f"TRN_LITERALS = {literals}"]
     lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
     lines.append(f"TRN_SIDE_COUNT = {stride}")
     words = bytearray()
     indices = []
-    for word in sides:
-        encoded = word[:-1] + bytes([word[-1] | 128])
+    for encoded in side_codes:
         if encoded not in words:
             words.extend(encoded)
         indices.append(words.index(encoded))
@@ -198,8 +207,6 @@ def coach_text(source):
         part = pairs[offset::2]
         for start in range(0, len(part), 16):
             lines.append(data(part[start:start+16]))
-    for original, encoded in zip(strings, packed):
-        assert b"".join(phrases[k] for k in encoded) == original
     # Tips follow the title. The coach advances over each terminator.
     for i in range(count):
         if i % 5 != 4:

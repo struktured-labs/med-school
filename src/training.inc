@@ -177,14 +177,12 @@ b1_puts:
   pla
   jmp @expand
 @literal:
-  ; Uppercase letters form a contiguous run. Only other glyphs
-  ; and substitutions need a lookup. Both paths leave carry clear.
+  ; Only punctuation and digits use the lookup table.
   cmp #TRN_LETTER_A
   bcc @lookup
   adc #('A'-TRN_LETTER_A-1)
   bne @emit
 @lookup:
-  lda trn_alphabet-1,x
   cmp #7
   bcc @emit                ; chart substitutions
   cmp #7+TRN_SIDE_COUNT
@@ -201,18 +199,15 @@ b1_puts:
   ldy trn_side_offsets-7,x
 @word:
   lda trn_side_words,y
-  bmi @last
-  jsr @emit
+  jsr @expand
   iny
-  bne @word
-@last:
-  and #$7F
-  jsr @emit
+  bcc @word
   pla
   tay
   clc
   rts
 @plain:
+  lda a:trn_alphabet-(7+TRN_SIDE_COUNT),x
   clc
 @emit:
   ldx paused
@@ -978,6 +973,12 @@ trn_coach_draw:
   jsr trn_review_footer
   jmp @tutor
 @brief:
+  ; A new drill starts on its ordinary side. Keep the separate path
+  ; preview on that profile while the current card can show either.
+  lda trn_mirror
+  pha
+  lda #0
+  sta trn_mirror
   jsr trn_path_preview
   b1_text 25, 3, str_study
   lda trn_path_step
@@ -1007,6 +1008,12 @@ trn_coach_draw:
   lda #24
   jsr ui_divider
 
+  pla
+  sta trn_mirror
+  beq :+
+  b1_text 26, 3, st_flip_back
+  jmp @tutor
+:
   b1_text 26, 3, str_coach_foot
 
 @tutor:
@@ -1196,9 +1203,7 @@ trn_coach_tick:
   beq @start
   lda #1
   sta exp_arm
-  lda #0
-  sta trn_mirror
-  jsr trn_load_best
+  ; LEFT reads the tips for the displayed side. UP changes sides.
   jmp trn_coach_draw
 @start:
   lda padnew

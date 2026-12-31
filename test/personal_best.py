@@ -45,6 +45,12 @@ def revised_drill(idx, name, moves, clock):
             study = nt(r,NT0)
             assert b"MIRROR GRADE A" in study and b"DOWN: RACE" not in study
             r.press(BTN_LEFT,gap=12)
+            mirror = nt(r,NT0)
+            assert b"A 2/3" in mirror[22*32:23*32] and b"LEFT: RACE" not in mirror
+            # Return to the ordinary board before replaying the old route.
+            r.press(BTN_UP,gap=14)
+            r.press(BTN_LEFT,gap=14)
+            assert nt(r,NT0) == card, (idx,visit)
         if visit:
             assert b"LEFT: RACE" in card
             assert f"BEST {time/60:05.2f}S".encode() in card
@@ -127,6 +133,15 @@ def study_race():
             assert b"DOWN: RACE BEST "+stamp in nt(r,NT0)
         else:
             assert b"DOWN: RACE" not in nt(r,NT0)
+    study = r.nes.save()
+    r.press(BTN_LEFT,gap=14)
+    tips = nt(r,NT0)
+    assert b"UP:BASE" in tips and stamp in tips and b"LEFT: RACE" in tips
+    assert b"S 3/3" in tips[22*32:23*32]
+    r.press(BTN_LEFT,gap=9)
+    wait_for_play(r)
+    assert nt(r,NT0)[130:136] == b"M RACE" and stamp in nt(r,NT0)
+    r.nes.load(study)
     r.press(BTN_DOWN, gap=9)
     wait_for_play(r)
     assert nt(r,NT0)[130:136] == b"M RACE" and stamp in nt(r,NT0)

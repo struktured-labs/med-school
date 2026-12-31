@@ -58,12 +58,13 @@ junk switch sides. Your capsule colors stay in the same order, so check
 which half should land on the left before you rotate. In Wall Kick,
 tap B to stand upright. At the floor, press A at the right wall or B
 at the mirrored left wall.
-UP on the study screen switches sides again. LEFT returns to the original
-tips and board. A or START plays the side on display. When that side has
+UP on the study screen switches sides again. LEFT shows tips for the
+displayed side, including the turns and columns for Mirror. RIGHT returns
+to that board. A or START plays the side on display. When that side has
 a saved best, press DOWN to race the time shown. SELECT retries that
 side during play. The panel above the drill number reads MIRROR in
 practice and M RACE when racing your mirrored best. Each new lesson
-starts on its ordinary coach card.
+starts on its ordinary coach card. The PATH row always previews regular grades.
 
 Mirror has its own grades, best times and 255 stars. Press SELECT in
 Records to switch between regular and mirrored progress. Earlier saves

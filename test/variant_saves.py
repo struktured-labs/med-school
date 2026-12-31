@@ -90,8 +90,13 @@ def check_grade_pages():
         r.press(BTN_A, gap=12)
         assert r.nes[0x7812] == i
         assert nt(r,NT0)[22*32+23:22*32+28] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
+        path = nt(r,NT0)[23*32:24*32]
         r.press(BTN_UP, gap=14)
         assert b"MIRROR GRADE " + (b"A", b"S", b"B")[i%3] in nt(r,NT0), i
+        r.press(BTN_LEFT, gap=14)
+        advice = nt(r,NT0)
+        assert advice[22*32+23:22*32+28] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
+        assert advice[23*32:24*32] == path, i
         r.press(BTN_B, gap=13)
     assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == saved
 

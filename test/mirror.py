@@ -76,6 +76,7 @@ def main():
             r.press(BTN_DOWN,gap=10)
         assert r.nes[0x7812] == i
         r.press(BTN_A,gap=12)
+        path = nt(r,NT0)[23*32:24*32]
         r.press(BTN_UP,gap=14)
         title, _, _, _, queue, original = source[i]
         board = reflected(original)
@@ -101,6 +102,20 @@ def main():
             assert r.ram(0x400,128) == original
             r.press(BTN_UP,gap=14)
             assert r.ram(0x400,128) == board
+        study = nt(r,NT0)
+        r.press(BTN_LEFT,gap=14)
+        advice = nt(r,NT0)
+        assert b"MIRROR" in advice[64:96] and b"UP:BASE" in advice, title
+        assert advice[23*32:24*32] == path, title
+        if i % 2:
+            r.press(BTN_RIGHT,gap=14)
+            assert nt(r,NT0) == study, title
+        else:
+            r.press(BTN_UP,gap=14)
+            assert r.ram(0x400,128) == original, title
+            r.press(BTN_UP,gap=14)
+            r.press(BTN_LEFT,gap=14)
+            assert nt(r,NT0) == advice, title
         r.press(BTN_A,gap=6)
         wait_for_play(r)
         assert r.ram(0x400,128) == board
@@ -140,6 +155,7 @@ def main():
             tips = nt(r,NT0)
             assert b"MIRROR" in tips[64:96] and b"LEFT: SCORE" in tips
             for row,line in zip((11,13,15),examples[i+1]):
+                assert advice[row*32+3:row*32+29].rstrip() == line, (title,line)
                 assert tips[row*32+3:row*32+29].rstrip() == line, (title,line,tips[row*32:row*32+32])
             r.press(BTN_LEFT,gap=16)
             assert nt(r,NT0) == score
