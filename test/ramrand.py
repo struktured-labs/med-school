@@ -44,6 +44,57 @@ def boot(rom, lab, trial, pad, reset_frame=30):
             assert not any(read_sram(r, base+16, SLOT_SIZE-16))
 
 
+def check_cancelled_reset(rom, lab):
+    r = Rom(rom, lab)
+    r.step(0, 60)
+    title = r.nes.save()
+    for pad in (1, 2):
+        def press(keys, frames=1, other=0):
+            r.step(keys if pad == 1 else other, frames, other if pad == 1 else keys)
+
+        r.nes.load(title)
+        press(0xf0, 12)
+        press(0x10, 8)  # staggered release must not leak START
+        press(0)
+        assert r.r("mode") == 0 and r.frame.any(), (pad, "title")
+        press(0x10)
+        press(0, 18)
+        assert r.r("mode") == 1
+        menu = r.nes.save()
+        press(0xf0, 18)
+        press(0, 18, 0xf0)  # neither controller held for 30 frames
+        press(0, 12)
+        assert r.r("mode") == 1 and r.frame.any(), (pad, "setup")
+        press(0x10)
+        press(0, 45)
+        assert r.r("mode") == 2 and not r.r("paused")
+        tick = r.r("gframe")
+        press(0xf0, 12)
+        press(0, 8)
+        assert r.r("mode") == 2 and not r.r("paused")
+        assert r.r("gframe") > tick and r.r("P1::po") == 0
+        # A genuine press on the other port still reaches the game.
+        press(0xf0, 1, 0x80)
+        assert r.r("P1::po") == 3
+        press(0)
+        press(0x10)
+        press(0, 14)
+        assert r.r("paused")
+        frozen = r.r("gframe")
+        press(0xf0, 10)
+        press(0, 8)
+        assert r.r("paused") and r.r("gframe") == frozen
+        # Brief contact bounce should preserve a single pad's hold.
+        r.nes.load(menu)
+        press(0xf0, 16)
+        press(0xe0, 3)
+        press(0xf0, 18)
+        assert not r.frame.any()
+        press(0, 60)
+        assert r.r("mode") == 0 and r.frame.any()
+    print("PASS independent reset holds, staggered release and live input on the other pad")
+
+
 def check_soft_reset(rom, lab, pad):
     r = Rom(rom, lab)
 
@@ -84,6 +135,7 @@ def check_soft_reset(rom, lab, pad):
 
 if __name__ == "__main__":
     rom, lab = sys.argv[1:] or (ROM, LAB)
+    check_cancelled_reset(rom, lab)
     for pad in (1, 2):
         check_soft_reset(rom, lab, pad)
     print("PASS soft reset on either pad with a floating or held second port")

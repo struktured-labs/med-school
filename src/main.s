@@ -139,7 +139,7 @@ moved: .res 1
 count: .res 1
 placed: .res 1
 vtop: .res 1
-  .res 1                  ; keep player state addresses stable
+sr_ports: .res 1          ; complete reset chord on each filtered port
 attempts: .res 2
 max_att: .res 2
 thresh: .res 2
@@ -154,8 +154,7 @@ paused: .res 1
 pause_last: .res 1
 pause_nmi: .res 1         ; nmi_count saved on pause so unpause can restore it
 show_pair: .res 1   ; index into the ten title matchups
-sr_hold: .res 1     ; frames the soft-reset chord has been held
-sr_gap:  .res 1     ; consecutive unheld frames (bounce grace)
+sr_hold: .res 2     ; per port: low 5 bits held ticks, upper 3 gap ticks
 show_seed: .res 2   ; independent of menu seeds and character rolls
 pl_sa: .res 4
 pl_sb: .res 4
@@ -531,36 +530,42 @@ main_loop_now:
 ; through the cold-boot path (RAM clear, copro re-probe, audio_init, title + title theme).
 SR_COMBO = BTN_START|BTN_SELECT|BTN_A|BTN_B
 SR_HOLD  = 30
-SR_GRACE = 5               ; tolerate a 1-5 frame bounce of any button in the chord
+SR_GRACE = 5
+.assert SR_HOLD < 32 .and SR_GRACE < 8, error, "reset timer packing"
 soft_reset_chk:
-  lda pad1
-  and #SR_COMBO
-  cmp #SR_COMBO
-  beq @held
-  lda pad2
-  and #SR_COMBO
-  cmp #SR_COMBO
-  beq @held
-  ; not held this frame: decay after a short grace so a bounce doesn't restart the 0.5 s
-  lda sr_hold
-  beq @z
-  inc sr_gap
-  lda sr_gap
-  cmp #SR_GRACE
-  bcc @out
-@z:
-  lda #0
-  sta sr_hold
-  sta sr_gap
-@out:
-  rts
+  lda sr_ports
+  ora sr_hold
+  ora sr_hold+1
+  beq @done
+  ldx #0
+@port:
+  lsr sr_ports
+  bcs @held
+  lda sr_hold,x
+  beq @next
+  ; A brief bounce preserves this port's count. Once the grace
+  ; expires, wait for any remaining chord buttons to come up.
+  cmp #(SR_GRACE * 32)
+  bcs @next
+  adc #32                   ; carry clear
+  cmp #(SR_GRACE * 32)
+  bcc @store
+  lda #(SR_GRACE * 32)
+  bne @store
 @held:
-  lda #0
-  sta sr_gap
-  inc sr_hold
-  lda sr_hold
+  lda sr_hold,x
+  and #31
+  clc
+  adc #1
   cmp #SR_HOLD
   bcs soft_reset
+@store:
+  sta sr_hold,x
+@next:
+  inx
+  cpx #2
+  bne @port
+@done:
   rts
 soft_reset:
   sei
@@ -568,6 +573,8 @@ soft_reset:
   sta PPUCTRL              ; no NMI: the audio engine is not entered again
   sta PPUMASK
   sta $4015                ; all APU channels off
+  sta sr_hold
+  sta sr_hold+1
   lda #$30
   sta $4000
   sta $4004
@@ -583,25 +590,24 @@ soft_reset:
   jsr read_pads
   lda pad1
   ora pad2
+  ora sr_ports
   bne @rel
   lda #$0F
   sta $4015
   jmp reset
 
 pad_sane:
-  pha
+  tay
   and #(BTN_LEFT|BTN_RIGHT)
   cmp #(BTN_LEFT|BTN_RIGHT)
   beq @bad
-  pla
-  pha
+  tya
   and #(BTN_UP|BTN_DOWN)
   cmp #(BTN_UP|BTN_DOWN)
   beq @bad
-  pla
+  tya
   rts
 @bad:
-  pla
   lda #0
   rts
 
@@ -683,6 +689,41 @@ read_pads:
   sta raw2
   jsr pad_sane
   sta pad2
+  ; Reserve the chord before merging edges. Other ports remain
+  ; playable and the title diagnostic still sees both raw reads.
+  lda #0
+  sta sr_ports
+  lda pad1
+  ora pad2
+  and #SR_COMBO
+  cmp #SR_COMBO
+  beq @check
+  lda sr_hold
+  ora sr_hold+1
+  beq @edges
+@check:
+  ldx #1
+@filter:
+  lda pad1,x
+  and #SR_COMBO
+  cmp #SR_COMBO
+  rol sr_ports
+  cmp #0
+  bne :+
+  sta sr_hold,x              ; fully released, accept the next fresh press
+:
+  cmp #SR_COMBO
+  beq @eat
+  lda sr_hold,x
+  beq @next
+@eat:
+  lda pad1,x
+  and #($FF ^ SR_COMBO)
+  sta pad1,x
+@next:
+  dex
+  bpl @filter
+@edges:
   ; rising edges per port, then merged (a held button on one pad can't mask the other)
   lda padprev
   eor #$FF
