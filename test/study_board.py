@@ -39,6 +39,14 @@ def check_par(title, objective, opening, study):
     lesson = int(title[:2])
     expected = {28:1, 29:1, 30:1, 31:1, 37:2, 38:2, 39:2, 40:3, 56:3}.get(lesson, 0)
     assert len(batches) == expected, (title, batches)
+    if lesson == 33:
+        attacks = {}
+        for pose in gp.reachable_locks(board):
+            after, waves, lines = gp.lock_capsule(board, queue[0], *pose)
+            if lines >= 2:
+                attacks[pose] = waves, lines, gp.count_viruses(after)
+        assert attacks == {(6,12,0):(1,2,5), (3,14,2):(2,3,0)}, attacks
+        assert not gp.is_straight_drop_reachable(board, 3, 14, 2)
     if objective in ("OBJ_RUN", "OBJ_SEND", "OBJ_RELAY", "OBJ_PULSE"):
         # At most one credit per locked capsule, even for a long chain.
         assert target == par, title

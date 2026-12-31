@@ -406,15 +406,17 @@ r  r  b  r  r  y  y  y
 R  y  y  Y  b  r  b  b
 
 33 CROSS CUT
-FIND THE MISSING CORNER.
-SLIDE RED UNDER THE GAP.
-HIT BOTH LINES AT ONCE.
+SKIP THE TWO TALL STACKS.
+TURN TWICE FOR RED LEFT.
+SLIDE IN TO FREE THE BLUE.
 SEND ONE ATTACK
-OBJ_SEND 1 1 ry yb MONITR
-.  .  .  R  .  .  r  .
-.  .  .  R  .  .  b  y
-.  .  .  R  .  .  y  b
-R  r  r  .  .  .  b  y
+OBJ_SEND 1 1 yr yb MONITR
+. . . b . . . .
+. . . R . . . .
+. . . R . . . .
+. . . R . . y r
+R r r . . . y r
+B b b . y . y r
 
 34 TWIN CROSSES
 STAND RED UNDER BLUE.

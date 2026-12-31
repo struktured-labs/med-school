@@ -159,7 +159,9 @@ In Free Finish you have just one drop to set up a win on the incoming attack.
 Final Consult requires five waves on a single lock.
 
 On Call (33–40) combines floor slides with intersecting clears, a timed
-entry and an empty-bottle challenge. In Twin Crosses the far red stack
+entry and an empty-bottle challenge. In Cross Cut the exposed towers
+send an attack but leave every germ. Slide into the red cross to drop
+the last blue into the floor row. In Twin Crosses the far red stack
 only scores one line. Stand the mixed pair in the gap to clear the path
 for the yellow slide. The last four drills deliver two or
 three waves of VS junk on successive turns. Night Watch asks for four
