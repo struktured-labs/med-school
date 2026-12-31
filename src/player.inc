@@ -885,73 +885,58 @@ st_check:
 
 ; lines >= 2 : queue min(lines,4) garbage singles for the opponent
 send_garbage:
-  ldx #(1-PNUM)
-  lda gq_n,x
-  bne @r                       ; opponent still has an undelivered batch
+  lda gq_n+(1-PNUM)
+  bne @r                      ; leave both the queued batch and RNG alone
   lda lines
+  jsr ::P1::attack_layout
+  ldx #0
+@copy:
+  lda gar2,y
+  sta gq_col+(1-PNUM)*4,x
+  lda gcol,x
+  sta gq_clr+(1-PNUM)*4,x
+  iny
+  inx
+  cpx tmp4
+  bcc @copy
+  stx gq_n+(1-PNUM)
+@r:
+  rts
+
+.if PNUM = 0
+; Both ports use the same three contiguous layout tables. Return
+; the batch length in tmp4 and the first column offset in Y.
+attack_layout:
   cmp #5
-  bcc @n
+  bcc :+
   lda #4
-@n: sta tmp4                   ; n = 2..4
+:
+  sta tmp4
   jsr rng_step
   ldx tmp4
   cpx #2
-  bne @n3
+  bne @large
   ldy #3
   sty tmp5
   jsr mod_a
-  asl a                        ; idx*2
-  clc
-  adc #<(gar2-gar2)
+  asl
   tay
-  lda #<gar2
-  sta ptr
-  lda #>gar2
-  sta ptr+1
-  jmp @copy
-@n3:
+  rts
+@large:
   and #1
-  cpx #3
-  bne @n4
-  sta tmp5
-  asl a
-  adc tmp5                     ; idx*3
+  beq @first
+  lda tmp4                    ; skip one layout
+@first:
+  cpx #4
+  bcs @four
+  adc #(gar3-gar2)            ; C clear
   tay
-  lda #<gar3
-  sta ptr
-  lda #>gar3
-  sta ptr+1
-  jmp @copy
-@n4:
-  asl a
-  asl a                        ; idx*4
+  rts
+@four:
+  adc #(gar4-gar2-1)          ; C set
   tay
-  lda #<gar4
-  sta ptr
-  lda #>gar4
-  sta ptr+1
-@copy:
-  ldx #((1-PNUM)*4)
-  lda #0
-  sta tmp5
-@cl:
-  lda (ptr),y
-  sta gq_col,x
-  sty tmp3
-  ldy tmp5
-  lda gcol,y
-  sta gq_clr,x
-  ldy tmp3
-  iny
-  inx
-  inc tmp5
-  lda tmp5
-  cmp tmp4
-  bne @cl
-  ldx #(1-PNUM)
-  lda tmp4
-  sta gq_n,x
-@r: rts
+  rts
+.endif
 
 st_clearwait:
   dec timer

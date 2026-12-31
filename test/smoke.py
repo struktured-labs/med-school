@@ -65,3 +65,51 @@ copies, copied_seed = versus_opening(11, 11, same=True)
 assert left != right and copies == [left,left]
 assert seed == copied_seed == (0x4E,0xA0)
 print("PASS asymmetric VS placement, shared boards and seed progression")
+
+
+def check_attacks():
+    # Finish a VS clear with known line totals and colors on each side.
+    # A queued attack must survive a second send without consuming RNG.
+    r = Rom("build/medschool.nes", "build/medschool.labels")
+    r.start_game(0,1,0x12,0x34,mode=2,level2=0,boards=0,nocopro=True)
+    for _ in range(180):
+        if r.r("P1::state") == r.r("P2::state") == 1:
+            break
+        r.step()
+    else:
+        raise AssertionError("missing VS spawn")
+    initial = r.nes.save()
+    layouts = {2: ((1,5),(2,6),(3,7)), 3: ((1,3,6),(2,5,7)),
+               4: ((1,3,5,7),(2,3,6,7))}
+    for sender in (0,1):
+        side = f"P{sender+1}::"
+        target = 1-sender
+        colors = [2,1,3,1]
+        for lines, patterns in [*layouts.items(), (6,layouts[4]), (1,[()]), (0,[()])]:
+            for index, cols in enumerate(patterns):
+                r.nes.load(initial)
+                # Equal feedback bits give the requested next pattern index.
+                seed = (2*index,0x30+2*index)
+                r.w(r.L["s0"],seed[0])
+                r.w(r.L["s1"],seed[1])
+                r.w(r.L[side+"state"],2)
+                r.w(r.L[side+"from_lock"],1)
+                r.w(r.L[side+"lines"],lines or 4)
+                for j,color in enumerate(colors):
+                    r.w(r.L[side+"gcol"]+j,color)
+                if not lines:
+                    r.w(0x390+target,1)
+                    r.w(0x392+4*target,7)
+                    r.w(0x39A+4*target,3)
+                r.step()
+                assert r.r(side+"state") == 0
+                assert (r.r("s0"),r.r("s1")) == ((index,seed[1]>>1) if cols else seed)
+                expected = list(zip(cols,colors)) if lines else [(7,3)]
+                n = r.nes[0x390+target]
+                assert n == len(expected) and not r.nes[0x390+sender]
+                got = list(zip(r.ram(0x392+4*target,n),r.ram(0x39A+4*target,n)))
+                assert got == expected, (sender,lines,got,expected)
+
+
+check_attacks()
+print("PASS both VS queues, attack patterns, overflow cap and seed consumption")
