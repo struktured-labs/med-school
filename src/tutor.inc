@@ -72,7 +72,7 @@ tutor_game:
 tutor_card:
   tya
   bne @place
-  jsr tutor_neck
+  jsr tutor_feedback
   lda exp_grade
   pha
   lda #13
@@ -152,8 +152,30 @@ tutor_palette:
   tutor_colors
   .byte 0
 
-; Point out the highest obstruction, reading left to right. Y starts
-; at zero on both result cards. Leave the saved grade in exp_tmp4.
+; The shortcut refers to the first failed goal, independent of the
+; recommended route. Y starts at zero. Preserve exp_tmp4 for BEST.
+tutor_feedback:
+  lda first_miss
+  beq tutor_neck
+  lda #9
+  ldx exp_screen
+  cpx #ESCR_PUZ_RES
+  beq :+
+  lda #12                  ; Puzzle uses this row for the germ count
+:
+  ldx #5
+  jsr ui_set_rc
+@copy:
+  lda @label,y
+  sta PPUDATA
+  iny
+  cpy #18
+  bcc @copy
+  lda first_miss
+  jmp ui_put2d
+@label: .byte "DOWN: MISSED DROP "
+
+; Point out the highest obstruction, reading left to right.
 tutor_neck:
   lda exp_obj_type
   cmp #OBJ_NECK_CLR

@@ -552,6 +552,11 @@ what A or START will do. NEXT advances, RETRY repeats a miss, and LIST
 ends a completed Daily Dose, skill path or final lesson. SELECT always
 replays the same board. B returns to the list.
 
+For a missed attack, relay or beat, DOWN on the result card jumps to
+the first drop that missed its target. This also works with the move
+hint open. The coach can suggest an earlier move if you took a different
+route before missing the target.
+
 After a miss, press RIGHT on the result card to see one suggested move.
 The coach follows a verified route up to the first different placement.
 Columns count from the left and rows from the top, starting at 1. The

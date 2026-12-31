@@ -211,7 +211,7 @@ def check_drill(idx, route, result, missed=None):
 
 
 
-def check_case(pid, miss):
+def check_case(pid, miss, late=False):
     import json
     from puzzle_mode import to_menu, puzzle_records, solve_active, BTN_START, BTN_A
     r = Rom(ROM, LAB)
@@ -230,7 +230,10 @@ def check_case(pid, miss):
     assert r.nes[0x7815] == pid
     rec = puzzle_records()[pid]
     sol = json.load(open("test/puzzle_solutions.json"))[pid]
-    if miss:
+    if late:
+        # Leave the coach route immediately, but still hit the first beat.
+        sol["solution"] = [(1,12,3),(3,15,0)]
+    elif miss:
         sol["solution"].reverse()
     screen = tap(BTN_A)
     assert screen[5*32+2:5*32+5] == str(pid+1).encode()
@@ -246,12 +249,25 @@ def check_case(pid, miss):
     board = [0]*128
     for i,v in rec["cells"]:
         board[i] = v
+    if miss:
+        missed = 2 if late else 1
+        assert f"DOWN: MISSED DROP {missed:02d}".encode() in score[9*32:10*32]
+        assert b"MOVE 1 COL 1 ROW 13" in tap(BTN_RIGHT)
+        direct = tap(BTN_DOWN)
+        assert b"MISS" in direct[7*32:8*32]
+        assert tap(BTN_LEFT) == score
+        assert tap(BTN_DOWN) == direct
+        assert tap(BTN_LEFT) == score
+    else:
+        assert b"MISSED DROP" not in score
     overview = tap(BTN_LEFT)
     assert f"CASE REVIEW   #{pid+1}".encode() in overview
     check_board(overview,4,board)
     check_board(overview,20,r.ram(0x400,128))
     for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):
         screen = tap(BTN_DOWN)
+        if miss and turn == missed:
+            assert screen == direct
         check_markers(r, screen, move)
         check_preview(screen,rec["queue"][turn])
         locked = gp.place_capsule(board,pill,*move)
@@ -275,6 +291,11 @@ def check_case(pid, miss):
     tap(BTN_A)
     wait_for_play(r)
     assert r.nes[0x7815] == (pid if miss else pid//6*6+(pid+1)%6)
+    if late:
+        solve_active(r,pid,rec,json.load(open("test/puzzle_solutions.json"))[pid])
+        r.step(0,15)
+        win = nt(r,NT0)
+        assert b"MISSED DROP" not in win and tap(BTN_DOWN) == win
     print("OK case review",pid+1,miss)
 
 
@@ -330,6 +351,7 @@ if __name__ == "__main__":
     start,_,tuck = DRILLS[-1]
     check_drill(55, start+[tuck], 1)
     check_case(180, True)
+    check_case(180, True, late=True)
     check_case(197, False)
     for pid in (143,161,198,199,215,233,251):
         check_case(pid, False)

@@ -1436,7 +1436,8 @@ apply_preset_b2:
   sta exp_lock_flag
   sta exp_result
   sta exp_successes
-  sta hint_turn            ; also first missed drop in Training
+  sta hint_turn
+  sta first_miss
   rts
 @offset: .byte 16, 1, 32, 0
 
@@ -2109,6 +2110,8 @@ puz_result_tick:
   lda padnew
   and #BTN_DOWN
   beq :+
+  ldx first_miss
+  bne @go
   lda exp_result
   cmp #1
   bne :+

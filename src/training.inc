@@ -2099,15 +2099,11 @@ record_drop:
   jmp @track
 @missed:
   dec trn_credit,x
-  ; Puzzle uses the same byte to follow its recommended route.
-  lda exp_mode
-  cmp #EXP_TRAINING
-  bne @track
-  lda trn_first_miss
+  lda first_miss
   bne @track
   ldx exp_caps_used
   inx
-  stx trn_first_miss
+  stx first_miss
 @track:
   lda exp_cur_waves
   cmp exp_max_chain
@@ -2123,9 +2119,6 @@ record_drop:
   sta exp_cur_waves
   sta exp_cur_lines
   rts
-
-; Both modes reset this byte when installing the opening.
-trn_first_miss = hint_turn
 
 trn_eval_lock:
   ; A volley or blocked spawn can end play without a new lock.
@@ -2326,12 +2319,6 @@ trn_report_germs:
   lda P1::vcount
   jsr ui_put2d
 trn_result_grade:
-  lda trn_first_miss
-  beq :+
-  b1_text 12, 5, st_first_miss
-  lda trn_first_miss
-  jsr ui_put2d
-:
   b1_text 16, 5, str_trn_rstars
   lda exp_stars
   ldx #'3'
@@ -2427,30 +2414,22 @@ trn_feedback:
 @stat:
   lda trn_stat_offset,x
   jsr trn_short_text
-  cpx #OBJ_EMPTY
-  beq @debris
-  cpx #OBJ_PULSE
-  beq @count
-  cpx #OBJ_RUN
-  beq @count
-  cpx #OBJ_RELAY
-  beq @count
-  cpx #OBJ_SEND
-  beq @count
-  cpx #OBJ_CHAIN_2X
-  bne @germs
-  lda exp_max_chain
-  jmp @progress
-@germs:
+  ; A germ count needs no target. Otherwise use the same counter
+  ; as the evaluator and the Puzzle card. Empty asks for zero cells.
+  lda trn_stat_offset,x
+  cmp #(st_germs-trn_grad)
+  bne @measure
   lda P1::vcount
-  jmp ui_put2d
-@count:
-  lda exp_successes
-@progress:
+  jmp ui_put_count
+@measure:
+  txa
+  jsr preset_measure
+  ldx exp_obj_type
+  cpx #OBJ_EMPTY
+  bne :+
+  jmp ui_put_count
+:
   jmp ui_progress
-@debris:
-  jsr occupied_cells
-  jmp ui_put2d
 trn_show_name:
   lda trn_name_lo,x
   sta exp_ui_ptr
@@ -2658,7 +2637,7 @@ trn_result_tick:
   lda padnew
   and #BTN_DOWN
   beq @overview
-  lda trn_first_miss
+  lda first_miss
   bne @set
 @overview:
   lda padnew
