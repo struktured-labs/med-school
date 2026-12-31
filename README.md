@@ -802,7 +802,10 @@ If falling pieces clear again, it shows the chain depth and total lines
 through the next throw.
 
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
-with three wins. At a result, START on either pad advances to the next
+with three wins. Records shows VS CPU WINS for matches you won against
+the computer, up to 255. The deciding round saves the win immediately.
+Local two-player games and CPU exhibitions leave the count unchanged.
+At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
 advance automatically. Each bottle shows who controls it, the starting level and
 its speed above the germ and win counts. JUNK under WINS tells you how

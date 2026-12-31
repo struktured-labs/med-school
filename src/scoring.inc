@@ -155,6 +155,24 @@ exp_calc_1p_grade:
 ;  Persistent SRAM Recording (Atomic Dual-Slot CRC-16)
 ; -------------------------------------------------------------
 
+; The VS counter is already part of each version 1 profile.
+record_vs_win:
+  lda sram_status
+  bpl @done
+  ldy #SV_VS_WINS
+  jsr b2_profile_byte
+  cmp #$FF
+  beq @done
+  jsr b2_begin_save
+  ldy #SV_VS_WINS
+  lda (exp_ui_ptr),y
+  clc
+  adc #1
+  sta (exp_ui_ptr),y
+  jmp sram_commit_save
+@done:
+  rts
+
 ; Record a 1P run into the sorted 6-entry 1P leaderboard in SRAM.
 ; Skips if score == 0 or SRAM not present.
 exp_record_1p_score:
@@ -484,6 +502,11 @@ exp_records_draw:
 
   ; Gold Banner (row 2)
   b2_text 2, 6, str_rec_title
+  b2_text 3, 8, str_vs_wins
+  ldy #SV_VS_WINS
+  jsr b2_profile_byte
+  jsr ui_put_count
+  jsr ui_space
 
   ; Section 1: 1P HIGH SCORES (rows 4..11)
   b2_text 4, 3, str_rec_1p

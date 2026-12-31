@@ -8,6 +8,9 @@ UI_VECTOR_BASE = * - bank_targets
   .word puz_picker_tick-1, puz_result_tick-1, exp_records_tick-1
   .word trn_picker_enter-1, puz_picker_enter-1, exp_records_enter-1
 
+VS_WIN_VECTOR = * - bank_targets
+  .word record_vs_win-1
+
 exp_init_ram:
   lda #0
   ldx #$3F

@@ -273,7 +273,76 @@ def check_puzzle_counters():
             assert r.ram(0x6000,0x1800) == saved
 
 
+def check_vs_cpu_wins():
+    """Only a human winning the decisive round against the CPU earns a win."""
+    from pause_commentary import nt, NT0
+    from mmc1_sram import read_sram, write_sram, slot_crc_python, SLOT_A, SLOT_SIZE
+
+    def game(mode, wins=0):
+        r = Rom(ROM, LAB)
+        r.start_game(3, 0, 34, 37, mode=mode, level2=3, nocopro=True)
+        r.step(0, 32)
+        if wins:
+            base = active_slot_base(r)
+            r.w(base+0x17, wins)
+            write_sram(r, base+10, slot_crc_python(r, base).to_bytes(2, "little"))
+        return r
+
+    r = game(1)
+    original = read_sram(r, SLOT_A, SLOT_SIZE*2)
+    # Use a real double clear on each board. Leave the computer running.
+    for point in (1, 2, 3):
+        for _ in range(80):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        setup_combo(r, 1, 2, finish=True)
+        for _ in range(180):
+            r.step(BTN_DOWN)
+            if r.r("mstate"):
+                break
+        r.step(0, 18)
+        assert r.r("P1::wins") == point and not r.r("P1::vcount")
+        assert r.r("mstate") == (2 if point == 3 else 1)
+        if point < 3:
+            assert read_sram(r, SLOT_A, SLOT_SIZE*2) == original
+            r.press(BTN_START, gap=32)
+    base = active_slot_base(r)
+    verify_slot(r, base)
+    assert r.nes[base+0x17] == 1, ("missing win", r.nes[base+0x17])
+    expected = bytearray(original[16:SLOT_SIZE])
+    expected[7] = 1
+    assert read_sram(r, base+16, SLOT_SIZE-16) == expected
+    image = read_sram(r, SLOT_A, SLOT_SIZE*2)
+    r.step(0, 260)
+    r.press(BTN_START, gap=40)
+    assert r.r("mode") == 1 and read_sram(r, SLOT_A, SLOT_SIZE*2) == image
+    boot = Rom(ROM, LAB)
+    write_sram(boot, SLOT_A, image)
+    to_menu(boot)
+    for key in [BTN_RIGHT]*6+[BTN_START]:
+        boot.press(key, gap=15)
+    for _ in range(2):
+        assert b"VS CPU WINS: 01" in nt(boot, NT0)
+        boot.press(BTN_SEL, gap=18)
+    for mode, side, prior in ((1,2,0),(2,1,0),(3,1,0),(1,1,254),(1,1,255)):
+        r = game(mode, prior)
+        before = read_sram(r, SLOT_A, SLOT_SIZE*2)
+        r.w(r.L[f"P{side}::wins"], 2)
+        r.w(r.L[f"P{3-side}::state"], 6)
+        r.step(0, 20)
+        assert r.r("mstate") == 2 and r.r("round_winner") == side-1
+        base = active_slot_base(r)
+        verify_slot(r, base)
+        if prior == 254:
+            assert r.nes[base+0x17] == 255
+        else:
+            assert read_sram(r, SLOT_A, SLOT_SIZE*2) == before
+    print("PASS VS CPU match counter, other modes, cold boot and saturation")
+
+
 def main():
+    check_vs_cpu_wins()
     check_puzzle_counters()
     check_result_grades()
     check_full_board()

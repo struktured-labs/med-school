@@ -1724,6 +1724,14 @@ game_tick:
 @mo:
   lda #2
   sta mstate
+  ; Only a completed human victory against the CPU is a profile win.
+  lda game_mode
+  cmp #1
+  bne @so
+  lda round_winner
+  bne @so
+  ldx #VS_WIN_VECTOR
+  jsr bank_call
 @so:
   lda #4
   ldx game_mode
