@@ -340,22 +340,15 @@ def easy_columns(var, cols, pills, goal, roof=None):
 
 
 def build_cat0(diff, var):
-    b = [0] * 128
-    c1 = rot_colors(1, var)
-    c2 = rot_colors(2, var)
-    c3 = rot_colors(3, var)
     if diff == 0:
         if var == 5:
             # Cap two short rows with the same upright pair.
-            return easy_columns(var, ['RY','ry','ry','','','b','b',''], ['yr','bb'], OBJ_CLEAR_ALL)
+            return easy_columns(var, ['RY','ry','ry','','','b','b','rrryyy'], ['yr','bb'], OBJ_CLEAR_ALL)
         if var == 2:
-            # Stand the pair so its upper half falls into the floor row.
-            for x in range(3):
-                b[idx(15,x)] = single(c2) if x else germ(c2)
-            for y in range(13,16):
-                b[idx(y,3)] = single(c1) if y < 15 else germ(c1)
-            b[idx(15,5)] = single(c3)
-            return b, [PILL_ID[c1,c2], PILL_ID[c2,c3]], 1, OBJ_CLEAR_ALL, 0, 0
+            # Two equal rows, one germ. A flat drop also chains,
+            # but its loose half falls into the wrong row.
+            return easy_columns(var, ['.Y','by','by','bRrr','r','by','by','ry'],
+                                ['ry','yb'], OBJ_CLEAR_ALL)
         if var == 3:
             # Reverse across the two marked stacks. The third is a decoy.
             return easy_columns(var, ['b','Rrr','Yyy','b','','rrr','yy','b'], ['yr','bb'], OBJ_CLEAR_ALL)
@@ -388,7 +381,7 @@ def build_cat1(diff, var):
             # A flat support lifts the second pair into both rows.
             (['bY','ry','ry','','','bR','yr','brbbb'], ['bb','ry','yy']),
             # Save the tempting yellow row until the red stack releases it.
-            (['b','Rr','','Y','y','y','','b'], ['ry','rb','bb']),
+            (['b','bRr','r','bY','ry','by','r','byy'], ['ry','rb','bb']),
             # Suspend yellow until red releases it and blue follows.
             (['Rr','','Y','y','yb','B','b','brrr'], ['ry','rb','yb']),
         ][var-1]
@@ -1853,7 +1846,7 @@ def main():
                 if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
-                if diff == 0 and ((cat == 0 and var in (1,3,4)) or (cat == 2 and var in (0,1,2,3))):
+                if diff == 0 and ((cat == 0 and var) or (cat == 2 and var in (0,1,2,3))):
                     wins = [move for move in reachable_locks(board)
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
@@ -1882,7 +1875,7 @@ def main():
                     post,waves,lines = lock_capsule(board,queue[0],*miss)
                     assert not count_viruses(post) and post[idx(3,3)]
                     assert not check_objective(post,waves,lines,obj_type,obj_param)
-                if cat == 1 and diff == 0 and var in (1,2,3,5):
+                if cat == 1 and diff == 0 and var:
                     assert has_losing_clear(board, queue), case
                     assert solve_puzzle(board, queue, obj_type, obj_param, par, straight=True), case
                 if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):

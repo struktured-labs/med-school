@@ -334,8 +334,8 @@ two rows with one upright capsule. In case 19, the red tower clears
 either way. Leave blue on the side that opens the yellow stack for
 the next capsule. In case 20, split the first pair to
 prime a double clear. Drill through both layers of the stack in 21.
-Build a flat bridge for the second pair in 22. In case 23, resist clearing
-the exposed row until you can release the other half into it. In 24,
+Build a flat bridge for the second pair in 22. In case 23, either end of the
+raised row offers an immediate clear. Save the row for a cascade. In 24,
 let one tower hold up the row trigger for a three-wave finish.
 
 Chain Setup starts with a choice in case 37. The twin towers give two lines
@@ -348,10 +348,11 @@ uses a raised shelf and 78 asks you to reach the high row.
 
 Every case needs steering or rotation. The wall doubles in cases 1 and 2
 clear only junk. In case 2 even a two-wave cascade can miss the far
-tower. In case 3, use the upper half
-to finish the floor row. Case 4 needs a simultaneous clear across two
-stacks. In case 5, clear the tower that lets the loose half reach the
-floor. Each board has a decoy stack with no germ.
+tower. In case 3, both rows can give a second wave. Stand the pair
+upright so the loose half reaches the marked row. Case 4 needs a simultaneous
+clear across two stacks. In case 5, clear the tower that lets the loose half
+reach the floor. In 6, clear both rows at once. The tall stack can give two
+waves without removing a germ.
 
 In Neck Escape case 74, watch where the spare half will land. It can
 block the neck even after the last germ disappears. Cases 73, 75 and 77 ask for

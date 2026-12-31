@@ -781,6 +781,17 @@ def replay_buckets(recs, sols):
                     assert r.ram(0x781B,2) == [waves,2] and r.r("P1::vcount") == left, (pid,miss)
                     assert not r.nes[active_slot_base(r)+0xC0+pid]
                     tap(BTN_SEL)
+            if pid in (5,22):
+                # A cascade on the wrong wall, or a clear from either
+                # end of the raised row, leaves the marked target.
+                misses = [[(7,9,1)]] if pid == 5 else [
+                    [(2,14,3),(1,12,0)], [(6,14,3),(1,12,0)]]
+                for moves in misses:
+                    solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
+                    assert r.r("P1::vcount") == (2 if pid == 5 else 1)
+                    assert r.ram(0x781B,2) == ([2,2] if pid == 5 else [1,1])
+                    assert not r.nes[active_slot_base(r)+0xC0+pid]
+                    tap(BTN_SEL)
             if pid in (2,47,72,74,76,79):
                 # Each of these used to solve itself with DOWN held.
                 for _ in range(100):
@@ -789,6 +800,9 @@ def replay_buckets(recs, sols):
                         break
                 r.step(0, 12)
                 assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
+                if pid == 2:
+                    assert r.ram(0x781B,2) == [2,2]
+                    assert r.r("P1::vcount") == 1 and r.nes[0x470] == 5
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
                 tap(BTN_SEL)
             if pid in (34,35,87):
