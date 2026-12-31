@@ -41,4 +41,5 @@ REVISED = {
     7: (b"BUILD A 3X COMBO", [(1,0),(5,0),(1,1)], 0x36A),
     40: (b"BREAK THE LINK", [(0,1)], 0x36C),
     41: (b"BRIDGE DROP", [(0,1)], 0x36E),
+    44: (b"TWIN LEVERS", [(1,1),(6,3)], 0x370),
 }

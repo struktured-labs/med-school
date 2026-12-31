@@ -554,9 +554,9 @@ Y  y  y  .  .  b> b< B
 .  b  B  b  .  y  r  y
 
 44 SPLIT LANDING
-RED STOPS THE LEFT HALF.
-YELLOW MUST BREAK FIRST.
-BLUE THEN FALLS AGAIN.
+REST YELLOW ON RED.
+CUT RED FROM THE LEFT.
+YELLOW CLEARS THEN BLUE.
 CHAIN THREE WAVES
 OBJ_CHAIN_2X 3 2 yb ry rb BANDGE
 .  r  r  R  .  .  .  .
@@ -564,14 +564,15 @@ Y  y  y  .  .  .  .  .
 b  r  b  r  .  b  b  B
 
 45 TWIN LEVERS
-READ BOTH HANGING ENDS.
-CUT THE RED PIN FIRST.
-FREE BLUE WITH YELLOW.
+FIND THE TWO HANGING ENDS.
+TURN RED UNDER YELLOW.
+THEN YELLOW UNDER BLUE.
 START TWO CHAINS
 OBJ_RELAY 2 2 ry by rb PETRI
-y> r< .  .  .  .  y> b<
-.  r  .  .  .  .  y  .
-y  R  .  .  .  .  Y  b
+b  .  r  .  .  r  .  r
+y> r< r  .  .  b  y> b<
+.  r  r  .  .  b  y  .
+y  R  y  .  .  y  Y  b
 y  y  y  .  .  b  b  b
 Y  b  b  .  .  y  r  B
 

@@ -17,6 +17,30 @@ DRILLS = [
 ]
 
 
+def split_landing(r):
+    from puzzle_mode import steer_and_drop, BTN_B, BTN_DOWN
+    steer_and_drop(r,3,0)
+    for _ in range(120):
+        if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+            break
+        r.step(0)
+    r.press(BTN_B,hold=1,gap=1)
+    for _ in range(3):
+        r.press(BTN_LEFT,hold=1,gap=1)
+    # Sample each clear animation, before the next gravity step.
+    left = []
+    for _ in range(360):
+        r.step(BTN_DOWN)
+        if r.r("mode") == 3:
+            break
+        if r.r("P1::state") == 3:
+            germs = [v for v in r.ram(0x400,128) if v & 4]
+            if not left or left[-1] != germs:
+                left.append(germs)
+    assert left == [[6,7],[7],[]], left  # red, then yellow, then blue
+    assert r.nes[0x781E] == 1
+
+
 def check_link_passes():
     # Run both engines on the same frame. One clears through both ends
     # of horizontal and vertical links while the other drops rigid pairs.
@@ -94,6 +118,18 @@ def main():
             assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 3
             assert r.nes[0x781B] == 1 and not r.nes[active_slot_base(r)+offset]
             r.nes.load(start)
+        if i == 3:
+            start = r.nes.save()
+            split_landing(r)
+            r.nes.load(start)
+        if i == 4:
+            start = r.nes.save()
+            for moves, sends, left in (([(6,3),(3,1)],1,2), ([(1,0),(5,0)],0,4)):
+                attempt(r,moves)
+                assert r.nes[0x781E] == 2 and r.nes[0x783E] == sends
+                assert r.r("P1::vcount") == left
+                assert not r.nes[active_slot_base(r)+offset]
+                r.nes.load(start)
         attempt(r, bad)
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
         assert not r.nes[active_slot_base(r)+offset]
@@ -126,7 +162,7 @@ def main():
             assert not any(r.ram(0x400,128))
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
         first_time = frames(r)
-        clock = {0:0x36C, 1:0x36E, 2:0x350, 5:0x348}.get(i, 0x2D0+2*i)
+        clock = {0:0x36C, 1:0x36E, 2:0x350, 4:0x370, 5:0x348}.get(i, 0x2D0+2*i)
         assert int.from_bytes(r.ram(active_slot_base(r)+clock,2), "little") == first_time
         back_to_picker(r)
         select_lesson(r, 40+i)
