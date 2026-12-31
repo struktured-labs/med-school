@@ -373,26 +373,25 @@ def build_cat0(diff, var):
         return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 0
 
 def build_cat1(diff, var):
-    b = [0] * 128
-    c1 = rot_colors(1, var)
-    c2 = rot_colors(2, var)
-    c3 = rot_colors(3, var)
     if diff == 0:
-        if var == 4:
+        # Keep the two separate towers as the introduction. The remaining
+        # openings each need a particular placement, even with a free choice
+        # of second drop. Columns run upward from the floor.
+        cols, pills = [
+            (['Rrr','','','Yyy','','','',''], ['rb','yb','ry']),
+            # Split the pair so the loose half primes a double finish.
+            (['y','Rrr','Bb','Yyy','','r','bb',''], ['rb','by','yb']),
+            # One upright pair drills through both layers of the shaft.
+            (['y','bb','Bbbrrr','','Yyy','','rrr','b'], ['rb','yy','yb']),
+            # A flat support lifts the second pair into both rows.
+            (['bY','ry','ry','','','bR','yr','brbbb'], ['bb','ry','yy']),
             # Save the tempting yellow row until the red stack releases it.
-            return easy_columns(var, ['b','Rr','','Y','y','y','','b'], ['ry','rb','bb'], OBJ_CLEAR_ALL)
-        col1 = (var % 4)
-        col2 = col1 + (3 if var < 3 else 4)
-        b[idx(15, col1)] = germ(c1)
-        b[idx(14, col1)] = single(c1)
-        b[idx(13, col1)] = single(c1)
-        b[idx(15, col2)] = germ(c2)
-        b[idx(14, col2)] = single(c2)
-        b[idx(13, col2)] = single(c2)
-        if var >= 3:
-            b[idx(15, (col1 + 2) % 8)] = single(c3)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
-        return b, q, 2, OBJ_CLEAR_ALL, 0, 0
+            (['b','Rr','','Y','y','y','','b'], ['ry','rb','bb']),
+            # Suspend yellow until red releases it and blue follows.
+            (['Rr','','Y','y','yb','B','b','brrr'], ['ry','rb','yb']),
+        ][var]
+        return easy_columns(var, cols, pills, OBJ_CLEAR_ALL)
+
 
 def build_cat2(diff, var):
     b = [0] * 128
@@ -1623,6 +1622,9 @@ def main():
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
+                if cat == 1 and diff == 0 and var in (1,2,3,5):
+                    assert has_losing_clear(board, queue), case
+                    assert solve_puzzle(board, queue, obj_type, obj_param, par, straight=True), case
                 if cat == 11 and diff == 2:
                     occupied = tuple(i for i,v in enumerate(board) if v)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))

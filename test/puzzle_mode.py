@@ -211,12 +211,30 @@ def verify_all_puzzles_offline(recs, sols):
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
             if 211 <= pid <= 215 and step in (2,3):
                 assert orientation & 1 and (waves, lines) == (1, 3), (pid, step)
+            if pid in (19,20,21,23):
+                expected = {19:((1,1),(1,2)), 20:((2,2),(1,1)),
+                            21:((0,0),(2,3)), 23:((0,0),(3,3))}
+                assert (waves,lines) == expected[pid][step], (pid,step,waves,lines)
             if rec["cat"] == 13:
                 assert bool(waves) == (step == rec["par"]-1), (pid, step, waves)
             if rec["cat"] == 10:
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
+        if pid in (19,20,21,23):
+            # Count distinct placements, allowing either rotation of a
+            # double. A scoring decoy must lose even with perfect follow-up.
+            wins, traps = set(), set()
+            first, second = rec["queue"][:2]
+            for move in gp.reachable_locks(board):
+                post, hit, _ = gp.lock_capsule(board, first, *move)
+                assert gp.count_viruses(post)
+                if any(not gp.count_viruses(gp.lock_capsule(post,second,*end)[0])
+                       for end in gp.reachable_locks(post)):
+                    wins.add(move[:2])
+                elif hit:
+                    traps.add(move)
+            assert wins == {sol[0][:2]} and traps, (pid,wins,traps)
         if pid in (2,72,74,76):
             assert gp.count_viruses(board) == 2 and lines == 2
             assert waves == (1 if pid == 72 else 2)
@@ -514,6 +532,10 @@ def replay_buckets(recs, sols):
     # These opening clears remove a germ but ruin the finish.
     traps = {
         6: ([(0,12,0)], 1),
+        19: ([(0,12,2),(2,12,0)], 1),
+        20: ([(2,9,0),(3,12,0)], 1),
+        21: ([(7,10,1),(3,15,1)], 1),
+        23: ([(1,15,3),(0,13,0)], 1),
         16: ([(1,12,0)], 5),
         88: ([(2,2,0),(5,14,1),(6,13,1)], 5),
         78: ([(2,2,0),(2,5,0)], 3),

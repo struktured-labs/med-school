@@ -363,21 +363,21 @@ puz_rec_17: ; cat=0 diff=2 par=1 cells=52 (30B)
 puz_rec_18: ; cat=1 diff=0 par=2 cells=6 (8B)
   .byte $52, $01
   .byte $60, $63, $87, $26, $30, $82
-puz_rec_19: ; cat=1 diff=0 par=2 cells=6 (8B)
-  .byte $63, $05
-  .byte $61, $64, $A9, $2E, $40, $81
-puz_rec_20: ; cat=1 diff=0 par=2 cells=6 (10B)
-  .byte $17, $06
-  .byte $62, $65, $2E, $20, $81, $1E, $50, $80
-puz_rec_21: ; cat=1 diff=0 par=2 cells=7 (9B)
-  .byte $52, $41
-  .byte $63, $67, $1E, $30, $80, $14, $A9
+puz_rec_19: ; cat=1 diff=0 par=2 cells=12 (10B)
+  .byte $23, $06
+  .byte $61, $62, $17, $85, $94, $84, $0C, $B2
+puz_rec_20: ; cat=1 diff=0 par=2 cells=16 (12B)
+  .byte $07, $11
+  .byte $4A, $63, $07, $A5, $85, $97, $A3, $14, $10, $FF
+puz_rec_21: ; cat=1 diff=0 par=2 cells=15 (14B)
+  .byte $18, $84
+  .byte $7B, $73, $17, $20, $8E, $8E, $16, $50, $18, $8D, $8F, $97
 puz_rec_22: ; cat=1 diff=0 par=2 cells=7 (10B)
   .byte $35, $00
   .byte $69, $61, $07, $96, $2C, $17, $17, $04
-puz_rec_23: ; cat=1 diff=0 par=2 cells=7 (7B)
-  .byte $17, $06
-  .byte $61, $65, $ED, $0C, $A3
+puz_rec_23: ; cat=1 diff=0 par=2 cells=12 (11B)
+  .byte $76, $01
+  .byte $68, $60, $9A, $1C, $07, $8E, $27, $B9, $97
 puz_rec_24: ; cat=1 diff=1 par=2 cells=25 (21B)
   .byte $13, $72
   .byte $7A, $7B, $D8, $58, $1F, $08, $06, $40, $93, $38, $49, $0F, $58, $0A, $01, $34

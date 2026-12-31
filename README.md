@@ -203,8 +203,11 @@ On a regular win, RIGHT plays the next unsolved case across tiers and
 categories. It wraps to the beginning and disappears once all 252 are solved.
 
 The first five categories have 30 distinct Easy layouts. Case 6 ends
-two rows with one upright capsule. In case 23, resist clearing the
-exposed row until you can release the other half into it. Case 41
+two rows with one upright capsule. In case 20, split the first pair to
+prime a double clear. Drill through both layers of the stack in 21.
+Build a flat bridge for the second pair in 22. In case 23, resist clearing
+the exposed row until you can release the other half into it. In 24,
+let one tower hold up the row trigger for a three-wave finish. Case 41
 uses a linked pair and case 42 a suspended row. In Neck Escape, 76
 uses a raised shelf and 78 asks you to reach the high row.
 
