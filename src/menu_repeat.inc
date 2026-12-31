@@ -30,7 +30,7 @@ msr_clear:
   rts
 
 msr_tick:
-  ; Training redraws a full card. Stay at the readable slow cadence.
+  ; Keep the lesson list at its readable slow cadence.
   lda exp_screen
   cmp #ESCR_TRN_PICK
   bne @normal

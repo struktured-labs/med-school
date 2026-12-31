@@ -81,6 +81,10 @@ def coach_text(source):
     for row in Path("src/lesson_labels.txt").read_text().splitlines():
         name, literal = row.split(" ",1)
         assert literal[0] == literal[-1] == '"' and name not in ui
+        if name in ("trn_grad","trn_monitr","trn_pill","trn_bandge","trn_petri"):
+            assert len(literal[1:-1]) <= 17, name  # staged instructor width
+        if name in ("str_coach_low","str_coach_med","str_coach_hi"):
+            assert len(literal[1:-1]) <= 12, name  # speed after the par digit
         ui.append(name)
         strings.append(literal[1:-1].encode("ascii"))
     # Include the terminator in dictionary phrases. It can only appear at

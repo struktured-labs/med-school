@@ -2423,9 +2423,15 @@ nmi:
   bne @nmi_pending
   jmp nmi_skip
 @nmi_pending:
+  cmp #5
+  bne :+
+  jsr trn_nmi_refresh      ; bank 1 held by the lesson picker
+  jmp @refresh_done
+:
   cmp #4
   bne @not_puz_refresh
   jsr puz_nmi_refresh       ; only queued while the puzzle picker (bank 2) is active
+@refresh_done:
   lda #0
   sta nmi_ready
   jmp nmi_skip

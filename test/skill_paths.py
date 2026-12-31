@@ -11,6 +11,33 @@ def tap(r,btn):
     return nt(r,NT0)
 
 
+def check_fast_open():
+    # A single-frame tap immediately after moving must open the new
+    # lesson. Compare each partial redraw to B returning from the card.
+    r = Rom(ROM,LAB)
+    enter_picker(r)
+    r.step(0,12)
+    saved = r.ram(0x6000,0x1800)
+    for first in (0,16,24,32,40,48,56,64,72,80):
+        if first:
+            tap(r,BTN_SEL)
+        assert r.nes[0x7812] == first
+        state = r.nes.save()
+        for port in (1,2):
+            r.nes.load(state)
+            r.step(BTN_DOWN if port == 1 else 0,btn2=BTN_DOWN if port == 2 else 0)
+            r.step(BTN_A if port == 1 else 0,btn2=BTN_START if port == 2 else 0)
+            r.step(0,10)
+            assert r.ram(0x7811,2) == [2,first+1], (first,port)
+        tap(r,BTN_B)
+        r.press(BTN_UP,hold=1,gap=3)
+        updated = nt(r,NT0)
+        assert r.ram(0x7811,2) == [1,first]
+        tap(r,BTN_A)
+        assert tap(r,BTN_B) == updated, first
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def check_scrolling():
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -34,8 +61,12 @@ def check_scrolling():
 
     assert len(hold(BTN_DOWN,18)) == 1
     r.step(0,8)
-    down = hold(BTN_DOWN,200)
-    assert 16 <= len(down) <= 22 and 18 <= down[1] <= 24, down
+    down = hold(BTN_DOWN,184)
+    # A held direction repeats every eight frames after the initial delay.
+    # Only full page transitions can interrupt that cadence.
+    assert down[:15] == [0, *range(18, 123, 8)], down
+    assert len(down) == 22, down
+    assert all(b-a == 8 for a,b in zip(down[15:],down[16:])), down
     assert all(7 <= b-a <= 14 for a,b in zip(down[1:],down[2:])), down
     assert b"FELLOWSHIP" in nt(r,NT0)
     up = hold(BTN_UP,40)
@@ -135,6 +166,7 @@ def check_page_stars():
 
 
 def main():
+    check_fast_open()
     check_page_stars()
     check_page_steps()
     check_scrolling()

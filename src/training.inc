@@ -205,7 +205,9 @@ b1_puts:
 ; A terminator can only appear at the end, so its carry propagates.
 @expand:
   cmp #0
-  beq @done
+  bne :+
+  rts
+:
   tax
   cmp #TRN_LITERALS
   bcc @literal
@@ -217,8 +219,15 @@ b1_puts:
   jmp @expand
 @literal:
   lda trn_alphabet-1,x
+trn_emit:
+  bit exp_arm              ; bit 7 only during picker staging
+  bmi @stage
   sta PPUDATA
-@done:
+  rts
+@stage:
+  ldx exp_tmp6
+  sta mask1,x
+  inc exp_tmp6
   rts
 
 ; -------------------------------------------------------------
@@ -388,18 +397,63 @@ trn_picker_draw:
 
   jmp screen_on
 
-; The long first list can take more than four frames to decompress.
-; Within it, change just the arrows, instructor and search feedback.
+; Within a page, only two arrows, coach, objective and pace change.
+; Expand them before VBlank into unused match RAM, with space padding.
 trn_picker_move:
   lda #9
   jsr audio_sfx
+  lda exp_arm
+  cmp #1
+  bne @full               ; clear a previous unsuccessful search
   lda exp_tmp7
   ora exp_lesson
   cmp #TRN_FIRST_PAGE
-  bcc :+
+  bcc @stage
+  lda exp_tmp7
+  eor exp_lesson
+  cmp #8
+  bcc @stage
+@full:
+  lda #1
+  sta exp_arm
   jmp trn_picker_draw
+@stage:
+  lda #$81
+  sta exp_arm
+  ldx #50
+  lda #' '
 :
-  jsr screen_off
+  sta mask1,x
+  dex
+  bpl :-
+  inx
+  stx exp_tmp6
+  jsr trn_instructor
+  ldx exp_lesson
+  cpx #TRN_FIRST_PAGE
+  bcc @publish
+  lda #17
+  sta exp_tmp6
+  jsr trn_show_obj
+  lda #38
+  sta exp_tmp6
+  jsr trn_draw_par
+@publish:
+  lda #1
+  sta exp_arm
+  lda #5
+  sta nmi_ready
+:
+  lda nmi_ready
+  bne :-
+  ; Like the puzzle selector, resume input on this same frame.
+  pla
+  pla
+  pla
+  pla
+  jmp puz_refresh_resume
+
+trn_nmi_refresh:
   lda exp_tmp7
   jsr @arrow
   lda #' '
@@ -408,26 +462,41 @@ trn_picker_move:
   jsr @arrow
   lda #UI_ARROW
   sta PPUDATA
-  jsr trn_page_hint
   lda #22
   ldx #11
   jsr ui_set_rc
-  ldy #17
-  jsr @spaces
-  jsr trn_picker_coach
-  jmp screen_on
+  ldy #0
+  ldx #17
+  jsr @write
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcc @done
+  lda #16
+  ldx #9
+  jsr ui_set_rc
+  ldx #21
+  jsr @write
+  lda #19
+  ldx #8
+  jsr ui_set_rc
+  ldx #13
+@write:
+  lda mask1,y
+  sta PPUDATA
+  iny
+  dex
+  bne @write
+@done:
+  rts
 @arrow:
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  and #7
+:
   clc
   adc #6
   ldx #3
   jmp ui_set_rc
-@spaces:
-  lda #' '
-:
-  sta PPUDATA
-  dey
-  bne :-
-  rts
 
 trn_page_hint:
   lda #24
@@ -518,6 +587,8 @@ trn_find:
   jmp trn_picker_move
 @none:
   ; Only the current lesson may qualify. Leave the selection intact.
+  lda #2
+  sta exp_arm
   jsr screen_off
   lda exp_tmp4
   beq :+
@@ -860,7 +931,8 @@ trn_draw_par:
   lsr
   and #7
   ora #'0'
-  sta PPUDATA
+  jsr trn_emit
+  ldx exp_lesson
   lda trn_budgets,x
   asl
   rol
