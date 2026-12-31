@@ -1074,7 +1074,25 @@ def crossfire(diff, var):
 def link_break(diff, var):
     """Release the overhang, clear the linked pair and trigger a cascade."""
     shape = var // 2
-    if shape == 0:
+    if not diff and var == 1:
+        # A split over staggered towers, then a second cascade when
+        # the overhang loses one end.
+        cols = ['Rr','','Y','y','y','rBbb','Yyy','bb']
+        pair = (13,0,'ry')
+        queue, moves = ['by','rb'], [(5,0),(0,1)]
+    elif not diff and var == 3:
+        # Keep the blue floor intact. Dig out the other end to fire
+        # the red support, dropping both halves into different lines.
+        cols = ['YBb','yr','yr','.R','','b','b','Bbb']
+        pair = (13,3,'yb')
+        queue, moves = ['bb','ry'], [(0,1),(0,1)]
+    elif not diff and var == 5:
+        # The loose red must sweep the entire floor entrance before
+        # the last capsule slides under the suspended stack.
+        cols = ['Y','y','','.RRR','Bbb','r','r','R']
+        pair = (11,2,'yy')
+        queue, moves = ['br','ry'], [(4,1),(3,0)]
+    elif shape == 0:
         # An overhanging yellow has to fall past the red pin.
         cols = ['Rr', '', 'Y', 'y', 'y', '', 'Bbb', '']
         pair = (13,0,'ry')
@@ -1720,13 +1738,13 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat <= 7 or cat in (12,13)) and diff == 0:
+                if (cat <= 8 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if cat in (5,6,7) and diff == 0 and var % 2:
+                if 5 <= cat <= 8 and diff == 0 and var % 2:
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
