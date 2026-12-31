@@ -1416,7 +1416,13 @@ def clean_sweep(diff, var):
         cols = ['R','r','','','','Y','','']
         pair = (14,1,'yy')
         queue, moves = ['rr','yy'], [(2,0),(3,0)]
-    if diff == 1 and var == 1:
+    if diff == 1 and var == 0:
+        # The flat pair releases both outer stacks. Either upright
+        # crossing leaves the other wall capped for the next drop.
+        cols = ['YyyBbb...B','...Y.....B','...Y.....B','...Y..Bbb',
+                '...R.Rrr','...R....R','...R....R','RrrYyy..R']
+        queue, moves = ['rb','by','ry'], [(3,2),(0,1),(7,3)]
+    elif diff == 1 and var == 1:
         # Clear both crosses, or hang the final pair between them first.
         cols = ['YyyBbb', '...Y', '...Y', 'BbbY', 'YyyR', '...R', '...R', 'RrrYyy']
         queue, moves = ['by', 'yr', 'by'], [(0, 1), (7, 1), (3, 0)]
@@ -2000,9 +2006,13 @@ def main():
                     break
                 else:
                     raise ValueError(f"No valid layout for {case}")
-                if case in ((3,1,4), (11,1,4)):
-                    # A floor slide alone used to solve these. A winning
-                    # opening must now set off the second wave as well.
+                if case == (11,1,0):
+                    for bait in ((3,6,3),(4,7,1)):
+                        controller_route(board,bait)
+                        assert lock_capsule(board,queue[0],*bait)[1:] == (1,2)
+                    assert lock_capsule(board,queue[0],*sol[0])[1:] == (2,4)
+                if case in ((3,1,4), (11,1,0), (11,1,4)):
+                    # No opening without a second wave can win at par.
                     for first in reachable_locks(board):
                         after, waves, _ = lock_capsule(board, queue[0], *first)
                         if waves < 2:

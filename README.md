@@ -494,7 +494,9 @@ one order earns credit.
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
 it leaves behind. In case 204, turn under the roof and finish upright
-between the two rows. In 206 you can park the middle pair before
+between the two rows. In 205, lay blue and red across the uneven
+middle stacks to open both walls. Standing the pair up opens only one.
+In 206 you can park the middle pair before
 removing the two crosses. In 208, split the first pair across uneven
 supports to avoid leaving loose halves. In case 209, clear the higher crossing first to
 drop the other half into the lower one. Hard starts with 48 to 54

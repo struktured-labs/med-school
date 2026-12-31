@@ -709,6 +709,9 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.nes[0x784D] == expected, (pid, "wrong number of coach moves matched")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
+    if expect_pass and pid == 204:
+        assert not any(board) and r.ram(0x7858,3) == [2,2,2]
+        assert r.ram(0x7860,3) == [4,3,3]
     if expect_pass and pid in (205,207) and matched is None:
         assert not any(board) and r.ram(0x781B,2) == [2,3]
     if expect_pass and 211 <= pid <= 215:
@@ -1146,6 +1149,16 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 r.step(0,12)
                 assert not r.r("P1::vcount") and b"BEST LINES:   02/03" in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid == 204:
+                # The upright double opens only the left wall. The
+                # last capsule lands on the untouched red shelf.
+                miss = [(3,6,3),(0,9,1),(7,6,3)]
+                solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
+                r.step(0,12)
+                assert r.ram(0x7860,3) == [2,3,0] and r.r("P1::vcount") == 9
+                assert b"CELLS LEFT:   18/00" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid in (205,207):
