@@ -581,8 +581,19 @@ exp_save_puzzle_b2:
   ldy #SV_PUZ_STREAK
   lda #0
   sta (exp_ui_ptr),y
+  ldy #SV_STREAK_CASE
+  sta (exp_ui_ptr),y
   jmp sram_commit_save
 @solved:
+  ; Repeating a clear can improve the grade and Daily score. Count it
+  ; once even across a return to the picker or a power cycle.
+  ldy #SV_STREAK_CASE
+  lda exp_puz_idx
+  clc
+  adc #1
+  cmp (exp_ui_ptr),y
+  beq @bs_ok
+  sta (exp_ui_ptr),y
   ; Increment streak and update best streak
   ldy #SV_PUZ_STREAK
   lda (exp_ui_ptr),y

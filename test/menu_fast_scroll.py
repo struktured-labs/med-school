@@ -317,6 +317,14 @@ local function main()
   check(rd(0x7813)==11,"did not reach random puzzle category")
   check(string.find(rowtext(14),"RANDOM / 198",1,true)~=nil,"random category display: "..rowtext(14))
   check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
+  tap("down"); idle(4)
+  for _,name in ipairs({"HARD","MED","EASY","MIXED"}) do
+    tap("left"); idle(4)
+    check(rowtext(11):find(name,1,true) and not rowtext(11):find("PAR",1,true),rowtext(11))
+    local total = name=="MIXED" and "198" or "66"
+    check(rowtext(14):find("RANDOM / "..total,1,true),rowtext(14))
+  end
+  tap("up"); idle(4)
   tap("left"); idle(4)
   check(rd(0x7813)==10,"did not return from random category")
   check(string.find(rowtext(11),"MIXED",1,true)==nil,"stale difficulty text: "..rowtext(11))

@@ -119,6 +119,16 @@ Six boards need a tuck. Clearing everything in the wrong order still
 misses the goal. The first 180 cases and their grades carry over. Daily
 Dose draws five distinct categories in a random order each run.
 
+For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
+from the 66 cases in that tier. MIXED draws from all 198. The filter
+is shared between these two modes, independent of the regular picker,
+and resets to MIXED on boot.
+
+Consecutive wins on the same case count once toward the streak. A replay
+can improve the grade. A miss breaks the streak. Slot byte $18 records
+the last case in the streak, counting from 1. Zero means no previous case,
+including older saves.
+
 On a puzzle result card, press LEFT to review the drops. UP and DOWN
 step through each placement just as in Training. LEFT returns to the
 score. A or START advances a solved case or retries a missed one.

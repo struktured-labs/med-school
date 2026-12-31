@@ -93,6 +93,7 @@ SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
 SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..64)
 SV_RES_STARS    = $16    ; 1B Residency total stars (0..192)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
+SV_STREAK_CASE  = $18    ; 1B last clear in current streak, one-based or zero
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
 ;     +0..+2: score[3] (LE, units of 100)
 ;     +3: level, +4: speed, +5: grade (1..5), +6: avatar, +7: flags (bit0=valid)

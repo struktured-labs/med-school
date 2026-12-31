@@ -10,6 +10,7 @@ hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
+puz_filter  = $7849     ; mixed, easy, medium, hard
 PUZ_RANDOM = 11
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
@@ -58,6 +59,26 @@ puz_pick_random:
   jsr puz_rng_step
   cmp #PUZ_COUNT
   bcs puz_pick_random
+  ; Reject other bands before testing Daily category uniqueness.
+  ldy puz_filter
+  beq @accept
+  pha
+@bucket:
+  cmp #18
+  bcc @difficulty
+  sbc #18
+  bcs @bucket
+@difficulty:
+  cmp #6
+  bcc @test
+  sbc #6
+  dey
+  bne @difficulty
+@test:
+  pla
+  cpy #1
+  bne puz_pick_random
+@accept:
   rts
 
 ; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
@@ -223,7 +244,7 @@ puz_picker_selectors:
   dey
   bne @cn
 
-  ; Row 11: DIFFICULTY selector (or --- for RANDOM/DAILY)
+  ; Row 11: separate difficulty filter for Random and Daily
   lda #11
   ldx #3
   jsr b2_set_rc
@@ -244,6 +265,12 @@ puz_picker_selectors:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc @show_diff
+  ldy puz_filter
+  beq @mixed
+  dey
+  tya
+  jmp @name
+@mixed:
   lda #<str_puz_all
   sta exp_ui_ptr
   lda #>str_puz_all
@@ -252,6 +279,7 @@ puz_picker_selectors:
   jmp @row_case
 @show_diff:
   lda exp_puz_diff
+@name:
   asl a
   asl a                    ; *4
   tax
@@ -262,6 +290,9 @@ puz_picker_selectors:
   inx
   dey
   bne @dn
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs @row_case
   ; The selector refresh runs in vblank. Read the header directly.
   ldx exp_puz_idx
   jsr puz_pointer
@@ -383,9 +414,17 @@ puz_picker_selectors:
   sta PPUDATA
   jmp @info_card
 @case_rnd:
+  lda puz_filter
+  beq :+
+  lda #<str_filtered
+  sta exp_ui_ptr
+  lda #>str_filtered
+  jmp @random
+:
   lda #<str_puz_rnd_desc
   sta exp_ui_ptr
   lda #>str_puz_rnd_desc
+@random:
   sta exp_ui_ptr+1
   jsr b2_puts
   jmp @info_card
@@ -748,7 +787,14 @@ puz_val_inc:
 @diff:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
-  bcs @ret
+  bcc :+
+  lda puz_filter
+  clc
+  adc #1
+  and #3
+  sta puz_filter
+  jmp @ok
+:
   inc exp_puz_diff
   lda exp_puz_diff
   cmp #3
@@ -789,7 +835,14 @@ puz_val_dec:
 @diff:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
-  bcs @ret
+  bcc :+
+  lda puz_filter
+  clc
+  adc #3
+  and #3
+  sta puz_filter
+  jmp @ok
+:
   lda exp_puz_diff
   bne @cd
   lda #3
@@ -1777,6 +1830,7 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
+str_filtered:     .byte "RANDOM / 66",0
 str_puz_rnd_desc: .byte "RANDOM / 198",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
