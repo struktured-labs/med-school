@@ -578,6 +578,24 @@ def replay_buckets(recs, sols):
                 assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
                 tap(BTN_SEL)
+            if pid == 73:
+                from pause_commentary import nt, NT0
+                # The stack is gone but the loose half lands in the
+                # fourth row of the neck, outside the actual spawn cells.
+                solve_active(r,pid,recs[pid],{"solution":[(3,2,2)]},expect_pass=False)
+                r.step(0,12)
+                assert not r.r("P1::vcount") and r.nes[0x400+27] == 3
+                assert b"NECK BLOCKED: 01/00" in nt(r,NT0)[11*32:12*32]
+                assert b"GERMS LEFT" not in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+                # An upright pair also works, even though the hint is flat.
+                steer_and_drop(r,4,1)
+                r.step(0,12)
+                assert r.nes[0x781E] == 1 and r.nes[0x784D] == 0
+                assert b"NECK BLOCKED: 00/00" in nt(r,NT0)[11*32:12*32]
+                assert r.nes[active_slot_base(r)+0xC0+pid] == 0x84
+                tap(BTN_SEL)
             if pid == 18:
                 # SELECT during play used to carry points from the first
                 # tower into the next attempt, unlike retry on a result.

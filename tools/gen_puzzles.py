@@ -432,7 +432,6 @@ def build_cat4(diff, var):
     c1 = rot_colors(1, var)
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
-    col = 3 + (var % 2)
     if diff == 0:
         if var == 3:
             # Drop a hanging half onto a raised shelf.
@@ -458,13 +457,12 @@ def build_cat4(diff, var):
                 b[idx(14,7)] = single(c1)
             first = (c2,c1) if var != 4 else (c1,c2)
             return b, [PILL_ID[first], PILL_ID[c2,c3]], 1, OBJ_NECK_CLR, 0, 0
-        for r in range(15, 5, -1):
-            b[idx(r, col)] = single(c2 if (r % 2 == 0) else c3)
-        b[idx(5, col)] = single(c1)
-        b[idx(4, col)] = single(c1)
-        b[idx(3, col)] = germ(c1)
-        q = [PILL_ID[(c1, c2)], PILL_ID[(c2, c3)]]
-        return b, q, 1, OBJ_NECK_CLR, 0, 0
+        # The loose half left of the germ stack would land on the
+        # junk column at row 3, still inside the neck.
+        assert var == 1
+        return easy_columns(var, ['','','b','bybrybyrbbyr','..........Rrr','','',''],
+                            ['ry','yb'], OBJ_NECK_CLR)
+
 
 def replay_solution(board, queue, sol, obj_type, obj_param):
     """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
@@ -1612,6 +1610,13 @@ def main():
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
                     assert has_losing_clear(board, queue), case
+                if case == (4,0,1):
+                    # A reachable germ clear must still block the neck.
+                    miss = (3,2,2)
+                    controller_route(board,miss)
+                    post,waves,lines = lock_capsule(board,queue[0],*miss)
+                    assert not count_viruses(post) and post[idx(3,3)]
+                    assert not check_objective(post,waves,lines,obj_type,obj_param)
                 if cat == 1 and diff == 0 and var in (1,2,3,5):
                     assert has_losing_clear(board, queue), case
                     assert solve_puzzle(board, queue, obj_type, obj_param, par, straight=True), case

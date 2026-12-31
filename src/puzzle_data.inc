@@ -583,10 +583,10 @@ puz_rec_72: ; cat=4 diff=0 par=1 cells=7 (10B)
   .byte $00
   .byte $53
   .byte $12, $26, $2A, $82, $17, $1E, $3A, $80
-puz_rec_73: ; cat=4 diff=0 par=1 cells=13 (12B)
+puz_rec_73: ; cat=4 diff=0 par=1 cells=16 (14B)
   .byte $00
   .byte $65
-  .byte $14, $06, $40, $10, $A4, $A4, $A4, $A4, $82, $20
+  .byte $14, $06, $20, $A2, $8C, $86, $83, $80, $83, $26, $4A, $82
 puz_rec_74: ; cat=4 diff=0 par=1 cells=8 (8B)
   .byte $03
   .byte $12

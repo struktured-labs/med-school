@@ -237,7 +237,8 @@ to finish the floor row. Case 4 needs a simultaneous clear across two
 stacks. In case 5, clear the tower that lets the loose half reach the
 floor. Each board has a decoy stack with no germ.
 
-Easy Neck Escape cases 73, 75 and 77 ask for
+In Neck Escape case 74, watch where the spare half will land. It can
+block the neck even after the last germ disappears. Cases 73, 75 and 77 ask for
 two lines in one drop. Look for adjacent stacks or a gap underneath
 the crowded neck. Cases 48 and 80 require aiming both drops. Existing
 grades carry over.
