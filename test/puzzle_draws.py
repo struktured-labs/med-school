@@ -306,6 +306,9 @@ def check_replay_updates():
     pid = 157
     case = puzzle_records()[pid]
     solution = json.load(open("test/puzzle_solutions.json"))[pid]
+    # Even with an eligible grade, a draw cannot leave for practice.
+    r.w(active_slot_base(r)+0x11,1)
+    r.w(active_slot_base(r)+0xC0+251,0x84)
     original = r.ram(0x6000,0x1800)
     r.press(BTN_SEL, hold=2, gap=18)
     for turn, (grade, daily) in enumerate(((4,0), (5,0), (5,1), (5,1))):
@@ -320,12 +323,14 @@ def check_replay_updates():
         r.step(0,14)
         base = active_slot_base(r)
         verify_slot(r,base)
-        assert r.ram(base+0x11,4) == [1,1,1,daily], turn
+        assert r.ram(base+0x11,4) == [2,1,1,daily], turn
         assert r.nes[base+0xC0+pid] == 0x80+grade, turn
         after = r.ram(0x6000,0x1800)
         assert (after == original) == (turn == 3), turn
         from pause_commentary import nt, NT0
         assert b"NEXT UNSOLVED" not in nt(r,NT0)
+        assert b"IMPROVE" not in nt(r,NT0)
+        r.press(BTN_DOWN,hold=2,gap=12)
         r.press(BTN_RIGHT,hold=2,gap=12)
         assert r.nes[0x7811] == 5 and r.nes[0x7815] == pid
         original = after
@@ -360,11 +365,40 @@ def check_next_unsolved():
         verify_slot(r,base)
         assert r.nes[base+0x11] == count
         assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x85)
-        assert (b"RIGHT: NEXT UNSOLVED" in nt(r,NT0)) == (count < 252)
+        screen = nt(r,NT0)
+        assert (b"RIGHT: NEXT UNSOLVED" in screen) == (count < 252)
+        # Case 18 has the only A. It should not offer itself, but both
+        # the wrap from 21 and forward search from 4 should find it.
+        assert (b"DOWN: IMPROVE N18" in screen) == (pid != 17), screen[608:640]
         before = r.ram(0x6000,0x1800)
         r.press(BTN_RIGHT,hold=2,gap=24)
         assert r.ram(0x6000,0x1800) == before
     assert r.nes[0x7811] == 5 and r.nes[0x7815] == 3
+    score = r.nes.save()
+    r.press(BTN_DOWN,hold=2,gap=24)
+    assert r.r("mode") == 2 and r.ram(0x7813,4) == [0,2,17,5]
+    assert not r.nes[0x781D] and r.ram(0x6000,0x1800) == before
+    # The last record is in a different SRAM page. Confirm all three
+    # digits and both ends of the selected bucket before restoring.
+    start = r.nes.save()
+    r.w(active_slot_base(r)+0xC0+251,0x84)
+    solve_active(r,17,cases[17],solutions[17])
+    r.step(0,16)
+    assert b"DOWN: IMPROVE N252" in nt(r,NT0)
+    r.step(0,2,BTN_DOWN)
+    r.step(0,24)
+    assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]
+    assert [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v] == sorted(cases[251]["cells"])
+    r.nes.load(start)
+    solve_active(r,17,cases[17],solutions[17])
+    r.step(0,16)
+    base = active_slot_base(r)
+    verify_slot(r,base)
+    assert r.nes[base+0x11] == 252 and r.nes[base+0xC0+17] == 0x85
+    assert b"IMPROVE" not in nt(r,NT0)
+    r.press(BTN_DOWN,hold=2,gap=16)
+    assert r.nes[0x7811] == 5 and r.nes[0x7815] == 17
+    r.nes.load(score)
     r.press(BTN_A,hold=2,gap=24)
     assert r.r("mode") == 2 and r.nes[0x7815] == 4
     print("PASS next unsolved skips grades, crosses categories, wraps and stops")

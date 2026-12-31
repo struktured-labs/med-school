@@ -247,6 +247,9 @@ including Random Case and Daily Dose draws. After case 6 in a regular
 set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, RIGHT plays the next unsolved case across tiers and
 categories. It wraps to the beginning and disappears once all 252 are solved.
+DOWN plays the next solved case below S, skipping the current case.
+Its number appears on the win card only when there is one to improve.
+This starts a fresh attempt, so a clean win can raise the grade to S.
 
 The first five categories have 30 distinct Easy layouts. Case 6 ends
 two rows with one upright capsule. In case 20, split the first pair to

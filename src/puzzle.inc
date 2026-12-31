@@ -655,6 +655,7 @@ puz_find_open:
   clc
   rts
 @found:
+puz_choose_case:
   stx exp_puz_idx
   jsr puz_split_case
   stx exp_puz_cat
@@ -1702,6 +1703,33 @@ puz_move_cue:
   sta PPUDATA
   rts
 
+; Carry set with a different solved case below S in X. Never replace
+; the active case while drawing the card or while in a draw mode.
+puz_find_improvement:
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs @none
+  ldx exp_puz_idx
+@next:
+  inx
+  cpx #PUZ_COUNT
+  bcc :+
+  ldx #0
+:
+  cpx exp_puz_idx
+  beq @none
+  txa
+  jsr puz_get_solved_byte
+  bpl @next
+  and #7
+  cmp #GR_S
+  bcs @next
+  sec
+  rts
+@none:
+  clc
+  rts
+
 ; Carry clear while a regular result can skip completed cases.
 puz_can_skip:
   lda exp_puz_cat
@@ -1717,6 +1745,15 @@ puz_hint:
   lda exp_result
   cmp #2
   beq puz_miss_hint
+  jsr puz_find_improvement
+  bcc :+
+  inx
+  txa
+  pha
+  b2_text 19, 5, str_improve_case
+  pla
+  jsr b2_put_count
+:
   jsr puz_can_skip
   bcc :+
   rts
@@ -1877,6 +1914,17 @@ puz_result_tick:
   lda exp_arm
   cmp #3
   bcs @review
+  lda padnew
+  and #BTN_DOWN
+  beq :+
+  lda exp_result
+  cmp #1
+  bne :+
+  jsr puz_find_improvement
+  bcc :+
+  jsr puz_choose_case
+  jmp @launch
+:
   ldx #0
   lda padnew
   and #BTN_LEFT
@@ -1911,6 +1959,7 @@ puz_result_tick:
   bcs @buttons
   jsr puz_find_open
   bcc @buttons
+@launch:
   lda #0
   sta exp_retries
   lda #11
