@@ -1579,8 +1579,7 @@ draw_capsule:
   lda thr_x_1p,y
   sta tmp2
   lda thr_y_1p,y
-  sta tmp1
-  jmp @pos
+  jmp @arc
 @tv:
   ; Both VS previews sit directly over the neck. the throw lock keeps
   ; every capsule centered through the last frame of either arc.
@@ -1592,7 +1591,16 @@ draw_capsule:
   asl
   sta tmp2
   lda thr_y_vs,y
+@arc:
   sta tmp1
+  ; Both halves cross the opening together on the final descent.
+  ; Warning sprites sit 32 bytes after this player's active pair.
+  cmp #NECK_Y-7
+  bcc @pos
+  ldy tmp3
+  lda #$FF
+  sta oam+32,y
+  sta oam+36,y
   jmp @pos
 @inb:
   lda px,x
@@ -1677,6 +1685,19 @@ draw_capsule:
   sbc #8
 @write:
   sta oam+4,y
+  ; A vertical pair at spawn covers just one warning. Do not
+  ; let the red mark flash through the capsule's transparent rim.
+  cmp #NECK_Y
+  bne @done
+  lda px,x
+  cmp #4
+  lda #$FF
+  bcs @right
+  sta oam+32,y
+  rts
+@right:
+  sta oam+36,y
+@done:
   rts
 .endif
 

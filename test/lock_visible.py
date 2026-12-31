@@ -121,6 +121,47 @@ for name, mode, bx, pfx, bbase in LAYOUTS[1:]:
             check(f"{name} final lock through {'junk' if delivery else 'top-out'} turn {turn}",
                   len(phases) == 4 and not dark, str(dark))
 
+# The warning flashes behind transparent pixels in the upper half
+# unless the occupied column yields to the capsule. The free column
+# must keep flashing. Compare the rendered half across both phases.
+for name, mode, bx, pfx, bbase in LAYOUTS:
+    r = start(mode, pfx)
+    initial = r.nes.save()
+    warn = 0x228 if pfx == "P2::" else 0x220
+    # Offset the throw by half a blink cycle to exercise every
+    # overlapping frame with the red marks lit at least once.
+    for delay in (0, 8):
+        r.nes.load(initial)
+        if delay:
+            r.step(0,delay)
+        r.w(bbase+11,6)
+        r.w(r.L[pfx+"throw_t"],24)
+        pair = 0x208 if pfx == "P2::" else 0x200
+        seen = set()
+        for _ in range(24):
+            step(r,pfx,0)
+            y = r.nes[pair]
+            marks = (r.nes[warn], r.nes[warn+4])
+            if 64 <= y <= 78:
+                assert marks == (255,255), (name,y,marks)
+            elif y < 64:
+                seen.add(marks)
+        assert (71,71) in seen
+    for col in (3, 4):
+        r.nes.load(initial)
+        r.w(bbase+8+col, 6)
+        if col == 4:
+            step(r, pfx, 1)
+        step(r, pfx, 0x80)
+        phases = {}
+        for _ in range(17):
+            blink = r.nes[warn+4*(4-col)] == 71
+            x = (bx+col)*8
+            pixels = step(r, pfx, 0)[72:80,x:x+8]
+            phases[blink] = pixels.tobytes()
+        assert len(phases) == 2 and phases[True] == phases[False], (name,col)
+        assert r.r(pfx+"py") == 0 and pixels.max() > 60
+
 # Lock upright against a stack at the ceiling. The live upper half
 # belongs in the neck only until the lock clips it. During the split
 # upload the retained sprite must agree with the single in board RAM.
