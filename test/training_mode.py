@@ -17,7 +17,7 @@ Verifies:
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom
+from emu import Rom, check_tutor
 
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
@@ -100,6 +100,7 @@ def select_lesson(r, idx):
     assert r.nes[0x7812] == idx, f"expected exp_lesson={idx}, got {r.nes[0x7812]}"
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Coach Card
     assert r.nes[0x7811] == 2, f"not on coach card, scr={r.nes[0x7811]}"
+    check_tutor(r, 208, 36)
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)  # Start
     wait_for_play(r)
     assert r.nes[0x7810] == 1, f"not playing training lesson {idx}"
@@ -177,9 +178,14 @@ def main():
     # Lesson 1 Orientation
     select_lesson(r, 0)
     assert r.r("P1::vcount") == 2, f"expected 2 viruses in Lesson 1, got {r.r('P1::vcount')}"
+    top = r.nes[0x240] + 1
+    assert top in (32, 33), top
+    check_tutor(r, 205, top, first_sprite=16)
     steer_and_drop(r, target_x=2, target_o=0)
     steer_and_drop(r, target_x=7, target_o=1)
     assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 1 should PASS, res={r.nes[0x781E]}"
+    r.step(0, 12)
+    check_tutor(r, 208, 72, cheering=True)
     assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3
     print("OK  Lesson 1 (Orientation) PASSED: Grade S, 3/3 stars")
 
@@ -216,6 +222,8 @@ def main():
     assert r.r("P1::vcount") == 2
     steer_and_drop(r, target_x=3, target_o=1)   # standing up in the gap: does not shave both sides
     assert on_result(r) and r.nes[0x781E] == 2, f"vertical drop should fail Horizontal Clear, res={r.nes[0x781E]}"
+    r.step(0, 12)
+    check_tutor(r, 208, 72)
     retry_from_result(r)
     steer_and_drop(r, target_x=3, target_o=2)   # flat R-Y across cols 3-4
     assert on_result(r) and r.nes[0x781E] == 1, f"flat drop should pass Horizontal Clear, res={r.nes[0x781E]} vc={r.r('P1::vcount')}"

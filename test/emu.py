@@ -63,3 +63,16 @@ class Rom:
             if self.r("mode") == 2:
                 break
             self.step(0, 1)
+
+
+def check_tutor(r, left, top, *, cheering=False, first_sprite=0):
+    """Check six OAM entries and the visible colors of both sprite palettes."""
+    tile = 0xFA if cheering else 0xF4
+    for i in range(6):
+        sprite = r.ram(0x200 + 4 * (first_sprite + i), 4)
+        expected = [top - 1 + 8 * (i // 2), tile + i, 2 if i < 4 else 3, left + 8 * (i % 2)]
+        assert sprite == expected, (i, sprite, expected)
+    # PPU palette RAM in cynes save states. Skip mirrored transparent entries.
+    palette = bytes(r.nes.save())[13545:13577]
+    assert palette[25:28] == bytes([0x17, 0x36, 0x00]), palette.hex()
+    assert palette[29:32] == bytes([0x10, 0x30, 0x2C]), palette.hex()

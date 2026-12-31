@@ -543,12 +543,10 @@ puz_picker_selectors:
   b2_text 26, 3, str_puz_f2
 
   ; professor tutor on the puzzle picker, beside the fixed-width category name
-  lda #216
-  sta puz_tutor_tutor_ux
-  lda #56
-  sta puz_tutor_tutor_uy
-  lda #0
-  jsr puz_tutor_tutor_ui_draw
+  lda #$F4
+  ldx #216
+  ldy #56
+  jsr b2_draw_tutor
   jmp screen_on
 
 puz_clear_selector:
@@ -1677,17 +1675,15 @@ puz_result_draw:
   b2_text 26, 4, str_puz_rp2
 
   ; professor tutor on the puzzle result card: cheering when solved
-  lda #208
-  sta puz_tutor_tutor_ux
-  lda #72
-  sta puz_tutor_tutor_uy
-  lda #0
+  lda #$F4
   ldx exp_result
   cpx #1
-  bne @tutor_fail
-  lda #1
-@tutor_fail:
-  jsr puz_tutor_tutor_ui_draw
+  bne :+
+  lda #$FA
+:
+  ldx #208
+  ldy #72
+  jsr b2_draw_tutor
   jmp screen_on
 
 ; Follow one verified solution until the first different lock. The hint
@@ -2061,6 +2057,7 @@ puz_result_tick:
   rts
 
 .segment "BANK2"
+draw_tutor b2_draw_tutor, 0
 .include "tutor_b2.inc"
 
 .segment "BANK2_RO"

@@ -932,8 +932,7 @@ b2_ui_palette:
   ; Sprite palettes 0..3 (for mascot portraits)
   .byte $0F, $16, $28, $30
   .byte $0F, $12, $2C, $30
-  .byte $0F, $1A, $2A, $30
-  .byte $0F, $16, $28, $21
+  tutor_colors
 
 b2_rec_attr:
   .byte $5A,$00,$00,$FF,$AF,$55,$AA,$AA

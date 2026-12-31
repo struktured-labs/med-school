@@ -757,12 +757,10 @@ trn_coach_draw:
   b1_text 26, 3, str_coach_foot
 
   ; professor tutor beside the lesson briefing header (idle / talking)
-  lda #208
-  sta trn_tutor_tutor_ux
-  lda #36
-  sta trn_tutor_tutor_uy
-  lda #0
-  jsr trn_tutor_tutor_ui_draw
+  lda #$F4
+  ldx #208
+  ldy #36
+  jsr b1_draw_tutor
   jmp screen_on
 
 trn_draw_par:
@@ -1949,17 +1947,15 @@ trn_result_draw:
   b1_text 26, 4, str_trn_rp2
 
   ; professor tutor on the result card: cheering on a pass, thoughtful on a fail
-  lda #208
-  sta trn_tutor_tutor_ux
-  lda #72
-  sta trn_tutor_tutor_uy
-  lda #0
+  lda #$F4
   ldx exp_result
   cpx #1
-  bne @tutor_fail
-  lda #1
-@tutor_fail:
-  jsr trn_tutor_tutor_ui_draw
+  bne :+
+  lda #$FA
+:
+  ldx #208
+  ldy #72
+  jsr b1_draw_tutor
   jmp screen_on
 
 ; Keep the objective visible on the result screen. Report what
@@ -2336,7 +2332,7 @@ trn_result_tick:
   rts
 
 .segment "BANK1"
-.include "tutor_b1.inc"
+draw_tutor b1_draw_tutor, 0
 
 ; -------------------------------------------------------------
 ;  Phase 2 Residency Lessons 1-85 Data (BANK1_RO)
@@ -2374,8 +2370,7 @@ b1_ui_palette:
   .byte $0F, $2A, $30, $2A
   .byte $0F, $16, $28, $30
   .byte $0F, $12, $2C, $30
-  .byte $0F, $1A, $2A, $30
-  .byte $0F, $16, $28, $21
+  tutor_colors
 
 b1_trn_attr:
   .byte $5A,$AA,$00,$00,$00,$FF,$AA,$AA

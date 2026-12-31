@@ -1,4 +1,5 @@
 """Controller launches with known puzzle-selector seeds, independent of game RNG."""
+from emu import check_tutor
 from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_DOWN, to_menu
 
 
@@ -37,6 +38,7 @@ def check_hard_run():
         solve_active(r,pid,cases[pid],solutions[pid])
         r.step(0,12)
         if turn == 0:
+            check_tutor(r, 208, 72, cheering=True)
             before = r.ram(0x6000,0x1800)
             # Even reviewing and solving the first case again counts once.
             r.press(BTN_LEFT, hold=2, gap=14)
@@ -63,6 +65,7 @@ def check_hard_run():
     base = active_slot_base(r)
     assert r.nes[0x781E] == 2 and r.ram(base+0x11,4) == [5,0,5,5]
     assert r.nes[base+0x18] == 0
+    check_tutor(r, 208, 72)
     # Another miss changes neither the active slot nor the rollback copy.
     before = r.ram(0x6000,0x1800)
     r.press(BTN_SEL,hold=2,gap=14)
@@ -108,6 +111,7 @@ def check_tutor_clearance():
     # Check every background tile intersected by each of the six sprites.
     for category in range(16):
         screen = nt(r, NT0)
+        check_tutor(r, 216, 56)
         for i in range(6):
             top, tile, _, left = r.ram(0x200+4*i,4)
             assert tile == 0xF4+i

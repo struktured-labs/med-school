@@ -64,3 +64,49 @@ sides:
   ldy #UI_BR
   jmp hline
 .endmacro
+
+; Load the professor's sprite colors with the rest of the screen palette.
+.macro tutor_colors
+  .byte $0F, $17, $36, $00  ; hair, skin, glasses
+  .byte $0F, $10, $30, $2C  ; shade, coat, scrubs
+.endmacro
+
+; Each bank and the gameplay RAM image get a local entry point. X/Y = screen position,
+; A = first tile ($F4 idle or $FA cheering). Cards start at sprite 0, NEXT at 16.
+.macro draw_tutor draw, first_sprite
+draw:
+  stx exp_tmp1
+  sty exp_tmp2
+  sta exp_tmp4
+  ldx #(first_sprite * 4)
+  ldy #0
+@next:
+  lda @rows,y
+  clc
+  adc exp_tmp2
+  sta oam,x
+  lda exp_tmp4
+  sta oam+1,x
+  inc exp_tmp4
+  cpy #4
+  lda #2
+  adc #0                  ; palette 3 for the bottom pair
+  sta oam+2,x
+  tya
+  and #1
+  asl
+  asl
+  asl                     ; 0 or 8, carry clear
+  adc exp_tmp1
+  sta oam+3,x
+  inx
+  inx
+  inx
+  inx
+  iny
+  cpy #6
+  bcc @next
+  rts
+@rows:
+  .byte $FF,$FF,7,7,15,15 ; OAM stores screen Y minus one
+.endmacro
