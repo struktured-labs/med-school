@@ -814,6 +814,17 @@ trn_card_frame:
   jsr ui_clear_nt
   jmp ui_draw_shell
 
+; Y indexes the final token of the previous line.
+trn_next_text:
+  tya
+  sec
+  adc exp_ui_ptr
+  sta exp_ui_ptr
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  rts
+
 trn_review_footer:
   b1_text 26, 3, str_trn_rp2
   rts
@@ -849,13 +860,7 @@ trn_coach_draw:
   lda #11
   sta exp_tmp4
 @tip:
-  tya
-  sec
-  adc exp_ui_ptr
-  sta exp_ui_ptr
-  bcc :+
-  inc exp_ui_ptr+1
-:
+  jsr trn_next_text
   lda exp_tmp4
   ldx #3
   jsr ui_set_rc

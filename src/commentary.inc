@@ -834,7 +834,7 @@ pc_verdict:
   rts
 
 ; ---- stage 5: compose one line
-; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2 (1P: 6 pace), 10 advice
+; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2 or coach, 10 advice
 pc_compose:
   lda #0
   sta pc_len
@@ -851,6 +851,29 @@ pc_compose:
   bcc @body
   jmp pc_advice
 @body:
+  cmp #6
+  bcc @player
+  ldx exp_mode
+  cpx #EXP_TRAINING
+  bne @player
+  ; The second bottle's four rows fit the lesson name and three tips.
+  ; The mirrored side must never offer directions for the original.
+  ldx exp_lesson
+  cmp #6
+  bne @tip
+  lda trn_mirror
+  beq @name
+  jsr trn_show_obj
+  jmp pc_composed
+@name:
+  jsr trn_show_name
+  jmp @advance
+@tip:
+  jsr b1_puts
+@advance:
+  jsr trn_next_text
+  jmp pc_composed
+@player:
   sec
   sbc #2
   pha
@@ -1268,8 +1291,18 @@ pc_typewrite:
   lda vs_mode
   bne @next
   lda pc_line
+  ldx exp_mode
+  cpx #EXP_TRAINING
+  bne @solo
+  cmp #7
+  bne @next
+  lda trn_mirror
+  beq @next
+  bne @skip
+@solo:
   cmp #6
   bne @next
+@skip:
   lda #10                  ; 1P: skip the second bottle
   sta pc_line
 @next:

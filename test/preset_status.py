@@ -160,7 +160,48 @@ def check_chart_goals():
     chart(solo, b"OVER 489")
 
 
+def check_coach_chart():
+    from training_mode import BTN_UP
+    from pause_commentary import NT1, wait_done
+    for mirror in (False, True):
+        r = Rom(ROM, LAB)
+        enter_picker(r)
+        r.press(BTN_DOWN, gap=10)
+        r.press(BTN_A, gap=14)
+        card = nt(r, NT0)
+        tips = [card[y*32+3:y*32+29].rstrip() for y in (11,13,15)]
+        if mirror:
+            r.press(BTN_UP, gap=14)
+        r.press(BTN_START, gap=12)
+        wait_for_play(r)
+        before = (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800))
+        r.press(BTN_START, gap=8)
+        if not mirror:
+            # Interrupt the first tip, then resume the compressed string
+            # across both nametable changes and the remaining two lines.
+            for _ in range(300):
+                if r.r("pc_line") == 7 and r.r("pc_state") == 6:
+                    break
+                r.step()
+            else:
+                raise AssertionError("missing first pause tip")
+            r.press(BTN_SEL, gap=12)
+            assert r.r("pc_view") == 3
+            r.press(BTN_SEL, gap=12)
+        wait_done(r)
+        panel = nt(r, NT1)
+        lines = [panel[y*32+2:y*32+30].rstrip() for y in range(16,20)]
+        if mirror:
+            assert lines == [b"TUCK & CLEAR VIRUS", b"", b"", b""], lines
+        else:
+            assert lines == [b"ROTATION & TUCKS", *tips], lines
+        assert before == (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800))
+        r.press(BTN_START, gap=10)
+        assert not r.r("paused")
+
+
 def main():
+    check_coach_chart()
     check_chart_goals()
     check_play_tiles()
     check_preview()
