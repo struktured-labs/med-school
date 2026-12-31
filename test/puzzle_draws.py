@@ -247,8 +247,9 @@ def check_tutor_clearance():
 
 
 def check_filtered_search():
-    from puzzle_mode import BTN_SEL, BTN_UP, active_slot_base
+    from puzzle_mode import BTN_SEL, BTN_UP, BTN_B, active_slot_base, puzzle_records
     from pause_commentary import nt, NT0
+    cases = puzzle_records()
 
     for category in (14, 15):
         r = Rom(ROM, LAB)
@@ -277,12 +278,32 @@ def check_filtered_search():
             tap(BTN_UP)
             assert b"SOLVED" in nt(r,NT0)[517:539]
             tap(BTN_DOWN)
+            # No match must never turn a confirm into an unrelated draw.
+            state = r.nes.save()
+            tap(BTN_SEL | BTN_A)
+            assert r.r("mode") == 3 and b"TIER CLEAR" in nt(r,NT0)
+            tap(BTN_SEL | BTN_B)
+            assert r.r("mode") == 1
+            r.nes.load(state)
             last = 239+tier*6
             r.w(base+last, 0)
+            before_launch = r.ram(0x6000,0x1800)
             state = r.nes.save()
             tap(BTN_SEL)
             assert r.ram(0x7813,4) == [13,tier,last,5]
             assert f"#{last+1} (-)".encode() in nt(r,NT0)
+            # Resolve the search first, even at the final case in a tier.
+            for key in (BTN_A, BTN_START):
+                r.nes.load(state)
+                if key == BTN_A:
+                    tap(BTN_SEL | key)
+                else:
+                    r.step(BTN_SEL, 2, btn2=key)
+                r.step(0, 24)
+                assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,tier,last,5]
+                cells = [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v]
+                assert cells == sorted(cases[last]["cells"])
+                assert r.ram(0x6000,0x1800) == before_launch
             r.nes.load(state)
             first = tier*6
             r.w(base+first, 0)

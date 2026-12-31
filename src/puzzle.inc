@@ -618,6 +618,13 @@ puz_next_open:
 @found:
   lda #2
   sta exp_cursor
+  ; A fresh confirmation applies to the case the search found.
+  ; A full tier still gets its notice and never starts a draw.
+  lda padnew
+  and #(BTN_START|BTN_A)
+  beq :+
+  jmp puz_play_selected
+:
   lda #9
   jsr audio_sfx
   jmp puz_picker_refresh
@@ -704,6 +711,8 @@ puz_picker_tick:
   lda padnew
   and #BTN_SELECT
   beq :+
+  bit padnew
+  bvs @back               ; B cancels before changing the case
   jmp puz_next_open
 :
   jsr msr_tick
@@ -741,18 +750,19 @@ puz_picker_tick:
   lda padnew
   and #BTN_B
   beq :+
+@back:
   jmp call_enter_menu
 :
   lda padnew
   and #(BTN_START|BTN_A)
-  bne :+
+  bne puz_play_selected
   lda exp_dirty
   beq @ret
   jsr puz_calc_idx
   jmp puz_picker_refresh
 @ret:
   rts
-:
+puz_play_selected:
   lda #11
   jsr audio_sfx
   lda #0

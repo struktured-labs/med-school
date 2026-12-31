@@ -180,6 +180,13 @@ def check_picker_edges():
     r = Rom(ROM, LAB)
     enter_picker(r)
     from pause_commentary import nt, NT0
+    # With no completed lessons, LEFT has no target. A simultaneous
+    # Back from the other controller still needs to reach setup.
+    start = r.nes.save()
+    r.step(BTN_LEFT, 2, btn2=BTN_B)
+    r.step(0, 24)
+    assert r.r("mode") == 1
+    r.nes.load(start)
     screen = nt(r, NT0)
     for row, title in ((11, b"JUNK CAPSULE PARK"), (12, b"2X CHAIN REACTION")):
         assert screen[row*32+8:row*32+30] == title + b" (-) "

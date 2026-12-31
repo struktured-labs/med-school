@@ -285,7 +285,9 @@ to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it searches from the beginning within the selected difficulty.
 MIXED includes all cases. When every case in the search is solved, the
 selection stays put and the picker shows ALL SOLVED or TIER CLEAR until
-you move the cursor. UP and DOWN skip the read-only case count on these
+you move the cursor. Press SELECT with A or START to play the next
+unsolved case immediately. If the search is empty you stay on the picker.
+B cancels the search and returns to setup. UP and DOWN skip the read-only case count on these
 two screens. A or START plays the case on display even if you are still
 holding a direction when the next automatic step falls due. B returns
 to setup. A fresh direction there works immediately after leaving

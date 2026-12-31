@@ -593,6 +593,10 @@ trn_grade:
 ; RIGHT finds the next ungraded lesson. LEFT finds a completed drill
 ; that can still earn stars. Never leave the current lesson on no match.
 trn_find:
+  bit padnew
+  bvc :+                   ; B exits even when the search would fail
+  jmp call_enter_menu
+:
   and #BTN_LEFT
   sta exp_tmp4
   ldx exp_lesson
