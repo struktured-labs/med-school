@@ -740,6 +740,11 @@ def medium_setup(cat, var):
         if k == 2:
             cols[span+2] = 'Yyy'
         moves = [(span+1,0 if k == 2 else 1),(span,0)]
+        if var == 4:
+            # The upper half must fall through blue into the side row
+            # before there is floor space beside the overhang.
+            cols[4:] = ['Y','y','y','']
+            queue[0], moves[0] = 'by', (3,1)
         obj, param = OBJ_CLEAR_ALL, 0
     return compose_case(cols, pair, queue, moves, obj, param, var, 1)
 
@@ -1230,8 +1235,15 @@ def clean_sweep(diff, var):
         queue, moves = ['rr','yy'], [(2,0),(3,0)]
     if diff == 1 and shape == 2:
         cols = ['R..Y','r..Y','...Y','Yyy','Bbb','Y..B','...B','...B']
-        queue.insert(0,'yb')
-        moves.insert(0,(3,0))
+        if var == 4:
+            # Raise the blue crossing. The yellow half must drop into
+            # the lower crossing before the roof can be released.
+            cols[4:] = ['.Bbb','Y...B','....B','....B']
+            queue.insert(0,'by')
+            moves.insert(0,(3,2))
+        else:
+            queue.insert(0,'yb')
+            moves.insert(0,(3,0))
     elif diff == 1:
         cols[3:5] = ['Bbb','Rrr']
         queue.insert(0,'rb')
@@ -1694,6 +1706,14 @@ def main():
                     break
                 else:
                     raise ValueError(f"No valid layout for {case}")
+                if case in ((3,1,4), (11,1,4)):
+                    # A floor slide alone used to solve these. A winning
+                    # opening must now set off the second wave as well.
+                    for first in reachable_locks(board):
+                        after, waves, _ = lock_capsule(board, queue[0], *first)
+                        if waves < 2:
+                            assert not solve_puzzle(after, queue[1:], obj_type, obj_param,
+                                                    par-1), (case, first)
                 assert not wins_without_steering(board, queue, par, obj_type, obj_param), case
                 if par > 1:
                     for step in range(par):

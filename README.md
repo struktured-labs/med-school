@@ -263,6 +263,8 @@ Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
 Every one of these 18 boards offers an opening clear that leaves no way to
 finish in par. Try leaving the first capsule intact for a combo or chain.
 For a tuck, clear the approach lane before sliding under the roof.
+In case 65, stand the first pair upright so its top half drops into
+the side row and opens the floor.
 A 2L goal needs two or more lines on one lock. LINES shows your best
 so far. You must also clear every germ. The result shows any germs left.
 
@@ -311,7 +313,9 @@ misses the goal.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
-it leaves behind. Hard starts with 48 to 54 cells and five drops.
+it leaves behind. In case 209, clear the higher crossing first to
+drop the other half into the lower one. Hard starts with 48 to 54
+cells and five drops.
 In cases 212 through 216, open both sides with upright three-line clears.
 Read the floor before the final drop. In 213 and 214 one half must fall
 three rows after its partner clears. In 215 and 216 the two colors

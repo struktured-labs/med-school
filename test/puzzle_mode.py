@@ -514,6 +514,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     if expect_pass and 211 <= pid <= 215:
         assert not any(board)
         assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
+    if expect_pass and pid in (64,208):
+        assert r.ram(0x781B,2) == ([2,2] if pid == 64 else [2,4])
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (37,38,39):
@@ -565,7 +567,8 @@ def replay_buckets(recs, sols):
         78: ([(2,2,0),(2,5,0)], 3),
         26: ([(2,11,0),(0,13,0)], 2),
         42: ([(2,14,2),(0,9,0)], 2),
-        64: ([(3,12,1),(0,11,0)], 3),
+        64: ([(3,12,0),(0,11,0)], 3),
+        208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
     }
     for first in range(0, 252, 6):
         if first:
@@ -631,6 +634,18 @@ def replay_buckets(recs, sols):
                 tap(BTN_SEL)
                 assert r.ram(r.L["P1::score"],3) == [0,0,0]
                 assert r.ram(0x400,128) == opening and r.r("P1::vcount") == 2
+            if pid in (64,208):
+                # Former route: untouched opener, left at the floor,
+                # then an untouched finisher in Clean Sweep.
+                steer_and_drop(r,3,0)
+                steer_and_drop(r,2,0,3)
+                if pid == 208:
+                    steer_and_drop(r,3,0)
+                r.step(0,60)
+                assert r.nes[0x781E] == 2 and r.nes[0x7817] == recs[pid]["par"]
+                assert r.r("P1::vcount") == (3 if pid == 64 else 10)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid in traps:
                 from pause_commentary import nt, NT0
                 if pid == 26:
@@ -643,6 +658,9 @@ def replay_buckets(recs, sols):
                 assert r.nes[0x784D] == 0
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
+                if pid == 208:
+                    # Clearing one crossing leaves the floor entry blocked.
+                    assert r.ram(0x781B,2) == [1,2]
                 if pid == 39:
                     # The chain target alone cannot earn a pass.
                     assert r.ram(0x781B,2) == [2,2]
