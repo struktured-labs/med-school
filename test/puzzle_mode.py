@@ -277,11 +277,16 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] < 5 or rec["cat"] == 12) and rec["diff"] == 0:
+        if (rec["cat"] < 5 or rec["cat"] in (12,13)) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
             easy_layouts.add(rows)
+            if pid in (235,237,239):
+                assert gp.has_losing_clear(board, rec["queue"])
+                assert (waves, lines) == ((3,3) if pid == 237 else (1,2))
+                if pid == 239:
+                    assert sol[0][1] == 14 and sol[0][2] & 1
             if pid in (217,219,221):
                 assert gp.has_losing_clear(board, rec["queue"])
                 assert lines == 3 and waves == (3 if pid == 219 else 1)
@@ -374,7 +379,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 36
+    assert len(easy_layouts) == 42
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def play_route(r, board, target):
@@ -548,14 +553,15 @@ def replay_buckets(recs, sols):
                 hint = nt(r,NT0)
                 assert b"MOVE 3" in hint and b"TUCK" in hint
                 tap(BTN_SEL)
-            if pid == 234:
+            if pid in (234,235,237,239):
                 from pause_commentary import nt, NT0
                 assert b"END ONLY" in nt(r,NT0)
-                # Complete the loose yellow stack with the first capsule.
-                miss = {"solution": [(7, 12, 3)]}
+                # Finish a tempting loose stack immediately. All germs survive.
+                germs = r.r("P1::vcount")
+                miss = {"solution": [(7,12,3) if pid == 234 else (0,12,1)]}
                 solve_active(r, pid, recs[pid], miss, expect_pass=False)
                 r.step(0,12)
-                assert r.r("P1::vcount") == 2 and b"CLEARED TOO SOON" in nt(r,NT0)
+                assert r.r("P1::vcount") == germs and b"CLEARED TOO SOON" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 212:

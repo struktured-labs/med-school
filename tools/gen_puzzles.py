@@ -1320,7 +1320,20 @@ def hold_fire(diff,var):
     """Stage supports, then take all germs in a single resolving drop."""
     pair = None
     shape = var // 2
-    if shape == 0:
+    if not diff and var == 1:
+        # Keep the two short towers level until both reach four.
+        cols = ['Rr','Yy','','','b','yb','','rrr']
+        queue,moves = ['ry','yr'],[(0,0),(0,2)]
+    elif not diff and var == 3:
+        # Red releases the blue cap. Its row supports the fourth yellow.
+        cols = ['Y','y','y','By','b','b','R','rrr']
+        queue,moves = ['rr','rb'],[(6,1),(6,1)]
+    elif not diff and var == 5:
+        # Enter above the floor before filling the access column.
+        cols = ['yRB','brb','y','b','yRB','','','rrr']
+        pair = (12,1,'yr')
+        queue,moves = ['rb','br'],[(2,1),(3,3)]
+    elif shape == 0:
         # Prime yellow over the missing tile. Red must break first.
         cols = ['R','','Y','y','y','','','yyy' if not diff else '']
         queue,moves = ['ry','rr'],[(0,0),(0,1)]
@@ -1576,7 +1589,7 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat < 5 or cat == 12) and diff == 0:
+                if (cat < 5 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case

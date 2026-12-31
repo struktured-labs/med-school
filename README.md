@@ -277,8 +277,10 @@ the floor.
 Hold Fire ends the attempt if a drop clears even one line and leaves a
 germ behind. Build both rows before closing the gap, or support a bridge
 until the final cascade. Watch for tempting stacks of loose halves. Six
-cases require threading a vertical capsule under a roof. The first 234
-cases and saved grades carry over. Daily Dose draws five distinct categories each run.
+cases require threading a vertical capsule under a roof. In case 236 keep
+two towers level. In 238 take three waves on the last drop. In 240 slide
+upright one row above the floor before closing the entry. Existing grades
+carry over. Daily Dose draws five distinct categories each run.
 
 After a Random Case win, A draws a different case. SELECT replays the same one.
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
