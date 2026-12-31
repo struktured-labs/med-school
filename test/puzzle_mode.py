@@ -6,7 +6,7 @@ Verifies:
      (including 2-move combo, 2x gravity chain, lateral tuck under overhang, neck escape)
   3. Out-of-moves fail detection, streak reset, and SELECT instant retry
   4. SRAM persistence of solved flags, SV_PUZ_SOLVED, and SV_PUZ_BEST_STR across reset
-  5. Phase 2 board density: Easy stays clean/sparse, Medium is moderately filled,
+  5. Board density: two-drop Easy can be busy, Medium is denser on average,
      Hard is a busy bottle; busy Hard puzzles still solve cleanly in the emulator
   6. Every one of the 252 records is re-verified offline by tools/gen_puzzles.py physics
 """
@@ -210,6 +210,20 @@ def puzzle_records():
         rec["cells"] = sorted(cells.items())
     return recs
 
+# Other plans besides the coach's. The number is the count of matching
+# initial locks. Keep these choices available without forbidding new ones.
+OTHER_PLANS = {
+    118: [(0, [(5,11,0),(2,11,0),(1,9,1)]),
+          (1, [(5,11,1),(6,12,1),(1,9,1)])],
+    119: [(0, [(1,11,2),(4,11,0),(6,9,1)]),
+          (1, [(2,11,1),(0,12,0),(6,9,1)]),
+          (0, [(1,11,2),(0,12,0),(6,9,1)])],
+    144: [(0, [(6,11,3),(0,12,0)])],
+    219: [(0, [(3,14,2),(4,13,3)]),
+          (1, [(4,14,1),(3,12,2)])],
+}
+
+
 def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
@@ -401,12 +415,17 @@ def verify_all_puzzles_offline(recs, sols):
         rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
         assert rows not in layouts and tuple(row[::-1] for row in rows) not in layouts, pid
         layouts.add(rows)
-        if pid in (114,115,118,119):
-            paths = list(gp.winning_routes(board,rec["queue"],gp.OBJ_CHAIN_2X,4,3))
-            assert {route[-1] for route in paths} == {sol[-1]}, (pid,paths)
-            assert {tuple(o%2 for x,y,o in route[:2]) for route in paths} == (
-                {(0,0),(1,1)} if pid < 116 else {(1,0)}), (pid,paths)
-            assert len(paths) == (2 if pid < 116 else 1), (pid,paths)
+        if pid in (114,115):
+            paths = gp.winning_routes(board,rec["queue"],gp.OBJ_CHAIN_2X,4,3)
+            assert {(0,0),(1,1)} <= {tuple(o%2 for x,y,o in route[:2]) for route in paths}
+        if pid in OTHER_PLANS:
+            paths = list(gp.winning_routes(board,rec["queue"],rec["obj"],rec["obj_param"],rec["par"]))
+            assert len({path[0] for path in paths}) >= 2, (pid,paths)
+            for _,route in OTHER_PLANS[pid]:
+                assert route in paths and route != sol, (pid,route)
+            if pid in (118,119):
+                assert len({path[1][0] for path in paths}) >= 2
+            assert gp.has_losing_clear(board,rec["queue"])
         if rec["diff"] == 0:
             if pid in (145,147,149):
                 opening = gp.lock_capsule(board,rec["queue"][0],*sol[0])
@@ -672,7 +691,7 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.ram(0x0400, 128) == board, (pid, move)
         assert r.nes[0x7826] == sum(map(bool,board)), (pid,move)
         target = tuple(move)
-        if expect_pass and rec["targets"][index] & 128:
+        if expect_pass and matched is None and rec["targets"][index] & 128:
             target = gp.tuck_target(board, pill, target)
             if pid == 203 and index == 0:
                 # Enter upright and turn under the linked roof.
@@ -686,11 +705,11 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
                 keys = "".join(k for _,k in gp.controller_route(board,target))
                 assert keys == ("LL" if pid == 51 else "R"), (pid,index,keys)
         keys = None
-        if expect_pass and not rec["targets"][index] & 128:
+        if expect_pass and matched is None and not rec["targets"][index] & 128:
             # Execute exactly the straight cue, including every edge shift.
             target, keys = direct_keys(pill, move)
         taps = play_route(r, board, target, keys)
-        if expect_pass and rec["targets"][index] & 128:
+        if expect_pass and matched is None and rec["targets"][index] & 128:
             # Compare each real pre-tap pose to the cue installed by
             # the loader, including records that borrow another route.
             (x, y, entry_turn), _ = taps[0]
@@ -833,12 +852,12 @@ def replay_buckets(recs, sols):
         # stack. Parking the bridge instead stops the shelf at two waves.
         114: ([(7,14,1),(3,10,1),(0,8,1)], 2),
         115: ([(5,10,1),(4,10,1),(7,8,1)], 1),
-        118: ([(5,11,1),(5,9,1),(1,9,1)], 3),
+        118: ([(5,11,1),(7,11,1),(1,9,1)], 2),
         119: ([(2,11,1),(5,11,1),(6,9,1)], 2),
         127: ([(5,12,1),(0,12,1)], 1),
         129: ([(6,12,2),(0,12,2)], 2),
         131: ([(2,12,2),(3,15,2)], 1),
-        144: ([(6,12,2),(0,12,1)], 3),
+        144: ([(6,11,2),(0,12,1)], 3),
         145: ([(0,12,0),(6,12,2)], 1),
         147: ([(0,12,0),(2,14,2)], 1),
         149: ([(2,12,2),(3,15,2)], 1),
@@ -848,7 +867,7 @@ def replay_buckets(recs, sols):
         183: ([(0,9,0),(0,12,0)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
         # Reversing the first pair still completes red but breaks the relay.
-        219: ([(4,14,3),(4,12,1)], 5),
+        219: ([(4,14,3),(4,12,1)], 4),
     }
     for first in range(0, 252, 6):
         if first:
@@ -1064,6 +1083,17 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 2 and r.ram(0x7860,4) == [2,1,2,1]
                 assert r.nes[0x784D] == 3 and not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
+            if pid in OTHER_PLANS:
+                start = r.nes.save()
+                for matched,route in OTHER_PLANS[pid]:
+                    solve_active(r,pid,recs[pid],{"solution":route},matched=matched)
+                    assert r.nes[0x781F] == 5 and not r.r("P1::vcount")
+                    assert r.nes[active_slot_base(r)+0xC0+pid] == 0x85
+                    if pid == 144:
+                        assert r.ram(0x7858,2) == [2,3] and r.ram(0x7860,2) == [2,4]
+                    if pid == 219:
+                        assert r.ram(0x7858,2) == [0,3]
+                    r.nes.load(start)
             if pid in traps:
                 if pid == 26:
                     assert b"2L ONCE" in nt(r,NT0)
@@ -1485,14 +1515,14 @@ def main():
     for pid in (0, 24, 42, 54, 72):
         assert r.nes[base + 0xC0 + pid] & 0x80, f"puzzle {pid} solved bit lost after reset!"
     print(f"OK  SRAM persistence verified across reset (solved={solved}/252, streak={cur_str}, best={best_str})")
-    # Phase 2: Easy clean, Medium moderate, Hard busy
+    # Busy two-drop boards still belong in Easy when the trigger is readable.
     recs = puzzle_records()
     assert len(recs) == 252
     dens = {0: [], 1: [], 2: []}
     for rec in recs.values():
         dens[rec["diff"]].append(len(rec["cells"]))
     avg = {d: sum(v)/len(v) for d, v in dens.items()}
-    assert max(dens[0]) <= 16, f"Easy puzzles should stay sparse, max cells={max(dens[0])}"
+    assert all(len(recs[i]["cells"]) >= 24 for i in OTHER_PLANS)
     assert avg[1] >= avg[0] + 8, f"Medium should be moderately busier than Easy: {avg}"
     assert avg[2] >= avg[1] + 8 and min(dens[2]) >= 48, f"Hard should be busy: {avg} min={min(dens[2])}"
     print(f"OK  Board density Easy avg {avg[0]:.1f} (max {max(dens[0])}), Medium avg {avg[1]:.1f}, Hard avg {avg[2]:.1f} (min {min(dens[2])})")

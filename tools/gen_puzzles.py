@@ -23,7 +23,6 @@ Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
   test/puzzle_solutions.json  (verified solution placements for emulator tests)
 """
-from itertools import islice
 import random
 import json
 import os
@@ -1164,9 +1163,10 @@ def link_break(diff, var):
     """Release the overhang, clear the linked pair and trigger a cascade."""
     shape = var // 2
     if not diff and var == 0:
-        # A flat double on the right, then cut the pin while
-        # bridging the high row. Yellow falls through the opening.
-        cols = ["Rr","","Y..B","y..B","y..B","","Bbb","Yyy"]
+        # Take both towers together or stack yellow over blue and
+        # let it fall into the side row. Cutting the pin also releases
+        # the loose pieces buried above the blue shelf.
+        cols = ["Rr","","YbrBry","yrbB","yyrBby","ry","rBbb","rYyy"]
         pair = (13,0,"ry")
         queue, moves = ["yb","rb"], [(6,2),(0,0)]
     elif not diff and var == 1:
@@ -1489,7 +1489,9 @@ def easy_triples(var):
     elif var == 3:
         # Fit yellow below blue. Red releases the far blue into its
         # gap, then the yellow above the blue germ drops into place.
-        cols = ['.Y.Rb','r.BRy','.YBR','r','.Y.R','','','bbb']
+        # The space beside the gap also admits a flat setup. Then
+        # turn the second pair over to put red at the same height.
+        cols = ['.Y.Rb','r.BRy','.YBR','r','b','rbyby','brby','bbb']
         queue, moves = ['yb','rb'], [(3,1),(3,1)]
     else:
         # Slide above the floor. The blue stub catches the upright pair.
@@ -2011,12 +2013,15 @@ def main():
                     short_goal = OBJ_CLEAR_ALL if cat in (4,7,8,12,13) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
-                    if cat == 6 and diff == 1 and var in (0,1,4,5):
-                        # Two flats or two uprights can build the switchback.
-                        # The falling shelf needs one precise support and bridge.
-                        limit = 2 if var < 2 else 1
-                        routes = winning_routes(board, queue, obj_type, obj_param, par)
-                        if next(islice(routes, limit, None), None) is not None:
+                    if cat == 6 and diff == 1 and var >= 4:
+                        # Let the double feed the falling shelf from either
+                        # side. On 119 it can also stand in the side shaft.
+                        routes = list(winning_routes(board, queue, obj_type, obj_param, par))
+                        if len({r[0][2] % 2 for r in routes}) < 2:
+                            continue
+                        if len({r[1][0] for r in routes}) < 2:
+                            continue
+                        if var == 4 and not any(r[1] == (6,12,1) for r in routes):
                             continue
                     dig_tuck = cat == 5 and ((diff, var // 2) in ((0, 1), (2, 0)) or (diff, var) == (2, 4))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
@@ -2067,19 +2072,22 @@ def main():
                     budget = 6
                 if case == (4,2,2):
                     budget = 9  # reverse, cross to the wall and stand upright
-                if case in ((1,1,2), (8,0,0), (12,0,3)):
-                    # Check every legal pair of locks, including tucks.
-                    wins = []
-                    for first in reachable_locks(board):
-                        mid, w, l = lock_capsule(board,queue[0],*first)
-                        for last in reachable_locks(mid):
-                            end, depth, lines = lock_capsule(mid,queue[1],*last)
-                            if check_objective(end,max(w,depth),max(l,lines),obj_type,obj_param):
-                                wins.append([first,last])
-                    assert wins == [sol], wins
+                if case in ((8,0,0), (12,0,3), (6,1,4), (6,1,5)):
+                    # Count placement choices, ignoring flips of a double.
+                    # Also check timed controller inputs for each branch.
+                    wins = list(winning_routes(board,queue,obj_type,obj_param,par))
+                    assert len({path[0] for path in wins}) >= 2, case
+                    assert has_losing_clear(board,queue), case
+                    assert not solve_puzzle(board,queue,OBJ_CLEAR_ALL,0,par-1), case
+                    for path in wins:
+                        current = board
+                        for pill, move in zip(queue,path):
+                            controller_route(current,move)
+                            current,_,_ = lock_capsule(current,pill,*move)
                     after, waves, opened = lock_capsule(board,queue[0],*sol[0])
                 if case == (8,0,0):
-                    assert sum(map(bool, board)) <= 16 and has_losing_clear(board, queue)
+                    # The upright route chains twice, once on each cut.
+                    assert any(lock_capsule(board,queue[0],*path[0])[1] >= 2 for path in wins)
                     assert (waves,opened) == (1,2)
                     assert lock_capsule(after,queue[1],*sol[1])[1:] == (2,3)
                     # The upright pin cut still earns the chain but
@@ -2090,9 +2098,12 @@ def main():
                     assert (depth,lines,count_viruses(end)) == (2,2,3)
                     assert end[idx(12,2):idx(12,5)] == [germ(3)]*3
                 if case == (12,0,3):
-                    assert sum(map(bool, board)) <= 16
+                    assert any(not path[0][2] & 1 for path in wins)
                     assert waves == 0 and lock_capsule(after,queue[1],*sol[1])[1:] == (3,3)
                 if case == (1,1,2):
+                    wins = list(winning_routes(board,queue,obj_type,obj_param,par))
+                    assert wins == [sol], wins
+                    after, waves, opened = lock_capsule(board,queue[0],*sol[0])
                     # Both flat finishes hit the line goal but strand yellow.
                     for flat in ((0,12,0), (1,12,2)):
                         controller_route(after,flat)

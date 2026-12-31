@@ -508,7 +508,9 @@ Cascade Lab has 18 cases. Easy asks for three waves in two capsules.
 Watch both goals. Case 110 can lose every germ in a short chain, while
 case 112 can chain three times and still leave a germ. Medium adds a fourth wave and a third capsule.
 In 115 and 116, two upright drops or two flat drops can set up the finish.
-In 119 and 120, save a place for the bridge as you build the support.
+In 119 the double can bridge the middle or stand in the side shaft.
+In 120 look for a second bridge near the left wall. Both cases allow
+a flat opening or an upright one.
 Hard requires a five-wave chain in four capsules on boards with over 50 filled cells.
 Cross Fire asks you to make a VS attack on every drop. Clear at least two
 lines with one capsule, either together or in successive waves. Even the
@@ -518,8 +520,9 @@ intersection.
 
 Link Break adds 18 cases where a suspended pair supplies the second wave.
 Cut one end free or remove its support to drop both halves. In case 145,
-line up the two towers first. Cut the red link with a flat pair to catch
-the high blue row before yellow falls to the floor. In case 148,
+clear the towers together or drop yellow through the blue tower to
+start a chain. Cut the red link with a flat pair to catch the blue row
+under the leftover halves. In case 148,
 each half has to complete a different row on landing. Six cases
 require a slide under the overhang. Hard takes four capsules and starts
 with at least 52 filled cells.
@@ -554,8 +557,9 @@ Triple Play requires at least three lines from one capsule. Each row and
 column counts once, including later waves from that lock. Easy takes two
 drops, Medium three and Hard four. Six cases require sliding a vertical
 capsule beneath a suspended column. In case 218 raise the short stack
-before completing the crossing. In 220 stack both pairs upright
-with blue on top to chain all three rows. In 222 slide one row above
+before completing the crossing. In 220 two upright pairs with blue
+on top chain all three rows. You can also open flat and stand red on
+blue, or bridge the gap with a flat finish. In 222 slide one row above
 the floor.
 
 Hold Fire ends the attempt if a drop clears even one line and leaves a
