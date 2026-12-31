@@ -181,13 +181,16 @@ def verify_all_puzzles_offline(recs, sols):
             assert rec["turns"] >> (step*2) & 3 == orientation, (pid, step)
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
-            current, waves, _ = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
             if rec["cat"] == 13:
                 assert bool(waves) == (step == rec["par"]-1), (pid, step, waves)
             if rec["cat"] == 10:
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
+        if pid in (2,72,74,76):
+            assert gp.count_viruses(board) == 2 and lines == 2
+            assert waves == (1 if pid == 72 else 2)
         if rec["diff"] and rec["cat"] in (0,4):
             assert len(rec["cells"]) >= (24 if rec["cat"] == 0 else 38)
             assert rec["par"] == (1 if rec["cat"] == 0 else 1 + rec["diff"])
@@ -422,6 +425,16 @@ def replay_buckets(recs, sols):
             tap(BTN_RIGHT)      # wrap case 6 to 1
         for pid in range(first, first+6):
             tap(BTN_A)
+            if pid in (2,47,72,74,76,79):
+                # Each of these used to solve itself with DOWN held.
+                for _ in range(100):
+                    r.step(BTN_DOWN, 6)
+                    if r.nes[0x7811] == 5:
+                        break
+                r.step(0, 12)
+                assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
+                assert not r.nes[active_slot_base(r)+0xC0+pid], pid
+                tap(BTN_SEL)
             if pid in traps:
                 from pause_commentary import nt, NT0
                 if pid == 26:

@@ -328,6 +328,14 @@ def build_cat0(diff, var):
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
     if diff == 0:
+        if var == 2:
+            # Stand the pair so its upper half falls into the floor row.
+            for x in range(3):
+                b[idx(15,x)] = single(c2) if x else germ(c2)
+            for y in range(13,16):
+                b[idx(y,3)] = single(c1) if y < 15 else germ(c1)
+            b[idx(15,5)] = single(c3)
+            return b, [PILL_ID[c1,c2], PILL_ID[c2,c3]], 1, OBJ_CLEAR_ALL, 0, 0
         col = 1 + (var % 6)
         if var % 2 == 0:
             b[idx(15, col)] = germ(c1)
@@ -421,6 +429,23 @@ def build_cat4(diff, var):
     c3 = rot_colors(3, var)
     col = 3 + (var % 2)
     if diff == 0:
+        if var in (0,2,4):
+            # Red is anchored in the neck. Match the neighboring stack,
+            # or let the released half fall into one of two floor gaps.
+            for y in range(3,6):
+                b[idx(y,3)] = germ(c1) if y == 5 else single(c1)
+            if var == 0:
+                for y in range(3,6):
+                    b[idx(y,2)] = germ(c2) if y == 5 else single(c2)
+                b[idx(15,3)] = single(c3)
+            else:
+                row = (4,5,6) if var == 2 else (0,1,3)
+                for x in row:
+                    b[idx(15,x)] = germ(c2) if x == row[0] else single(c2)
+                b[idx(15,7)] = single(c3)
+                b[idx(14,7)] = single(c1)
+            first = (c2,c1) if var != 4 else (c1,c2)
+            return b, [PILL_ID[first], PILL_ID[c2,c3]], 1, OBJ_NECK_CLR, 0, 0
         for r in range(15, 5, -1):
             b[idx(r, col)] = single(c2 if (r % 2 == 0) else c3)
         b[idx(5, col)] = single(c1)
@@ -603,6 +628,12 @@ def medium_edges(cat, var):
         # with one lock and save the other capsule for the lower layer.
         cols[3:5] = ['byrbyry'+'Bbb'+'Rrr','rbyrbyr'+'Bbb'+'Yyy']
         queue, moves = ['yr','bb'], [(3,2),(3,0)]
+        if var == 1:
+            # Turn to open both caps, then slide the blue finish one column over.
+            cols[3] = 'byrbyryrrb'+'Yyy'
+            cols[4] = 'rbyrbyr'+'Bbb'+'Rrr'
+            cols[5] = 'byryryr'+'Bbb'
+            queue, moves = ['yr','bb'], [(3,0),(4,0)]
         if shape == 1:
             cols[4]='rbyrbybyyb'+'Yyy'
             cols[2]='rybryrb'+'Rrr'
@@ -669,7 +700,7 @@ def medium_setup(cat, var):
     elif cat == 2:
         # The first capsule must survive intact until red clears. Its
         # loose yellow end then falls into the gap ahead of the row.
-        x = 1 + k
+        x = 2 if var == 5 else 1 + k
         cols[x:x+5] = ['Rr' if k != 1 else 'R', '', 'Y', 'y', 'y']
         queue = ['ry' if k == 0 else 'yr', ('rb','rr','br')[k]]
         moves = [(x,0 if k == 0 else 2),(x,1 if k != 2 else 3)]
@@ -1405,6 +1436,22 @@ def tuck_cue(board, target):
     return x, suffix
 
 
+def wins_without_steering(board, queue, par, obj, param):
+    route = []
+    current = board
+    for pill in queue[:par]:
+        if not can_place(current, 3, 0, 0):
+            return False
+        y = 0
+        while y < 15 and can_place(current, 3, y+1, 0):
+            y += 1
+        route.append((3, y, 0))
+        current, _, _ = lock_capsule(current, pill, *route[-1])
+        if not count_viruses(current):
+            return replay_solution(board, queue, route, obj, param)[0]
+    return False
+
+
 def main():
     puzzles = []
     solutions = []
@@ -1484,6 +1531,7 @@ def main():
                     break
                 else:
                     raise ValueError(f"No valid layout for {case}")
+                assert not wins_without_steering(board, queue, par, obj_type, obj_param), case
                 # Record a route for optional coaching. The first four rotations
                 # use one byte. The fifth gets a second byte. Each move adds its anchor cell
                 # (left or bottom half) and a flag for an obstructed drop.

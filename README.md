@@ -175,6 +175,12 @@ The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.
 
+Every case needs steering or rotation. In case 3, use the upper half
+to finish the floor row. Easy Neck Escape cases 73, 75 and 77 ask for
+two lines in one drop. Look for adjacent stacks or a gap underneath
+the crowded neck. Cases 48 and 80 require aiming both drops. Existing
+grades carry over.
+
 Medium 1-Move Clear has four cascades and two upright slides. Every board
 has at least 24 filled cells and a tempting partial clear. Medium Neck
 Escape starts with two tall stacks hiding the next targets. Both stacks
