@@ -632,12 +632,23 @@ def medium_edges(cat, var):
             pair = (13,2,'br')
             queue, moves = ['yr'], [(3,3)]
         cols[7] = 'yyy'
+        if var == 2:
+            # The exposed horizontal clear leaves a germ at the wall.
+            # Split the upright pair between two floor triples instead.
+            cols = ['rrr','Y','y','y','','R','r','r']
+            moves = [(4,1)]
         obj = OBJ_CLEAR_ALL
     else:
         # The two high stacks hide the real target. Take both caps off
         # with one lock and save the other capsule for the lower layer.
         cols[3:5] = ['byrbyry'+'Bbb'+'Rrr','rbyrbyr'+'Bbb'+'Yyy']
         queue, moves = ['yr','bb'], [(3,2),(3,0)]
+        if var == 0:
+            # Turn over the blue shaft. Its partner must drop through
+            # the disappearing stack into the three-wide side row.
+            cols[:5] = ['byrbyrbY','rybryrby','ybrybyry',
+                        'byrbyrrBbbRrr','rbyrbyrbybYyy']
+            queue[1], moves[1] = 'yb', (3,3)
         if var == 1:
             # Turn to open both caps, then slide the blue finish one column over.
             cols[3] = 'byrbyryrrb'+'Yyy'
@@ -728,6 +739,11 @@ def medium_setup(cat, var):
         queue = ['ry' if k == 0 else 'yr', ('rb','rr','br')[k]]
         moves = [(x,0 if k == 0 else 2),(x,1 if k != 2 else 3)]
         cols[0] = 'yyy'
+        if var == 5:
+            # The neighboring short stack invites an immediate clear.
+            # Turn the bridge around and save both ends for the chain.
+            cols[1] = 'rr'
+            queue[0], moves[0] = 'ry', (2,0)
         obj, param = OBJ_CHAIN_2X, 2
     else:
         # A germ occupies the approach. Excavate a one- or two-cell
@@ -1866,10 +1882,10 @@ def main():
                                                     par-1), (case, first)
                 # Keep the one-tap introduction. Its partner needs three inputs.
                 intro = case == (11,0,4)
-                if diff == 2:
+                if diff:
                     # Even a free descent through the entire queue should
-                    # need deliberate shifts and turns on Hard.
-                    budget = 2 if par == 1 else 3
+                    # need extra shifts and turns as difficulty rises.
+                    budget = diff if par == 1 else diff+1
                 else:
                     budget = 0 if par == 1 else 2 if case == (11,0,5) else 1
                 shortcut = cheap_win(board, queue, par, obj_type, obj_param,

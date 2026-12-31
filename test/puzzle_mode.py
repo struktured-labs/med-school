@@ -445,9 +445,10 @@ def verify_all_puzzles_offline(recs, sols):
         if pid == 106:
             assert not gp.solve_puzzle(board, rec["queue"], rec["obj"],
                                        rec["obj_param"], rec["par"], straight=True)
-        if rec["diff"] == 2:
+        if rec["diff"]:
+            budget = rec["diff"] + int(rec["par"] > 1)
             assert not gp.cheap_win(board, rec["queue"], rec["par"], rec["obj"],
-                                    rec["obj_param"], 2 if rec["par"] == 1 else 3), pid
+                                    rec["obj_param"], budget), pid
         if rec["cat"] == 5:
             assert rec["par"] == rec["diff"] + 2, pid
         if rec["diff"] == 2 and rec["cat"] >= 2:
@@ -598,6 +599,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.ram(0x781B,2) == ([2,2] if pid == 64 else [2,4])
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
+    if expect_pass and pid in (8,47,78):
+        assert r.ram(0x7858,rec["par"]) == {8:[2],47:[0,2],78:[1,2]}[pid], pid
     if expect_pass and pid in (37,38,39):
         assert r.ram(0x781B,2) == {37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
     if expect_pass and 12 <= pid <= 17:
@@ -636,6 +639,8 @@ def replay_buckets(recs, sols):
         3: ([(0,12,0)], 1),
         4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
+        8: ([(3,14,0)], 1),
+        47: ([(4,15,3),(4,13,0)], 1),
         37: ([(2,9,0)], 1),
         38: ([(0,11,0)], 5),
         39: ([(5,15,1)], 1),
@@ -766,6 +771,14 @@ def replay_buckets(recs, sols):
                 r.step(0,12)
                 assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 0 and r.nes[0x784D] == 0
                 assert b"GERMS LEFT" not in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid == 78:
+                # The former flat blue finish clears neither the exposed
+                # tower nor the low side row after a correct opening.
+                moves = [(3,2,2),(3,5,0)]
+                solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
+                assert r.r("P1::vcount") == 2 and r.ram(0x7860,2) == [2,0]
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 106:
