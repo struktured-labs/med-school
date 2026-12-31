@@ -620,9 +620,10 @@ st_fall:
   ldx #PLAYER_OFFSET
   jmp ::P1::fall_input
 @lock:
-  jsr lock_pill
-  lda #1
-  jmp audio_sfx
+  .assert <board = 0, error, "lock needs page-aligned board"
+  lda #>board
+  ldx #PLAYER_OFFSET
+  jmp ::P1::lock_pill
 
 .if PNUM = 0
 ; Gravity already ran. X selects the zero-page player block throughout
@@ -727,58 +728,52 @@ fall_input:
   jmp audio_sfx
 @done:
   rts
-.endif
 
+; A selects the board page, X the player's zero-page block. Shift
+; orientation once to select the colour order and keep vertical in C.
 lock_pill:
-  lda py
-  asl a
-  asl a
-  asl a
-  ora px
-  tay
-  lda po
-  beq @h0
-  cmp #2
-  beq @h2
-  cmp #1
-  beq @v1
-  lda cur_b
-  ldx cur_a
-  jmp @vert
-@v1:
-  lda cur_a
-  ldx cur_b
-@vert:
+  sta tmp1
+  lda #0
   sta tmp0
-  stx tmp1
-  lda py
-  bne @vfull
-  lda tmp0
-  sta board,y
-  jmp @after
-@vfull:
-  lda tmp0
-  ora #$10
-  sta board,y
-  lda tmp1
-  ora #$20
-  sta board-8,y
-  jmp @after
-@h0:
-  lda cur_a
-  ldx cur_b
-  jmp @horiz
-@h2:
-  lda cur_b
-  ldx cur_a
-@horiz:
+  lda py,x
+  asl a
+  asl a
+  asl a
+  ora px,x
+  tay
+  lda po,x
+  lsr a
+  beq @normal
+  lda cur_a,x
+  sta tmp2
+  lda cur_b,x
+  bne @place                 ; colour 1..3
+@normal:
+  lda cur_b,x
+  sta tmp2
+  lda cur_a,x
+@place:
+  bcs @vertical
   ora #$40
-  sta board,y
-  txa
+  sta (tmp0),y
+  iny
+  lda tmp2
   ora #$30
-  sta board+1,y
-@after:
-.if PNUM = 0
+  bne @write
+@vertical:
+  cpy #8
+  bcc @write                 ; top row keeps only the lower half
+  ora #$10
+  sta (tmp0),y
+  tya
+  sbc #8                     ; carry set by CPY
+  tay
+  lda tmp2
+  ora #$20
+@write:
+  sta (tmp0),y
+  cpx #0
+  bne @skip_review
   ; Capture the actual link orientation before even the first clear.
   lda exp_mode
   beq @skip_review
@@ -802,29 +797,35 @@ lock_pill:
   sta (exp_ui_ptr),y
   dey
   bpl @copy
+  ldx #0
 @skip_review:
-.endif
-  inc locked
-  lda locked
+  inc locked,x
+  lda locked,x
   cmp #10
   bne @nos
   lda #0
-  sta locked
-  lda speedups
+  sta locked,x
+  lda speedups,x
   cmp #49
   bcs @nos
-  inc speedups
+  inc speedups,x
+  txa
+  pha
   lda #8                       ; drop speed went up
   jsr audio_sfx
+  pla
+  tax
 @nos:
   lda #0
-  sta chain_v
-  sta lines
+  sta chain_v,x
+  sta lines,x
   lda #1
-  sta from_lock
+  sta from_lock,x
   lda #ST_CHECK
-  sta state
-  rts
+  sta state,x
+  lda #1
+  jmp audio_sfx
+.endif
 
 st_check:
   jsr find_clears

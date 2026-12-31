@@ -291,6 +291,49 @@ def test_shift_turn_order():
     print("PASS independent shift, turn, wall kick and blocked repeat on both pads")
 
 
+def test_simultaneous_locks():
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37,mode=2,level2=0,speed2=0,nocopro=True)
+    r.step(0,40)
+    start = r.nes.save()
+    # Both bottles lock at once with distinct colours and speed counters.
+    # Compare the entire board including the adjacent clear mask.
+    cases = [(row,turn) for row in (0,1,15) for turn in range(4)]
+    for i, pair in enumerate(zip(cases, cases[5:]+cases[:5])):
+        r.nes.load(start)
+        expected = []
+        for port,(row,turn) in enumerate(pair,1):
+            base = (3+port)*256
+            col = 0 if port == 1 else 6+(turn&1)
+            a,b = port,port+1
+            locked,ups = [(9,48),(9,49),(8,7)][(i+port)%3]
+            for key,value in (("px",col),("py",row),("po",turn),("pcnt",60),
+                              ("locked",locked),("speedups",ups),("cur_a",a),("cur_b",b)):
+                r.w(r.L[f"P{port}::{key}"],value)
+            pos = 8*row+col
+            for cell in range(128):
+                r.w(base+cell,0)
+            if row < 15:
+                r.w(base+pos+8,5)
+            board = r.ram(base,256)
+            if turn >= 2:
+                a,b = b,a
+            if turn & 1:
+                board[pos] = a
+                if row:
+                    board[pos] |= 0x10
+                    board[pos-8] = b|0x20
+            else:
+                board[pos:pos+2] = [a|0x40,b|0x30]
+            expected.append((board, (2,(locked+1)%10,min(49,ups+(locked==9)),1)))
+        r.step(BTN_A|BTN_L,btn2=BTN_B|BTN_R)
+        for port,(board,counters) in enumerate(expected,1):
+            actual = tuple(r.r(f"P{port}::{key}") for key in ("state","locked","speedups","from_lock"))
+            assert actual == counters, (port,pair,actual,counters)
+            assert r.ram((3+port)*256,256) == board, (port,pair)
+    print("PASS simultaneous locks, clipped halves, link order and speed ceilings")
+
+
 def test_gravity_edges():
     # Two different periods on the same frame catch a shared timer,
     # swapped player state and an off-by-one at the speed-up ceiling.
@@ -318,6 +361,7 @@ def main():
     test_cpu_ages()
     test_shift_turn_order()
     test_gravity_edges()
+    test_simultaneous_locks()
     test_bottle_sprites()
     test_arcs()
     ok = test_throw_input() and test_das()
