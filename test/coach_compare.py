@@ -135,7 +135,7 @@ def check_repeat_taps(rom, lab):
     to_menu(r)
     for key in [BTN_RIGHT]*4+[BTN_START,BTN_A]:
         r.press(key,gap=16)
-    repeat(2,BTN_UP,b"MIRROR GRADE",b"ORIENTATION")
+    repeat(2,BTN_UP,b"01. ORIENTATION       MIRROR",b"01. ORIENTATION".ljust(28))
     # An action begun during the redraw and held into the next page
     # still belongs to the new screen.
     r.step(BTN_UP)

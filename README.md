@@ -67,7 +67,10 @@ For 2+ WAVES EACH DROP a second match must fall into place after the
 first clear on every turn. GERMS + 3-WAVE CHAIN asks for at least
 three waves on one turn and a clear of every germ by the end.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
-to study the board without starting the clock. The numbers beside the
+to study the board without starting the clock. Study and drop review keep
+the lesson name at the top, with MIRROR on the reflected side. The
+grade and stars beside the goal are your saved best for that side.
+The numbers beside the
 bottle mark every fourth row from the top. Check the
 speed and par. FIRST and NEXT each show the capsule at spawn and how
 its colors line up after one tap of A or B. One-drop drills show only

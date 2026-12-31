@@ -66,7 +66,7 @@ def revised_drill(idx, name, moves, clock):
         if idx >= 16:
             r.press(BTN_UP,gap=14)
             study = nt(r,NT0)
-            assert b"MIRROR GRADE A" in study and b"DOWN: RACE" not in study
+            assert study[88:94] == b"MIRROR" and study[825:830] == b"A 2/3" and b"DOWN: RACE" not in study
             r.press(BTN_LEFT,gap=12)
             mirror = nt(r,NT0)
             assert b"A 2/3" in mirror[22*32:23*32] and b"LEFT: RACE" not in mirror

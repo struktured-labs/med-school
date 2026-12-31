@@ -81,7 +81,9 @@ def main():
         title, _, _, _, queue, original = source[i]
         board = reflected(original)
         assert b"L:TIPS UP:FLIP A:GO B:LIST" in nt(r,NT0), title
-        assert b'MIRROR GRADE -' in nt(r,NT0), title
+        header = (title[:2]+". "+title[3:]).encode().ljust(22)+b"MIRROR"
+        assert nt(r,NT0)[66:94] == header, title
+        assert nt(r,NT0)[825:830] == b"- 0/3", title
         assert r.ram(0x400,128) == board, title
         assert r.ram(0x311,len(queue)) == queue
         check_turns(nt(r,NT0), queue)
@@ -203,6 +205,11 @@ def main():
         assert on_result(r) and r.ram(0x781E,2) == [1,5], title
         assert b"MIRROR" in nt(r,NT0)[64:96], title
         clocks.append(frames(r))
+        if i in (0,5,6,84):
+            r.press(BTN_RIGHT,gap=16)
+            assert nt(r,NT0)[66:94] == header
+            assert nt(r,NT0)[825:830] == b"S 3/3"
+            r.press(BTN_LEFT,gap=16)
         base = active_slot_base(r)
         assert bytes(r.ram(base+16,0x3F0)) == regular[16:0x400], title
         assert r.ram(base+0x415,2) == [i+1,3*(i+1)], title

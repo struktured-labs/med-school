@@ -928,7 +928,7 @@ trn_coach_draw:
   jsr ui_one_based
   lda trn_mirror
   beq :+
-  b1_text 2, 16, st_mirror
+  b1_text 2, 16, st_board_flipped
   jmp :++
 :
   lda #(str_coach_hdr2-trn_grad)
@@ -999,24 +999,8 @@ trn_coach_draw:
   b1_text 22, 3, str_coach_par
   jsr trn_draw_par
 
-  ; Show stored grade and stars together. Pre-clock saves still
-  ; have both values even when LEFT cannot start a race.
-  ldx exp_lesson
-  jsr trn_grade
-  beq @no_grade
-  pha
-  iny
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp4
   ui_position 22, 23
-  pla
-  jsr ui_put_grade
-  jsr ui_space
-  lda exp_tmp4
-  ldx #'3'
-  jsr ui_ratio
-@no_grade:
+  jsr trn_progress
   lda exp_screen
   cmp #ESCR_TRN_RES
   bne @brief
@@ -1083,6 +1067,22 @@ trn_coach_draw:
   ldy #36
   jsr call_card_tutor
   jmp screen_on
+
+trn_progress:
+  ; Grade and stars belong to the displayed side, even on older
+  ; profiles without a time. No grade also covers unavailable SRAM.
+  ldx exp_lesson
+  jsr trn_grade
+  jsr ui_put_grade
+  jsr ui_space
+  txa                      ; X holds the displayed grade, Y its offset
+  beq @stars
+  iny
+  iny
+  lda (exp_ui_ptr),y
+@stars:
+  ldx #'3'
+  jmp ui_ratio
 
 ; trn_budgets packs speed, par and instructor in 2, 3 and 3 bits.
 trn_prepare_budget:
@@ -1369,10 +1369,10 @@ trn_study:
   bne @palette_map
   jsr ui_draw_shell
 
-  ui_position 2, 3
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @lesson
+  ui_position 2, 3
   lda #3
   sta exp_arm
   lda trn_step
@@ -1387,20 +1387,16 @@ trn_study:
   jsr ui_case_number
   jmp @boards
 @lesson:
+  ; Four tiles for the number, seventeen for the title, then a gap
+  ; before MIRROR. Keep the same heading throughout drop review.
+  ui_position 2, 2
   lda exp_lesson
   jsr trn_list_number
-  lda trn_mirror
-  beq @title
-  lda #(st_board_flipped-st_board_flipped)
-  jsr trn_board_text
-  ldx exp_lesson
-  jsr trn_grade
-  jsr ui_put_grade
-  jmp @boards
-@title:
   ldx exp_lesson
   jsr trn_show_name
-
+  lda trn_mirror
+  beq @boards
+  b1_text 2, 24, st_board_flipped
 @boards:
   ; Lock arrows take precedence when a marked row lands on a tick.
   ldx #2
@@ -1593,6 +1589,8 @@ trn_study:
 @drill:
   ldx exp_lesson
   jsr trn_show_obj
+  ui_position 25, 25
+  jsr trn_progress
   ; Race the side on display. Review screens have their own step controls.
   lda exp_screen
   cmp #ESCR_TRN_COACH
@@ -2325,7 +2323,7 @@ trn_result_draw:
 @mirror_tag:
   lda trn_mirror
   beq :+
-  b1_text 2, 23, st_mirror
+  b1_text 2, 23, st_board_flipped
 :
   lda exp_result
   cmp #2

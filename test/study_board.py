@@ -510,6 +510,9 @@ def main():
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         study = nt(r,NT0)
+        header = f"{idx+1:02}. {coach[idx][1][0]}".encode()
+        assert study[66:94] == header.ljust(28), title
+        assert study[803:830] == coach[idx][1][4].encode().ljust(22)+b"- 0/3", title
         assert study[27*32+3:27*32+29] == b"L:TIPS UP:FLIP A:GO B:LIST", title
         check_scale(r.frame)
         check_turns(study, queue)

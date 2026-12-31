@@ -101,7 +101,12 @@ def check_grade_pages():
                          f"{n+1:02}{'BAS'[n%3]}".encode() for n in groups[i])
         assert nt(r,NT0)[23*32+3:23*32+28] == b"PATH:" + strip, i
         r.press(BTN_UP, gap=14)
-        assert b"MIRROR GRADE " + (b"A", b"S", b"B")[i%3] in nt(r,NT0), i
+        assert nt(r,NT0)[88:94] == b"MIRROR", i
+        assert nt(r,NT0)[825:830] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
+        r.press(BTN_UP,gap=14)
+        assert nt(r,NT0)[88:94] == b" "*6, i
+        assert nt(r,NT0)[825:830] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
+        r.press(BTN_UP,gap=14)
         r.press(BTN_LEFT, gap=14)
         advice = nt(r,NT0)
         assert advice[22*32+23:22*32+28] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
