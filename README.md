@@ -180,7 +180,9 @@ to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it searches from the beginning within the selected difficulty.
 MIXED includes all cases. When every case in the search is solved, the
 selection stays put. UP and DOWN skip the read-only case count on these
-two screens. Release and press LEFT or RIGHT again to scroll after a jump.
+two screens. A or START plays the case on display even if you are still
+holding a direction when the next automatic step falls due. B returns
+to setup. Release and press LEFT or RIGHT again to scroll after a jump.
 The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.

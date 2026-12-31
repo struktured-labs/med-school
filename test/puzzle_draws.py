@@ -22,6 +22,33 @@ def launch(seed, category, difficulty=0):
     return r
 
 
+def check_repeat_actions():
+    from puzzle_mode import BTN_B, BTN_UP
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START, BTN_UP]:
+        r.press(key, gap=12)
+    start = r.nes.save()
+    for delay, direction in ((18, BTN_RIGHT), (90, BTN_LEFT)):
+        r.nes.load(start)
+        r.step(direction, delay)
+        selected = r.nes[0x7815]
+        held = r.nes.save()
+        # A control run proves the very next frame would scroll.
+        r.step(direction)
+        r.step(0, 8)
+        assert r.nes[0x7815] != selected
+        for key, mode in ((BTN_A, 2), (BTN_START, 2), (BTN_B, 1)):
+            r.nes.load(held)
+            if delay == 18:
+                r.step(direction | key)
+            else:
+                r.step(direction, btn2=key)
+            r.step(0, 24)
+            assert r.r("mode") == mode and r.nes[0x7815] == selected, (delay, key)
+    print("PASS play and back on slow and accelerated repeat frames")
+
+
 def check_tier_totals():
     from puzzle_mode import active_slot_base, BTN_UP
     from pause_commentary import nt, NT0
@@ -289,6 +316,7 @@ def main():
 
 
 if __name__ == "__main__":
+    check_repeat_actions()
     check_tier_totals()
     check_tutor_clearance()
     check_filtered_search()

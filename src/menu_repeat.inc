@@ -50,7 +50,8 @@ msr_tick:
   bne @axis
 @normal:
   lda padnew
-  and #(BTN_UP|BTN_DOWN)
+  ; An automatic step must not eat a launch or edit the next seed digit.
+  and #(BTN_UP|BTN_DOWN|BTN_A|BTN_B|BTN_START|BTN_SELECT)
   bne msr_clear
   lda #(BTN_LEFT|BTN_RIGHT)
 @axis:

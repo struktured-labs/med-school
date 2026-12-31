@@ -170,7 +170,28 @@ def check_cpu_rows():
     print("OK CPU labels and cursor stops in all seven modes")
 
 
+def check_seed_repeat():
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    r.press(0x08, gap=10)  # UP wraps to the seed digits
+    r.step(0x01, 18)
+    assert r.r("menu_row") == 14
+    before = r.ram(0x30A, 4)
+    held = r.nes.save()
+    r.step(0x01)
+    r.step(0, 6)
+    assert r.r("menu_row") == 15
+    for key, delta in ((0x80, 1), (0x40, -1)):
+        r.nes.load(held)
+        r.step(0x01 | key)
+        r.step(0x01, 24)
+        expected = before.copy()
+        expected[1] = (before[1] + delta) % 16
+        assert r.r("menu_row") == 14 and r.ram(0x30A, 4) == expected
+
+
 def main():
+    check_seed_repeat()
     check_cpu_rows()
     all_fails = []
     all_frames = []
