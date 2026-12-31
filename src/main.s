@@ -2965,6 +2965,8 @@ neck_occupied:
   rts
 
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
+.pushseg
+.segment "BANK0"
 ; Message offsets by state and whether this side lost.
 vs_banner:
   ; During play Y is the receiver number. A result always takes
@@ -2984,9 +2986,21 @@ vs_banner:
   bmi @blank
   lda P2::speed_notice
 @notice:
-  beq @blank
+  beq @combo
   ldy #(speed_up_text-vs_msgs)
   bne @write
+@combo:
+  ; Count lines through the current lock, including later waves.
+  ; End at settlement so this never implies a pending attack.
+  cpy #0
+  beq :+
+  ldy #CPU_STRIDE
+:
+  lda P1::from_lock,y
+  beq @blank
+  lda P1::lines,y
+  cmp #2
+  bcs @total
 @blank:
   ldy #0
   beq @write
@@ -3045,6 +3059,28 @@ vs_banner:
   rts
 @offset:
   .byte 0,0, 8,16, 24,16
+@total:
+  stx tmp0
+  jsr two_digits
+  ldy tmp0
+  sta hudbuf+22,y
+  txa
+  cmp #'0'
+  bne :+
+  lda #' '
+:
+  sta hudbuf+21,y
+  ldx #0
+@label:
+  lda @lines,x
+  sta hudbuf+23,y
+  iny
+  inx
+  cpx #6
+  bne @label
+  rts
+@lines: .byte " LINES"
+.popseg
 
 hud_vs:
   lda P1::vcount

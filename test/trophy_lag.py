@@ -53,10 +53,21 @@ def check_incoming():
             recv = 1-sender
             queue = 0x390+recv
             base = 0x400+256*recv
+            feedback = []
             for _ in range(240):
                 game.step(0 if sender else 4, 1, 4 if sender else 0)
+                pair = banners(game)
+                assert pair[recv] == b" "*8
+                if not feedback or feedback[-1] != pair[sender]:
+                    feedback.append(pair[sender])
                 if game.nes[queue]:
                     break
+            # The crossing starts at three lines. Its loose half
+            # completes a fourth after gravity, before junk is sent.
+            labels = [b" "*8, b" 2 LINES" if count == 2 else b" 3 LINES"]
+            if count == 4:
+                labels.append(b" 4 LINES")
+            assert feedback == labels, (sender, count, feedback)
             assert game.nes[queue] == count and game.nes[0x390+sender] == 0
             cols = game.ram(0x392+4*recv, count)
             colors = game.ram(0x39a+4*recv, count)
