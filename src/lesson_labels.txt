@@ -1,3 +1,5 @@
+st_controls "A/B:TURN  DOWN:SOFT DROP"
+st_practice "START:PAUSE  SELECT:RETRY"
 st_best "BEST "
 st_late "TIME NOT BEATEN"
 st_elapsed "TIME "

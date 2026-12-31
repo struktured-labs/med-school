@@ -164,7 +164,8 @@ target and how many drops hit it. Finish with two floor slides in Two
 Pockets and a seven-drop sequence in Final Pulse.
 
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.
-Double Dive needs a floor slide on each side. In Late Cut, release a
+Double Dive needs a floor slide on each side. In Late Cut, flip the first
+pair flat with red on the left. That saves time as you release a
 hanging half and slide under the opposite roof. Last Second combines a
 vertical clear, a floor slide and a chain. The clock includes the time
 it takes for each match to resolve.

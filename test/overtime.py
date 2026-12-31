@@ -2,6 +2,7 @@
 from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
                            select_lesson, retry_from_result, back_to_picker, BTN_START)
 from fellowship import frames, attempt, old_profile
+from puzzle_mode import steer_and_drop
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
 from pause_commentary import nt, NT0
 
@@ -16,7 +17,31 @@ ROUTES = [
     [(4,1),(2,0,3),(6,0)],
 ]
 
+def check_late_cut():
+    # Both openings clear the same germs. With half a second spent
+    # at the neck, only the flat pair leaves enough time to slide.
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    select_lesson(r,68)
+    initial = r.nes.save()
+    for opening, result in (((1,1),2), ((0,2),1)):
+        r.nes.load(initial)
+        steer_and_drop(r,*opening)
+        for _ in range(200):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step(0)
+        else:
+            raise AssertionError("second capsule never reached the neck")
+        attempt(r,[(4,0,3)],delay=30)
+        print("Late Cut",opening,frames(r))
+        assert not r.r("P1::vcount")
+        assert r.nes[0x781E] == result, (opening,frames(r))
+        assert (frames(r) <= 300) == (result == 1)
+
+
 def main():
+    check_late_cut()
     r = Rom(ROM, LAB)
     profile = old_profile(r)
     profile[0x15:0x17] = bytes([64,192])

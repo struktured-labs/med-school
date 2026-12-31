@@ -714,7 +714,16 @@ trn_coach_draw:
 
   lda trn_best
   ora trn_best+1
-  beq :+
+  bne @clock
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcs @practice
+  b1_text 17, 3, st_controls
+  jmp @line
+@practice:
+  b1_text 17, 3, st_practice
+  jmp @line
+@clock:
   b1_text 17, 3, st_best
   jsr trn_print_best
   lda #<st_race
@@ -722,7 +731,7 @@ trn_coach_draw:
   lda #>st_race
   sta exp_ui_ptr+1
   jsr b1_puts
-:
+@line:
   ; Divider row 18
   lda #18
   jsr ui_divider

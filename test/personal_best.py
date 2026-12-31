@@ -167,7 +167,7 @@ def main():
     enter_picker(r)
     r.press(BTN_A, gap=12)
     stamp = f"{t/60:05.2f}S".encode()
-    assert b"BEST "+stamp in nt(r,NT0) and b"LEFT: RACE" in nt(r,NT0)
+    assert nt(r,NT0)[17*32+3:17*32+30] == (b"BEST "+stamp+b"   LEFT: RACE").ljust(27)
     from training_mode import BTN_RIGHT, BTN_DOWN
     card = r.nes.save()
     r.press(BTN_RIGHT, gap=12)
