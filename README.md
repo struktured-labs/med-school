@@ -386,7 +386,9 @@ winning route earns the same grade. Press RIGHT again to put your lock
 beside the coach’s suggestion on the board as it stood just before
 that move. The arrows point to each landing row and the highlighted
 digits below the bottles mark the corresponding columns. In ordinary
-review only the locked capsule has markers. UP and DOWN resume the usual drop review. LEFT returns to
+review only the locked capsule has markers. Press RIGHT on the compared
+drop to swap the second bottle between the suggested move and the
+outcome of your own move. UP and DOWN resume the usual drop review. LEFT returns to
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
 For straight drops, follow the buttons and arrows above the move number.

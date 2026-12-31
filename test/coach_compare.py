@@ -58,11 +58,18 @@ def main():
         check_board(compare,4,locked)
         check_board(compare,20,target)
         check_preview(compare,rec["queue"][turn+1])
+        assert b"R:SWAP" in compare
+        after = tap(BTN_RIGHT)
+        assert b"R:SWAP" in after and b"LOCKED          AFTER" in after
+        check_markers(after,wrong)
+        check_board(after,4,locked)
+        check_board(after,20,gp.settle_board(locked)[0])
+        assert tap(BTN_RIGHT) == compare
         # Resume the ordinary replay from the compared turn. A trip
         # down and back must recover the actual outcome, even across wrap.
-        tap(BTN_DOWN)
+        assert b"R:SWAP" not in tap(BTN_DOWN)
         actual = tap(BTN_UP)
-        assert b"LOCKED          AFTER" in actual
+        assert actual == after
         check_markers(actual, wrong)
         check_board(actual,4,locked)
         check_board(actual,20,gp.settle_board(locked)[0])

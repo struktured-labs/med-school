@@ -1405,6 +1405,16 @@ trn_study:
   cmp #ESCR_TRN_COACH
   beq :+
   ldx #12
+  cmp #ESCR_PUZ_RES
+  bne :+
+  lda exp_result
+  cmp #2
+  bne :+
+  ldy hint_turn
+  iny
+  cpy trn_step
+  bne :+
+  ldx #21
 :
   jsr @text
   jmp screen_on
@@ -1683,12 +1693,12 @@ trn_study:
      .byte <st_board_med,<st_board_hi_sp,<st_board_germs,<st_board_junk
      .byte <st_board_link,<st_board_after,<st_board_controls,<st_board_compare
      .byte <st_board_back,<st_board_locked,<st_board_case,<st_board_caps
-     .byte <st_board_coach,<st_board_flipped,<st_board_race,<st_hit,<st_miss
+     .byte <st_board_coach,<st_board_flipped,<st_board_race,<st_hit,<st_miss,<st_swap
 @hi: .byte >st_board_first,>st_board_next,>st_board_par,>st_board_low
      .byte >st_board_med,>st_board_hi_sp,>st_board_germs,>st_board_junk
      .byte >st_board_link,>st_board_after,>st_board_controls,>st_board_compare
      .byte >st_board_back,>st_board_locked,>st_board_case,>st_board_caps
-     .byte >st_board_coach,>st_board_flipped,>st_board_race,>st_hit,>st_miss
+     .byte >st_board_coach,>st_board_flipped,>st_board_race,>st_hit,>st_miss,>st_swap
 @next: .byte "NEXT"
 @plan_label: .byte "PLAN"
 @attr:

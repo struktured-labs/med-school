@@ -1986,26 +1986,23 @@ puz_result_tick:
   lda padnew
   and #BTN_DOWN
   beq @up
-  lda trn_step
-  cmp exp_caps_used
-  bcc @advance
-  lda #0
-  beq @set
-@advance:
-  inc trn_step
-  jmp call_case_review
+  ldx trn_step
+  cpx exp_caps_used
+  bcc :+
+  ldx #$ff
+:
+  inx
+  jmp @go
 @up:
   lda padnew
   and #BTN_UP
   beq @hint
-  lda trn_step
-  beq @last
-  dec trn_step
-  jmp call_case_review
-@last:
-  lda exp_caps_used
-@set:
-  sta trn_step
+  ldx trn_step
+  dex
+  bpl @go
+  ldx exp_caps_used
+@go:
+  stx trn_step
   jmp call_case_review
 @score:
   jmp puz_result_enter
@@ -2031,9 +2028,18 @@ puz_result_tick:
 @miss:
   lda exp_arm
   cmp #2
-  bne :+
+  bcc @reveal
+  beq @compare
+  ; Toggle just the second bottle at the first off-route drop.
+  ldx hint_turn
+  inx
+  cpx trn_step
+  bne @reveal
+  cmp #4
+  beq @go
+@compare:
   jmp puz_compare
-:
+@reveal:
   lda #2
   sta exp_arm
   jmp puz_result_draw
