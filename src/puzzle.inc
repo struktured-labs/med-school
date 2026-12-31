@@ -1680,7 +1680,7 @@ puz_result_grade:
   cmp #PUZ_PER_BUCKET-1
   bne @next
   b2_text 25, 4, str_group_wrap
-  jmp @footer
+  jmp @numbered
 @draw:
   lda exp_in_daily
   beq @next
@@ -1691,6 +1691,18 @@ puz_result_grade:
   jmp @footer
 @next:
   b2_text 25, 4, str_puz_rp1
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  beq @footer              ; a fresh draw waits for confirmation
+@numbered:
+  lda #' '
+  sta PPUDATA
+  lda #'#'
+  sta PPUDATA
+  jsr puz_following
+  clc
+  adc #1
+  jsr b2_put_count
 @footer:
   b2_text 26, 4, str_puz_rp2
 
@@ -1999,6 +2011,29 @@ puz_compare:
   sta trn_step
   jmp call_case_review
 
+; Preview and launch share this lookup for numbered and Daily wins.
+; A is the case ID and X the next subcase or Daily step. The last
+; Daily card exits to the picker before reaching this lookup.
+puz_following:
+  lda exp_in_daily
+  beq @ordinary
+  ldx exp_daily_step
+  inx
+  lda exp_puz_list,x
+  rts
+@ordinary:
+  ldx exp_puz_sub
+  inx
+  cpx #PUZ_PER_BUCKET
+  lda exp_puz_idx
+  bcs @wrap
+  adc #1
+  rts
+@wrap:
+  ldx #0
+  sbc #PUZ_PER_BUCKET-1
+  rts
+
 puz_result_tick:
   ; An action on either pad takes priority over browsing the review.
   jsr result_action
@@ -2011,16 +2046,14 @@ puz_result_tick:
 @advance:
   lda exp_in_daily
   beq @next_norm
-  inc exp_daily_step
   lda exp_daily_step
-  cmp #5
+  cmp #4
   bcc @day_go
-  jmp puz_picker_enter     ; finished all 5 Daily Dose cases!
+  jmp puz_picker_enter
 @day_go:
-  tax
-  lda exp_puz_list,x
-  sta exp_puz_idx
-  jmp puz_launch_play
+  jsr puz_following
+  stx exp_daily_step
+  jmp @play
 @next_norm:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
@@ -2030,17 +2063,12 @@ puz_result_tick:
   jsr puz_pick_random
   cmp exp_puz_idx
   beq @different
-  sta exp_puz_idx
-  jmp puz_launch_play
+  jmp @play
 @inc_sub:
-  inc exp_puz_sub
-  lda exp_puz_sub
-  cmp #PUZ_PER_BUCKET
-  bcc @ns_ok
-  lda #0
-  sta exp_puz_sub
-@ns_ok:
-  jsr puz_calc_idx
+  jsr puz_following
+  stx exp_puz_sub
+@play:
+  sta exp_puz_idx
   jmp puz_launch_play
 @directions:
   lda exp_arm

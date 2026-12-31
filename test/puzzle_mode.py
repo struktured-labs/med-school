@@ -1142,22 +1142,24 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
                 tap(BTN_SEL)
             solve_active(r, pid, recs[pid], sols[pid])
+            r.step(0, 12)
+            dest = first+1 if pid == first+5 else pid+2
+            action = "CASE 1/6" if pid == first+5 else "NEXT CASE"
+            footer = nt(r, NT0)[25*32+4:25*32+29].rstrip()
+            assert footer == f"A/START: {action} #{dest:02}".encode(), (pid,footer)
+            assert r.nes[0x7815] == pid
             if pid in (18,20,64):
                 # The first drop cascades. The last one clears a single
                 # line. Reporting the case maxima here would show 02/02.
-                r.step(0,12)
                 assert r.ram(0x781B,2) == [2,2]
                 assert nt(r,NT0)[354:378] == b"LAST LINES: 01 WAVES: 01"
             if pid in (247,249,251):
-                r.step(0,12)
                 expected = {247:b"LAST LINES: 03 WAVES: 02", 249:b"LAST LINES: 03 WAVES: 01",
                             251:b"LAST LINES: 04 WAVES: 02"}
                 assert expected[pid] in nt(r,NT0)[11*32:12*32]
             # A preset must never spend frames placing a throwaway random board.
             assert r.ram(r.L["attempts"], 2) == initial_attempts, pid
-        r.step(0, 10)
         check_case_label(r, first+5)
-        assert b"A/START: CASE 1/6" in nt(r,NT0)[25*32:26*32]
         assert r.nes[active_slot_base(r) + 0x11] == first + 6
         print(f"OK  Controller routes {first} through {first+5}", flush=True)
 
@@ -1182,7 +1184,7 @@ def replay_buckets(recs, sols):
         assert r.nes[active_slot_base(r) + 0x14] == step + 1
         r.step(0,12)
         check_case_label(r, pid)
-        label = b"END DAILY DOSE" if step == 4 else b"NEXT CASE"
+        label = b"END DAILY DOSE" if step == 4 else f"NEXT CASE #{selected[step+1]+1:02}".encode()
         assert b"A/START: " + label in nt(r,NT0)[25*32:26*32], step
     tap(BTN_A)
     assert r.nes[0x7811] == 4

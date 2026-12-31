@@ -323,7 +323,9 @@ the top four rows of the two center columns must also be clear. With
 0PCS you must remove every capsule half along with the germs.
 
 The result shows the category and difficulty of the case you played,
-including Random Case and Daily Dose draws. After case 6 in a regular
+including Random Case and Daily Dose draws. On a win, the A/START
+line shows the next case number for a regular set or Daily Dose.
+Random Case draws on confirmation. After case 6 in a regular
 set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, the card shows the next unsolved case number.
 RIGHT plays that case across tiers and categories. It wraps to the beginning and disappears once all 252 are solved.

@@ -124,6 +124,9 @@ def check_hard_run():
         assert nt(r,NT0)[162:169] == label, (pid, nt(r,NT0)[160:171])
         solve_active(r,pid,cases[pid],solutions[pid])
         r.step(0,12)
+        expected = "END DAILY DOSE" if turn == 4 else f"NEXT CASE #{order[turn+1]+1:02}"
+        assert nt(r,NT0)[25*32+4:25*32+29].rstrip() == f"A/START: {expected}".encode()
+        assert r.nes[0x7820] == turn and r.nes[0x7815] == pid
         if turn == 0:
             check_tutor(r, 208, 72, cheering=True)
             before = r.ram(0x6000,0x1800)
@@ -172,7 +175,7 @@ def check_hard_run():
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,12)
     assert r.ram(active_slot_base(r)+0x11,4) == [5,1,5,5]
-    assert b"A/START: CASE 1/6" in nt(r,NT0)[25*32:26*32]
+    assert b"A/START: CASE 1/6 #13" in nt(r,NT0)[25*32:26*32]
     r.press(BTN_START,hold=2,gap=14)
     assert r.r("mode") == 2 and r.ram(0x7813,4) == [0,2,12,0]
     print("PASS Hard run, replay credit across reset and restart after a miss")
@@ -195,7 +198,7 @@ def check_repeat_draws():
         solve_active(r,first,cases[first],solutions[first])
         r.step(0,14)
         check_case_label(r, first)
-        assert b"NEXT CASE" in nt(r,NT0)[25*32:26*32]
+        assert nt(r,NT0)[25*32+4:25*32+29].rstrip() == b"A/START: NEXT CASE"
         r.press(BTN_A,hold=2,gap=14)
         assert r.nes[0x7815] == second, (diff, r.nes[0x7815], second)
         assert r.ram(0x7822,2) == [state&255,state>>8]
