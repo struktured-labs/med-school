@@ -1,6 +1,6 @@
 """Reconstruct every reviewed lock from the live playfield and controller route."""
 import sys
-from training_mode import (Rom, ROM, LAB, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SEL,
+from training_mode import (check_opposing_edges, Rom, ROM, LAB, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SEL,
                            enter_picker, select_lesson, on_result, wait_for_play)
 from pause_commentary import nt, NT0
 from puzzle_mode import steer_and_drop
@@ -71,6 +71,7 @@ def check_drill(idx, route, result, missed=None):
     def press(button):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
+    check_opposing_edges(r)
     score = nt(r,NT0)
     assert b"UP:LAST" in score
     last = press(BTN_UP)
@@ -163,6 +164,7 @@ def check_case(pid, miss):
     solve_active(r,pid,rec,sol,expect_pass=not miss)
     r.step(0,15)
     saved = r.ram(0x6000,0x1800)
+    check_opposing_edges(r)
     score = nt(r,NT0)
     assert f"CASE NUMBER:  N{pid+1}".encode() in score
     assert b"LEFT:DROPS  UP:LAST" in score

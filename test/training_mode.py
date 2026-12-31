@@ -165,6 +165,17 @@ def reject_center_drop(r):
     r.nes.load(start)
 
 
+def check_opposing_edges(r):
+    from pause_commentary import nt, NT0
+    # Conflicts must not open a review, change the case or start a race.
+    before = nt(r, NT0)
+    state = r.ram(0x7810, 6)
+    for one, two in ((BTN_UP, BTN_DOWN), (BTN_RIGHT, BTN_LEFT)):
+        r.step(one, 2, btn2=two)
+        r.step(0, 14)
+        assert r.ram(0x7810, 6) == state and nt(r, NT0) == before, (one, two)
+
+
 def check_picker_edges():
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -178,6 +189,13 @@ def check_picker_edges():
         r.step(0, 10)
         assert r.nes[0x7812] == expected, (one, two, r.nes[0x7812])
     assert r.nes[0x7811] == 2  # A still opens the selected coach card
+    check_opposing_edges(r)
+    r.press(BTN_RIGHT, gap=14)
+    check_opposing_edges(r)
+    # A still works on the study card when the two directions cancel.
+    r.step(BTN_UP | BTN_A, 2, btn2=BTN_DOWN)
+    wait_for_play(r)
+    assert r.nes[0x785F] == 0
 
 
 def main():

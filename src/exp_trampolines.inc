@@ -41,7 +41,26 @@ call_exp_ui_tick:
   ; Graduation shares the Records dispatch but has its own input timing.
   lda exp_arm
   ora lv20_active
-  bne exp_dispatch
+  beq @release_check
+  ; Training picker handles UP + SELECT timing itself. Leave Records
+  ; and graduation alone. On other cards cancel each conflicting axis.
+  cpx #ESCR_RECORDS-1
+  bcs exp_dispatch
+  cpx #0
+  beq exp_dispatch
+  ; Adjacent direction bits overlap after one shift. Expand each hit
+  ; to both bits, preserving other directions and all action buttons.
+  lda padnew
+  lsr
+  and padnew
+  and #(BTN_DOWN|BTN_RIGHT)
+  sta tmp0
+  asl
+  ora tmp0
+  eor padnew
+  sta padnew
+  jmp exp_dispatch
+@release_check:
   lda pad1
   ora pad2
   and @release,x

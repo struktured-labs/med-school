@@ -696,12 +696,9 @@ puz_picker_tick:
   jsr msr_tick
   lda #0
   sta exp_dirty
-  ; Merge fresh edges per axis. A simultaneous disagreement between
-  ; ports cancels only that axis. Diagonals edit the newly selected row.
+  ; Diagonals edit the newly selected row.
   lda padnew
   and #(BTN_DOWN|BTN_UP)
-  beq @nlr
-  cmp #(BTN_DOWN|BTN_UP)
   beq @nlr
   ldy #4
   ldx exp_puz_cat
@@ -714,8 +711,6 @@ puz_picker_tick:
 @nlr:
   lda padnew
   and #(BTN_LEFT|BTN_RIGHT)
-  beq @chk_draw
-  cmp #(BTN_LEFT|BTN_RIGHT)
   beq @chk_draw
   ldy exp_cursor
   cpy #1
