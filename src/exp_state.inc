@@ -117,7 +117,7 @@ SV_PUZ_BASE     = $C0
 
 ; --- Pattern Table 1 Frame & Decoration Tiles (from tools/pause_chr.py)
 UI_TL    = $22
-UI_TR    = $23
+UI_TR    = $DB
 UI_BL    = $24
 UI_BR    = $25
 UI_H     = $2C

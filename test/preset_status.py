@@ -215,16 +215,16 @@ def check_case_chart():
         r.press(BTN_START, gap=10)
         assert not r.r("paused")
 
-    check(launch(1,0), b"CASE N01", b"")
-    check(launch(1,12), b"CASE N217    LINES 0/3", b"3 OR MORE LINES ON ONE DROP")
+    check(launch(1,0), b"CASE #01", b"")
+    check(launch(1,12), b"CASE #217    LINES 0/3", b"3 OR MORE LINES ON ONE DROP")
     r = launch(1,10)
     rule = b"ALTERNATE 1 THEN 2 WAVES"
-    check(r, b"CASE N181    1X OK 0/2", rule)
+    check(r, b"CASE #181    1X OK 0/2", rule)
     steer_and_drop(r,0,0)
     r.step(0,10)
-    check(r, b"CASE N181    2X OK 1/2", rule)
+    check(r, b"CASE #181    2X OK 1/2", rule)
     r.press(BTN_SEL, gap=20)
-    check(r, b"CASE N181    1X OK 0/2", rule)
+    check(r, b"CASE #181    1X OK 0/2", rule)
 
 
 def main():

@@ -1527,7 +1527,7 @@ pc_analyzing: .byte "READING THE CHART...",0
 ; ------------------------------------------------------------- styled chart
 ; Pause screen art lives in BG pattern table 1 (see tools/pause_chr.py).
 PT_TL = $22
-PT_TR = $23
+PT_TR = UI_TR
 PT_BL = $24
 PT_BR = $25
 PT_H  = UI_H

@@ -166,13 +166,13 @@ def check_case(pid, miss):
     saved = r.ram(0x6000,0x1800)
     check_opposing_edges(r)
     score = nt(r,NT0)
-    assert f"CASE NUMBER:  N{pid+1}".encode() in score
+    assert f"CASE NUMBER:  #{pid+1}".encode() in score
     assert b"LEFT:DROPS  UP:LAST" in score
     board = [0]*128
     for i,v in rec["cells"]:
         board[i] = v
     overview = tap(BTN_LEFT)
-    assert f"CASE REVIEW   N{pid+1}".encode() in overview
+    assert f"CASE REVIEW   #{pid+1}".encode() in overview
     check_board(overview,4,board)
     check_board(overview,20,r.ram(0x400,128))
     for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):

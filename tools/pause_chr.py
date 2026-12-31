@@ -1,7 +1,8 @@
 # Pause-screen tiles for pattern table 1 (BG only while paused).
 # Slots avoid tiles that grok/menu-polish redefines or shows on its setup
 # screen, so the two pattern-table-1 uses can be merged later.
-PT_TL, PT_TR, PT_BL, PT_BR = 0x22, 0x23, 0x24, 0x25
+# Use the unused highlight slot for [ so ASCII # can label case numbers.
+PT_TL, PT_TR, PT_BL, PT_BR = 0x22, 0xDB, 0x24, 0x25
 PT_H, PT_V = 0x2C, 0x27
 PT_ML, PT_MR = 0x2A, 0x2B          # left / right tee (divider joins outer frame)
 PT_BAR = [0x3B, 0x3C, 0x3D]        # meter cell in colour 1, 2, 3
@@ -34,6 +35,15 @@ def pause_chr(tiles):
     put(PT_MR,  ["..33....","..33....","3333....","3333....","..33....","..33....","..33....","..33...."])
     # Training and Case Files both print ASCII & in this pattern table.
     # Move the rule to the former dotted leader and keep $26 printable.
+    put(ord("#"), [
+        "..1.1...",
+        "..1.1...",
+        ".11111..",
+        "..1.1...",
+        ".11111..",
+        "..1.1...",
+        "..1.1...",
+        "........"])
     put(ord("&"), [
         "..11....",
         ".1..1...",

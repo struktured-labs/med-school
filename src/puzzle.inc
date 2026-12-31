@@ -444,7 +444,7 @@ puz_picker_selectors:
   sta PPUDATA
   lda #' '
   sta PPUDATA
-  lda #'N'
+  lda #'#'
   sta PPUDATA
   ; The selected grade is already staged for row 16.
   lda exp_puz_idx

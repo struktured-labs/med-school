@@ -183,6 +183,14 @@ def check_shorter_rows():
     to_menu(r)
     for key in [BTN_RIGHT]*5 + [BTN_START]:
         r.press(key, gap=12)
+    # Verify the number sign and the relocated top-right corner on
+    # the rendered card. Correct text bytes alone cannot catch a tile clash.
+    screen = nt(r, NT0)
+    for pos, rows in ((screen.index(b"#01"), [2,2,5,2,5,2,2,0]),
+                      (32+30, [0,0,4,4,2,2,2,2])):
+        row, col = divmod(pos, 32)
+        tile = r.frame[row*8:row*8+8, col*8:col*8+8]
+        assert (tile != tile[0,0]).any(axis=2).sum(axis=1).tolist() == rows
     # The longest case value ends at column 29. Check every trailing
     # space after changing category and after shortening a mixed draw.
     for key, diff, case in (
@@ -192,7 +200,7 @@ def check_shorter_rows():
         (BTN_RIGHT, b"EASY", b"RANDOM / 84"),
         (BTN_UP, b"EASY", b"RANDOM / 84"),
         (BTN_RIGHT, b"EASY", b"5-CASE GAUNTLET"),
-        (BTN_RIGHT, b"EASY PAR 1", b"1/6 N01 (-)"),
+        (BTN_RIGHT, b"EASY PAR 1", b"1/6 #01 (-)"),
     ):
         r.press(key, gap=8)
         screen = nt(r, NT0)
@@ -259,7 +267,7 @@ def check_filtered_search():
             state = r.nes.save()
             tap(BTN_SEL)
             assert r.ram(0x7813,4) == [13,tier,last,5]
-            assert f"N{last+1} (-)".encode() in nt(r,NT0)
+            assert f"#{last+1} (-)".encode() in nt(r,NT0)
             r.nes.load(state)
             first = tier*6
             r.w(base+first, 0)
@@ -283,7 +291,7 @@ def check_filtered_search():
         tap(BTN_SEL)
         screen = nt(r,NT0)
         assert screen[517:539] == b"ALL SOLVED S\x82S S S S S"
-        assert b"N02 (S)" in screen, screen[448:480]
+        assert b"#02 (S)" in screen, screen[448:480]
         tap(BTN_UP)
         assert b"GRADES:" in nt(r,NT0)[517:539]
         tap(BTN_UP)
@@ -373,7 +381,7 @@ def check_next_unsolved():
         assert (b"RIGHT: NEXT UNSOLVED" in screen) == (count < 252)
         # Case 18 has the only A. It should not offer itself, but both
         # the wrap from 21 and forward search from 4 should find it.
-        assert (b"DOWN: IMPROVE N18" in screen) == (pid != 17), screen[608:640]
+        assert (b"DOWN: IMPROVE #18" in screen) == (pid != 17), screen[608:640]
         before = r.ram(0x6000,0x1800)
         r.press(BTN_RIGHT,hold=2,gap=24)
         assert r.ram(0x6000,0x1800) == before
@@ -388,7 +396,7 @@ def check_next_unsolved():
     r.w(active_slot_base(r)+0xC0+251,0x84)
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,16)
-    assert b"DOWN: IMPROVE N252" in nt(r,NT0)
+    assert b"DOWN: IMPROVE #252" in nt(r,NT0)
     r.step(0,2,BTN_DOWN)
     r.step(0,24)
     assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]
