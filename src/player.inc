@@ -19,7 +19,6 @@ cur_id: .res 1
 nxt_id: .res 1
 pidx: .res 1
 throw_t: .res 1     ; frames left of the throw into the bottle
-down_ok: .res 1     ; 1 at spawn so held DOWN soft-drops the new capsule
 cur_a: .res 1
 cur_b: .res 1
 level: .res 1
@@ -532,8 +531,6 @@ st_spawn:
 init_capsule:
   lda #THROW_F
   sta throw_t,x
-  lda #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
-  sta down_ok,x              ; soft-drops as soon as the throw ends, including the attract demo
   ldy pidx,x
   lda pills,y
   sta cur_id,x
@@ -589,23 +586,24 @@ init_capsule:
   rts
 .endif
 
-st_fall:
-  ldx speed
-  lda speed_base,x
+.if PNUM = 0
+; X is the speed setting, A is the number of speed-ups. A and X
+; return the fall threshold and its table index for both players.
+fall_threshold:
   clc
-  adc speedups
+  adc speed_base,x
   cmp #81
-  bcc @gi
+  bcc :+
   lda #80
-@gi: tax
+:
+  tax
   lda gravity_tab,x
-  sta grav_g
-  lda btn                  ; releasing DOWN also sets down_ok (already 1 at spawn)
-  and #BTN_DOWN
-  bne @dh
-  lda #1
-  sta down_ok
-@dh:
+  rts
+.endif
+
+st_fall:
+  ; A held DOWN remains eligible across throws. Only the frame parity
+  ; and the current direction matter once the throw has ended.
   ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
   ; then rotation. A failed drop locks at once (the lock timer is the gravity
   ; timer), so nothing moves on the lock frame.
@@ -617,8 +615,6 @@ st_fall:
   lda gframe
   and #1
   beq @natural
-  lda down_ok
-  beq @natural
   lda btn
   and #$0F
   cmp #BTN_DOWN
@@ -626,10 +622,11 @@ st_fall:
   jmp @try_drop
 @natural:
   inc pcnt
-  lda pcnt
-  cmp grav_g
-  beq @lat
-  bcc @lat
+  ldx speed
+  lda speedups
+  jsr P1::fall_threshold
+  cmp pcnt
+  bcs @lat
 @try_drop:
   jsr set_l_from_p
   inc ly
@@ -2705,15 +2702,8 @@ drive_core:
   lda py
   sta pl_yy
   ldx speed
-  lda speed_base,x
-  clc
-  adc speedups
-  cmp #81
-  bcc @gi
-  lda #80
-@gi:
-  tax
-  lda gravity_tab,x        ; period is the visible speed; elapsed = frames since the last
+  lda speedups
+  jsr P1::fall_threshold      ; predict from the visible drop timer
   cmp H_VT                 ; drop the player saw (H_VT), not the hidden gravity counter
   beq @dn
   bcs @nodrop
@@ -2786,12 +2776,6 @@ drive_core:
   lda pflags
   and #1
   beq @idle
-  lda down_ok
-  bne @dn2
-  lda prev
-  and #BTN_DOWN
-  bne @idle                ; one release frame so the new capsule accepts soft drop
-@dn2:
   lda #BTN_DOWN
   sta btn
 @idle:

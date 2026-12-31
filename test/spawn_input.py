@@ -177,7 +177,30 @@ def test_bottle_sprites():
     print("OK  Both shoulders, color order, independent warnings and blocked pairs")
 
 
+def test_gravity_edges():
+    # Two different periods on the same frame catch a shared timer,
+    # swapped player state and an off-by-one at the speed-up ceiling.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0, nocopro=True)
+    r.step(0,40)
+    start = r.nes.save()
+    rates = [(0,0,40), (1,5,15), (2,12,6), (2,48,2), (2,49,1)]
+    for left,right in zip(rates, rates[1:]+rates[:1]):
+        r.nes.load(start)
+        for port,(speed,ups,period) in enumerate((left,right),1):
+            for key,value in (("speed",speed),("speedups",ups),("py",1),("pcnt",max(0,period-2))):
+                r.w(r.L[f"P{port}::{key}"],value)
+        for step in (1,2):
+            r.step()
+            for port,(_,_,period) in enumerate((left,right),1):
+                elapsed = max(0,period-2)+step
+                state = tuple(r.nes[r.L[f"P{port}::{k}"]] for k in ("py","pcnt"))
+                assert state == (1+elapsed//period, elapsed%period), (port,period,step,state)
+    print("OK  Independent gravity boundaries through the last speed-up")
+
+
 def main():
+    test_gravity_edges()
     test_bottle_sprites()
     test_arcs()
     ok = test_throw_input() and test_das()

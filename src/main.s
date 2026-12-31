@@ -127,7 +127,6 @@ s1: .res 1
 lx: .res 1
 ly: .res 1
 lo_: .res 1
-grav_g: .res 1
 menu_row: .res 1
 menu_arm: .res 1     ; 1 after Start has been released since entering the menu
 menu_grace: .res 1   ; frames of ignored menu input after a game ends (stray taps must not change MODE)

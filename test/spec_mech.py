@@ -45,7 +45,7 @@ def plant(r, speed, ups, px=3, py=0, po=0):
     clear_board(r)
     r.w(r.L["speedups"], ups); r.w(r.L["speed"], speed)
     r.w(r.L["px"], px); r.w(r.L["py"], py); r.w(r.L["po"], po)
-    r.w(r.L["pcnt"], 0); r.w(r.L["pdas"], 0); r.w(r.L["throw_t"], 0); r.w(r.L["down_ok"], 1)
+    r.w(r.L["pcnt"], 0); r.w(r.L["pdas"], 0); r.w(r.L["throw_t"], 0)
     r.w(r.L["state"], 1)
 
 # 1 ----------------------------------------------------------------------------------------

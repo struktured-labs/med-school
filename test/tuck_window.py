@@ -73,7 +73,6 @@ def setup(r, speed, ups):
     r.w(r.L["pcnt"], 0)
     r.w(r.L["pdas"], 0)
     r.w(r.L["throw_t"], 0)
-    r.w(r.L["down_ok"], 1)
     r.w(r.L["state"], 1)
     r.w(r.L["speed"], speed)
     return r, board

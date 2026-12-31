@@ -59,7 +59,6 @@ def plant(r, px, py, po, throw_t=0, occupied=()):
     r.w(r.L["throw_t"], throw_t)
     r.w(r.L["pcnt"], 0)
     r.w(r.L["pdas"], 0)
-    r.w(r.L["down_ok"], 1)
     r.w(r.L["state"], 1)
 
 def pose(r):
