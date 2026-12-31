@@ -369,11 +369,13 @@ def build_cat0(diff, var):
 
 def build_cat1(diff, var):
     if diff == 0:
-        # Keep the two separate towers as the introduction. The remaining
-        # openings each need a particular placement, even with a free choice
-        # of second drop. Columns run upward from the floor.
+        # A flat red clear releases blue into the row covering yellow.
+        # Standing red up clears the same germ but strands the second.
+        if var == 0:
+            return easy_columns(var, ['Rrr','yr','byb','Yyb','brb','','bb',''],
+                                ['rb','yy','ry'], OBJ_CLEAR_ALL, (13,2,'bb'))
+        # Columns run upward from the floor.
         cols, pills = [
-            (['Rrr','','','Yyy','','','',''], ['rb','yb','ry']),
             # Split the pair so the loose half primes a double finish.
             (['y','Rrr','Bb','Yyy','','r','bb',''], ['rb','by','yb']),
             # One upright pair drills through both layers of the shaft.
@@ -384,7 +386,7 @@ def build_cat1(diff, var):
             (['b','Rr','','Y','y','y','','b'], ['ry','rb','bb']),
             # Suspend yellow until red releases it and blue follows.
             (['Rr','','Y','y','yb','B','b','brrr'], ['ry','rb','yb']),
-        ][var]
+        ][var-1]
         return easy_columns(var, cols, pills, OBJ_CLEAR_ALL)
 
 
@@ -1850,6 +1852,15 @@ def main():
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
                     assert has_losing_clear(board, queue), case
+                if case == (1,0,0):
+                    assert sum(map(bool, board)) <= 16 and sol[0] == (0,12,0)
+                    controller_route(board,(0,12,1))
+                    for pose in reachable_locks(board):
+                        after, waves, lines = lock_capsule(board,queue[0],*pose)
+                        if pose == sol[0]:
+                            assert (waves,lines) == (2,2) and not after[idx(13,3)]
+                        else:
+                            assert not solve_puzzle(after,queue[1:],obj_type,0,1), pose
                 if case == (2,0,0):
                     assert sum(map(bool, board)) <= 16 and sol == [(4,15,1)]
                     # The two towers are two lines but only one wave.

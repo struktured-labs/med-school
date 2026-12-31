@@ -302,7 +302,9 @@ Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.
 
 The first five categories have 30 distinct Easy layouts. Case 6 ends
-two rows with one upright capsule. In case 20, split the first pair to
+two rows with one upright capsule. In case 19, the red tower clears
+either way. Leave blue on the side that opens the yellow stack for
+the next capsule. In case 20, split the first pair to
 prime a double clear. Drill through both layers of the stack in 21.
 Build a flat bridge for the second pair in 22. In case 23, resist clearing
 the exposed row until you can release the other half into it. In 24,

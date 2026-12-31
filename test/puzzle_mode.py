@@ -267,8 +267,8 @@ def verify_all_puzzles_offline(recs, sols):
                 assert bool(anchor & 128) == (step == 3)
             if 211 <= pid <= 215 and step in (2,3):
                 assert orientation & 1 and (waves, lines) == (1, 3), (pid, step)
-            if pid in (19,20,21,23,34,35):
-                expected = {19:((1,1),(1,2)), 20:((2,2),(1,1)),
+            if pid in (18,19,20,21,23,34,35):
+                expected = {18:((2,2),(1,1)), 19:((1,1),(1,2)), 20:((2,2),(1,1)),
                             21:((0,0),(2,3)), 23:((0,0),(3,3)),
                             34:((1,1),(1,2)), 35:((1,1),(1,2))}
                 assert (waves,lines) == expected[pid][step], (pid,step,waves,lines)
@@ -278,7 +278,7 @@ def verify_all_puzzles_offline(recs, sols):
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
-        if pid in (19,20,21,23,34,35):
+        if pid in (18,19,20,21,23,34,35):
             # Count distinct placements, allowing either rotation of a
             # double. A scoring decoy must lose even with perfect follow-up.
             wins, traps = set(), set()
@@ -794,12 +794,25 @@ def replay_buckets(recs, sols):
                 # SELECT during play used to carry points from the first
                 # tower into the next attempt, unlike retry on a result.
                 opening = r.ram(0x400,128)
+                assert opening[106:108] == [0x43,0x33]
                 steer_and_drop(r,0,0)
                 r.step(0,8)
                 assert r.r("P1::vcount") == 1 and r.r("P1::score") > 0
+                assert r.ram(0x469,4) == [0]*4 and r.nes[0x7858] == 2
                 tap(BTN_SEL)
                 assert r.ram(r.L["P1::score"],3) == [0,0,0]
                 assert r.ram(0x400,128) == opening and r.r("P1::vcount") == 2
+                # Upright red scores immediately too. Its spare blue
+                # cannot dislodge the linked row above yellow.
+                steer_and_drop(r,0,1)
+                r.step(0,8)
+                assert r.r("P1::vcount") == 1 and r.r("P1::score") > 0
+                assert r.ram(0x46A,2) == [0x43,0x33] and r.nes[0x7858] == 1
+                steer_and_drop(r,3,1)
+                r.step(0,12)
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid in (64,208):
                 # Former route: untouched opener, left at the floor,
                 # then an untouched finisher in Clean Sweep.
@@ -1056,7 +1069,7 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
                 tap(BTN_SEL)
             solve_active(r, pid, recs[pid], sols[pid])
-            if pid in (20,64):
+            if pid in (18,20,64):
                 # The first drop cascades. The last one clears a single
                 # line. Reporting the case maxima here would show 02/02.
                 r.step(0,12)
