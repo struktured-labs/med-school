@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-72)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-80)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -1972,11 +1972,6 @@ trn_clock_result:
 @done:
   rts
 
-st_best: .byte "BEST ",0
-st_late: .byte "TIME NOT BEATEN",0
-st_elapsed: .byte "TIME ",0
-st_new: .byte "  NEW BEST",0
-st_race: .byte "   LEFT: RACE",0
 
 trn_put_number:
   ldx #'0'
@@ -2091,7 +2086,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-72 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-80 Data (BANK1_RO)
 ; -------------------------------------------------------------
 ; The shared loader in Bank 2 points at a packed lesson in Bank 1.
 ; Copy exactly its header, capsule queue and compressed board before
@@ -2171,14 +2166,10 @@ trn_mascot_id:
   .byte 2, 1, 4, 3, 1, 0, 4, 0
   .byte 2, 1, 4, 3, 1, 0, 4, 0
   .byte 3, 1, 2, 4, 3, 1, 2, 0
+  .byte 4, 1, 4, 2, 3, 1, 4, 0
 .assert *-trn_mascot_id = TRN_LESSONS, error, "missing instructor"
 trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
 trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
-trn_grad:   .byte "GRAD   - DIRECTOR",0
-trn_monitr: .byte "MONITR - FLOOR",0
-trn_pill:   .byte "PILL   - TRIAGE",0
-trn_bandge: .byte "BANDGE - ER SPEC.",0
-trn_petri:  .byte "PETRI  - DISPOSAL",0
 
 trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_germs,<st_relay,<st_run,<st_pulse
 trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_germs,>st_relay,>st_run,>st_pulse
@@ -2195,44 +2186,9 @@ trn_hits:
   .byte 3*8+2,3*8+6,0,0, 2*8+1,2*8+5,0,0, 1*8+2,3*8+6,0,0
   ; Final Shift rebuilds the two lanes after alternating attacks.
   .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
-st_pulse: .byte "ON BEAT: ",0
-st_run:   .byte "CLEARING DROPS: ",0
-st_germs: .byte "GERMS LEFT: ",0
-st_waves: .byte "BEST CHAIN: ",0
-st_cells: .byte "CELLS LEFT: ",0
-st_sends: .byte "ATTACKS: ",0
-st_relay: .byte "CASCADES: ",0
 
-str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
-trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime
-trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime
-str_overtime: .byte "OVERTIME     LESSONS 65-72",0
-str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
-str_pulse:      .byte "PULSE LAB    LESSONS 57-64",0
-str_long:       .byte "ENDURANCE    LESSONS 49-56",0
-str_link:       .byte "LINK LAB     LESSONS 41-48",0
-str_call:       .byte "ON CALL      LESSONS 33-40",0
-str_chief:      .byte "CHIEF ROUNDS LESSONS 25-32",0
-str_fellow:     .byte "FELLOWSHIP   LESSONS 17-24",0
-str_trn_coach:  .byte "COACH: ",0
-str_trn_f1:     .byte "A/START: BRIEFING  B: MENU",0
-str_trn_f2:     .byte "SEL:PAGE  L:IMPROVE  R:NEW",0
-str_coach_hdr:  .byte "LESSON ",0
-str_coach_hdr2: .byte " - COACH CARD",0
-str_coach_obj:  .byte "GOAL: ",0
-str_coach_par:  .byte "PAR:  ",0
-str_coach_caps: .byte " CAPSULE(S)",0
-str_study: .byte "RIGHT: STUDY BOARD",0
-str_coach_foot: .byte "A/START: START   B: BACK",0
-str_trn_pass:   .byte "LESSON COMPLETE!",0
-str_review:     .byte "RIGHT: REVIEW BOARD",0
-str_trn_fail:   .byte "DRILL FAILED",0
-str_trn_rcaps:  .byte "CAPSULES:  ",0
-str_trn_rgrade: .byte "GRADE:     ",0
-str_trn_rstars: .byte "STARS:     ",0
-str_trn_rp1:    .byte "A/START: NEXT LESSON",0
-str_trn_rf1:    .byte "A/START: RETRY DRILL",0
-str_trn_rp2:    .byte "SELECT: RETRY   B: LIST",0
+trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime,<str_zero
+trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime,>str_zero
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
 trn_budgets:

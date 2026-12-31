@@ -90,8 +90,8 @@ SV_PUZ_SOLVED   = $11    ; 1B (0..216)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
-SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..72)
-SV_RES_STARS    = $16    ; 1B Residency total stars (0..216)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..80)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..240)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 SV_STREAK_CASE  = $18    ; 1B last clear in current streak, one-based or zero
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
@@ -136,8 +136,8 @@ UI_SOLID = $12
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
 TRN_LINK = 40
-; Grades 65..72 start at $380. Clocks continue at $300.
-TRN_LESSONS = 72
+; Grades 65..80 start at $380. Clocks continue at $300.
+TRN_LESSONS = 80
 .assert TRN_LESSONS <= 80, error, "Training record page full"
 
 ; Personal bests, active NTSC frames in little endian. A zero entry in

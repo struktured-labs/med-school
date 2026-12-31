@@ -898,3 +898,107 @@ OBJ_TIME 6 2 bb yy br ry
 . . . . b . b r
 . b> r< . b . B r
 Y y . . B . y R
+
+73 NO SCRAPS
+CLEAR BLUE FIRST.
+KEEP RED FLAT.
+TAKE YELLOW TOO.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 bb ry br
+. r y . . . . .
+. r y . . . . b
+. R y . . . . B
+
+74 SPLIT FALL
+STAND RED FIRST.
+BLUE IS HIGHER.
+LET YELLOW FALL.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 rr by rb
+. b . . . . . .
+. b y . . . . .
+. B y . . . r .
+. . y . . . R .
+
+75 CROSS CUTTER
+CLEAR THE CROSS.
+STAND BLUE UP.
+FINISH FLAT.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 ry bb yr by
+R R R . . . . .
+. . . r y . y r
+b . . r y . y r
+B . . R Y . Y r
+
+76 LOW BRIDGE
+OPEN THE SHAFT.
+SLIDE LEFT.
+DROP THE BRIDGE.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 rb yy ry br
+. . y> y< . . . .
+. . . R . . . .
+. . . R . . r b
+. . . R . y r b
+Y y . . . Y R b
+
+77 FREE PAIR
+TUCK RED FIRST.
+JOIN THE YELLOWS.
+FLIP THE LAST PAIR.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 rr yy rb br
+. . . . . . b r
+. y> y< . . . b r
+R r . . . Y B r
+
+78 DEEP CUT
+PEEL BOTH CAPS.
+CUT THE CROSS.
+SAVE RED FOR LAST.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 by rb yr rr by
+. . . b y . . .
+. . . b y . . .
+. . . B Y . . .
+R R R . . B B B
+. . . r b . y r
+. . . r b . y r
+. . . R B . Y R
+. r . . . . . .
+. R . . . . . .
+
+79 DOUBLE SHIFT
+FLIP THE HIGH PAIR.
+DROP YELLOW OFF BLUE.
+SLIDE LEFT AT THE FLOOR.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 br yr by ry br
+. . . . . . r b
+. . y> y< . . r b
+. . . R b . R B
+. . . R b y y r
+. . . R B y y r
+Y y . . . y Y R
+
+80 FINAL SWEEP
+CUT BOTH CROSSES.
+PEEL THE WALLS.
+EMPTY BOTH SIDES.
+EMPTY THE BOTTLE
+OBJ_EMPTY 0 2 by yr rb ry by rb
+B B B . . Y Y Y
+. . . b y . . .
+. . . b y . . .
+. . . B Y . . .
+Y Y Y . . R R R
+. . . y r . . .
+. . . y r . . .
+. . . Y R . . .
+r b . . . . r y
+r b . . . . r y
+R B . . . . R Y
+. . b y . . . .
+. . b y . . . .
+. . B y . . . .

@@ -453,7 +453,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..71), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..79), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -803,8 +803,8 @@ exp_records_draw:
   ldy #UI_MR
   jsr b2_hline
 
-  ; Section 2: RESIDENCY PROGRESS (rows 13..22)
-  ; Totals followed by nine rows of eight grades
+  ; Section 2: RESIDENCY PROGRESS (rows 13..23)
+  ; Totals followed by ten rows of eight grades
   b2_text 13, 3, str_rec_clr
   ldy #SV_RES_CLEARED
   jsr b2_profile_byte
@@ -884,8 +884,8 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 23: SOLVED: XXX/216 STREAK: XXX
-  b2_text 23, 3, str_rec_solv
+  ; Row 24: SOLVED: XXX/216 STREAK: XXX
+  b2_text 24, 3, str_rec_solv
   ldy #SV_PUZ_SOLVED
   jsr b2_profile_byte
   jsr b2_put_count
@@ -902,8 +902,8 @@ exp_records_draw:
   jsr b2_profile_byte
   jsr b2_put_count
 
-  ; Row 24: BEST STREAK: XXX  DAILY: X/5
-  b2_text 24, 3, str_rec_best
+  ; Row 25: BEST STREAK: XXX  DAILY: X/5
+  b2_text 25, 3, str_rec_best
   ldy #SV_PUZ_BEST_STR
   jsr b2_profile_byte
   jsr b2_put_count
@@ -922,15 +922,15 @@ exp_records_draw:
   lda #'5'
   sta PPUDATA
 
-  ; Divider row 25 + Footer row 26
+  ; Divider row 26 + Footer row 27
   lda #UI_H
   sta exp_tmp3
-  lda #25
+  lda #26
   ldx #UI_ML
   ldy #UI_MR
   jsr b2_hline
 
-  b2_text 26, 4, str_rec_foot
+  b2_text 27, 4, str_rec_foot
 
   jmp screen_on
 

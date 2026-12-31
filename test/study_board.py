@@ -1,4 +1,4 @@
-"""Check the untimed coach page against all seventy-two actual drill openings."""
+"""Check the untimed coach page against all eighty actual drill openings."""
 import sys
 from pathlib import Path
 
@@ -25,7 +25,7 @@ def main():
     for idx, (title, _, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
         enter_picker(r)
-        for page in (16, 24, 32, 40, 48, 56, 64):
+        for page in (16, 24, 32, 40, 48, 56, 64, 72):
             if idx >= page:
                 r.press(BTN_SEL, gap=8)
         for _ in range(idx-r.nes[0x7812]):
@@ -34,7 +34,7 @@ def main():
         saved = r.ram(0x6000, 0x1800)
         r.press(BTN_A, gap=10)
         assert r.ram(0x7810, 3) == [0, 2, idx]
-        # Compare all 360 on-screen strings with their uncompressed source.
+        # Compare all 400 on-screen strings with their uncompressed source.
         screen = nt(r, NT0)
         for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
             start = row*32+x

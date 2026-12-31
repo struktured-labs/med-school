@@ -23,6 +23,13 @@ def coach_text(source):
     """Each high byte expands to two earlier symbols. Limit stack use."""
     labels = ("name", "tip1", "tip2", "tip3", "obj")
     strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
+    count = len(strings)
+    ui = []
+    for row in Path("src/lesson_labels.txt").read_text().splitlines():
+        name, literal = row.split(" ",1)
+        assert literal[0] == literal[-1] == '"' and name not in ui
+        ui.append(name)
+        strings.append(literal[1:-1].encode("ascii"))
     packed = strings.copy()
     phrases = [bytes([i]) for i in range(96)]
     assert all(max(line) < 96 for line in strings), "coach text must use uppercase tiles"
@@ -54,13 +61,15 @@ def coach_text(source):
         assert b"".join(phrases[k] for k in encoded) == original
         # Keep the three tips immediately after each title. The coach
         # advances over each terminator instead of storing three pointers per card.
-        if i % 5 != 4 or original not in strings[:i]:
+        if i >= count:
+            lines += [f"{ui[i-count]}:", data(encoded + b"\0")]
+        elif i % 5 != 4 or original not in strings[:i]:
             lines += [f"trn_line_{i}:", data(encoded + b"\0")]
     for j in (0, 4):
         label = labels[j]
         for part, op in (("lo","<"), ("hi",">")):
             lines.append(f"trn_{label}_{part}:")
-            for i in range(j,len(strings),len(labels)):
+            for i in range(j,count,len(labels)):
                 ref = i if j == 0 else strings.index(strings[i])
                 lines.append(f"  .byte {op}trn_line_{ref}")
     return lines + [".popseg"]
