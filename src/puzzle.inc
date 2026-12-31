@@ -81,31 +81,38 @@ puz_pick_random:
 @accept:
   rts
 
+; A = category. Return the group of six for the selected tier.
+puz_bucket:
+  asl
+  adc exp_puz_cat
+  adc exp_puz_diff
+  rts
+
+; A = group, Y = index within group. A negative goal points to
+; six individual rules instead. Return the actual table index in X.
+puz_rules:
+  tax
+  lda puz_goals,x
+  bpl @done
+  and #127
+  sty exp_tmp0
+  clc
+  adc exp_tmp0
+  tax
+@done:
+  rts
+
 ; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
 ;   idx = (cat * 3 + diff) * 6 + sub = cat * 18 + diff * 6 + sub
 puz_calc_idx:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcs @ret
-  ; cat * 18 = cat * 16 + cat * 2
-  asl a
-  sta exp_tmp0             ; cat*2
-  asl a
-  asl a
-  asl a                    ; cat*16
-  clc
-  adc exp_tmp0             ; cat*18
+  jsr puz_bucket
+  asl
   sta exp_tmp0
-  ; diff * 6 = diff * 4 + diff * 2
-  lda exp_puz_diff
-  asl a
-  sta exp_tmp1             ; diff*2
-  asl a                    ; diff*4
-  clc
-  adc exp_tmp1             ; diff*6
-  clc
+  asl
   adc exp_tmp0
-  clc
   adc exp_puz_sub
   sta exp_puz_idx
 @ret:
@@ -279,28 +286,26 @@ puz_picker_selectors:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcs @row_case
-  ; The selector refresh runs in vblank. Read the header directly.
-  ldx exp_puz_idx
-  jsr puz_pointer
-  lda #' '
+  jsr puz_bucket
+  ldy exp_puz_sub
+  jsr puz_rules
+  ldy #0
+@par_text:
+  lda puz_par_label,y
   sta PPUDATA
-  lda #'P'
-  sta PPUDATA
-  lda #'A'
-  sta PPUDATA
-  lda #'R'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  ldy #1
-  lda (exp_ui_ptr),y
+  iny
+  cpy #5
+  bne @par_text
+  lda puz_flags,x
   and #7
   clc
   adc #'0'
   sta PPUDATA
-  iny
-  lda (exp_ui_ptr),y
-  and #$0F
+  lda puz_goals,x
+  ldy puz_flags,x
+  ldx #12
+  cmp #OBJ_COMBO_2L
+  beq @send
   ldx #8
   cmp #OBJ_PULSE
   beq @send
@@ -318,14 +323,13 @@ puz_picker_selectors:
   and #3
   bne @send
   beq @row_case
-@send_text: .byte " 2L+"," 2X+"," 1-2"
+@send_text: .byte " 2L+"," 2X+"," 1-2"," 2L "
 :
   cmp #OBJ_CHAIN_2X
   bne @row_case
   lda #' '
   sta PPUDATA
-  dey
-  lda (exp_ui_ptr),y
+  tya
   lsr
   lsr
   lsr
@@ -867,6 +871,23 @@ puz_expand:
   rts
 
 .assert SV_PUZ_BASE + PUZ_COUNT <= $1C0, error, "case table overlaps grades"
+puz_unpack_flags:
+  pha
+  and #7
+  sta exp_caps_par
+  pla
+  lsr
+  lsr
+  lsr
+  pha
+  and #3
+  sta P1::speed
+  pla
+  lsr
+  lsr
+  sta exp_obj_param
+  rts
+
 apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
@@ -889,12 +910,35 @@ apply_preset_b2:
   stx exp_puz_idx
 @ok:
   jsr puz_pointer
+  ; Daily and Random have no individual category selected.
+  lda exp_puz_idx
+  ldx #$FF
+  sec
+@divide:
+  inx
+  sbc #6
+  bcs @divide
+  adc #6
+  tay
+  txa
+  jsr puz_rules
+  lda puz_goals,x
+  sta exp_obj_type
+  lda puz_flags,x
+  jsr puz_unpack_flags
   ldy #0
   sty hint_turn
+  sty hint_high
   lda (exp_ui_ptr),y
   sta hint_turns
   iny
-  bne @common
+  lda exp_caps_par
+  cmp #5
+  bne @queue
+  lda (exp_ui_ptr),y
+  sta hint_high
+  iny
+  bne @queue
 @header:
   sta exp_ui_ptr+1
   cpx #TRN_SPLIT
@@ -902,39 +946,16 @@ apply_preset_b2:
   jsr call_stage_b1
 :
   ldy #0
-@common:
-  ; Packed target/speed/par, goal, count. Only puzzles store rotations.
   lda (exp_ui_ptr),y
-  pha
-  and #7
-  sta exp_caps_par
-  pla
-  lsr
-  lsr
-  lsr
-  pha
-  and #3
-  sta P1::speed
-  pla
-  lsr
-  lsr
-  sta exp_obj_param
+  jsr puz_unpack_flags
   iny
   lda (exp_ui_ptr),y
-  pha
-  and #$0F
   sta exp_obj_type
-  pla
-  lsr
-  lsr
-  lsr
-  lsr
-  sta hint_high
   iny
   lda (exp_ui_ptr),y
-  sta exp_tmp0             ; compressed length
-  iny                      ; packed queue starts here
-
+  sta exp_tmp0             ; Training records include their board length
+  iny
+@queue:
   ; Clear board1 & mask1
   ldx #0
   txa
@@ -985,7 +1006,12 @@ apply_preset_b2:
 
   lda exp_mode
   cmp #EXP_TRAINING
-  beq @cells
+  bne @puzzle
+  tya
+  clc
+  adc exp_tmp0
+  bne @cells
+@puzzle:
   ldx #0
 @anchors:
   lda (exp_ui_ptr),y
@@ -994,7 +1020,14 @@ apply_preset_b2:
   inx
   cpx exp_caps_par
   bne @anchors
+  ; Adjacent records are less than 256 bytes apart, including
+  ; the final record and its sentinel. Low-byte subtraction suffices.
+  ldx exp_puz_idx
+  lda puz_ptr_lo+1,x
+  sec
+  sbc exp_ui_ptr
 @cells:
+  sta exp_tmp0
   ; Expand the board into the idle second match mask. Coach review
   ; replaces this scratch with the full opening after decoding.
   ldx #0
@@ -1002,7 +1035,7 @@ apply_preset_b2:
   lda (exp_ui_ptr),y
   iny
   jsr puz_expand
-  dec exp_tmp0
+  cpy exp_tmp0
   bne @packed
   stx exp_tmp0
   ldy #0
@@ -1299,6 +1332,15 @@ puz_result_draw:
 
   ; Show the actual goal even on a missed all-germ clear.
   lda exp_obj_type
+  cmp #OBJ_COMBO_2L
+  bne :+
+  lda #<str_puz_lines
+  sta exp_ui_ptr
+  lda #>str_puz_lines
+  sta exp_ui_ptr+1
+  lda exp_max_lines
+  jmp @progress
+:
   cmp #OBJ_CHAIN_2X
   beq @chain
   cmp #OBJ_EMPTY
@@ -1361,6 +1403,13 @@ puz_result_draw:
   lda exp_obj_param
   jsr b2_put2d
 @grade:
+  ; A line or chain target can be met while the case still fails.
+  lda P1::vcount
+  beq :+
+  b2_text 12, 5, str_puz_left
+  lda P1::vcount
+  jsr b2_put2d
+:
   ; Grade (row 13)
   b2_text 13, 5, str_puz_rgrade
   lda exp_grade
@@ -1743,6 +1792,7 @@ puz_cat_names:
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
+puz_par_label: .byte " PAR "
 puz_diff_names:
   .byte "EASY"
   .byte "MED "
@@ -1765,6 +1815,8 @@ str_remain:       .byte "CELLS LEFT:   ",0
 str_beat:         .byte "ON BEAT:      ",0
 str_relay:        .byte "CASCADES:     ",0
 str_puz_attacks:  .byte "ATTACKS:      ",0
+str_puz_left:     .byte "GERMS LEFT:   ",0
+str_puz_lines:    .byte "BEST LINES:   ",0
 str_puz_chain:    .byte "BEST CHAIN:   ",0
 str_case_review: .byte "LEFT: REVIEW DROPS",0
 str_puz_rcase:    .byte "CASE NUMBER:  N",0

@@ -49,7 +49,10 @@ b1_preset_labels:
   lda #5
   ldx #2
   jsr b1_set_rc
+  lda P1::level
+  cmp #200
   lda #'1'
+  adc #0
   sta PPUDATA
 @par:
   lda #16
@@ -88,6 +91,9 @@ b1_preset_labels:
   beq @label
   ldy #24
   cmp #OBJ_EMPTY
+  beq @label
+  ldy #30
+  cmp #OBJ_COMBO_2L
   bne @other
   beq @label
 @pulse:
@@ -107,7 +113,7 @@ b1_preset_labels:
   sta exp_ui_ptr+1
   jmp b1_puts
 @relay: .byte "2X/DROP",0,"PULSE  ",0
-        .byte "2L/DROP",0,"EMPTY",0
+        .byte "2L/DROP",0,"EMPTY",0,"2L ONCE",0
 @other:
   cmp #OBJ_CHAIN_2X
   beq @goal
@@ -948,8 +954,12 @@ trn_study:
   adc #1
   cmp #100
   bcc :+
+  ldx #'0'
+@hundreds:
+  inx
   sbc #100
-  ldx #'1'
+  cmp #100
+  bcs @hundreds
   stx PPUDATA
 :
   jsr trn_put_number

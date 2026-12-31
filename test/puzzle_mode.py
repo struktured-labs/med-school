@@ -72,7 +72,13 @@ def puzzle_records():
     """Parse src/puzzle_data.inc into {id: {...}}."""
     import re
     # Rebuild the symbol expansions independently from the emitted table.
-    pairs = open("src/puzzle_data.inc").read().split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
+    source = open("src/puzzle_data.inc").read()
+    def table(label):
+        line = source.split(label+":")[1].splitlines()[1]
+        return [int(x) for x in re.findall(r"\d+", line)]
+    flags, goals = table("puz_flags"), table("puz_goals")
+    assert len(flags) == len(goals)
+    pairs = source.split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
     assert len(numbers) == 128
     symbols = [bytes([i]) for i in range(192)]
@@ -88,20 +94,27 @@ def puzzle_records():
             continue
         if cur is not None and line.strip().startswith(".byte"):
             recs[cur]["bytes"] += [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{2})", line)]
-    for rec in recs.values():
+    for pid, rec in recs.items():
         bs = rec["bytes"]
-        n = bs[3]
-        assert bs[1] & 7 == rec["par"]
-        rec["speed"] = (bs[1] >> 3) & 3
-        start = 4 + (rec["par"]+2)//2
-        rec["queue"] = [(bs[4+i//2] >> (4*(i%2))) & 15 for i in range(rec["par"]+1)]
+        group, sub = divmod(pid, 6)
+        assert divmod(group,3) == (rec["cat"],rec["diff"])
+        if goals[group] >= 128:
+            group = goals[group] - 128 + sub
+        assert flags[group] & 7 == rec["par"]
+        rec["speed"] = (flags[group] >> 3) & 3
+        rec["obj"] = goals[group]
+        rec["obj_param"] = flags[group] >> 5
+        offset = (rec["par"]+3)//4
+        rec["turns"] = int.from_bytes(bs[:offset], "little")
+        start = offset + (rec["par"]+2)//2
+        rec["queue"] = [(bs[offset+i//2] >> (4*(i%2))) & 15 for i in range(rec["par"]+1)]
         assert all(pid < 9 for pid in rec["queue"])
         rec["targets"] = bs[start:start + rec["par"]]
         vals = bs[start + rec["par"]:]
         # Decode independently from the generator. Each escape supplies
         # one absolute address, otherwise the high bits count empty cells.
         cells = {}
-        assert len(vals) == n
+        assert vals and len(bs) < 256
         expanded = b"".join(symbols[k] for k in vals)
         assert len(expanded) <= 128
         stream = iter(expanded)
@@ -122,9 +135,6 @@ def puzzle_records():
                 cells[partner] = (0x11 if vertical else 0x31) + pid%3
             cursor = pos+1
         rec["cells"] = sorted(cells.items())
-        rec["obj"] = bs[2] & 15
-        rec["turns"] = bs[0] + ((bs[2] >> 4) << 8)
-        rec["obj_param"] = bs[1] >> 5
     return recs
 
 def verify_all_puzzles_offline(recs, sols):
@@ -314,11 +324,19 @@ def replay_buckets(recs, sols):
         for pid in range(first, first+6):
             tap(BTN_A)
             if pid in traps:
+                from pause_commentary import nt, NT0
+                if pid == 26:
+                    assert b"2L ONCE" in nt(r,NT0)
+                    assert bytes(r.ram(0x06A8+42,9)) == b"LINES 0/2"
                 moves, left = traps[pid]
                 solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
                 assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 assert r.nes[0x784D] == 0
+                r.step(0,12)
+                assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
+                if pid == 26:
+                    assert b"BEST LINES:   02/02" in nt(r,NT0)
                 tap(BTN_SEL)
             if pid == 200:
                 # Stand the last capsule up. Every germ is gone, but the

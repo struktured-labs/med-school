@@ -107,6 +107,8 @@ Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
 Every one of these 18 boards offers an opening clear that leaves no way to
 finish in par. Try leaving the first capsule intact for a combo or chain.
 For a tuck, clear the approach lane before sliding under the roof.
+A 2L goal needs two or more lines on one lock. LINES shows your best
+so far. You must also clear every germ. The result shows any germs left.
 
 Hard includes three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
@@ -167,10 +169,12 @@ Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
 After rebuilding, `python test/puzzle_mode.py` plays all 216 cases with controller
-input and checks the board after every lock. The first header byte packs
-two rotation bits per move for moves one through four. The fifth uses
-the high nibble of the objective byte. The second byte packs the target, speed and
-capsule budget in three, two and three bits respectively. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
+input and checks the board after every lock. Six cases share one goal and one byte for
+target, speed and capsule budget. Mixed groups point to six individual
+entries. The difference between consecutive record addresses gives the
+length, including the last record thanks to an end marker. Each record
+starts with two rotation bits per move, low bits first. Five-drop hints
+use a second byte. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
 per move with a high bit for obstructed drops. Board records use byte-pair compression. Codes $C0–$FF expand into pairs
 of earlier symbols. Each expanded tag uses the high five bits for the
 cell type and colors and the low three for a gap from the previous tag’s

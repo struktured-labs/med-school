@@ -1971,9 +1971,11 @@ hud_1p:
   lda #$A3
   sta hudbuf+2
   lda P1::level
+@hundreds:
   cmp #100
   bcc :+
   sbc #100                 ; static hundreds digit in b1_preset_labels
+  bcs @hundreds
 :
   jsr two_digits
   sta hudbuf+4
@@ -2067,6 +2069,15 @@ preset_status:
   lda exp_obj_type
   cmp #OBJ_TIME
   beq @time
+  cmp #OBJ_COMBO_2L
+  bne :+
+  ldx #36
+  lda exp_max_lines
+  cmp exp_cur_lines
+  bcs @count
+  lda exp_cur_lines
+  bcc @count
+:
   cmp #OBJ_CHAIN_2X
   bne @multi
   ldx #0
@@ -2074,7 +2085,7 @@ preset_status:
   cmp exp_cur_waves           ; show the cascade as each wave starts
   bcs @count
   lda exp_cur_waves
-  jmp @count
+  bcc @count
 @multi:
   ldx #6
   cmp #OBJ_RUN
@@ -2160,7 +2171,7 @@ preset_status:
   sty hudbuf+49
   rts
 @caps:  .byte "LEFT    "
-@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK "
+@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
 @clock: .byte "TIME 0.0S"
 .segment "CODE"
 

@@ -298,6 +298,15 @@ local function main()
   check(rowtext(8):find("DEEP DIG",1,true),rowtext(8))
   check(rowtext(11):find("HARD PAR 4",1,true),rowtext(11))
   check(rowtext(14):find("N"..(rd(0x7816)+103),1,true),rowtext(14))
+  -- Deep Dig changes goals within one difficulty. Check all six
+  -- selector refreshes, including removal of the preceding suffix.
+  tap("down"); idle(4); tap("down"); idle(4)
+  local suffix={"  ","  ","3X","3X","2L","2L"}
+  for _=1,6 do
+    tap("right"); idle(4)
+    check(rowtext(11):find("HARD PAR 4 "..suffix[rd(0x7816)+1],1,true),rowtext(11))
+  end
+  tap("up"); idle(4); tap("up"); idle(4)
   tap("right"); idle(3)
   check(rowtext(8):find("CASCADE LAB",1,true),rowtext(8))
   check(rowtext(11):find("HARD PAR 4 5X",1,true),rowtext(11))

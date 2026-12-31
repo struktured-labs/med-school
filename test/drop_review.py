@@ -80,21 +80,26 @@ def check_case(pid, miss):
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*4:
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(14-pid//18):
         tap(btn)
-    if pid == 197:
+    if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
+            tap(btn)
+    elif pid % 18 == 1:
+        for btn in (BTN_DOWN,BTN_DOWN,BTN_RIGHT):
             tap(btn)
     assert r.nes[0x7815] == pid
     rec = puzzle_records()[pid]
     sol = json.load(open("test/puzzle_solutions.json"))[pid]
     if miss:
         sol["solution"].reverse()
-    tap(BTN_A)
+    screen = tap(BTN_A)
+    assert screen[5*32+2:5*32+5] == str(pid+1).encode()
     solve_active(r,pid,rec,sol,expect_pass=not miss)
     r.step(0,15)
     saved = r.ram(0x6000,0x1800)
     score = nt(r,NT0)
+    assert f"CASE NUMBER:  N{pid+1}".encode() in score
     assert b"LEFT: REVIEW DROPS" in score
     board = [0]*128
     for i,v in rec["cells"]:
@@ -119,7 +124,7 @@ def check_case(pid, miss):
     assert saved == r.ram(0x6000,0x1800)
     tap(BTN_A)
     wait_for_play(r)
-    assert r.nes[0x7815] == (pid if miss else 192)
+    assert r.nes[0x7815] == (pid if miss else pid//6*6+(pid+1)%6)
     print("OK case review",pid+1,miss)
 
 
@@ -130,3 +135,5 @@ if __name__ == "__main__":
     check_drill(55, start+[tuck], 1)
     check_case(180, True)
     check_case(197, False)
+    for pid in (198,199,215):
+        check_case(pid, False)
