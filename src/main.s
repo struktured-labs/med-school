@@ -410,12 +410,11 @@ soft_reset:
   bit PPUSTATUS
 @vb: bit PPUSTATUS
   bpl @vb
-  ldx #0
-  jsr read_stable
-  sta tmp3
-  ldx #1
-  jsr read_stable
-  ora tmp3
+  ; Use the same pad filtering as the title and game. A floating
+  ; port can read $FF forever, including during the release wait.
+  jsr read_pads
+  lda pad1
+  ora pad2
   bne @rel
   lda #$0F
   sta $4015
@@ -917,6 +916,7 @@ menu_tick:
   sta msr_timer
   jmp @repeat_done
 @live:
+  jsr cancel_opposite_edges
   jsr call_msr_tick
 @repeat_done:
   lda menu_row
@@ -986,25 +986,18 @@ menu_tick:
 @dle:
   dec menu_row
 @da:
-  ldx menu_row
   lda padnew
-  and #BTN_A
-  beq @db
-  lda cfg_sd-MR_DIG,x
-  clc
-  adc #1
-  and #15
-  sta cfg_sd-MR_DIG,x
-  lda #1
-  sta cfg_seedm            ; editing the code implies FIXED
-  sta tmp5
-@db:
-  lda padnew
-  and #BTN_B
+  and #(BTN_A|BTN_B)
   beq @sfx
-  lda cfg_sd-MR_DIG,x
-  sec
-  sbc #1
+  cmp #(BTN_A|BTN_B)
+  beq @sfx                 ; opposite edits must not enable FIXED
+  cmp #BTN_A
+  lda #0                   ; A adds 0 + carry
+  bcs :+
+  lda #$FF                 ; B adds -1 with carry clear
+:
+  ldx menu_row
+  adc cfg_sd-MR_DIG,x
   and #15
   sta cfg_sd-MR_DIG,x
   lda #1

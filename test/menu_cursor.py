@@ -244,7 +244,41 @@ def check_value_rows():
     assert field(11,7) == field(17,7) == b" "*20
 
 
+def check_conflicts():
+    r = Rom(ROM, LAB)
+    to_menu(r)
+
+    def tap(one, two=0):
+        r.step(one, 2, btn2=two)
+        r.step(0, 6)
+
+    # From CPU VS CPU, opposing inputs used to select Training. Keep
+    # a simultaneous move on the other axis, including from pad two.
+    for _ in range(3):
+        tap(1)
+    assert r.nes[0x305] == 3
+    tap(2, 1)
+    assert r.nes[0x305] == 3
+    tap(1, 2 | 8)
+    assert r.r("menu_row") == 13
+    for _ in range(3):
+        tap(1)
+    tap(4, 8)
+    tap(1, 2)
+    assert r.r("menu_row") == 16
+    tap(0x80, 0x40)
+    assert not r.nes[0x309] and r.ram(0x30A, 4) == [0]*4
+    tap(0, 0x40)
+    assert r.nes[0x309] == 1 and r.ram(0x30A, 4) == [0, 0, 0, 15]
+    tap(0x80)
+    assert r.ram(0x30A, 4) == [0]*4
+    tap(2 | 0x80, 1)
+    assert r.ram(0x30A, 4) == [0, 0, 0, 1]
+    print("OK opposite setup inputs cancel without losing other edits")
+
+
 def main():
+    check_conflicts()
     check_value_rows()
     check_card_release()
     check_seed_repeat()

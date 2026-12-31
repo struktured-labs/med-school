@@ -48,17 +48,7 @@ call_exp_ui_tick:
   bcs exp_dispatch
   cpx #0
   beq exp_dispatch
-  ; Adjacent direction bits overlap after one shift. Expand each hit
-  ; to both bits, preserving other directions and all action buttons.
-  lda padnew
-  lsr
-  and padnew
-  and #(BTN_DOWN|BTN_RIGHT)
-  sta tmp0
-  asl
-  ora tmp0
-  eor padnew
-  sta padnew
+  jsr cancel_opposite_edges
   jmp exp_dispatch
 @release_check:
   lda pad1
@@ -76,6 +66,20 @@ call_exp_ui_tick:
       .byte BTN_START|BTN_A|BTN_B            ; pickers and Records
     .endif
   .endrepeat
+
+cancel_opposite_edges:
+  ; Adjacent direction bits overlap after one shift. Expand each hit
+  ; to both bits, preserving other directions and all action buttons.
+  lda padnew
+  lsr
+  and padnew
+  and #(BTN_DOWN|BTN_RIGHT)
+  sta tmp0
+  asl
+  ora tmp0
+  eor padnew
+  sta padnew
+  rts
 
 exp_ui_banks:
   .byte 1,1,1,2,2,2,1,2,2

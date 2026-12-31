@@ -44,8 +44,49 @@ def boot(rom, lab, trial, pad, reset_frame=30):
             assert not any(read_sram(r, base+16, SLOT_SIZE-16))
 
 
+def check_soft_reset(rom, lab, pad):
+    r = Rom(rom, lab)
+
+    def hold(button, other, frames):
+        one, two = (button, other) if pad == 1 else (other, button)
+        r.step(one, frames, two)
+
+    hold(0, 0xff, 42)
+    # Distinguish restoring the latest profile from formatting blank slots.
+    write_sram(r, SLOT_B+6, (7).to_bytes(2, "little"))
+    write_sram(r, SLOT_B+0x15, bytes([1, 3]))
+    write_sram(r, SLOT_B+0x80, bytes([1, 5, 2, 3]))
+    write_sram(r, SLOT_B+10, slot_crc_python(r, SLOT_B).to_bytes(2, "little"))
+    hold(0x10, 0xff, 2)
+    hold(0, 0xff, 20)
+    assert r.r("mode") == 1
+    saved = read_sram(r, SLOT_A, 2*SLOT_SIZE)
+    hold(0xf0, 0xff, 60)
+    assert not r.frame.any()
+    waiting = r.nes.save()
+    # A real button on the other pad still keeps the reset screen blank.
+    hold(0, 0x40, 60)
+    assert not r.frame.any()
+    hold(0, 0, 60)
+    assert r.r("mode") == 0 and r.frame.any()
+
+    # A disconnected port stuck high must never trap the release loop.
+    r.nes.load(waiting)
+    hold(0, 0xff, 60)
+    assert r.r("mode") == 0 and r.frame.any(), (pad, "reset stalled")
+    assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == saved
+    assert r.nes[0x7801] == 1
+    verify_slot(r, SLOT_B, 7)
+    hold(0x10, 0xff, 2)
+    hold(0, 0xff, 18)
+    assert r.r("mode") == 1, (pad, "title did not accept START")
+
+
 if __name__ == "__main__":
     rom, lab = sys.argv[1:] or (ROM, LAB)
+    for pad in (1, 2):
+        check_soft_reset(rom, lab, pad)
+    print("PASS soft reset on either pad with a floating or held second port")
     for trial in range(40):
         for pad in (1, 2):
             try:
