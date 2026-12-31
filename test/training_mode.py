@@ -352,15 +352,19 @@ def main():
     # Lesson 8 Build a 3x Combo (index 7)
     back_to_picker(r)
     select_lesson(r, 7)
-    assert r.r("P1::vcount") == 3, f"expected 3 viruses, got {r.r('P1::vcount')}"
+    assert r.r("P1::vcount") == 5, f"expected 5 viruses, got {r.r('P1::vcount')}"
     assert r.nes[0x7818] == 3, f"expected par 3, got {r.nes[0x7818]}"
     # Taking the exposed yellow row immediately spends the second
     # wave. Follow with the intended blue bridge and red trigger.
     steer_and_drop(r, target_x=2, target_o=3)
-    assert r.r("P1::vcount") == 2 and r.nes[0x7858] == 1
+    assert r.r("P1::vcount") == 4 and r.nes[0x7858] == 1
     steer_and_drop(r, target_x=5, target_o=0)
     steer_and_drop(r, target_x=1, target_o=1)
-    assert r.nes[0x781B] < 3
+    r.step(0,12)
+    assert not r.r("P1::vcount")
+    assert r.ram(0x7858,3) == [1,1,1] and r.ram(0x7860,3) == [1,2,1]
+    assert b"GERMS CLEARED" in nt(r,NT0) and b"BEST CHAIN: 01/03" in nt(r,NT0)
+    assert not r.nes[active_slot_base(r)+0x80+7*4]
     assert on_result(r) and r.nes[0x781E] == 2, f"triggering before staging should fail 3x lesson, res={r.nes[0x781E]} waves={r.nes[0x781B]}"
     retry_from_result(r)
     steer_and_drop(r, target_x=1, target_o=0)   # stage red-yellow bridge
@@ -370,7 +374,8 @@ def main():
     steer_and_drop(r, target_x=1, target_o=1)   # trigger
     assert on_result(r) and r.nes[0x781E] == 1, f"staged 3x combo should PASS, res={r.nes[0x781E]} waves={r.nes[0x781B]} vc={r.r('P1::vcount')}"
     assert r.ram(0x7858,3) == [0,0,3]
-    assert r.nes[0x781B] == 3, f"expected 3-wave cascade, got {r.nes[0x781B]}"
+    assert r.ram(0x7860,3) == [0,0,4]
+    assert r.ram(0x781B,2) == [3,4]
     assert r.r("P1::vcount") == 0
     print(f"OK  Lesson 8 (Build a 3x Combo) staged setup PASSED: max_chain={r.nes[0x781B]}; early trigger failed")
 

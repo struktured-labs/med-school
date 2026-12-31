@@ -38,4 +38,5 @@ REVISED = {
     9: (b"READ THE NEXT", [(1,0),(3,0)], 0x364),
     11: (b"VOLLEY CLEANUP", [(2,2),(2,0)], 0x366),
     15: (b"NIGHT SHIFT", [(0,1),(5,0),(1,0),(6,1)], 0x368),
+    7: (b"BUILD A 3X COMBO", [(1,0),(5,0),(1,1)], 0x36A),
 }

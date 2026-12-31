@@ -39,6 +39,19 @@ def check_par(title, objective, opening, study):
     lesson = int(title[:2])
     expected = {28:1, 29:1, 30:1, 31:1, 37:2, 38:2, 39:2, 40:3, 56:3}.get(lesson, 0)
     assert len(batches) == expected, (title, batches)
+    if lesson == 8:
+        # The two supports must be assembled in order. Changing the
+        # final red orientation is fine if it still releases both.
+        setups = set()
+        for first in gp.reachable_locks(board):
+            mid, _, _ = gp.lock_capsule(board,queue[0],*first)
+            for second in gp.reachable_locks(mid):
+                if second[2] >= 2:  # symmetric blue pair
+                    continue
+                after, _, _ = gp.lock_capsule(mid,queue[1],*second)
+                if gp.solve_puzzle(after,queue[2:],goal,target,1):
+                    setups.add((first,second))
+        assert setups == {((1,13,0),(5,11,0))}, setups
     if lesson == 16:
         # Only a vertical cut on the left can still reach three waves.
         # The opening double has two equivalent orientations per axis.

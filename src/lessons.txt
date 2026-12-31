@@ -76,11 +76,11 @@ B  R  .  Y  y  y  .  .
 
 08 BUILD A 3X COMBO
 HANG YELLOW OFF SHORT RED.
-BRIDGE TALL RED TO BLUE.
+SET BLUE ABOVE THE GAP.
 POP THE SHORT RED LAST.
 BUILD A 3X CASCADE
 OBJ_CHAIN_2X 3 0 ry bb rr rr PILL
-.  .  .  .  .  r  .  .
+.  .  .  .  B  r  .  B
 .  .  .  .  .  r  b  .
 .  r  .  .  .  r  b  .
 .  R  .  Y  y  y  B  .

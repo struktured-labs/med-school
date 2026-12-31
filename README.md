@@ -133,8 +133,11 @@ and fit both halves into the gap. Lesson 5 uses an upright pair to finish
 a row and a column at their crossing. Lesson 6 asks you to pass up a blue
 clear and park the junk flat to support both red halves on the next
 drop. In lesson 7, take both towers together. The red tower releases
-a yellow half for the second wave. Lesson 9 teaches how to clear two uneven stacks in a single
-drop. These seven drills keep their original
+a yellow half for the second wave. In lesson 8, both plans can clear
+all five germs in four lines. Hold off until the red trigger drops yellow
+into place and the blue pair falls into the crossing for wave three.
+Lesson 9 teaches how to clear two uneven stacks in a single
+drop. These eight drills keep their original
 numbers, stars and grades. Set a new time on each revised board before
 racing it. The older times stay in the save.
 
@@ -279,8 +282,8 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26, 19, 27, 10, 12 and 16
-use $32A–$369 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26, 19, 27, 10, 12, 16 and 8
+use $32A–$36B in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
