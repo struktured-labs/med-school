@@ -124,9 +124,7 @@ lv20_enter:
   bne @nohi
   b2_text 11, 11, str_lv20_deans
 @nohi:
-  lda #22                   ; stage floor
-  ldx #2
-  jsr ui_set_rc
+  ui_position 22, 2          ; stage floor
   lda #UI_H
   ldx #28
 @fl:

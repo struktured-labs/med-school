@@ -103,6 +103,7 @@ def run_level20(speed, preview=False):
     # Check actual nametable bytes even on emulator builds without a
     # nametable attribute. The prompt uses the separate live update path.
     screen = nt(r, NT0)
+    assert screen[22*32+2:22*32+30] == bytes([0x2C])*28, "broken graduation stage floor"
     for row, col, text in ((2, 9, "CONGRATULATIONS!"), (5, 8, "LEVEL 20 CLEARED"),
                            (7, 9, "DEGREE EARNED!"), (9, 12 if speed == 0 else 9, HONOR[speed])):
         start = row*32+col

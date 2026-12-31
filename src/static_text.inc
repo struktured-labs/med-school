@@ -10,8 +10,9 @@
 ; also address the attribute table. Use ui_set_rc for dynamic positions.
 .macro ui_position row, col
   .assert row >= 0 .and row < 32 .and col >= 0 .and col < 32, error, "bad PPU position"
-  jsr ui_inline_position
-  .dbyt $2000 + 32*row + col
+  ; The entry point supplies the high byte for each eight-row band.
+  jsr ui_position_20 + 4*(row >> 3)
+  .byte <(32*row + col)
 .endmacro
 
 ; A label call is JSR b1_at or b2_at followed by the three bytes
@@ -50,10 +51,18 @@ ui_inline_label:
   sta exp_ui_ptr+1
   rts
 
-; Use the saved JSR address as a pointer to both inline bytes. Leave
-; exp_ui_ptr and Y intact for the string or value being drawn.
-ui_inline_position:
+; Only the low byte follows JSR. Preserve the string pointer and Y
+; while advancing the saved return PC past that byte.
+ui_position_20:
+  .repeat 3, page
+    lda #$20+page
+    bne ui_position_write
+  .endrepeat
+  .assert *-ui_position_20 = 12, error, "position entry spacing"
+  lda #$23
+ui_position_write:
   .assert tmp1 = tmp0 + 1, error, "inline address pointer"
+  sta PPUADDR
   tya
   tax
   pla
@@ -63,14 +72,11 @@ ui_inline_position:
   ldy #1
   lda (tmp0),y
   sta PPUADDR
-  iny
-  lda (tmp0),y
-  sta PPUADDR
   txa
   tay
   lda tmp0
   clc
-  adc #3
+  adc #2
   sta tmp0
   bcc :+
   inc tmp1
