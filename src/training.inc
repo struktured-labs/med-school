@@ -1237,6 +1237,32 @@ trn_study:
   lda exp_tmp4
   cmp #5
   bcc @stat
+  ; Show the preview visible when this capsule was played. Preset
+  ; queues start at index one and include the preview after the par lock.
+  lda #21
+  ldx #14
+  jsr b1_set_rc
+  ldx #0
+@preview:
+  lda @next,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne @preview
+  lda #22
+  ldx #15
+  jsr b1_set_rc
+  ldx trn_step
+  ldy pills+1,x
+  jsr @pill
+  ; $23EB and $23EC. Use the gameplay palette only below NEXT.
+  lda #31
+  ldx #11
+  jsr b1_set_rc
+  lda #$2A
+  sta PPUDATA
+  lda #$8A
+  sta PPUDATA
   ; Mark the row of the left or bottom half of the capsule.
   ldx trn_step
   lda trn_row-1,x

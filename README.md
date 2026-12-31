@@ -28,7 +28,8 @@ board. DOWN steps from the first drop forward. UP steps back from the
 last drop. LOCKED shows the capsule before any clears. The arrow marks
 the row of its left or bottom half. AFTER shows the board once the
 matches and gravity finish, before any following junk arrives. The middle
-column lists the drop, waves, lines and landing coordinates. LEFT returns
+column lists the drop, waves, lines and landing coordinates. NEXT shows
+the preview you had when you placed that capsule. LEFT returns
 to the score, SELECT retries and B returns to the list.
 
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
@@ -114,6 +115,12 @@ Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
 chain length. A chain counts successive waves from one lock.
 
+Medium 1-Move Clear has four cascades and two upright slides. Every board
+has at least 24 filled cells and a tempting partial clear. Medium Neck
+Escape starts with two tall stacks hiding the next targets. Both stacks
+have to open on the same drop. The six cases in each set replace the
+earlier layouts in place, keeping earned grades.
+
 Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
 Every one of these 18 boards offers an opening clear that leaves no way to
 finish in par. Try leaving the first capsule intact for a combo or chain.
@@ -164,6 +171,7 @@ until the final cascade. Watch for tempting stacks of loose halves. Six
 cases require threading a vertical capsule under a roof. The first 234
 cases and saved grades carry over. Daily Dose draws five distinct categories each run.
 
+After a Random Case win, A draws a different case. SELECT replays the same one.
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
 from the 84 cases in that tier. MIXED draws from all 252. The filter
 is shared between these two modes, independent of the regular picker,

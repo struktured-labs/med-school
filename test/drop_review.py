@@ -18,6 +18,12 @@ def check_board(screen, x, board):
         assert screen[index] == base + (cell & 3), (x,i,cell,screen[index])
 
 
+def check_preview(screen, pill):
+    assert screen[21*32+14:21*32+18] == b"NEXT"
+    assert screen[22*32+15:22*32+17] == bytes((0xE5+pill//3, 0xE9+pill%3))
+    assert screen[0x3EB:0x3ED] == bytes((0x2A,0x8A))
+
+
 def check_drill(idx, route, result):
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -32,11 +38,12 @@ def check_drill(idx, route, result):
         x,o = move[:2]
         board = r.ram(0x400,128)
         y = max(y for cx,y,co in gp.reachable_locks(board) if (cx,co)==(x,o))
+        preview = r.r("P1::nxt_id")
         locked = gp.place_capsule(board, r.r("P1::cur_id"), x,y,o)
         after,waves,lines = gp.settle_board(list(locked))
         steer_and_drop(r,*move)
         assert r.ram(0x400,128) == after
-        history.append((locked,after,waves,lines,x+1,y+1))
+        history.append((locked,after,waves,lines,x+1,y+1,preview))
     r.step(0,12)
     assert on_result(r) and r.nes[0x781E] == result
     save = r.ram(0x6000,0x1800)
@@ -50,8 +57,9 @@ def check_drill(idx, route, result):
         order = list(enumerate(history,1))
         if direction == BTN_UP:
             order.reverse()
-        for turn,(before,after,waves,lines,x,y) in order:
+        for turn,(before,after,waves,lines,x,y,preview) in order:
             screen = press(direction)
+            check_preview(screen,preview)
             check_board(screen,4,before)
             check_board(screen,20,after)
             assert [j for j in range(6,22) if screen[j*32+2] == 0x82] == [5+y]
@@ -108,8 +116,9 @@ def check_case(pid, miss):
     assert f"CASE REVIEW   N{pid+1}".encode() in overview
     check_board(overview,4,board)
     check_board(overview,20,r.ram(0x400,128))
-    for pill, move in zip(rec["queue"], sol["solution"]):
+    for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):
         screen = tap(BTN_DOWN)
+        check_preview(screen,rec["queue"][turn])
         locked = gp.place_capsule(board,pill,*move)
         check_board(screen,4,locked)
         board,waves,lines = gp.settle_board(locked)

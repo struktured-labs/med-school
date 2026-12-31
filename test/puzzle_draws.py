@@ -68,6 +68,28 @@ def check_hard_run():
     print("PASS Hard run, replay credit across reset and restart after a miss")
 
 
+def check_repeat_draws():
+    import json
+    import sys
+    sys.path.insert(0, "tools")
+    from puzzle_mode import puzzle_records, solve_active
+    cases = puzzle_records()
+    solutions = json.load(open("test/puzzle_solutions.json"))
+    # Each seed draws the same case twice before the expected next one.
+    # In the tiered runs the rejected duplicate can follow off-tier draws.
+    for diff,(seed,first,second,state) in enumerate((
+            (287,86,129,0x81F2), (70,167,236,0xEC19),
+            (9,100,207,0xCFA0), (99,140,194,0xC2E0))):
+        r = launch(seed,14,diff)
+        solve_active(r,first,cases[first],solutions[first])
+        r.step(0,14)
+        r.press(BTN_A,hold=2,gap=14)
+        assert r.nes[0x7815] == second, (diff, r.nes[0x7815], second)
+        assert r.ram(0x7822,2) == [state&255,state>>8]
+        solve_active(r,second,cases[second],solutions[second])
+    print("PASS Random Case skips immediate repeats in all four filters")
+
+
 def main():
     # $FC falls outside the complete bucket. $8F maps to case 144.
     random_case = launch(3655, 14)
@@ -114,3 +136,4 @@ def main():
 if __name__ == "__main__":
     main()
     check_hard_run()
+    check_repeat_draws()

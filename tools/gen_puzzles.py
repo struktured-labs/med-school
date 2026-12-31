@@ -338,22 +338,6 @@ def build_cat0(diff, var):
             b[idx(15, c0 + 2)] = single(c1)
             pid = PILL_ID[(c1, c3)]
         return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 0
-    elif diff == 1:
-        c0 = 1 + (var % 5)
-        if var % 2 == 0:
-            b[idx(15, c0)] = germ(c1)
-            b[idx(14, c0)] = single(c1)
-            b[idx(13, c0)] = single(c1)
-            b[idx(15, c0 + 1)] = germ(c2)
-            b[idx(14, c0 + 1)] = single(c2)
-            b[idx(13, c0 + 1)] = single(c2)
-            pid = PILL_ID[(c1, c2)]
-        else:
-            c0 = 1 + (var % 4)
-            b[idx(15, c0)] = germ(c1)
-            b[idx(15, c0 + 3)] = germ(c1)
-            pid = PILL_ID[(c1, c1)]
-        return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 1
 
 def build_cat1(diff, var):
     b = [0] * 128
@@ -439,20 +423,6 @@ def build_cat4(diff, var):
         b[idx(3, col)] = germ(c1)
         q = [PILL_ID[(c1, c2)], PILL_ID[(c2, c3)]]
         return b, q, 1, OBJ_NECK_CLR, 0, 0
-    elif diff == 1:
-        for r in range(15, 5, -1):
-            b[idx(r, 3)] = single(c2 if (r % 2 == 0) else c3)
-            b[idx(r, 4)] = single(c3 if (r % 2 == 0) else c1)
-        b[idx(5, 3)] = single(c1)
-        b[idx(4, 3)] = single(c1)
-        b[idx(3, 3)] = germ(c1)
-        b[idx(5, 4)] = single(c2)
-        b[idx(4, 4)] = single(c2)
-        b[idx(3, 4)] = germ(c2)
-        if var >= 3:
-            b[idx(15, 0 if var % 2 == 0 else 7)] = single(c3)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
-        return b, q, 2, OBJ_NECK_CLR, 0, 1
 
 def replay_solution(board, queue, sol, obj_type, obj_param):
     """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
@@ -604,6 +574,69 @@ def has_losing_clear(board, queue):
             controller_route(board, move)
             return True
     return False
+
+
+def medium_edges(cat, var):
+    shape = var // 2
+    cols = ['']*8
+    pair = None
+    if cat == 0:
+        if shape == 0:
+            cols[1:5] = ['Rrr','Y','y','y']
+            queue, moves = ['yr'], [(1,3)]
+        elif shape == 1:
+            cols[:7] = ['Y','y','y','','R','r','r']
+            queue, moves = ['ry'], [(3,1)]
+        else:
+            cols[:3] = ['RY','ry','ry']
+            pair = (13,2,'br')
+            queue, moves = ['yr'], [(3,3)]
+        cols[7] = 'yyy'
+        obj = OBJ_CLEAR_ALL
+    else:
+        # The two high stacks hide the real target. Take both caps off
+        # with one lock and save the other capsule for the lower layer.
+        cols[3:5] = ['byrbyry'+'Bbb'+'Rrr','rbyrbyr'+'Bbb'+'Yyy']
+        queue, moves = ['yr','bb'], [(3,2),(3,0)]
+        if shape == 1:
+            cols[4]='rbyrbybyyb'+'Yyy'
+            cols[2]='rybryrb'+'Rrr'
+            queue[1]='br'
+            moves[1]=(2,2)
+        elif shape == 2:
+            cols[4]='rbyrbyby'+'Bb'+'Yyy'
+            cols[3]='byrbyry'+'bbb'+'Rrr'
+            queue[1]='bb'
+            moves[1]=(4,1)
+        obj = OBJ_NECK_CLR
+    return compose_case(cols,pair,queue,moves,obj,0,var,1)
+
+
+def edge_trap(board, queue, goal, var):
+    """Demand a partial germ clear and only one winning opening cell."""
+    bait = False
+    winning = set()
+    for move in sorted(reachable_locks(board)):
+        post, waves, lines = lock_capsule(board, queue[0], *move)
+        if goal == OBJ_NECK_CLR:
+            if not count_viruses(post):
+                return False
+            wins = solve_puzzle(post, queue[1:], goal, 0, 1)
+        else:
+            wins = not count_viruses(post)
+        if wins:
+            if lines < 2:
+                return False
+            if goal == OBJ_CLEAR_ALL:
+                if var < 4 and waves < 2:
+                    return False
+                if var >= 4 and is_straight_drop_reachable(board, *move):
+                    return False
+            winning.add(move[:2])
+        elif not bait and 0 < count_viruses(post) < count_viruses(board):
+            controller_route(board, move)
+            bait = True
+    return bait and len(winning) == 1
 
 
 def medium_setup(cat, var):
@@ -1280,6 +1313,8 @@ def main():
                     board, queue, par, obj_type, obj_param, speed, sol = cascade_lab(diff, var)
                 elif cat == 5:
                     board, queue, par, obj_type, obj_param, speed, sol = deep_dig(diff, var)
+                elif diff == 1 and cat in (0,4):
+                    board, queue, par, obj_type, obj_param, speed, sol = medium_edges(cat, var)
                 elif diff == 1 and cat in (1,2,3):
                     board, queue, par, obj_type, obj_param, speed, sol = medium_setup(cat, var)
                 elif diff == 2:
@@ -1297,9 +1332,12 @@ def main():
                     if diff and cat != 11:
                         seed = 10000 * attempt + 1000 * cat + 100 * diff + var
                         board, _ = add_busy_clutter(base, queue, par, obj_type, obj_param,
-                                                    sol, diff, seed, minimum=24 if staged else 0)
+                                                    sol, diff, seed, minimum=24 if cat < 5 else 0)
                     assert is_board_clean(board) and count_viruses(board), case
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
+                    if diff == 1 and cat in (0,4):
+                        if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var):
+                            continue
                     if staged:
                         if sum(map(bool,board)) < 24 or not has_losing_clear(board, queue):
                             continue
@@ -1369,7 +1407,7 @@ def main():
     total_bytes = len(CELL_PAIRS) + 2*len(headers) + 1
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (13 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles ({len(puzzles)//18} categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",

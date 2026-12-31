@@ -677,7 +677,7 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Categories 9 to 13 use a second mask.
+  ; run can start with any specialty. Categories 9 to 14 use a second mask.
   sta exp_tmp2
   sta exp_tmp3
   ldx #0
@@ -1774,7 +1774,11 @@ puz_result_tick:
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bne @inc_sub
+  ; NEXT advances to another case. SELECT keeps the current one.
+@different:
   jsr puz_pick_random
+  cmp exp_puz_idx
+  beq @different
   sta exp_puz_idx
   jmp puz_launch_play
 @inc_sub:
