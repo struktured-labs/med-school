@@ -170,6 +170,8 @@ In Fast Return, turn upright before you drop so both rows clear together.
 Critical Neck asks you to shave two towers together before heading to the wall.
 In both modes, NECK 2X4 marks a rescue goal. BLOCKED counts occupied cells
 in the top four rows of the center two columns. Clear those cells and all germs.
+On a miss, BLOCK AT points to the highest obstruction. Count columns from
+the left and rows from the top, starting at 1.
 Night Shift has yellow stacks at both walls. Free the hanging blue
 without covering it so the last wave can reach the blue germ.
 Lessons 10–16 retain earlier grades and start fresh race clocks.

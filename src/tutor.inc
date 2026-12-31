@@ -72,6 +72,7 @@ tutor_game:
 tutor_card:
   tya
   bne @place
+  jsr tutor_neck
   lda exp_grade
   pha
   lda #13
@@ -150,4 +151,46 @@ tutor_palette:
   .byte 8, $3F, $18
   tutor_colors
   .byte 0
+
+; Point out the highest obstruction, reading left to right. Y starts
+; at zero on both result cards. Leave the saved grade in exp_tmp4.
+tutor_neck:
+  lda exp_obj_type
+  cmp #OBJ_NECK_CLR
+  bne @done
+@scan:
+  ldx @cells,y
+  lda board1,x
+  bne @found
+  iny
+  cpy #8
+  bcc @scan
+@done:
+  rts
+@cells:
+  .byte 3,4,11,12,19,20,27,28
+@found:
+  lda #9
+  ldx #5
+  jsr ui_set_rc
+  ldx #0
+@print:
+  lda @msg,x
+  cpx #13
+  bne :+
+  tya
+  and #1
+  ora #'4'
+:
+  sta PPUDATA
+  inx
+  cpx #19
+  bcc @print
+  tya
+  lsr
+  clc
+  adc #'1'
+  sta PPUDATA
+  rts
+@msg: .byte "BLOCK AT COL   ROW "
 .popseg

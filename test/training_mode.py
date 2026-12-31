@@ -385,6 +385,7 @@ def main():
     opening = r.nes.save()
     steer_and_drop(r, target_x=3, target_o=0)
     r.step(0,14)
+    assert b"BLOCK AT COL 4 ROW 3" in nt(r,NT0)[9*32:10*32]
     assert b"NECK BLOCKED: 03" in nt(r,NT0)[11*32:12*32]
     assert b"GERMS LEFT: 02" in nt(r,NT0)[21*32:22*32]
     r.nes.load(opening)
@@ -394,6 +395,7 @@ def main():
     steer_and_drop(r, target_x=3, target_o=2)
     assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
     r.step(0,14)
+    assert b"BLOCK AT" not in nt(r,NT0)
     assert b"NECK BLOCKED: 00" in nt(r,NT0)[11*32:12*32]
     assert b"GERMS LEFT: 01" in nt(r,NT0)[21*32:22*32]
     retry_from_result(r)

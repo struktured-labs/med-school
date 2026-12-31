@@ -121,6 +121,13 @@ def main():
         assert r.ram(0x400,128) == board
         assert nt(r,NT0)[130:136] == b"MIRROR", title
         start = r.nes.save()
+        if i == 8:
+            # The lone obstruction changes sides with the board.
+            steer_and_drop(r,0,0)
+            r.step(0,14)
+            assert r.nes[0x400+28] and not r.nes[0x400+27]
+            assert b"BLOCK AT COL 5 ROW 4" in nt(r,NT0)[9*32:10*32]
+            r.nes.load(start)
         # Drop without aiming. For a center clear, repeat against the wall.
         for direction in (0, BTN_LEFT):
             if direction:

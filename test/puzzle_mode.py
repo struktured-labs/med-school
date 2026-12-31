@@ -956,6 +956,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],{"solution":[(3,2,2)]},expect_pass=False)
                 r.step(0,12)
                 assert not r.r("P1::vcount") and r.nes[0x400+27] == 3
+                assert b"BLOCK AT COL 4 ROW 4" in nt(r,NT0)[9*32:10*32]
                 assert b"NECK BLOCKED: 01/00" in nt(r,NT0)[11*32:12*32]
                 assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
                 assert b"GERMS LEFT" not in nt(r,NT0)
@@ -965,6 +966,7 @@ def replay_buckets(recs, sols):
                 steer_and_drop(r,4,1)
                 r.step(0,12)
                 assert r.nes[0x781E] == 1 and r.nes[0x784D] == 0
+                assert b"BLOCK AT" not in nt(r,NT0)
                 assert b"NECK BLOCKED: 00/00" in nt(r,NT0)[11*32:12*32]
                 assert r.nes[active_slot_base(r)+0xC0+pid] == 0x84
                 tap(BTN_SEL)
