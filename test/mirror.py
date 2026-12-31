@@ -6,7 +6,7 @@ from pause_commentary import nt, NT0
 from puzzle_mode import steer_and_drop
 import chief_rounds, on_call, link_lab, endurance, pulse, overtime, zero_waste, finals
 from pathlib import Path
-from study_board import lessons
+from study_board import lessons, incoming
 from fellowship import old_profile, frames
 from mmc1_sram import verify_slot
 
@@ -80,6 +80,7 @@ def main():
         assert b'MIRROR GRADE -' in nt(r,NT0), title
         assert r.ram(0x400,128) == board, title
         assert r.ram(0x311,len(queue)) == queue
+        deliveries = incoming(nt(r,NT0))
         if i == 30:
             # Original volley hits columns 1,3,5,7 in zero-based notation.
             assert nt(r,NT0)[17*32+18:17*32+26] == bytes(
@@ -108,7 +109,7 @@ def main():
         else:
             raise AssertionError(title)
         r.nes.load(start)
-        for x,o,*entry in moves:
+        for turn,(x,o,*entry) in enumerate(moves):
             if i == 19:
                 rotate_left(r)
                 break
@@ -121,6 +122,13 @@ def main():
             right = 7 if o & 1 else 6
             steer_and_drop(r,right-x,o if o & 1 else o^2,
                            right-entry[0] if entry else None, *entry[1:])
+            if turn < len(deliveries):
+                # Observe the live queue at spawn, before an occupied
+                # column can reject a hit. The preview reads left to right.
+                n = r.nes[0x390]
+                assert 0 < n <= 4, (title,turn,n)
+                queued = sorted(zip(r.ram(0x392,n),r.ram(0x39A,n)))
+                assert queued == deliveries[turn], (title,turn,queued,deliveries)
         for _ in range(480):
             if on_result(r):
                 break

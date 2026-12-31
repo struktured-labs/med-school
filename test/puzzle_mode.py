@@ -296,11 +296,21 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] <= 5 or rec["cat"] in (12,13)) and rec["diff"] == 0:
+        if (rec["cat"] <= 6 or rec["cat"] in (12,13)) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
             easy_layouts.add(rows)
+            if pid in (109,111,113):
+                assert (waves,lines) == (3,3), pid
+                # The doubles may turn either way, but a different
+                # opening column cannot leave a winning chain.
+                for move in gp.reachable_locks(board):
+                    if move[0] == sol[0][0]:
+                        continue
+                    post,w,_ = gp.lock_capsule(board,rec["queue"][0],*move)
+                    assert w < 3 and not gp.solve_puzzle(
+                        post,rec["queue"][1:],gp.OBJ_CHAIN_2X,3,1), (pid,move)
             if pid in (91,93,95):
                 assert gp.has_losing_clear(board, rec["queue"]), pid
                 first = gp.lock_capsule(board, rec["queue"][0], *sol[0])
@@ -417,7 +427,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 48
+    assert len(easy_layouts) == 54
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -602,6 +612,8 @@ def replay_buckets(recs, sols):
         91: ([(7,13,1),(3,12,0)], 1),
         93: ([(0,12,0),(2,12,0)], 2),
         95: ([(1,9,0),(1,12,2)], 1),
+        111: ([(0,13,1),(6,12,1)], 1),
+        113: ([(0,13,1),(6,15,3)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
     }
     for first in range(0, 252, 6):
@@ -689,6 +701,16 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == (3 if pid == 64 else 10)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
+            if pid == 109:
+                from pause_commentary import nt, NT0
+                # All germs are gone, but two waves are one short.
+                solve_active(r,pid,recs[pid],{"solution":[(1,15,0),(7,12,1)]},expect_pass=False)
+                assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
+                r.step(0,12)
+                assert b"BEST CHAIN:   02/03" in nt(r,NT0)
+                assert b"GERMS LEFT" not in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid in traps:
                 from pause_commentary import nt, NT0
                 if pid == 26:
@@ -704,9 +726,11 @@ def replay_buckets(recs, sols):
                 if pid == 208:
                     # Clearing one crossing leaves the floor entry blocked.
                     assert r.ram(0x781B,2) == [1,2]
-                if pid == 39:
+                if pid == 111:
+                    assert b"BEST CHAIN:   03/03" in nt(r,NT0)
+                if pid in (39,111):
                     # The chain target alone cannot earn a pass.
-                    assert r.ram(0x781B,2) == [2,2]
+                    assert r.ram(0x781B,2) == ([2,2] if pid == 39 else [3,3])
                 if pid == 26:
                     assert b"BEST LINES:   02/02" in nt(r,NT0)
                 tap(BTN_SEL)

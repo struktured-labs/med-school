@@ -304,8 +304,9 @@ two capsules, Medium three and Hard four. Some require a floor slide or a
 three-wave chain after digging. In Easy cases 92, 94 and 96, watch for a
 clear that scores immediately but leaves the next capsule with no finish.
 
-Cascade Lab adds 18 cases. Easy leaves the triggers exposed for a three-wave
-chain in two capsules. Medium adds a fourth wave and a third capsule. Hard
+Cascade Lab has 18 cases. Easy asks for three waves in two capsules.
+Watch both goals. Case 110 can lose every germ in a short chain, while
+case 112 can chain three times and still leave a germ. Medium adds a fourth wave and a third capsule. Hard
 requires a five-wave chain in four capsules on boards with over 50 filled cells.
 Cross Fire asks you to make a VS attack on every drop. Clear at least two
 lines with one capsule, either together or in successive waves. Some cases

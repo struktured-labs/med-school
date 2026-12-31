@@ -958,7 +958,22 @@ def cascade_lab(diff, var):
             (['', 'Rrr', 'Y', 'y', 'yb', 'B', '', ''],
              ['bb', 'ry'], [(2, 0), (1, 1)]),
         ]
-        cols, queue, moves = layouts[shape]
+        if var == 1:
+            # Complete the blue row only when yellow disappears.
+            # Clearing blue first can win the bottle but lose the chain.
+            cols = ['Rrr','Yb','Yb','Y','B','','','bb']
+            queue, moves = ['bb','ry'], [(3,1),(0,1)]
+        elif var == 3:
+            # Only one of the two caps contains a germ. The other
+            # still lets the three waves fire, stranding the last germ.
+            cols = ['','Yyy','Rb','Rb','RbYy','B','','yy']
+            queue, moves = ['yy','yr'], [(4,1),(1,1)]
+        elif var == 5:
+            # A flat bridge releases yellow into the empty shaft.
+            cols = ['Rrrbb','','Yb','Yb','Yb','B','','bb']
+            queue, moves = ['bb','ry'], [(0,1),(0,0)]
+        else:
+            cols, queue, moves = layouts[shape]
     elif shape == 0:
         # Switchback: each falling half turns the corner into another row.
         cols = ['bybyRrr', 'yrbyY', 'ybyry', 'rBbby', '', '', '', '']
@@ -1692,13 +1707,13 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat <= 5 or cat in (12,13)) and diff == 0:
+                if (cat <= 6 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if cat == 5 and diff == 0 and var % 2:
+                if cat in (5,6) and diff == 0 and var % 2:
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):

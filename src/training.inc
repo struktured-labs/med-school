@@ -1046,9 +1046,8 @@ trn_volley:
   asl
   adc exp_tmp0
   adc exp_tmp2
-  adc #3
+  adc #4                   ; lesson 31 occupies two pairs
 @batch:
-  asl
   asl
   tay
   lda trn_hits,y
@@ -1328,18 +1327,17 @@ trn_study:
   ldy exp_tmp4
 @check:
   lda trn_hits,y
-  beq @empty
   jsr trn_column
   sta exp_tmp0
   cpx exp_tmp0
   beq @hit
   iny
-  tya
-  and #3
-  bne @check
-  beq @empty
+  lda trn_hits-1,y
+  bmi @check
+  bpl @empty
 @hit:
   lda trn_hits,y
+  and #$1F
   lsr
   lsr
   lsr
@@ -1941,20 +1939,18 @@ trn_eval_lock:
   ldx #0
 @queue:
   lda trn_hits,y
-  beq @ready
-  pha
   jsr trn_column
   sta gq_col,x
-  pla
+  lda trn_hits,y
+  and #$1F
   lsr
   lsr
   lsr
   sta gq_clr,x
   iny
   inx
-  cpx #4
-  bne @queue
-@ready:
+  lda trn_hits-1,y
+  bmi @queue
   stx gq_n
   rts
 @par:
@@ -2555,19 +2551,34 @@ trn_stat_offset:
   .byte st_germs-trn_grad, st_waves-trn_grad, st_germs-trn_grad, st_germs-trn_grad
   .byte st_cells-trn_grad, st_sends-trn_grad, st_germs-trn_grad, st_relay-trn_grad
   .byte st_run-trn_grad, st_pulse-trn_grad, st_germs-trn_grad
-; VS patterns, packed color * 8 + column, zero padded
+; VS drops use bits 0-2 for column, 3-4 for color and 7 for
+; another hit in this volley. Only lesson 31 needs four hits.
+.macro volley c1, x1, c2, x2
+  .byte $80+c1*8+x1, c2*8+x2
+.endmacro
 trn_hits:
-  .byte 2*8+1,3*8+5,0,0
-  .byte 1*8+2,3*8+6,0,0
-  .byte 2*8+3,3*8+7,0,0
-  .byte 1*8+1,3*8+3,1*8+5,2*8+7
-  ; Rain Check, Clean Recovery, Counterpunch and Night Watch
-  .byte 2*8+2,2*8+6,0,0, 2*8+2,3*8+6,0,0, 0,0,0,0
-  .byte 1*8+1,1*8+5,0,0, 1*8+1,3*8+5,0,0, 0,0,0,0
-  .byte 3*8+1,1*8+5,0,0, 1*8+2,3*8+6,0,0, 0,0,0,0
-  .byte 3*8+2,3*8+6,0,0, 2*8+1,2*8+5,0,0, 1*8+2,3*8+6,0,0
+  volley 2,1, 3,5
+  volley 1,2, 3,6
+  volley 2,3, 3,7
+  .byte $80+1*8+1, $80+3*8+3
+  volley 1,5, 2,7
+  ; Each series has three slots. A zero pair ends it early.
+  volley 2,2, 2,6
+  volley 2,2, 3,6
+  .byte 0,0
+  volley 1,1, 1,5
+  volley 1,1, 3,5
+  .byte 0,0
+  volley 3,1, 1,5
+  volley 1,2, 3,6
+  .byte 0,0
+  volley 3,2, 3,6
+  volley 2,1, 2,5
+  volley 1,2, 3,6
   ; Final Shift rebuilds the two lanes after alternating attacks.
-  .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
+  volley 3,4, 1,5
+  volley 3,6, 2,7
+  volley 1,4, 2,5
 
 trn_page_offset:
   .byte str_trn_sub-trn_grad, str_trn_sub-trn_grad, str_fellow-trn_grad, str_chief-trn_grad
