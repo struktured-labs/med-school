@@ -648,9 +648,10 @@ present_frame:
   sta PPUMASK
   rts
 
-; Battle backdrop (quilt tiles $B0-$B3, BG palette 2): pick one of five original colour sets
-; per stage, stage = (round_no + cfg_level) mod 5. Writes $3F09-$3F0B; call with rendering off.
-stage_palette:
+; One VBlank upload for both round entry and pause restore. Install
+; the play palette, then apply one of the five battle backdrops.
+restore_play_palette:
+  jsr load_palette
   lda round_no
   clc
   adc cfg_level
@@ -660,9 +661,8 @@ stage_palette:
   sbc #5
   jmp @m5
 @ok:
-  sta tmp1
-  asl a
-  adc tmp1                 ; x3 (carry clear: tmp1 < 5)
+  tax
+  lda @offset,x            ; NMI must leave the main thread's scratch alone
   tax
   lda #$3F
   sta PPUADDR
@@ -675,6 +675,8 @@ stage_palette:
   lda stage_pals+2,x
   sta PPUDATA
   rts
+
+@offset: .byte 0, 3, 6, 9, 12
 
 ; Keep the three palettes contiguous. No scratch pointer here because
 ; unpausing also restores the play palette from NMI.
@@ -1446,8 +1448,7 @@ start_round:
   jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
   jsr wait_present
-  jsr load_palette         ; restore game palettes (menu used a different set)
-  jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
+  jsr restore_play_palette
   jmp present_frame
 
 upload_full_1p:
@@ -2750,9 +2751,17 @@ nmi:
   and #1
   beq @pcview
   lda #0
-  sta pc_view              ; restored play frame uploads in this NMI
+  ; The frozen board and HUD are still in nametable zero. Use the
+  ; usual tile upload budget for the palette on this one frame.
+  sta pc_view
+  sta nmi_ready
+  sta OAMADDR
+  lda #>oam
+  sta OAMDMA
+  jsr restore_play_palette
   lda #%00011110
   sta PPUMASK
+  jmp nmi_skip
 @pcview:
   lda nmi_ready
   bne @nmi_pending

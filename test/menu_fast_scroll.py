@@ -709,6 +709,36 @@ local function main()
   tap("select"); idle(26)
   check(rd(MODE)==2 and rd(0x7815)==143 and rd(0x784D)==0,"hint retry did not reset")
   log("OK case 144 HUD, capsule budget and missed attack feedback")
+
+  -- Exercise every backdrop with the longest stage-selection loop.
+  -- SELECT restores the board from the chart and START resumes from it.
+  local restoring, restored, latestRestore, badRestore = false, 0, 0, nil
+  emu.addMemoryCallback(function()
+    restoring=true
+  end,emu.callbackType.exec,RESTORE_PLAY)
+  emu.addMemoryCallback(function(a,v)
+    if restoring and v>=128 then
+      restoring=false
+      local s=emu.getState()
+      local line,dot=s["ppu.scanline"],s["ppu.cycle"]
+      restored=restored+1
+      if line<241 or line>260 then badRestore=line.." dot "..dot end
+      latestRestore=math.max(latestRestore,line*341+dot)
+    end
+  end,emu.callbackType.write,0x2000)
+  for i=0,4 do
+    wr(ROUND_NO,255-rd(0x300)-i)
+    tap("start"); idle(8)
+    check(rd(0xff)==1,"chart missing")
+    tap("select")
+    check(rd(0xff)==3,"paused board missing")
+    tap("select")
+    tap("start")
+    check(rd(0xff)==0,"resume failed")
+  end
+  check(restored==10,"expected ten play palette uploads, got "..restored)
+  check(not badRestore,"late palette restore "..tostring(badRestore))
+  log("OK pause restores through line "..math.floor(latestRestore/341).." dot "..latestRestore%341)
 end
 
 local co=coroutine.create(main)
@@ -719,7 +749,7 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>5000 + 252*5 + 85*13 + 40 then  -- puzzle taps and one full lesson sweep
+  elseif f>5000 + 252*5 + 85*13 + 200 then  -- puzzle taps and one full lesson sweep
     finish(false,"test timed out")
   end
 end,emu.eventType.endFrame)
@@ -779,6 +809,8 @@ def main():
             f"local MENU_ROW={labels['menu_row']}\n"
             f"local TIMER={timer}\n"
             f"local NMI_READY={labels['nmi_ready']}\n"
+            f"local ROUND_NO={labels['round_no']}\n"
+            f"local RESTORE_PLAY={labels['restore_play_palette']}\n"
             f"local AUDIO_SFX={labels['audio_sfx']}\n"
         )
         script = tmp / "test.lua"

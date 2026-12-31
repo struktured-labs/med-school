@@ -78,10 +78,7 @@ PC_WIDTH = 28
 pc_start:
   lda #0
   sta PPUCTRL
-  bit PPUSTATUS
-@w1:
-  bit PPUSTATUS
-  bpl @w1
+  jsr wait_present
   lda #0
   sta PPUMASK
 
@@ -114,8 +111,6 @@ pc_start:
   lda #0
   sta nmi_ready
   sta hudbuf
-
-  jsr pc_load_pal
 
   lda #0
   jsr pc_fill
@@ -151,10 +146,9 @@ pc_start:
   ; Sample the release while drawing is still blanked. Waiting for
   ; the final vblank first can swallow a fresh START on the chart.
   jsr read_pads
-  bit PPUSTATUS
-@w2:
-  bit PPUSTATUS
-  bpl @w2
+pc_present_chart:
+  jsr wait_present
+  jsr pc_load_pal
   lda #0
   sta PPUSCROLL
   sta PPUSCROLL
@@ -183,9 +177,8 @@ pc_fill:
   rts
 
 pc_stop:
-  lda #0
-  sta PPUMASK              ; rendering off: the pause palette can be undone now,
-  jsr pc_restore_pal       ; outside the NMI upload budget
+  ; Keep the chart visible until the restored sprite list is ready.
+  ; The next NMI switches palette, sprites and nametable together.
   lda #$FF
   jsr pc_fill
   lda #0
@@ -200,19 +193,20 @@ pc_stop:
 ; 1 colors, 2 columns (one/frame), 3 combos (one/frame),
 ; 4 verdict, 5 compose line, 6 typewrite, 7 done
 pc_toggle:
-  lda #0
-  sta PPUCTRL
-  bit PPUSTATUS
-@tw1:
-  bit PPUSTATUS
-  bpl @tw1
+  lda pc_view
+  ldx #0
+  cmp #1
+  bne :+
+  ldx #$11
+:
+  stx PPUCTRL
+  jsr wait_present
   lda #0
   sta PPUMASK
   lda pc_view
   cmp #1
   bne @to_chart
   ; Switch commentary chart ($2400) -> paused game board ($2000)
-  jsr pc_restore_pal
   ; Upload frozen play sprites (0..28) and hide scratch slots (29..63) in PPU OAM
   ; without touching PC scratch in RAM.
   lda #0
@@ -231,10 +225,8 @@ pc_toggle:
   bne @o2
   lda #3
   sta pc_view
-  bit PPUSTATUS
-@tw2:
-  bit PPUSTATUS
-  bpl @tw2
+  jsr wait_present
+  jsr restore_play_palette
   lda #0
   sta PPUSCROLL
   sta PPUSCROLL
@@ -245,20 +237,9 @@ pc_toggle:
   jmp read_pads
 @to_chart:
   ; Switch paused game board ($2000) -> commentary chart ($2400)
-  jsr pc_load_pal
   lda #1
   sta pc_view
-  bit PPUSTATUS
-@tw3:
-  bit PPUSTATUS
-  bpl @tw3
-  lda #0
-  sta PPUSCROLL
-  sta PPUSCROLL
-  lda #$91                 ; nametable $2400, BG pattern table 1
-  sta PPUCTRL
-  lda #%00001110           ; background only
-  sta PPUMASK
+  jsr pc_present_chart
   jmp read_pads
 
 pc_tick:
@@ -1879,9 +1860,3 @@ pc_attr:
   .byte $55, $55, $55, $55, $55, $55, $55, $55
   .byte $55, $55, $55, $55, $55, $55, $55, $55
 .segment "BANK1"
-
-; Called from NMI on the frame the play screen comes back (vblank, rendering
-; still off): undo the pause palette.
-pc_restore_pal:
-  jsr load_palette
-  jmp stage_palette

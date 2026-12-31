@@ -467,6 +467,30 @@ def test_start_edges():
         assert not r.r("paused")
 
 
+def test_chart_transition_frames():
+    # The typewriter may advance below the header on the button frame.
+    # SELECT must not swap the header to gameplay tiles mid-scanline.
+    for mode in (0, 1, 2):
+        r = boot(mode)
+        pause(r)
+        r.step(0, 35)
+        chart = r.frame[16:80].copy()
+        assert np.count_nonzero(chart) > 100
+        assert np.array_equal(r.step(0x20)[16:80], chart), (mode, "torn chart")
+        r.step(0, 4)
+        board = r.frame.copy()
+        assert r.r("pc_view") == 3
+        assert np.array_equal(r.step(0x20), board), (mode, "torn board")
+        r.step(0, 4)
+        assert r.r("pc_view") == 1
+        # Resume directly from the chart. There must be no black
+        # frame before the same frozen board reappears.
+        assert np.array_equal(r.step(START)[16:80], chart), (mode, "chart vanished")
+        frame = r.step()
+        assert np.array_equal(frame, board), (mode, "restored board differs")
+    print("== complete chart and board frames through SELECT and START OK")
+
+
 def test_chart_entry_edges():
     # Sweep the relative timing of the pending VS upload and chart draw.
     # A fresh one-frame press can arrive just as rendering comes back on.
@@ -508,6 +532,7 @@ if __name__ == "__main__":
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
         test_start_edges()
+        test_chart_transition_frames()
         test_chart_entry_edges()
         test_soft_reset()
     if failures:
