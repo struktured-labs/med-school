@@ -165,7 +165,10 @@ Older profiles start with no time to beat.
 
 Puzzle has 252 cases in fourteen categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
-Daily Dose it starts at case 1. A complete file keeps the current selection.
+Daily Dose it searches from the beginning within the selected difficulty.
+MIXED includes all cases. When every case in the search is solved, the
+selection stays put. UP and DOWN skip the read-only case count on these
+two screens. Release and press LEFT or RIGHT again to scroll after a jump.
 The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.

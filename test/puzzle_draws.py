@@ -90,6 +90,82 @@ def check_repeat_draws():
     print("PASS Random Case skips immediate repeats in all four filters")
 
 
+def check_tutor_clearance():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START]:
+        r.press(key, gap=12)
+    # Nametable text can be correct while the tutor hides its last digits.
+    # Check every background tile intersected by each of the six sprites.
+    for category in range(16):
+        screen = nt(r, NT0)
+        for i in range(6):
+            top, tile, _, left = r.ram(0x200+4*i,4)
+            assert tile == 0xF4+i
+            top += 1
+            assert top <= 232 and left <= 248
+            for row in range(top//8, (top+7)//8+1):
+                for col in range(left//8, (left+7)//8+1):
+                    assert screen[row*32+col] == 32, (category,row,col,screen[row*32:row*32+32])
+        r.press(BTN_RIGHT, gap=8)
+    print("PASS tutor leaves selector labels clear in all categories")
+
+
+def check_filtered_search():
+    from puzzle_mode import BTN_SEL, BTN_UP, active_slot_base
+    from pause_commentary import nt, NT0
+
+    for category in (14, 15):
+        r = Rom(ROM, LAB)
+        to_menu(r)
+        def tap(key):
+            r.press(key, hold=2, gap=10)
+
+        for key in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(16-category):
+            tap(key)
+        tap(BTN_UP)
+        assert r.nes[0x7825] == 1, "UP landed on read-only case count"
+        tap(BTN_DOWN)
+        assert r.nes[0x7825] == 0
+        tap(BTN_DOWN)
+        base = active_slot_base(r)+0xC0
+        for tier in range(3):
+            tap(BTN_RIGHT)
+            assert r.nes[0x7849] == tier+1
+            for pid in range(252):
+                r.w(base+pid, 0x85 if pid%18//6 == tier else 0)
+            before = r.ram(0x6000,0x1800)
+            tap(BTN_SEL)
+            assert r.nes[0x7813] == category and r.nes[0x7825] == 1
+            assert r.ram(0x6000,0x1800) == before
+            last = 239+tier*6
+            r.w(base+last, 0)
+            state = r.nes.save()
+            tap(BTN_SEL)
+            assert r.ram(0x7813,4) == [13,tier,last,5]
+            assert f"N{last+1} (-)".encode() in nt(r,NT0)
+            r.nes.load(state)
+            first = tier*6
+            r.w(base+first, 0)
+            state = r.nes.save()
+            tap(BTN_SEL)
+            assert r.ram(0x7813,4) == [0,tier,first,0]
+            r.nes.load(state)
+        # Keep holding RIGHT while jumping from HARD to MIXED to case 1.
+        # The old repeat timer must not start moving the CASE cursor.
+        r.step(BTN_RIGHT, 10)
+        assert r.nes[0x7849] == 0
+        r.step(BTN_RIGHT | BTN_SEL, 2)
+        r.step(BTN_RIGHT, 34)
+        assert r.ram(0x7813,4) == [0,0,0,0]
+        assert r.nes[0x7825] == 2
+        r.step(0, 5)
+        tap(BTN_RIGHT)
+        assert r.nes[0x7815] == 1
+    print("PASS filtered SELECT, full tiers and two-row navigation")
+
+
 def main():
     # $FC falls outside the complete bucket. $8F maps to case 144.
     random_case = launch(3655, 14)
@@ -134,6 +210,8 @@ def main():
 
 
 if __name__ == "__main__":
+    check_tutor_clearance()
+    check_filtered_search()
     main()
     check_hard_run()
     check_repeat_draws()

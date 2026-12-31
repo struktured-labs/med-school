@@ -542,10 +542,10 @@ puz_picker_selectors:
 
   b2_text 26, 3, str_puz_f2
 
-  ; professor tutor on the puzzle picker, right side under the stats
-  lda #208
+  ; professor tutor on the puzzle picker, beside the fixed-width category name
+  lda #216
   sta puz_tutor_tutor_ux
-  lda #92
+  lda #56
   sta puz_tutor_tutor_uy
   lda #0
   jsr puz_tutor_tutor_ui_draw
@@ -560,17 +560,37 @@ puz_clear_selector:
 .endrepeat
   rts
 
-; SELECT finds the next ungraded case in cartridge order. Mixed
-; categories start at case 1. Keep the cursor if the file is complete.
+; Ordinary SELECT wraps the whole file. From a filtered draw, visit
+; six cases per category and skip the other two tiers. A zero group
+; counter takes 256 decrements, longer than the complete file.
 puz_next_open:
+  jsr msr_reset
+  lda #0
+  sta exp_tmp5
   ldx exp_puz_idx
   lda exp_puz_cat
   cmp #PUZ_RANDOM
-  bcc @begin
-  ldx #PUZ_COUNT-1
-@begin:
+  bcc @all
+  ldy puz_filter
+  ldx @start,y
+  cpy #0
+  beq @all
+  lda #PUZ_COUNT/3
+  sta exp_tmp4
+  bne @group
+@start: .byte $ff,$ff,5,11
+@all:
   lda #PUZ_COUNT
   sta exp_tmp4
+  bne @find
+@skip:
+  txa
+  clc
+  adc #12
+  tax
+@group:
+  lda #6
+  sta exp_tmp5
 @find:
   inx
   cpx #PUZ_COUNT
@@ -581,7 +601,11 @@ puz_next_open:
   jsr puz_get_solved_byte
   bpl @found
   dec exp_tmp4
+  beq @done
+  dec exp_tmp5
+  beq @skip
   bne @find
+@done:
   rts
 @found:
   stx exp_puz_idx
@@ -623,6 +647,19 @@ puz_picker_tick:
 @wait:
   rts
 @armed:
+  ; Random and Daily show a description in place of the CASE control.
+  ldx #3
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc :+
+  dex
+:
+  stx exp_tmp6
+  lda padnew
+  and #BTN_SELECT
+  beq :+
+  jmp puz_next_open
+:
   jsr msr_tick
   lda #0
   sta exp_dirty
@@ -631,7 +668,7 @@ puz_picker_tick:
   beq @nup
   inc exp_cursor
   lda exp_cursor
-  cmp #3
+  cmp exp_tmp6
   bcc @cd
   lda #0
   sta exp_cursor
@@ -646,7 +683,7 @@ puz_picker_tick:
   beq @nlr
   lda exp_cursor
   bne @cu
-  lda #3
+  lda exp_tmp6
   sta exp_cursor
 @cu:
   dec exp_cursor
@@ -656,26 +693,15 @@ puz_picker_tick:
   sta exp_dirty
 @nlr:
   lda padnew
-  and #BTN_RIGHT
-  beq @nleft
-  jsr puz_val_inc
-  jmp @chk_draw
-@nleft:
-  lda padnew
-  and #BTN_LEFT
-  beq @chk_btn
-  jsr puz_val_dec
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @chk_draw
+  jsr puz_adjust
 @chk_draw:
   lda exp_dirty
   beq @chk_btn
   jsr puz_calc_idx
   jmp puz_picker_refresh
 @chk_btn:
-  lda padnew
-  and #BTN_SELECT
-  beq :+
-  jmp puz_next_open
-:
   lda padnew
   and #BTN_B
   beq @nstart
@@ -755,102 +781,43 @@ puz_picker_tick:
   sta exp_puz_idx
   jmp puz_launch_play
 
-puz_val_inc:
-  lda exp_cursor
-  beq @cat
-  cmp #1
-  beq @diff
-  ; case sub 0..5
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcs @ret
-  inc exp_puz_sub
-  lda exp_puz_sub
-  cmp #PUZ_PER_BUCKET
-  bcc @ok
-  lda #0
-  sta exp_puz_sub
-  jmp @ok
-@cat:
-  inc exp_puz_cat
-  lda exp_puz_cat
-  cmp #PUZ_DAILY+1
-  bcc @ok
-  lda #0
-  sta exp_puz_cat
-  jmp @ok
-@diff:
+; Cursor rows select category, difficulty, or case. Draw modes
+; substitute their four-way filter for the ordinary difficulty.
+puz_adjust:
+  ldy exp_cursor
+  cpy #1
+  bne :+
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc :+
-  lda puz_filter
-  clc
-  adc #1
-  and #3
-  sta puz_filter
-  jmp @ok
+  ldy #3
 :
-  inc exp_puz_diff
-  lda exp_puz_diff
-  cmp #3
+  ldx @field,y
+  lda padnew
+  and #BTN_RIGHT
+  beq @left
+  inc exp_puz_cat,x
+  lda exp_puz_cat,x
+  cmp @limit,y
   bcc @ok
   lda #0
-  sta exp_puz_diff
+  sta exp_puz_cat,x
+  beq @ok
+@left:
+  lda exp_puz_cat,x
+  bne :+
+  lda @limit,y
+  sta exp_puz_cat,x
+:
+  dec exp_puz_cat,x
 @ok:
   lda #10
   jsr msr_sfx
   lda #1
   sta exp_dirty
-@ret:
   rts
-
-puz_val_dec:
-  lda exp_cursor
-  beq @cat
-  cmp #1
-  beq @diff
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcs @ret
-  lda exp_puz_sub
-  bne @cs
-  lda #PUZ_PER_BUCKET
-  sta exp_puz_sub
-@cs:
-  dec exp_puz_sub
-  jmp @ok
-@cat:
-  lda exp_puz_cat
-  bne @cc
-  lda #PUZ_DAILY+1
-  sta exp_puz_cat
-@cc:
-  dec exp_puz_cat
-  jmp @ok
-@diff:
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcc :+
-  lda puz_filter
-  clc
-  adc #3
-  and #3
-  sta puz_filter
-  jmp @ok
-:
-  lda exp_puz_diff
-  bne @cd
-  lda #3
-  sta exp_puz_diff
-@cd:
-  dec exp_puz_diff
-@ok:
-  lda #10
-  jsr msr_sfx
-  lda #1
-  sta exp_dirty
-@ret:
-  rts
+@field: .byte 0, exp_puz_diff-exp_puz_cat, exp_puz_sub-exp_puz_cat, puz_filter-exp_puz_cat
+@limit: .byte PUZ_DAILY+1, 3, PUZ_PER_BUCKET, 4
 
 puz_launch_play:
   lda #EXP_PUZZLE
