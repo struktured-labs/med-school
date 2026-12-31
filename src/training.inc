@@ -407,9 +407,7 @@ trn_picker_draw:
   jmp @lrow
 @lrow_done:
 
-  ; Selected lesson instructor (row 22)
-  b1_text 22, 4, str_trn_coach
-  jsr trn_instructor
+  jsr trn_picker_coach
 
   ; Divider row 23 + Footer
   lda #23
@@ -421,7 +419,53 @@ trn_picker_draw:
 
   jmp screen_on
 
-; X = lesson. Return best grade without disturbing the scan index.
+; The long first list can take more than four frames to decompress.
+; Within it, change just the arrows, instructor and search feedback.
+trn_picker_move:
+  lda #9
+  jsr audio_sfx
+  lda exp_tmp7
+  ora exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  jmp trn_picker_draw
+:
+  jsr screen_off
+  lda exp_tmp7
+  jsr @arrow
+  lda #' '
+  sta PPUDATA
+  lda exp_lesson
+  jsr @arrow
+  lda #UI_ARROW
+  sta PPUDATA
+  lda #24
+  ldx #3
+  jsr b1_set_rc
+  ldy #25
+  jsr @spaces
+  lda #22
+  ldx #11
+  jsr b1_set_rc
+  ldy #17
+  jsr @spaces
+  jsr trn_picker_coach
+  jmp screen_on
+@arrow:
+  clc
+  adc #6
+  ldx #3
+  jmp b1_set_rc
+@spaces:
+  lda #' '
+:
+  sta PPUDATA
+  dey
+  bne :-
+  rts
+
+trn_picker_coach:
+  b1_text 22, 4, str_trn_coach
 trn_instructor:
   ldy exp_lesson
   lda trn_budgets,y
@@ -433,6 +477,7 @@ trn_instructor:
   sta exp_ui_ptr+1
   jmp b1_puts
 
+; X = lesson. Return best grade without disturbing the scan index.
 trn_grade:
   lda sram_status
   bmi :+
@@ -493,14 +538,22 @@ trn_find:
   bcs @next
 @found:
   stx exp_lesson
-  lda #9
-  jsr audio_sfx
-  jmp trn_picker_draw
+  jmp trn_picker_move
 @none:
-  rts
+  ; Only the current lesson may qualify. Leave the selection intact.
+  jsr screen_off
+  lda exp_tmp4
+  beq :+
+  b1_text 24, 3, st_no_improve
+  jmp screen_on
+:
+  b1_text 24, 3, st_no_new
+  jmp screen_on
 
 trn_picker_tick:
   jsr call_msr_tick
+  lda exp_lesson
+  sta exp_tmp7
   lda padnew
   and #BTN_SELECT
   bne :+
@@ -535,9 +588,7 @@ trn_picker_tick:
   lda #0
   sta exp_lesson
 @rd:
-  lda #9
-  jsr audio_sfx
-  jmp trn_picker_draw
+  jmp trn_picker_move
 @nup:
   lda padnew
   and #BTN_UP
@@ -548,9 +599,7 @@ trn_picker_tick:
   sta exp_lesson
 @du:
   dec exp_lesson
-  lda #9
-  jsr audio_sfx
-  jmp trn_picker_draw
+  jmp trn_picker_move
 @nb:
   lda padnew
   and #BTN_B
@@ -1477,28 +1526,18 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach,<@flipped,<@race
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach,>@flipped,>@race
-@flipped: .byte "MIRROR GRADE ",0
+@lo: .byte <st_board_first,<st_board_next,<st_board_par,<st_board_low
+     .byte <st_board_med,<st_board_hi_sp,<st_board_germs,<st_board_junk
+     .byte <st_board_link,<st_board_after,<st_board_controls,<st_board_compare
+     .byte <st_board_back,<st_board_locked,<st_board_case,<st_board_caps
+     .byte <st_board_coach,<st_board_flipped,<st_board_race
+@hi: .byte >st_board_first,>st_board_next,>st_board_par,>st_board_low
+     .byte >st_board_med,>st_board_hi_sp,>st_board_germs,>st_board_junk
+     .byte >st_board_link,>st_board_after,>st_board_controls,>st_board_compare
+     .byte >st_board_back,>st_board_locked,>st_board_case,>st_board_caps
+     .byte >st_board_coach,>st_board_flipped,>st_board_race
+@next: .byte "NEXT"
 @plan_label: .byte "PLAN"
-@first: .byte "FIRST    ",0
-@next: .byte "NEXT     ",0
-@par: .byte "PAR ",0
-@low: .byte "   LOW",0
-@med: .byte "   MED",0
-@hi_sp: .byte "   HI",0
-@germs: .byte "GERM    ",0
-@junk: .byte "LOOSE   ",0
-@link: .byte "LINK    ",0
-@after: .byte "AFTER DROP",0
-@compare: .byte "BEFORE          AFTER",0
-@case: .byte "CASE REVIEW   N",0
-@caps: .byte "CAPSULES: ",0
-@coach: .byte "YOURS           COACH",0
-@locked: .byte "LOCKED          AFTER",0
-@back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
-@race: .byte "DOWN: RACE BEST ",0
-@controls: .byte "L:TIPS  UP:FLIP  A:PLAY",0
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$0A,$0A,$AA,$AA,$AA,$8A,$AA
@@ -2092,12 +2131,12 @@ trn_margin:
   bne @ahead
   lda trn_faster
   bmi @race_tie
-  lda #<@exact
-  ldx #>@exact
+  lda #<st_margin_exact
+  ldx #>st_margin_exact
   bne @text
 @race_tie:
-  lda #<@tie
-  ldx #>@tie
+  lda #<st_margin_tie
+  ldx #>st_margin_tie
 @text:
   sta exp_ui_ptr
   stx exp_ui_ptr+1
@@ -2110,23 +2149,19 @@ trn_margin:
   lda #0
   sbc exp_tmp1
   sta exp_tmp1
-  lda #<@over
+  lda #<st_margin_over
   sta exp_ui_ptr
-  lda #>@over
+  lda #>st_margin_over
   jmp @show
 @ahead:
-  lda #<@spare
+  lda #<st_margin_spare
   sta exp_ui_ptr
-  lda #>@spare
+  lda #>st_margin_spare
 @show:
   sta exp_ui_ptr+1
   jsr b1_puts
   lda exp_tmp0
   jmp trn_print_frames
-@exact: .byte "ON TIME",0
-@tie: .byte "TIED BEST",0
-@over: .byte "OVER BY ",0
-@spare: .byte "UNDER BY ",0
 
 ; Divide active frames by 60, rounding to the nearest hundredth.
 trn_print_frames:

@@ -18,7 +18,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT to cycle through the ten lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
-keep your place if nothing qualifies. Open the coach card with A.
+show a message above the controls if no other lesson qualifies.
+Open the coach card with A.
 Check par and speed on the coach card or the advanced lesson list.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. Check the
@@ -180,7 +181,8 @@ Puzzle has 252 cases in fourteen categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it searches from the beginning within the selected difficulty.
 MIXED includes all cases. When every case in the search is solved, the
-selection stays put. UP and DOWN skip the read-only case count on these
+selection stays put and the picker shows ALL SOLVED or TIER CLEAR until
+you move the cursor. UP and DOWN skip the read-only case count on these
 two screens. A or START plays the case on display even if you are still
 holding a direction when the next automatic step falls due. B returns
 to setup. Release and press LEFT or RIGHT again to scroll after a jump.

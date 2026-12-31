@@ -246,13 +246,9 @@ exp_record_1p_score:
 @has_score:
   jsr exp_calc_1p_grade
   sta exp_grade
-  jsr sram_begin_save
+  jsr b2_begin_save
   ; sram_target_ptr points to inactive slot (+$0000); copy active payload already done!
   ; Increment SV_1P_GAMES
-  lda sram_target_ptr
-  sta exp_ui_ptr
-  lda sram_target_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_1P_GAMES
   lda (exp_ui_ptr),y
   cmp #$FF
@@ -371,7 +367,37 @@ exp_record_1p_score:
   sta (exp_ui_ptr),y
 @commit:
   jmp sram_commit_save
-@ret:
+
+; Start a transaction with exp_ui_ptr at the inactive slot, A = page.
+b2_begin_save:
+  jsr sram_begin_save
+  lda #0
+  sta exp_ui_ptr
+  lda sram_target_ptr+1
+  sta exp_ui_ptr+1
+  rts
+
+; A = active or pending slot page, X = lesson. Keep X intact while
+; locating the four-byte record across the puzzle and clock gaps.
+b2_lesson:
+  cpx #TRN_FIRST_PAGE
+  adc trn_mirror             ; carry skips the puzzle page
+  sta exp_ui_ptr+1
+  lda #0                     ; both slots are page aligned
+  sta exp_ui_ptr
+  txa
+  asl
+  asl
+  bcc :+
+  inc exp_ui_ptr+1           ; wrap at lesson index 64
+  inc exp_ui_ptr+1           ; skip the clock page
+  clc
+:
+  adc #SV_TRN_BASE
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  tay
   rts
 
 ; Record Training lesson completion into SRAM.
@@ -381,55 +407,30 @@ exp_save_training_b2:
   bmi :+
   rts
 :
-  jsr sram_begin_save
-  lda sram_target_ptr
-  sta exp_ui_ptr
-  lda sram_target_ptr+1
-  clc
-  adc trn_mirror
-  sta exp_ui_ptr+1
+  jsr b2_begin_save
   ; Commit the new time in the same CRC slot as the grade.
   ldx trn_faster
   beq @grades
+  clc
+  adc trn_mirror
   jsr trn_time_address
   lda gframe
   sta (exp_ui_ptr),y
   iny
   lda gframe+1
   sta (exp_ui_ptr),y
-  lda sram_target_ptr+1
-  clc
-  adc trn_mirror
-  sta exp_ui_ptr+1
 @grades:
-  ; Skip the solved cases at 16 and the clock table at 64.
-  lda exp_lesson
-  cmp #TRN_FIRST_PAGE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  lda exp_lesson
-  asl a
-  asl a
-  bcc :+
-  inc exp_ui_ptr+1
-  inc exp_ui_ptr+1
-  clc
-:
-  adc #SV_TRN_BASE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
+  ldx exp_lesson
+  lda sram_target_ptr+1
+  jsr b2_lesson
   ; +0: completed = 1
   lda #1
   sta (exp_ui_ptr),y
   iny
   ; +1: best_grade = max(old, exp_grade)
-  lda (exp_ui_ptr),y
-  cmp exp_grade
-  bcs @kg
   lda exp_grade
+  cmp (exp_ui_ptr),y
+  bcc @kg
   sta (exp_ui_ptr),y
 @kg:
   iny
@@ -444,37 +445,19 @@ exp_save_training_b2:
 @kc:
   iny
   ; +3: best_stars = max(old, exp_stars)
-  lda (exp_ui_ptr),y
-  cmp exp_stars
-  bcs @ks
   lda exp_stars
+  cmp (exp_ui_ptr),y
+  bcc @ks
   sta (exp_ui_ptr),y
 @ks:
   ; Recompute SV_RES_CLEARED and SV_RES_STARS across all lessons
   lda #0
   sta exp_tmp0             ; cleared count
   sta exp_tmp1             ; stars sum
-  lda sram_target_ptr+1
-  clc
-  adc trn_mirror
-  sta exp_ui_ptr+1
   ldx #0
 @sum:
-  cpx #64
-  beq @page
-  cpx #($100-SV_TRN_BASE)/4
-  beq @page
-  cpx #TRN_FIRST_PAGE
-  bne :+
-@page:
-  inc exp_ui_ptr+1
-:
-  txa
-  asl
-  asl
-  clc
-  adc #SV_TRN_BASE
-  tay
+  lda sram_target_ptr+1
+  jsr b2_lesson
   lda (exp_ui_ptr),y
   beq @sn
   inc exp_tmp0
@@ -500,8 +483,6 @@ exp_save_training_b2:
   lda exp_tmp1
   sta (exp_ui_ptr),y
   jmp sram_commit_save
-@ret:
-  rts
 
 ; Record Puzzle solve (A=1) or fail/streak-break (A=0) into SRAM.
 ; Inputs: exp_puz_idx (0..251), exp_grade (1..5), exp_in_daily, exp_daily_ok
@@ -544,11 +525,7 @@ exp_save_puzzle_b2:
 @unchanged:
   rts
 @save:
-  jsr sram_begin_save
-  lda sram_target_ptr
-  sta exp_ui_ptr
-  lda sram_target_ptr+1
-  sta exp_ui_ptr+1
+  jsr b2_begin_save
   lda exp_tmp7
   bne @solved
   ; Failed: reset current streak to 0
@@ -577,22 +554,18 @@ exp_save_puzzle_b2:
   adc #1
   sta (exp_ui_ptr),y
 @st_ok:
-  sta exp_tmp0
   ldy #SV_PUZ_BEST_STR
-  lda (exp_ui_ptr),y
-  cmp exp_tmp0
-  bcs @bs_ok
-  lda exp_tmp0
+  cmp (exp_ui_ptr),y
+  bcc @bs_ok
   sta (exp_ui_ptr),y
 @bs_ok:
   ; Update Daily Dose best if in daily
   lda exp_in_daily
   beq @nodaily
   ldy #SV_DAILY_BEST
-  lda (exp_ui_ptr),y
-  cmp exp_daily_ok
-  bcs @nodaily
   lda exp_daily_ok
+  cmp (exp_ui_ptr),y
+  bcc @nodaily
   sta (exp_ui_ptr),y
 @nodaily:
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
@@ -612,10 +585,8 @@ exp_save_puzzle_b2:
   ; If newly solved (old bit7 == 0), increment SV_PUZ_SOLVED
   lda exp_tmp1
   bmi @commit
-  lda sram_target_ptr
+  lda #0
   sta exp_ui_ptr
-  lda sram_target_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_PUZ_SOLVED
   lda (exp_ui_ptr),y
   cmp #PUZ_COUNT
@@ -625,8 +596,6 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
 @commit:
   jmp sram_commit_save
-@ret:
-  rts
 
 ; -------------------------------------------------------------
 ;  Styled RECORDS / Leaderboards Screen (ESCR_RECORDS, Bank 2)
@@ -796,29 +765,10 @@ records_totals:
   lda #' '
   sta PPUDATA
 @rl_row:
-  lda sram_slot_ptr
-  sta exp_ui_ptr
+  ldx exp_tmp6
   lda sram_slot_ptr+1
-  clc
-  adc trn_mirror
-  sta exp_ui_ptr+1
-  lda exp_tmp6
-  cmp #TRN_FIRST_PAGE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  asl a
-  asl a
-  bcc :+
-  inc exp_ui_ptr+1
-  inc exp_ui_ptr+1
-  clc
-:
-  adc #(SV_TRN_BASE+1)
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
+  jsr b2_lesson
+  iny
   lda (exp_ui_ptr),y
   jsr b2_put_grade
   lda #' '

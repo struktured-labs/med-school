@@ -75,7 +75,41 @@ def check_frame_alignment(img, label):
     print(f"OK  {label}: frame borders aligned and unbroken (x=10..243, rows {top}..{bot})")
 
 
+def check_grade_pages():
+    from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    profile = bytearray(SLOT_SIZE)
+    profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+    expected = []
+    for page in (0, 0x400):
+        grades = bytearray()
+        for start, count in ((0x80, 16), (0x1C0, 48), (0x380, 21)):
+            for i in range(count):
+                grade = (len(grades) + page // 256) % 6
+                offset = page + start + 4*i
+                profile[offset:offset+4] = bytes([1, grade, 2, 1]) if grade else bytes(4)
+                grades.append(b"-DCBAS"[grade])
+        expected.append(grades)
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2, "little"))
+    to_menu(r)
+    for _ in range(6):
+        r.press(BTN_RIGHT, gap=10)
+    r.press(BTN_START, gap=16)
+    for grades in expected:
+        screen = nt(r, NT0)
+        for i in range(0, 85, 8):
+            row = (13 + i//8)*32
+            assert screen[row+3:row+9] == f"{i+1:02}-{min(85,i+8):02} ".encode()
+            group = grades[i:i+8]
+            assert screen[row+9:row+9+2*len(group):2] == group, (i, screen[row:row+32])
+        r.press(BTN_SEL, gap=18)
+    print("OK  All 85 grade positions on both Records pages")
+
+
 def main():
+    check_grade_pages()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

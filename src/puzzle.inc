@@ -263,6 +263,7 @@ puz_picker_enter:
 ; before audio processing consumes the VBlank.
 puz_picker_refresh:
   jsr puz_grades
+puz_refresh_staged:
   ; Stay in bank 2 until NMI has drawn the update.
   lda #4
   sta nmi_ready
@@ -649,7 +650,33 @@ puz_next_open:
   beq @skip
   bne @find
 @done:
-  rts
+  ; Keep the ordinary grade strip and the case label in sync. Only
+  ; the draw screens have room to replace the entire row.
+  jsr puz_grades
+  ldy #0
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc @message
+  ldx #21
+  lda #' '
+@blank:
+  sta mask1,x
+  dex
+  bpl @blank
+  lda puz_filter
+  beq @message
+  ldy #10
+@message:
+  ldx #0
+@copy:
+  lda @complete,y
+  sta mask1,x
+  iny
+  inx
+  cpx #10
+  bcc @copy
+  jmp puz_refresh_staged
+@complete: .byte "ALL SOLVED","TIER CLEAR"
 @found:
   stx exp_puz_idx
   txa

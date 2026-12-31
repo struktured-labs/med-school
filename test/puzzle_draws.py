@@ -210,6 +210,10 @@ def check_filtered_search():
             tap(BTN_SEL)
             assert r.nes[0x7813] == category and r.nes[0x7825] == 1
             assert r.ram(0x6000,0x1800) == before
+            assert nt(r,NT0)[517:539] == b"TIER CLEAR".ljust(22)
+            tap(BTN_UP)
+            assert b"SOLVED" in nt(r,NT0)[517:539]
+            tap(BTN_DOWN)
             last = 239+tier*6
             r.w(base+last, 0)
             state = r.nes.save()
@@ -234,6 +238,18 @@ def check_filtered_search():
         r.step(0, 5)
         tap(BTN_RIGHT)
         assert r.nes[0x7815] == 1
+        for pid in range(252):
+            r.w(base+pid, 0x85)
+        tap(BTN_SEL)
+        screen = nt(r,NT0)
+        assert screen[517:539] == b"ALL SOLVED S\x82S S S S S"
+        assert b"N02 (S)" in screen, screen[448:480]
+        tap(BTN_UP)
+        assert b"GRADES:" in nt(r,NT0)[517:539]
+        tap(BTN_UP)
+        tap(BTN_LEFT)
+        tap(BTN_SEL)
+        assert nt(r,NT0)[517:539] == b"ALL SOLVED".ljust(22)
     print("PASS filtered SELECT, full tiers and two-row navigation")
 
 
