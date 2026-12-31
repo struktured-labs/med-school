@@ -1599,21 +1599,27 @@ mask_range:
 
 ; straight landing row for anchor ai_fin / ai_o from the current row -> ai_ty
 straight_row:
-  lda py
-  sta ai_ty
-@l:
+  jsr aim_pose
+  ldx py
+  jsr landing_row
+  stx ai_ty
+  rts
+
+aim_pose:
   lda ai_fin
   sta lx
   lda ai_o
   sta lo_
-  ldx ai_ty
+  rts
+
+; legal preserves X and the pose. Walk from the current row in X
+; until the next row is blocked, then return the last legal row.
+landing_row:
   inx
   stx ly
   jsr legal
-  bcc @d
-  inc ai_ty
-  jmp @l
-@d:
+  bcs landing_row
+  dex
   rts
 
 plan_rows:
@@ -1653,10 +1659,7 @@ plan_rows:
   bne @tgt
   ; trigger cell itself unreachable (the C port's tier-3 descriptor assumes an open
   ; slide at the trigger row): aim one row lower along the fall to the rest cell
-  lda ai_fin
-  sta lx
-  lda ai_o
-  sta lo_
+  jsr aim_pose
   ldx ai_ty
   inx
   stx ly
@@ -2045,16 +2048,15 @@ ev_clear_bonus:
 ; ------------------------------------------------------------- built-in CPU (no copro)
 ; Weaker on-6502 opponent: scores the 32 (column, orientation) straight drops from the
 ; current row, 4 per frame; the 9th frame hands the best one to the row-plan driver.
-; score = 40 + landing row + 4 per same-colour neighbour (+4 more if it is a germ)
-;         - 1 per other-colour neighbour, - 24 if the capsule rests in the top 4 rows.
+; Start at 20 plus weighted row depth. Score neighbors, completed runs
+; and setups, then apply personality noise and the top-out penalty.
 BI = $03AC + PNUM * 10
 bi_c  = BI+0
 bi_best = BI+1
 bi_bc = BI+2
 bi_n  = BI+3
-bi_x  = BI+4
+; BI+4 and BI+6 are free. The pose stays in lx and lo_ for one candidate.
 bi_y  = BI+5
-bi_o  = BI+6
 bi_p  = BI+7
 bi_s  = BI+8
 bi_c2 = BI+9
@@ -2113,40 +2115,27 @@ bi_think:
 bi_cand:
   lda bi_c
   and #3
-  sta bi_o
   sta lo_
   lda bi_c
   lsr a
   lsr a
-  sta bi_x
   sta lx
-  lda py
-  sta bi_y
-  sta ly
-  jsr legal
-  bcs @dn
-  rts
-@dn:
-  ldx bi_y
-  inx
+  ldx py
   stx ly
-  lda bi_x
-  sta lx
-  lda bi_o
-  sta lo_
   jsr legal
-  bcc @land
-  inc bi_y
-  jmp @dn
-@land:
-  lda bi_y
-  asl a
-  asl a
-  asl a
-  ora bi_x
+  bcs :+
+  rts
+:
+  jsr landing_row
+  stx bi_y
+  txa
+  asl
+  asl
+  asl
+  ora lx
   sta bi_p
   lda #20
-  ldx bi_y
+  cpx #0
   beq @b0
 @bm:
   clc
@@ -2155,44 +2144,31 @@ bi_cand:
   bne @bm
 @b0:
   sta bi_s
-  lda bi_o
-  beq @o0
-  cmp #2
-  beq @o2
-  cmp #1
-  beq @o1
-  lda cur_b
-  ldx cur_a
-  jmp @v
-@o1:
+  ; Bit 1 swaps colors, bit 0 puts the partner above the anchor.
   lda cur_a
   ldx cur_b
-@v:
+  ldy lo_
+  cpy #2
+  bcc :+
+  lda cur_b
+  ldx cur_a
+:
   stx bi_c2
   ldy bi_p
   jsr bi_cell
-  lda bi_y
-  beq @tot
-  lda bi_p
+  ldy bi_p
+  lda lo_
+  lsr
+  bcc @right
+  tya
   sec
   sbc #8
+  bcc @tot                 ; upper half clipped at the neck
   tay
-  lda bi_c2
-  jsr bi_cell
-  jmp @tot
-@o0:
-  lda cur_a
-  ldx cur_b
-  jmp @h
-@o2:
-  lda cur_b
-  ldx cur_a
-@h:
-  stx bi_c2
-  ldy bi_p
-  jsr bi_cell
-  ldy bi_p
+  bcs @partner
+@right:
   iny
+@partner:
   lda bi_c2
   jsr bi_cell
 @tot:

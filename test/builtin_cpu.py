@@ -53,6 +53,45 @@ def check_row_masks():
     print("PASS all row masks and grounded landings on both boards")
 
 
+def plan_pair(r, a, b, germs):
+    sides = ("P1::","P2::")
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"state") == 1 for p in sides):
+            break
+    for p in sides:
+        for key, value in (("vcount",germs),("cur_a",a),("cur_b",b),("pflags",3),("react_t",0)):
+            r.w(r.L[p+key],value)
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"ai_have") == 2 for p in sides):
+            break
+
+
+def check_flat_pair():
+    # The same pair must face opposite ways to clear both stacks.
+    # An upright drop can only clear one, even in the right column.
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+    for i in range(2):
+        for j in range(128):
+            y, x = divmod(j, 8)
+            cell = 0
+            if y >= 13 and x in (1,2):
+                cell = x + (4 if y == 15 else 0)
+            r.w(0x400+256*i+(j^(7*i)), cell)
+    plan_pair(r, 1, 2, 2)
+    for i, p in enumerate(("P1::","P2::")):
+        assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ok")
+        assert (r.r(p+"ai_fin"), r.r(p+"ai_ty"), r.r(p+"ai_o")) == (1+4*i,12,2*i)
+    for _ in range(180):
+        r.step()
+        if not (r.r("P1::vcount") or r.r("P2::vcount")):
+            break
+    for base in (0x400, 0x500):
+        assert not any(r.ram(base,128)), r.ram(base,128)
+
+
 def check_delayed_turn(a,b,rotation):
     # A ceiling block separates each outer stack from spawn on row
     # zero. Both CPUs must descend flat, then turn toward opposite walls.
@@ -63,17 +102,7 @@ def check_delayed_turn(a,b,rotation):
         for j in range(128):
             value = 6 if j in (104,112,120) else 7 if j in (2,97) else 0
             r.w(0x400+256*i+(j^(7*i)), value)
-    for _ in range(80):
-        r.step(0)
-        if all(r.r(p+"state") == 1 for p in sides):
-            break
-    for p in sides:
-        for key, value in (("vcount",5),("cur_a",a),("cur_b",b),("pflags",3),("react_t",0)):
-            r.w(r.L[p+key],value)
-    for _ in range(80):
-        r.step(0)
-        if all(r.r(p+"ai_have") == 2 for p in sides):
-            break
+    plan_pair(r, a, b, 5)
     for i,p in enumerate(sides):
         assert r.r(p+"ai_ok") and r.r(p+"ai_ty") == 12
         # The other side must not overwrite this plan in shared scratch.
@@ -195,6 +224,7 @@ def check_trigger_rows():
 
 
 check_trigger_rows()
+check_flat_pair()
 check_edge_scores()
 check_delayed_turn(2,1,1)
 check_delayed_turn(1,2,3)
