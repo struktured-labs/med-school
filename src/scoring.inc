@@ -4,65 +4,6 @@
 ; =====================================================================
 .segment "BANK2"
 
-; -------------------------------------------------------------
-;  Shared Pattern Table 1 UI Helpers (Bank 2 copy)
-; -------------------------------------------------------------
-
-; Load styled 4-palette set for Expansion screens (matches pause_commentary aesthetic):
-;   Pal 0: Cyan frame + white text ($0F, $16 red, $28 gold, $2C cyan) -> wait:
-;     In PT1 normal font uses colour 3 (or 1/2/3), frame uses colour 3!
-;     Let's match pause_commentary's exact palette so every PT1 glyph looks crisp:
-;       Pal 0: $0F, $16, $28, $30  (white text/frames, red/gold accents)
-;       Pal 1: $0F, $2C, $3C, $28  (gold banner / highlights)
-;       Pal 2: $0F, $1A, $2A, $2C  (cyan headers / frames)
-;       Pal 3: $0F, $16, $28, $2A  (green RX / pass / stars, red/gold virus icons)
-b2_load_ui_pal:
-  bit PPUSTATUS
-  lda #$3F
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  ldx #0
-@l:
-  lda b2_ui_palette,x
-  sta PPUDATA
-  inx
-  cpx #32
-  bne @l
-  rts
-
-; Clear $2000 nametable to spaces and repeat each of the eight row attributes
-b2_clear_nt:
-  bit PPUSTATUS
-  lda #$20
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  ; Five tiles per iteration keep a full sixteen-title picker redraw
-  ; inside the input window even when the compressed text crosses pages.
-  ldx #192
-  lda #' '
-@clear:
-.repeat 5
-  sta PPUDATA
-.endrepeat
-  dex
-  bne @clear
-  ldy #0
-@at:
-  lda (exp_ui_ptr),y
-  ldx #8
-@fill:
-  sta PPUDATA
-  dex
-  bne @fill
-  iny
-  cpy #8
-  bne @at
-  rts
-
-ui_shell b2_set_rc, b2_divider, b2_draw_shell
-
 ; Each static label needs just its PPU address and string pointer.
 .pushseg
 .segment "TEXT2"
@@ -653,13 +594,13 @@ exp_records_enter:
 exp_records_draw:
   jsr screen_off
   jsr hide_sprites
-  jsr b2_load_ui_pal
+  jsr ui_load_palette
   lda #<b2_rec_attr
   sta exp_ui_ptr
   lda #>b2_rec_attr
   sta exp_ui_ptr+1
-  jsr b2_clear_nt
-  jsr b2_draw_shell
+  jsr ui_clear_nt
+  jsr ui_draw_shell
 
   ; Gold Banner (row 2)
   b2_text 2, 6, str_rec_title
@@ -675,7 +616,7 @@ exp_records_draw:
   clc
   adc #6                   ; screen row 6..10
   ldx #3
-  jsr b2_set_rc
+  jsr ui_set_rc
   lda exp_tmp6
   clc
   adc #'1'
@@ -741,7 +682,7 @@ exp_records_draw:
 @r1p_done:
 
   lda #11
-  jsr b2_divider
+  jsr ui_divider
 
   ; Grades occupy eleven rows including the five Finals.
   lda trn_mirror
@@ -785,7 +726,7 @@ records_totals:
   clc
   adc #13
   ldx #3
-  jsr b2_set_rc
+  jsr ui_set_rc
   lda exp_tmp6
   clc
   adc #1
@@ -826,7 +767,7 @@ records_totals:
 
   ; Divider row 26 + Footer row 27
   lda #26
-  jsr b2_divider
+  jsr ui_divider
 
   b2_text 27, 4, str_rec_foot
 
@@ -871,17 +812,6 @@ exp_records_tick:
   jmp exp_records_draw
 
 .segment "BANK2_RO"
-
-b2_ui_palette:
-  ; BG palettes 0..3 (PT1 ASCII uses color 1, frames use color 3)
-  .byte $0F, $30, $28, $30   ; pal 0: crisp bright white text & frames
-  .byte $0F, $28, $30, $28   ; pal 1: bright gold banner & highlights
-  .byte $0F, $2C, $30, $2C   ; pal 2: bright cyan frame & section headers
-  .byte $0F, $2A, $30, $2A   ; pal 3: bright green card / solved / stars
-  ; Sprite palettes 0..3 (for mascot portraits)
-  .byte $0F, $16, $28, $30
-  .byte $0F, $12, $2C, $30
-  tutor_colors
 
 b2_rec_attr:
   .byte $5A,$00,$00,$FF,$AF,$55,$AA,$AA

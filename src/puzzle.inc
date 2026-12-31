@@ -292,13 +292,13 @@ puz_nmi_refresh:
 puz_draw_frame:
   jsr screen_off
   jsr hide_sprites
-  jsr b2_load_ui_pal
+  jsr ui_load_palette
   lda #<b2_puz_attr
   sta exp_ui_ptr
   lda #>b2_puz_attr
   sta exp_ui_ptr+1
-  jsr b2_clear_nt
-  jmp b2_draw_shell
+  jsr ui_clear_nt
+  jmp ui_draw_shell
 
 puz_show_category:
   asl a
@@ -503,7 +503,7 @@ puz_picker_selectors:
 @info_card:
   lda #16
   ldx #5
-  jsr b2_set_rc
+  jsr ui_set_rc
   ldx #0
 @grades:
   lda mask1,x
@@ -523,7 +523,7 @@ puz_picker_selectors:
 @full_info:
   ; Divider row 17
   lda #17
-  jsr b2_divider
+  jsr ui_divider
 
   ; Stats (rows 19..21)
   b2_text 19, 3, str_rec_solv
@@ -534,7 +534,7 @@ puz_picker_selectors:
 
   ; Divider row 24 + Footer rows 25..26
   lda #24
-  jsr b2_divider
+  jsr ui_divider
 
   b2_text 25, 3, str_puz_f1
 
@@ -575,7 +575,7 @@ puz_selector_label:
 
 puz_clear_selector:
   ldx #3
-  jsr b2_set_rc
+  jsr ui_set_rc
   lda #' '
 .repeat 27
   sta PPUDATA
@@ -1557,7 +1557,7 @@ puz_result_draw:
 
   lda #8
   ldx #5
-  jsr b2_set_rc
+  jsr ui_set_rc
   jsr puz_split_case
   tya
   pha
@@ -1623,7 +1623,7 @@ puz_hold_done:
   pha
   lda #11
   ldx #5
-  jsr b2_set_rc
+  jsr ui_set_rc
   jsr b2_puts
   pla
   jsr b2_put_count
@@ -1675,7 +1675,7 @@ puz_result_grade:
 
 @foot:
   lda #23
-  jsr b2_divider
+  jsr ui_divider
 
   lda exp_result
   cmp #1
@@ -1754,7 +1754,7 @@ puz_track_route:
 puz_tuck_cue:
   lda #20
   ldx #4
-  jsr b2_set_rc
+  jsr ui_set_rc
   ldx hint_turn
   lda hint_row,x
   bne @earlier
@@ -1832,7 +1832,7 @@ puz_hint:
 puz_miss_hint:
   lda #21
   ldx #4
-  jsr b2_set_rc
+  jsr ui_set_rc
   lda exp_arm
   cmp #2
   beq @show
@@ -1874,7 +1874,7 @@ puz_miss_hint:
 :
   lda #22
   ldx #4
-  jsr b2_set_rc
+  jsr ui_set_rc
   ldx hint_turn
   ldy pills+1,x
   lda pill_a,y

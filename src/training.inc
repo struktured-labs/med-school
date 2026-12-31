@@ -24,7 +24,7 @@ b1_preset_labels:
 :
   lda #4
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #0
   lda exp_mode
   cmp #EXP_TRAINING
@@ -48,7 +48,7 @@ b1_preset_labels:
   bcc @run
   lda #5
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda P1::level
   cmp #200
   lda #'1'
@@ -69,13 +69,13 @@ b1_preset_labels:
   beq @par
   lda #5
   ldx #6
-  jsr b1_set_rc
+  jsr ui_set_rc
   tya
   jsr trn_fraction
 @par:
   lda #16
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #'P'
   sta PPUDATA
   lda #'A'
@@ -95,7 +95,7 @@ b1_preset_labels:
   beq :+
   lda #18
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   jmp trn_print_best
 :
   lda exp_obj_type
@@ -114,7 +114,7 @@ b1_preset_labels:
 @label:
   lda #18
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   tya
   asl
   tax
@@ -131,7 +131,7 @@ b1_preset_labels:
 @goal:
   lda #18
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_obj_param
   clc
   adc #'0'
@@ -153,57 +153,6 @@ b1_preset_labels:
   rts
 @titles: .byte "DRILL","CASE ","RACE "
 @goals:  .byte "X CHAIN","S LIMIT"
-
-b1_load_ui_pal:
-  bit PPUSTATUS
-  lda #$3F
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  ldx #0
-@l:
-  lda b1_ui_palette,x
-  sta PPUDATA
-  inx
-  cpx #32
-  bne @l
-  rts
-
-b1_clear_nt:
-  jsr b1_blank
-  jmp b1_row_palettes
-b1_blank:
-  bit PPUSTATUS
-  lda #$20
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  ; Five tiles per iteration keep a full sixteen-title picker redraw
-  ; inside the input window even when the compressed text crosses pages.
-  ldx #192
-  lda #' '
-@clear:
-.repeat 5
-  sta PPUDATA
-.endrepeat
-  dex
-  bne @clear
-  ldy #0
-  rts
-b1_row_palettes:
-@at:
-  lda (exp_ui_ptr),y
-  ldx #8
-@fill:
-  sta PPUDATA
-  dex
-  bne @fill
-  iny
-  cpy #8
-  bne @at
-  rts
-
-ui_shell b1_set_rc, b1_divider, b1_draw_shell
 
 ; Each static label needs just its PPU address and string pointer.
 .pushseg
@@ -308,13 +257,13 @@ trn_picker_enter:
 trn_picker_draw:
   jsr screen_off
   jsr hide_sprites
-  jsr b1_load_ui_pal
+  jsr ui_load_palette
   lda #<b1_trn_attr
   sta exp_ui_ptr
   lda #>b1_trn_attr
   sta exp_ui_ptr+1
-  jsr b1_clear_nt
-  jsr b1_draw_shell
+  jsr ui_clear_nt
+  jsr ui_draw_shell
 
   ; Gold Banner (row 2)
   b1_text 2, 5, str_trn_title
@@ -322,7 +271,7 @@ trn_picker_draw:
   ; Curriculum header (row 5)
   lda #5
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_lesson
   lsr
   lsr
@@ -351,7 +300,7 @@ trn_picker_draw:
   clc
   adc #6
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_tmp6
   cmp exp_lesson
   bne @na
@@ -378,7 +327,7 @@ trn_picker_draw:
   clc
   adc #6
   ldx #25
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #'('
   sta PPUDATA
   ldx exp_tmp6
@@ -413,7 +362,7 @@ trn_picker_draw:
 
   ; Divider row 23 + Footer
   lda #23
-  jsr b1_divider
+  jsr ui_divider
 
   b1_text 25, 3, str_trn_f1
 
@@ -443,12 +392,12 @@ trn_picker_move:
   sta PPUDATA
   lda #24
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldy #25
   jsr @spaces
   lda #22
   ldx #11
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldy #17
   jsr @spaces
   jsr trn_picker_coach
@@ -457,7 +406,7 @@ trn_picker_move:
   clc
   adc #6
   ldx #3
-  jmp b1_set_rc
+  jmp ui_set_rc
 @spaces:
   lda #' '
 :
@@ -669,13 +618,13 @@ trn_coach_enter:
 trn_card_frame:
   jsr screen_off
   jsr hide_sprites
-  jsr b1_load_ui_pal
+  jsr ui_load_palette
   lda #<b1_coach_attr
   sta exp_ui_ptr
   lda #>b1_coach_attr
   sta exp_ui_ptr+1
-  jsr b1_clear_nt
-  jmp b1_draw_shell
+  jsr ui_clear_nt
+  jmp ui_draw_shell
 
 trn_coach_draw:
   jsr trn_card_frame
@@ -693,17 +642,17 @@ trn_coach_draw:
   ; Instructor role line (row 7)
   lda #7
   ldx #4
-  jsr b1_set_rc
+  jsr ui_set_rc
   jsr trn_instructor
 
   ; Divider row 9
   lda #9
-  jsr b1_divider
+  jsr ui_divider
 
   ; Lesson title (row 5)
   lda #5
   ldx #4
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx exp_lesson
   jsr trn_show_name
 
@@ -720,7 +669,7 @@ trn_coach_draw:
 :
   lda exp_tmp4
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   jsr b1_puts              ; Y points at the last token
   inc exp_tmp4
   inc exp_tmp4
@@ -741,7 +690,7 @@ trn_coach_draw:
 :
   ; Divider row 18
   lda #18
-  jsr b1_divider
+  jsr ui_divider
 
   ; Objective & Par (rows 20, 22)
   b1_text 20, 3, str_coach_obj
@@ -763,7 +712,7 @@ trn_coach_draw:
   sta exp_tmp4
   lda #22
   ldx #23
-  jsr b1_set_rc
+  jsr ui_set_rc
   pla
   jsr b1_put_grade
   lda #' '
@@ -791,7 +740,7 @@ trn_coach_draw:
 
   ; Footer (row 26)
   lda #24
-  jsr b1_divider
+  jsr ui_divider
 
   b1_text 26, 3, str_coach_foot
 
@@ -1026,7 +975,7 @@ trn_study:
 @display:
   lda #2
   sta exp_arm
-  jsr b1_load_ui_pal
+  jsr ui_load_palette
   ; Gameplay colors in palette zero, including the Pastel variant.
   bit PPUSTATUS
   lda #$3F
@@ -1040,18 +989,18 @@ trn_study:
   inx
   cpx #4
   bne @pal
-  jsr b1_blank
+  jsr ui_blank
 @palette_map:
   lda @attr,y
   sta PPUDATA
   iny
   cpy #64
   bne @palette_map
-  jsr b1_draw_shell
+  jsr ui_draw_shell
 
   lda #2
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @lesson
@@ -1105,7 +1054,7 @@ trn_study:
   beq @opening
   lda #4
   ldx #5
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #11
   lda trn_step
   beq :+
@@ -1160,7 +1109,7 @@ trn_study:
   bcc @short
   lda #30
   ldx #10
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #0
   sta PPUDATA
   lda #$A0
@@ -1171,7 +1120,7 @@ trn_study:
   sta PPUDATA
   lda #4
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #0
 @plan:
   lda @plan_label,x
@@ -1193,21 +1142,21 @@ trn_study:
   jsr @live
   lda #6
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #0
   jsr @text
   ldy pills+1
   jsr @pill
   lda #9
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #1
   jsr @text
   ldy pills+2
   jsr @pill
   lda #12
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #2
   jsr @text
   lda exp_caps_par
@@ -1224,21 +1173,21 @@ trn_study:
   bne @incoming
   lda #16
   ldx #14
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #6
   jsr @text
   ldx #$F5
   jsr @three
   lda #18
   ldx #14
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #7
   jsr @text
   ldx #$E1
   jsr @three
   lda #20
   ldx #14
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #8
   jsr @text
   ldy #2
@@ -1248,12 +1197,12 @@ trn_study:
 @incoming:
   lda #14
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #9
   jsr @text
   lda #15
   ldx #18
-  jsr b1_set_rc
+  jsr ui_set_rc
   jsr @numbers
   lda #1
   sta exp_tmp5
@@ -1267,7 +1216,7 @@ trn_study:
   clc
   adc #15
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_tmp5
   ora #'0'
   sta PPUDATA
@@ -1307,10 +1256,10 @@ trn_study:
   bne @batch
 @foot:
   lda #24
-  jsr b1_divider
+  jsr ui_divider
   lda #25
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @drill
@@ -1337,7 +1286,7 @@ trn_study:
   beq @controls_row
   lda #26
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #18
   jsr @text
   jsr trn_print_best
@@ -1345,7 +1294,7 @@ trn_study:
 @review_actions:
   lda #26
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #<str_trn_rp2
   sta exp_ui_ptr
   lda #>str_trn_rp2
@@ -1354,7 +1303,7 @@ trn_study:
 @controls_row:
   lda #27
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #10
   lda exp_screen
   cmp #ESCR_TRN_COACH
@@ -1383,7 +1332,7 @@ trn_study:
   clc
   adc #6
   ldx #29
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #UI_LEFT_ARROW
   sta PPUDATA
   pla
@@ -1401,7 +1350,7 @@ trn_study:
   adc exp_tmp1
   tax
   lda #23
-  jsr b1_set_rc
+  jsr ui_set_rc
   tya
   clc
   adc #UI_INVERSE_ZERO
@@ -1418,7 +1367,7 @@ trn_study:
   adc exp_tmp4
   adc #6
   ldx #13
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_tmp4
   asl
   asl
@@ -1461,7 +1410,7 @@ trn_study:
   ; queues start at index one and include the preview after the par lock.
   lda #21
   ldx #14
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx #0
 @preview:
   lda @next,x
@@ -1471,14 +1420,14 @@ trn_study:
   bne @preview
   lda #22
   ldx #15
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx trn_step
   ldy pills+1,x
   jsr @pill
   ; $23EB and $23EC. Use the gameplay palette only below NEXT.
   lda #31
   ldx #11
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #$2A
   sta PPUDATA
   lda #$8A
@@ -1489,7 +1438,7 @@ trn_study:
   clc
   adc #5
   ldx #2
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #UI_ARROW
   sta PPUDATA
   ldx trn_step
@@ -1533,7 +1482,7 @@ trn_study:
   stx exp_tmp6
   lda #5
   ldx exp_tmp6
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #UI_TL
   sta PPUDATA
   jsr @rule
@@ -1549,7 +1498,7 @@ trn_study:
   clc
   adc #6
   ldx exp_tmp6
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #UI_V
   sta PPUDATA
   ldy exp_tmp5
@@ -1570,7 +1519,7 @@ trn_study:
   bne @row
   lda #22
   ldx exp_tmp6
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda #UI_BL
   sta PPUDATA
   jsr @rule
@@ -1579,7 +1528,7 @@ trn_study:
   lda #23
   ldx exp_tmp6
   inx
-  jsr b1_set_rc
+  jsr ui_set_rc
   jmp @numbers
 
 @pill:
@@ -1923,7 +1872,7 @@ trn_result_draw:
 
   lda #2
   ldx #6
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_result
   cmp #1
   bne @ft
@@ -1957,7 +1906,7 @@ trn_result_draw:
   ; Lesson name (row 7)
   lda #7
   ldx #5
-  jsr b1_set_rc
+  jsr ui_set_rc
   ldx exp_lesson
   jsr trn_show_name
 
@@ -2013,11 +1962,11 @@ trn_result_grade:
   jsr trn_feedback
 
   lda #23
-  jsr b1_divider
+  jsr ui_divider
 
   lda #25
   ldx #4
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda exp_result
   cmp #1
   bne @ff
@@ -2074,7 +2023,7 @@ trn_feedback:
   jsr trn_show_obj
   lda #21
   ldx #3
-  jsr b1_set_rc
+  jsr ui_set_rc
   lda trn_race
   beq @regular
   lda trn_faster
@@ -2429,15 +2378,6 @@ trn_result_tick:
 ;  Phase 2 Residency Lessons 1-85 Data (BANK1_RO)
 ; -------------------------------------------------------------
 .segment "BANK1_RO"
-
-b1_ui_palette:
-  .byte $0F, $30, $28, $30
-  .byte $0F, $28, $30, $28
-  .byte $0F, $2C, $30, $2C
-  .byte $0F, $2A, $30, $2A
-  .byte $0F, $16, $28, $30
-  .byte $0F, $12, $2C, $30
-  tutor_colors
 
 b1_trn_attr:
   .byte $5A,$AA,$00,$00,$00,$FF,$AA,$AA

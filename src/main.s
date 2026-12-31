@@ -1161,107 +1161,7 @@ menu_tick:
   jmp start_match
 
 .segment "CODE"
-; is player A (0/1) CPU-controlled in the selected mode?  Z=0 yes
-menu_is_cpu:
-  tay
-  lda cfg_mode
-  cmp #4                  ; Training, Puzzle and Records have no CPU rows
-  bcs @human
-  cpy #0
-  bne @p2
-  cmp #3
-  beq @y
-@human:
-  lda #0
-  rts
-@p2:
-  and #1
-  rts
-@y:
-  lda #1
-  rts
-; C=1 if the cursor sits on a CPU row whose player is human (skip it)
-menu_skip:
-  lda menu_row
-  cmp #4
-  beq @a
-  cmp #8
-  beq @b
-  clc
-  rts
-@a:
-  lda #0
-  beq @t
-@b:
-  lda #1
-@t:
-  jsr menu_is_cpu
-  bne @no
-  sec
-  rts
-@no:
-  clc
-  rts
-; CPU row: "CPU      STYLE  DIFF  " for CPU players, blanks for humans.  A = player, Y = row
-hud_cpu:
-  sta tmp3
-  lda #22
-  jsr hud_hdr
-  lda tmp3
-  jsr menu_is_cpu
-  bne @c
-  lda #22
-  sta tmp1
-@sp:
-  lda #' '
-  sta hudbuf,x
-  inx
-  dec tmp1
-  bne @sp
-  rts
-@c:
-  ldy #0
-@l1:
-  lda cpu_lbl,y
-  sta hudbuf,x
-  inx
-  iny
-  cpy #9
-  bne @l1
-  ldy tmp3
-  lda cfg_char1,y
-  ldy #<(style_names-word6)
-  jsr hud_wordn
-  lda #' '
-  sta hudbuf,x
-  inx
-  ldy tmp3
-  lda cfg_diff1,y
-  ldy #<(diff_names-word6)
-  jmp hud_wordn
-
-; hud entry header: A = length, Y = menu value row index; X = hudbuf write offset (advanced)
-hud_hdr:
-  sta hudbuf,x
-  lda val_hi,y
-  sta hudbuf+1,x
-  lda val_lo,y
-  sta hudbuf+2,x
-  inx
-  inx
-  inx
-  rts
-hud_2d:
-  stx tmp2
-  jsr two_digits           ; A = ones, X = tens
-  ldy tmp2
-  sta hudbuf+1,y
-  txa
-  sta hudbuf,y
-  ldx tmp2
-  inx
-  inx
-  rts
+; A = speed, X = HUD buffer offset. Used by both gameplay and the menu.
 hud_speed:
   sta tmp0
   asl a
@@ -1276,61 +1176,6 @@ hud_speed:
   inx
   inx
   inx
-  rts
-hud_wordn:                 ; A = word index, Y = table offset from word6
-  sta tmp1
-  tya
-@w:
-  dec tmp1
-  bmi @z
-  clc
-  adc #6
-  jmp @w
-@z:
-  tay
-  lda #6
-  sta tmp1
-@l:
-  lda word6,y
-  sta hudbuf,x
-  iny
-  inx
-  dec tmp1
-  bne @l
-  rts
-hud_hex2:                  ; A -> two hex chars at hudbuf+X
-  pha
-  lsr a
-  lsr a
-  lsr a
-  lsr a
-  jsr hexch
-  sta hudbuf,x
-  pla
-  and #15
-  jsr hexch
-  sta hudbuf+1,x
-  rts
-hexch:
-  cmp #10
-  bcc @d
-  adc #'A'-11
-  rts
-@d:
-  adc #'0'
-  rts
-
-put_speed:                ; A = speed, X = hudbuf offset
-  sta tmp0
-  asl a
-  adc tmp0
-  tay
-  lda speed_names,y
-  sta hudbuf,x
-  lda speed_names+1,y
-  sta hudbuf+1,x
-  lda speed_names+2,y
-  sta hudbuf+2,x
   rts
 
 cpu_pick_rand:
@@ -1969,7 +1814,7 @@ hud_1p:
   sta hudbuf+7
   lda P1::speed
   ldx #8
-  jsr put_speed
+  jsr hud_speed
   lda #2
   sta hudbuf+11
   lda #$21
@@ -3058,6 +2903,151 @@ menu_values_build:
 
 @config: .byte <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 @words: .byte <(boards_names-word6), <(rng_names-word6), <(seedm_names-word6), <(music_names-word6)
+
+; Only the Bank 0 menu and seed display use these routines.
+; is player A (0/1) CPU-controlled in the selected mode?  Z=0 yes
+menu_is_cpu:
+  tay
+  lda cfg_mode
+  cmp #4                  ; Training, Puzzle and Records have no CPU rows
+  bcs @human
+  cpy #0
+  bne @p2
+  cmp #3
+  beq @y
+@human:
+  lda #0
+  rts
+@p2:
+  and #1
+  rts
+@y:
+  lda #1
+  rts
+; C=1 if the cursor sits on a CPU row whose player is human (skip it)
+menu_skip:
+  lda menu_row
+  cmp #4
+  beq @a
+  cmp #8
+  beq @b
+  clc
+  rts
+@a:
+  lda #0
+  beq @t
+@b:
+  lda #1
+@t:
+  jsr menu_is_cpu
+  bne @no
+  sec
+  rts
+@no:
+  clc
+  rts
+; CPU row: "CPU      STYLE  DIFF  " for CPU players, blanks for humans.  A = player, Y = row
+hud_cpu:
+  sta tmp3
+  lda #22
+  jsr hud_hdr
+  lda tmp3
+  jsr menu_is_cpu
+  bne @c
+  lda #22
+  sta tmp1
+@sp:
+  lda #' '
+  sta hudbuf,x
+  inx
+  dec tmp1
+  bne @sp
+  rts
+@c:
+  ldy #0
+@l1:
+  lda cpu_lbl,y
+  sta hudbuf,x
+  inx
+  iny
+  cpy #9
+  bne @l1
+  ldy tmp3
+  lda cfg_char1,y
+  ldy #<(style_names-word6)
+  jsr hud_wordn
+  lda #' '
+  sta hudbuf,x
+  inx
+  ldy tmp3
+  lda cfg_diff1,y
+  ldy #<(diff_names-word6)
+  jmp hud_wordn
+
+; hud entry header: A = length, Y = menu value row index; X = hudbuf write offset (advanced)
+hud_hdr:
+  sta hudbuf,x
+  lda val_hi,y
+  sta hudbuf+1,x
+  lda val_lo,y
+  sta hudbuf+2,x
+  inx
+  inx
+  inx
+  rts
+hud_2d:
+  stx tmp2
+  jsr two_digits           ; A = ones, X = tens
+  ldy tmp2
+  sta hudbuf+1,y
+  txa
+  sta hudbuf,y
+  ldx tmp2
+  inx
+  inx
+  rts
+hud_wordn:                 ; A = word index, Y = table offset from word6
+  sta tmp1
+  tya
+@w:
+  dec tmp1
+  bmi @z
+  clc
+  adc #6
+  jmp @w
+@z:
+  tay
+  lda #6
+  sta tmp1
+@l:
+  lda word6,y
+  sta hudbuf,x
+  iny
+  inx
+  dec tmp1
+  bne @l
+  rts
+hud_hex2:                  ; A -> two hex chars at hudbuf+X
+  pha
+  lsr a
+  lsr a
+  lsr a
+  lsr a
+  jsr hexch
+  sta hudbuf,x
+  pla
+  and #15
+  jsr hexch
+  sta hudbuf+1,x
+  rts
+hexch:
+  cmp #10
+  bcc @d
+  adc #'A'-11
+  rts
+@d:
+  adc #'0'
+  rts
 
 .include "audio.inc"
 .include "mmc1.inc"

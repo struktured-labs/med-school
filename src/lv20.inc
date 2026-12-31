@@ -98,14 +98,14 @@ lv20_enter:
   sta exp_screen
   jsr screen_off
   jsr hide_sprites
-  jsr b2_load_ui_pal
+  jsr ui_load_palette
   jsr lv20_palette
   lda #<lv20_attr
   sta exp_ui_ptr
   lda #>lv20_attr
   sta exp_ui_ptr+1
-  jsr b2_clear_nt
-  jsr b2_draw_shell
+  jsr ui_clear_nt
+  jsr ui_draw_shell
   jsr lv20_stars
 
   b2_text 2, 9, str_lv20_congrats
@@ -123,7 +123,7 @@ lv20_enter:
   lda lv20_honor_col,x
   tax
   lda #9
-  jsr b2_set_rc
+  jsr ui_set_rc
   jsr b2_puts
   lda lv20_speed
   cmp #2
@@ -132,7 +132,7 @@ lv20_enter:
 @nohi:
   lda #22                   ; stage floor
   ldx #2
-  jsr b2_set_rc
+  jsr ui_set_rc
   lda #UI_H
   ldx #28
 @fl:
