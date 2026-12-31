@@ -858,14 +858,14 @@ OBJ_TIME 4 2 yy rr by BANDGE
 b Y y b y r R y
 
 66 FLIP FLOP
-TAP A TWICE.
-RED GOES LEFT.
+USE THE OUTSIDE PAIRS.
+TAP A TWICE. RED AT WALL.
 NEXT PUT BLUE ON LEFT.
 CLEAR IN 4 SECONDS
 OBJ_TIME 4 2 yr by ry MONITR
-r y . . . . b y
-r y . . . . b y
-R Y b r y b B Y
+r y r . . y b y
+r y r . . y b y
+R Y r b b y B Y
 
 67 DOUBLE DIVE
 TURN YELLOW UPRIGHT.

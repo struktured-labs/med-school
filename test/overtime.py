@@ -78,6 +78,25 @@ def main():
             attempt(r,[(1,3),(6,3)])
             assert r.nes[0x781E] == 1 and frames(r) == 186
             r.nes.load(start)
+        if i == 1:
+            # Skipping the first flip or repeating it on NEXT still
+            # scores four lines in time. Only the outside pairs win.
+            start = r.nes.save()
+            for first, last, walls, lines in (
+                    ((1,0),(6,0),[0],2), ((0,2),(5,2),[7],2),
+                    ((1,0),(5,2),[0,7],2),
+                    # Uprights must not complete rows on the floor.
+                    ((1,1),(6,1),[0,7],1)):
+                attempt(r,[first,last])
+                assert r.nes[0x781E] == 2
+                if lines == 2:
+                    assert frames(r) < limit
+                assert r.ram(0x7860,2) == [lines,lines]
+                assert r.r("P1::vcount") == len(walls)
+                assert all(r.nes[0x478+x] & 4 for x in walls)
+                base = active_slot_base(r)
+                assert not r.nes[base+grade] and not any(r.ram(base+clock,2))
+                r.nes.load(start)
         if i == 2:
             # The former two-slide route and a tempting loose triple
             # each leave the sheltered yellow germ in place.

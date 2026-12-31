@@ -260,6 +260,8 @@ Pockets and a seven-drop sequence in Final Pulse.
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.
 In Quick Turn, placing a color on its tallest stack earns a clear
 but leaves the germ. Stand both doubles over the shorter stacks.
+In Flip Flop, moving one column in from either wall still clears
+two lines. Check which stacks have germs before starting the sprint.
 Double Dive starts with an upright slide two rows above the floor.
 Keep the red pair flat for the lower opening. In Late Cut, flip the first
 pair flat with red on the left. That saves time as you release a

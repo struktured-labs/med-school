@@ -144,6 +144,7 @@ def main():
             20: (b"TAP B. HUG THE LEFT WALL.", b"AT THE FLOOR PRESS B.", b"END WITH RED ON THE RIGHT."),
             54: (b"YELLOW RIGHT AT LEFT WALL.",),
             56: (b"COUNT FROM THE RIGHT.", b"5 THEN 7. THREE TIMES.", b"FROM 5 TAP RIGHT AT FLOOR."),
+            66: (b"USE THE OUTSIDE PAIRS.", b"NO TURNS. RED AT WALL.", b"NEXT PUT BLUE ON RIGHT."),
             67: (b"TURN YELLOW UPRIGHT.", b"SLIDE RIGHT TWO ROWS UP.", b"TUCK RED LEFT AT FLOOR."),
         }
         if i+1 in examples:
