@@ -938,12 +938,13 @@ OBJ_TIME 6 2 bb yy br ry GRAD
 Y y . . B . y R
 
 73 NO SCRAPS
-CLEAR BLUE FIRST.
+STAND BLUE AT THE WALL.
+CLEAR BOTH ROWS AT ONCE.
 KEEP RED FLAT.
-TAKE YELLOW TOO.
 EMPTY THE BOTTLE
 OBJ_EMPTY 0 2 bb ry br PETRI
-. r y . . . . .
+. . . . b> b< b .
+. r y . B B B .
 . r y . . . . b
 . R y . . . . B
 

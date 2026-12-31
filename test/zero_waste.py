@@ -59,6 +59,14 @@ def main():
             back_to_picker(r)
         select_lesson(r,72+i)
         grade = 0x3A0+4*i
+        if i == 0:
+            # A five-wide row looks good but consumes both blues.
+            # Even the correct second drop cannot empty the bottle.
+            attempt(r,[(2,0),(1,0)])
+            assert r.nes[0x781E] == 2 and r.ram(0x7860,2) == [1,2]
+            assert r.r("P1::vcount") == 4 and sum(map(bool,r.ram(0x400,128))) == 5
+            assert not r.nes[active_slot_base(r)+grade]
+            retry_from_result(r)
         attempt(r,MISSES[i])
         r.step(0,12)
         assert r.nes[0x781E] == 2 and r.r("P1::vcount") == (0,0,0,0,0,1,4,0)[i]
@@ -74,6 +82,8 @@ def main():
         select_lesson(r,72+i)
         attempt(r,route)
         assert r.nes[0x781E] == 1 and not any(r.ram(0x400,128))
+        if i == 0:
+            assert r.ram(0x7860,2) == [3,2] and frames(r) == 186
         times.append(frames(r))
         assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
         print("OK empty finish",i+73)

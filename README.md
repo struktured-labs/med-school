@@ -272,7 +272,9 @@ vertical clear, a floor slide and a chain. The clock includes the time
 it takes for each match to resolve.
 
 Zero Waste (73–80) requires an empty bottle. Plan where both halves end
-up before clearing the last germ. Split Fall uses towers of different
+up before clearing the last germ. In No Scraps, skip the five-wide
+blue row. Stand the double at the wall to cut both rows and a column
+at once. Split Fall uses towers of different
 heights, Low Bridge needs a floor slide to free a hanging pair, and Final
 Sweep stacks two crosses above three pairs of columns.
 
