@@ -69,7 +69,10 @@ def check_actions(r, puzzle):
     current = r.nes[index]
     passed = r.nes[0x781E] == 1
     for first, second in ((BTN_A, BTN_B), (BTN_B, BTN_SEL), (BTN_A, BTN_SEL),
-                          (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0)):
+                          (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0),
+                          (BTN_LEFT, BTN_B), (BTN_B, BTN_UP),
+                          (BTN_RIGHT, BTN_SEL), (BTN_SEL, BTN_UP),
+                          (BTN_A, BTN_LEFT), (BTN_UP, BTN_START)):
         r.nes.load(state)
         r.step(first, 2, second)
         r.step(0, 26)

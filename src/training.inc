@@ -2523,54 +2523,9 @@ trn_can_reread:
   rts
 
 trn_result_tick:
-  lda exp_arm
-  cmp #2
-  beq @review
-  lda padnew
-  and #BTN_LEFT
-  beq :+
-  lda exp_arm
-  cmp #3
-  beq @leave
-  jsr trn_can_reread
-  bne @buttons
-  lda #3                   ; advice with result controls
-  sta exp_arm
-  jmp trn_coach_draw
-:
-  ; A missed per-drop goal has a one-based entry in the lock history.
-  lda padnew
-  and #BTN_DOWN
-  beq @overview
-  lda trn_first_miss
-  bne @set
-@overview:
-  lda padnew
-  and #BTN_UP
-  beq :+
-  lda exp_caps_used
-  jmp @set
-:
-  lda padnew
-  and #BTN_RIGHT
-  beq @buttons
-  lda #0
-  beq @set
-@review:
-  jsr review_step
-  bcc @leave
-  txa
-@set:
-  sta trn_step
-  jmp trn_study
-@leave:
-  lda padnew
-  and #BTN_LEFT
-  beq @buttons
-  jmp trn_result_enter
-@buttons:
+  ; An action on either pad takes priority over browsing the review.
   jsr result_action
-  bcc @ret
+  bcc @directions
   bpl :+
   jmp trn_picker_enter
 :
@@ -2595,6 +2550,52 @@ trn_result_tick:
   jmp trn_picker_enter
 @next_coach:
   jmp trn_coach_enter
+@directions:
+  lda exp_arm
+  cmp #2
+  beq @review
+  lda padnew
+  and #BTN_LEFT
+  beq :+
+  lda exp_arm
+  cmp #3
+  beq @leave
+  jsr trn_can_reread
+  bne @ret
+  lda #3                   ; advice with result controls
+  sta exp_arm
+  jmp trn_coach_draw
+:
+  ; A missed per-drop goal has a one-based entry in the lock history.
+  lda padnew
+  and #BTN_DOWN
+  beq @overview
+  lda trn_first_miss
+  bne @set
+@overview:
+  lda padnew
+  and #BTN_UP
+  beq :+
+  lda exp_caps_used
+  jmp @set
+:
+  lda padnew
+  and #BTN_RIGHT
+  beq @ret
+  lda #0
+  beq @set
+@review:
+  jsr review_step
+  bcc @leave
+  txa
+@set:
+  sta trn_step
+  jmp trn_study
+@leave:
+  lda padnew
+  and #BTN_LEFT
+  beq @ret
+  jmp trn_result_enter
 @ret:
   rts
 

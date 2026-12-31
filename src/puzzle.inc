@@ -1930,80 +1930,9 @@ puz_compare:
   jmp call_case_review
 
 puz_result_tick:
-  lda exp_arm
-  cmp #3
-  bcs @review
-  lda padnew
-  and #BTN_DOWN
-  beq :+
-  lda exp_result
-  cmp #1
-  bne :+
-  jsr puz_find_improvement
-  bcc :+
-  jsr puz_choose_case
-  jmp @launch
-:
-  ldx #0
-  lda padnew
-  and #BTN_LEFT
-  bne @go
-  lda padnew
-  and #BTN_UP
-  beq @hint
-  ldx exp_caps_used
-  jmp @go
-@review:
-  lda padnew
-  and #BTN_LEFT
-  bne @score
-  jsr review_step
-  bcc @hint
-@go:
-  stx trn_step
-  jmp call_case_review
-@score:
-  jmp puz_result_enter
-@hint:
-  lda padnew
-  and #BTN_RIGHT
-  beq @buttons
-  lda exp_result
-  cmp #2
-  beq @miss
-  lda exp_arm
-  cmp #3
-  bcs @buttons
-  jsr puz_result_open
-  bcc @buttons
-  jsr puz_choose_case
-@launch:
-  lda #0
-  sta exp_retries
-  lda #11
-  jsr audio_sfx
-  jmp puz_launch_play
-@miss:
-  lda exp_arm
-  cmp #2
-  bcc @reveal
-  beq @compare
-  ; Toggle just the second bottle at the first off-route drop.
-  ldx hint_turn
-  inx
-  cpx trn_step
-  bne @reveal
-  cmp #4
-  beq @go
-@compare:
-  jmp puz_compare
-@reveal:
-  lda #2
-  sta exp_arm
-  jmp puz_result_draw
-@buttons:
+  ; An action on either pad takes priority over browsing the review.
   jsr result_action
-  bcc @ret
+  bcc @directions
   bpl :+
   jmp puz_picker_enter
 :
@@ -2043,6 +1972,78 @@ puz_result_tick:
 @ns_ok:
   jsr puz_calc_idx
   jmp puz_launch_play
+@directions:
+  lda exp_arm
+  cmp #3
+  bcs @review
+  lda padnew
+  and #BTN_DOWN
+  beq :+
+  lda exp_result
+  cmp #1
+  bne :+
+  jsr puz_find_improvement
+  bcc :+
+  jsr puz_choose_case
+  jmp @launch
+:
+  ldx #0
+  lda padnew
+  and #BTN_LEFT
+  bne @go
+  lda padnew
+  and #BTN_UP
+  beq @hint
+  ldx exp_caps_used
+  jmp @go
+@review:
+  lda padnew
+  and #BTN_LEFT
+  bne @score
+  jsr review_step
+  bcc @hint
+@go:
+  stx trn_step
+  jmp call_case_review
+@score:
+  jmp puz_result_enter
+@hint:
+  lda padnew
+  and #BTN_RIGHT
+  beq @ret
+  lda exp_result
+  cmp #2
+  beq @miss
+  lda exp_arm
+  cmp #3
+  bcs @ret
+  jsr puz_result_open
+  bcc @ret
+  jsr puz_choose_case
+@launch:
+  lda #0
+  sta exp_retries
+  lda #11
+  jsr audio_sfx
+  jmp puz_launch_play
+@miss:
+  lda exp_arm
+  cmp #2
+  bcc @reveal
+  beq @compare
+  ; Toggle just the second bottle at the first off-route drop.
+  ldx hint_turn
+  inx
+  cpx trn_step
+  bne @reveal
+  cmp #4
+  beq @go
+@compare:
+  jmp puz_compare
+@reveal:
+  lda #2
+  sta exp_arm
+  jmp puz_result_draw
 @ret:
   rts
 
