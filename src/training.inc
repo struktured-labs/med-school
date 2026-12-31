@@ -259,21 +259,16 @@ trn_picker_enter:
 
 
 ; Rendering a new page takes several frames in forced blank. Sample
-; short confirm/cancel taps between rows without consuming directions
-; or the second edge of an UP+SELECT page chord.
+; the buttons between rows. Save rising edges for the next list tick
+; and keep the sampled pad state so a release can separate two taps.
 trn_page_poll:
   lda nmi_ready
   cmp #NMI_BLANK+1
   bcc @ret
   dec nmi_ready            ; consume the VBlank signal once
   jsr read_pads
-  and #(BTN_A|BTN_START|BTN_B)
   ora trn_page_keys
   sta trn_page_keys
-  lda padprev
-  sta pad1
-  lda padprev2
-  sta pad2
 @ret:
   rts
 
@@ -699,6 +694,7 @@ trn_picker_tick:
 :
   lda pad1
   ora pad2
+  ora padnew                ; the whole chord can fit inside a redraw
   and #(BTN_SELECT|BTN_UP)
   beq @set
   cmp #(BTN_SELECT|BTN_UP)
@@ -735,7 +731,9 @@ trn_picker_tick:
   jsr msr_reset
   ldy trn_page_grace
   stx trn_page_grace
+  cmp #(BTN_UP|BTN_SELECT)   ; two fresh edges begin a new page turn
   lda exp_lesson
+  bcs @back
   cpy #0
   beq @back
   lda trn_page_from

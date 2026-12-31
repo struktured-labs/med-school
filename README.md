@@ -36,7 +36,8 @@ lesson’s best regular time above the list once you have one.
 Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten
-lists. Each heading shows the stars earned on that list and how many
+lists. Release between taps to keep paging while the list redraws.
+Each heading shows the stars earned on that list and how many
 are available. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 show a message above the controls if no other lesson qualifies.

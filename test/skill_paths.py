@@ -49,10 +49,26 @@ def check_redraw_taps():
     enter_picker(r)
     r.step(0,12)
     saved = r.ram(0x6000,0x1800)
-    for first, key, dest in ((0,BTN_SEL,16),(16,BTN_UP,15),(15,BTN_DOWN,16),
-                             (16,BTN_UP|BTN_SEL,0),(0,BTN_UP,84),(84,BTN_DOWN,0)):
+    # Start, input, new selection, repeat destination, previous page.
+    for first, key, dest, target, previous in (
+        (0, BTN_SEL, 16, 24, 0), (16, BTN_UP, 15, 14, 80),
+        (15, BTN_DOWN, 16, 17, 0), (16, BTN_UP|BTN_SEL, 0, 80, 80),
+        (0, BTN_UP, 84, 83, 72), (84, BTN_DOWN, 0, 1, 80),
+    ):
         assert r.ram(0x7811,2) == [1,first]
         r.step(key)
+        # A release inside the redraw separates two taps. A fresh
+        # UP+SELECT must step back from the new list, even inside
+        # the window for staggered chords on the previous list.
+        during = r.nes.save()
+        for follow, expected in ((key,target),(BTN_UP|BTN_SEL,previous)):
+            for delay, hold, port in ((1,1,1),(2,8,1),(1,1,2)):
+                r.nes.load(during)
+                r.step(0,delay)
+                r.step(follow if port == 1 else 0,hold,follow if port == 2 else 0)
+                r.step(0,16)
+                assert r.ram(0x7811,2) == [1,expected], (first,follow,delay,hold,port)
+        r.nes.load(during)
         for delay in range(4):
             state = r.nes.save()
             for one,two in ((BTN_A,0),(0,BTN_START),(BTN_A,BTN_B)):
