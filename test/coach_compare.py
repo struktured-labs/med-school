@@ -72,12 +72,23 @@ def main():
         compare = tap(BTN_RIGHT)
         assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
         check_markers(r, compare, wrong, solutions[pid]["solution"][turn])
+        # The two anchors can differ on both axes. Tucked routes use
+        # the actual row, with no extra 16 from the blocked-drop bit.
+        for axis,(row,label) in enumerate(((15,b"COL"),(18,b"ROW"))):
+            goal = solutions[pid]["solution"][turn][axis]
+            assert compare[(row-1)*32+14:(row-1)*32+17] == label
+            arrow = bytes([0x82])
+            expected = f"{wrong[axis]+1:02}".encode()+arrow+f"{goal+1:02}".encode()
+            assert compare[row*32+13:row*32+18] == expected, (pid,axis,expected)
         check_board(compare,4,locked)
         check_board(compare,20,target)
         check_preview(compare,rec["queue"][turn+1])
         assert b"R:SWAP" in compare
         after = tap(BTN_RIGHT)
         assert b"R:SWAP" in after and b"LOCKED          AFTER" in after
+        for axis,(row,label) in enumerate(((15,"COL"),(18,"ROW"))):
+            assert after[row*32+13:row*32+19] == f"{label} {wrong[axis]+1:2}".encode()
+            assert not after[(row-1)*32+14:(row-1)*32+17].strip()
         check_markers(r, after,wrong)
         check_board(after,4,locked)
         check_board(after,20,gp.settle_board(locked)[0])

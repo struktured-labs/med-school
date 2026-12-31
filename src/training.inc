@@ -1635,7 +1635,34 @@ trn_study:
   inc exp_tmp4
   lda exp_tmp4
   cmp #5
-  bcc @stat
+  bcs @preview
+  cmp #3
+  bne @stat
+  lda exp_arm
+  cmp #4
+  bne @stat
+  ; Compare the two anchors beneath the matching column and row labels.
+  ui_position 14, 14
+  ldx #12
+  jsr @four
+  ui_position 15, 13
+  ldx trn_step
+  lda trn_col-1,x
+  jsr @to_coach
+  and #7
+  jsr @coordinate
+  ui_position 17, 14
+  ldx #16
+  jsr @four
+  ui_position 18, 13
+  ldx trn_step
+  lda trn_row-1,x
+  jsr @to_coach
+  lsr
+  lsr
+  lsr
+  jsr @coordinate
+@preview:
   ; Show the preview visible when this capsule was played. Preset
   ; queues start at index one and include the preview after the par lock.
   ui_position 21, 14
@@ -1764,6 +1791,18 @@ trn_study:
   sta oam+1,x
   rts
 
+@to_coach:
+  jsr ui_put2d
+  lda #UI_ARROW
+  sta PPUDATA
+  ldx hint_turn
+  lda hint_target,x
+  and #$7F                 ; skip the tuck flag
+  rts
+@coordinate:
+  clc
+  adc #1
+  jmp ui_put2d
 @four:
   ldy #4
 @label:
