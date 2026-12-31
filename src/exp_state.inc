@@ -159,3 +159,9 @@ trn_row     = $7870      ; [7]
 TRN_LAST    = $7880
 TRN_HISTORY = $7A00
 .assert TRN_HISTORY + 6*$100 = $8000, error, "review buffer boundary"
+
+; Mirror drills use a second copy of the Training fields in the
+; reserved zero-filled part of each version 1 CRC slot.
+TRN_MIRROR_PAGE = 4
+trn_mirror = $785F ; 0 regular, 4 mirrored
+.assert $400 + $3D4 <= SRAM_SLOT_SIZE, error, "mirror grades outside slot"

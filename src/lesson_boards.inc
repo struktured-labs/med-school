@@ -8,7 +8,7 @@ trn_rec_lo:
 
 ; The low-byte table stays in the loader bank. Store the early records with
 ; the coach text. Both banks use the same packed format.
-TRN_SPLIT = 33
+TRN_SPLIT = 31
 .segment "BANK1_RO"
 .macro lesson number, budget, objective, param, speed_id, count
   .if number = TRN_SPLIT

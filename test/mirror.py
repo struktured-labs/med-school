@@ -1,0 +1,160 @@
+"""Solve reflected openings through the controller, including all junk deliveries."""
+from training_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_DOWN, BTN_UP, BTN_SEL,
+                           BTN_LEFT, BTN_RIGHT, BTN_START, to_menu, enter_picker, wait_for_play,
+                           active_slot_base, on_result)
+from pause_commentary import nt, NT0
+from puzzle_mode import steer_and_drop
+import chief_rounds, on_call, link_lab, endurance, pulse, overtime, zero_waste, finals
+from pathlib import Path
+from study_board import lessons
+from fellowship import old_profile, frames
+from mmc1_sram import verify_slot
+
+def routes():
+    result = [
+        [(2,0),(7,1)], [(3,0,4)], [(3,0),(3,0)], [(3,0)], [(6,1)],
+        [(0,0),(4,1)], [(1,1)], [(1,0),(5,0),(1,1)], [(3,0)],
+        [(1,0),(5,1)], [(5,1),(5,1)], [(2,2),(2,0)], [(3,0,4)], [(3,0,2)],
+        [(3,0),(7,1)], [(0,1),(5,0),(1,0),(6,1)],
+        [(1,0),(5,0)], [(1,2),(5,0)], [(0,1),(7,1)], [(6,0,5)],
+        [(2,0,3),(4,0,3)], [(1,2),(5,2)], [(3,1),(7,1),(0,1)],
+        [(0,1),(4,1),(7,1),(0,0)],
+    ]
+    for suite in chief_rounds, on_call, link_lab:
+        result.extend(row[1] for row in suite.DRILLS)
+    result.extend(row[0]+[row[2]] for row in endurance.DRILLS)
+    result.extend(pulse.ROUTES + overtime.ROUTES + zero_waste.ROUTES)
+    result.extend(row[0] for row in finals.CASES)
+    return result
+
+
+def reflected(board):
+    result = []
+    for start in range(0,128,8):
+        for cell in reversed(board[start:start+8]):
+            if cell >> 4 == 3:
+                cell += 16
+            elif cell >> 4 == 4:
+                cell -= 16
+            result.append(cell)
+    return result
+
+
+
+def rotate_left(r):
+    for _ in range(80):
+        if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+            break
+        r.step(0)
+    r.press(BTN_B, hold=1, gap=1)
+    for _ in range(3):
+        r.press(BTN_LEFT, hold=1, gap=1)
+    for _ in range(50):
+        if r.r("P1::py") == 15:
+            break
+        r.step(BTN_DOWN)
+    assert (r.r("P1::px"), r.r("P1::py"), r.r("P1::po")) == (0, 15, 1)
+    r.step(BTN_B)
+    assert (r.r("P1::px"), r.r("P1::po")) == (0, 2)
+    r.step(BTN_DOWN, 4)
+
+
+
+def main():
+    source = list(lessons(Path("src/lessons.txt").read_text()))
+    r = Rom(ROM, LAB)
+    regular = old_profile(r)
+    enter_picker(r)
+    plans = routes()
+    assert len(plans) == len(source) == 85
+    clocks = []
+    for i, moves in enumerate(plans):
+        if i:
+            r.press(BTN_B,gap=12)
+            r.press(BTN_DOWN,gap=10)
+        assert r.nes[0x7812] == i
+        r.press(BTN_A,gap=12)
+        r.press(BTN_UP,gap=14)
+        title, _, _, _, queue, original = source[i]
+        board = reflected(original)
+        assert b'MIRROR GRADE -' in nt(r,NT0), title
+        assert r.ram(0x400,128) == board, title
+        assert r.ram(0x311,len(queue)) == queue
+        if i == 30:
+            # Original volley hits columns 1,3,5,7 in zero-based notation.
+            assert nt(r,NT0)[17*32+18:17*32+26] == bytes(
+                [0xE2,0xE0,0xE1,0xE0,0xE3,0xE0,0xE1,0xE0])
+        if i in (1, 41, 84):
+            r.press(BTN_UP,gap=14)
+            assert r.ram(0x400,128) == original
+            r.press(BTN_UP,gap=14)
+            assert r.ram(0x400,128) == board
+        r.press(BTN_A,gap=6)
+        wait_for_play(r)
+        assert r.ram(0x400,128) == board
+        start = r.nes.save()
+        # Drop without aiming. For a center clear, repeat against the wall.
+        for direction in (0, BTN_LEFT):
+            if direction:
+                r.nes.load(start)
+            for _ in range(250):
+                r.step(direction | BTN_DOWN, 6)
+                if on_result(r):
+                    break
+            assert on_result(r), title
+            if r.nes[0x781E] == 2:
+                break
+        else:
+            raise AssertionError(title)
+        r.nes.load(start)
+        for x,o,*entry in moves:
+            if i == 19:
+                rotate_left(r)
+                break
+            for _ in range(480):
+                if r.r('mode') != 2 or r.r('P1::state') == 1:
+                    break
+                r.step()
+            if r.r('mode') != 2:
+                break
+            right = 7 if o & 1 else 6
+            steer_and_drop(r,right-x,o if o & 1 else o^2,
+                           right-entry[0] if entry else None)
+        for _ in range(480):
+            if on_result(r):
+                break
+            r.step()
+        r.step(0,12)
+        assert on_result(r) and r.ram(0x781E,2) == [1,5], title
+        clocks.append(frames(r))
+        base = active_slot_base(r)
+        assert bytes(r.ram(base+16,0x3F0)) == regular[16:0x400], title
+        assert r.ram(base+0x415,2) == [i+1,3*(i+1)], title
+        if i % 8 == 0:
+            print("OK mirrored through",title)
+
+    r.nes.reset()
+    to_menu(r)
+    base = active_slot_base(r)
+    verify_slot(r,base,7+85)
+    for i, clock in enumerate(clocks):
+        offset = 0x480 + 4*i + (0 if i < 16 else 0x100 if i < 64 else 0x200)
+        assert r.ram(base+offset,4) == [1,5,len(plans[i]),3], i
+        assert r.ram(base+0x680+2*i,2) == list(clock.to_bytes(2,"little")), i
+    for _ in range(6):
+        r.press(BTN_RIGHT,gap=10)
+    r.press(BTN_START,gap=16)
+    before = nt(r,NT0)
+    assert b"CLEAR: 16/85 STARS: 48/255" in before, before[384:416]
+    r.press(BTN_SEL,gap=18)
+    after = nt(r,NT0)
+    assert b"MIRROR 85/85 STARS: 255/255" in after, after[384:416]
+    assert after[24*32:26*32] == before[24*32:26*32]
+    assert b"S S S S S S S S" in after[21*32:22*32]
+    r.press(BTN_SEL,gap=18)
+    assert nt(r,NT0) == before
+    print("OK all 85 reflected passes, misses, separate clocks and grades after reset")
+
+
+if __name__ == '__main__':
+    main()

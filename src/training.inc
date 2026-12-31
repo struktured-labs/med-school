@@ -288,6 +288,9 @@ b1_puts:
   sta PPUDATA
   rts
 
+b1_divider:
+  ldx #UI_ML
+  ldy #UI_MR
 b1_hline:
   stx exp_tmp4
   sty exp_tmp5
@@ -295,7 +298,7 @@ b1_hline:
   jsr b1_set_rc
   lda exp_tmp4
   sta PPUDATA
-  lda exp_tmp3
+  lda #UI_H
   ldx #28
 @f:
   sta PPUDATA
@@ -327,8 +330,6 @@ b1_vbars:
   rts
 
 b1_draw_shell:
-  lda #UI_H
-  sta exp_tmp3
   lda #1
   ldx #UI_TL
   ldy #UI_TR
@@ -336,14 +337,8 @@ b1_draw_shell:
   lda #2
   ldx #27
   jsr b1_vbars
-  lda #UI_H
-  sta exp_tmp3
   lda #3
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
-  lda #UI_H
-  sta exp_tmp3
+  jsr b1_divider
   lda #28
   ldx #UI_BL
   ldy #UI_BR
@@ -381,6 +376,7 @@ trn_picker_enter:
   sta exp_screen
   lda #0
   sta exp_arm
+  sta trn_mirror
   sta trn_path_step
   jmp trn_picker_draw
 
@@ -490,23 +486,11 @@ trn_picker_draw:
 
   ; Selected lesson instructor (row 22)
   b1_text 22, 4, str_trn_coach
-  ldy exp_lesson
-  lda trn_budgets,y
-  and #7
-  tax
-  lda trn_inst_lo,x
-  sta exp_ui_ptr
-  lda trn_inst_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_instructor
 
   ; Divider row 23 + Footer
-  lda #UI_H
-  sta exp_tmp3
   lda #23
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
 
   b1_text 25, 3, str_trn_f1
 
@@ -515,6 +499,17 @@ trn_picker_draw:
   jmp screen_on
 
 ; X = lesson. Return best grade without disturbing the scan index.
+trn_instructor:
+  ldy exp_lesson
+  lda trn_budgets,y
+  and #7
+  tax
+  lda trn_inst_lo,x
+  sta exp_ui_ptr
+  lda trn_inst_hi,x
+  sta exp_ui_ptr+1
+  jmp b1_puts
+
 trn_grade:
   lda sram_status
   bmi :+
@@ -524,6 +519,8 @@ trn_grade:
   lda sram_slot_ptr
   sta exp_ui_ptr
   lda sram_slot_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
   ; Grade pages skip puzzle flags at 16 and personal clocks at 64.
   txa
@@ -676,6 +673,7 @@ trn_load_best:
   sta exp_ui_ptr
   lda sram_slot_ptr+1
   clc
+  adc trn_mirror
   adc #>SV_TRN_TIME
   sta exp_ui_ptr+1
   lda exp_lesson
@@ -702,6 +700,7 @@ trn_print_best:
 trn_coach_enter:
   lda #0
   sta trn_race
+  sta trn_mirror
   jsr trn_load_best
   lda #3
   sta mode
@@ -743,23 +742,11 @@ trn_coach_draw:
   lda #7
   ldx #4
   jsr b1_set_rc
-  ldy exp_lesson
-  lda trn_budgets,y
-  and #7
-  tax
-  lda trn_inst_lo,x
-  sta exp_ui_ptr
-  lda trn_inst_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_instructor
 
   ; Divider row 9
-  lda #UI_H
-  sta exp_tmp3
   lda #9
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
 
   ; Skip the title and advance past each compressed tip terminator.
   ldx exp_lesson
@@ -806,12 +793,8 @@ trn_coach_draw:
   jsr b1_puts
 :
   ; Divider row 18
-  lda #UI_H
-  sta exp_tmp3
   lda #18
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
 
   ; Objective & Par (rows 20, 22)
   b1_text 20, 3, str_coach_obj
@@ -844,12 +827,8 @@ trn_coach_draw:
 @footer:
 
   ; Footer (row 26)
-  lda #UI_H
-  sta exp_tmp3
   lda #24
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
 
   b1_text 26, 3, str_coach_foot
 
@@ -924,6 +903,16 @@ trn_coach_tick:
   lda exp_arm
   cmp #2
   beq @tips
+  lda padnew
+  and #BTN_UP
+  beq :+
+@flip:
+  lda trn_mirror
+  eor #TRN_MIRROR_PAGE
+  sta trn_mirror
+  jsr trn_load_best
+  jmp trn_study
+:
   lda trn_path_step
   bne :+
   lda padnew
@@ -946,10 +935,16 @@ trn_coach_tick:
   jmp trn_study
 @tips:
   lda padnew
+  and #BTN_UP
+  bne @flip
+  lda padnew
   and #BTN_LEFT
   beq @start
   lda #1
   sta exp_arm
+  lda #0
+  sta trn_mirror
+  jsr trn_load_best
   jmp trn_coach_draw
 @start:
   lda padnew
@@ -960,6 +955,18 @@ trn_coach_tick:
   jsr audio_sfx
   jmp trn_launch_play
 @ret:
+  rts
+
+trn_column:
+  and #7
+  pha
+  lda trn_mirror
+  beq :+
+  pla
+  eor #7
+  rts
+:
+  pla
   rts
 
 ; Look up the incoming batch after capsule X (one-based). Return its
@@ -1082,6 +1089,21 @@ trn_study:
   sta PPUDATA
   lda #' '
   sta PPUDATA
+  lda trn_mirror
+  beq @title
+  ldx #17
+  jsr @text
+  ldx exp_lesson
+  jsr trn_grade
+  jsr b1_put_grade
+  lda trn_best
+  ora trn_best+1
+  beq @boards
+  lda #' '
+  sta PPUDATA
+  jsr trn_print_best
+  jmp @boards
+@title:
   ldx exp_lesson
   jsr trn_show_name
 
@@ -1262,18 +1284,24 @@ trn_study:
   ldx #0
 @column:
   ldy exp_tmp4
+@check:
   lda trn_hits,y
   beq @empty
-  and #7
+  jsr trn_column
   sta exp_tmp0
   cpx exp_tmp0
-  bne @empty
+  beq @hit
+  iny
+  tya
+  and #3
+  bne @check
+  beq @empty
+@hit:
   lda trn_hits,y
   lsr
   lsr
   lsr
   ora #$E0
-  inc exp_tmp4
   bne @put
 @empty:
   lda #$E0
@@ -1285,12 +1313,8 @@ trn_study:
   inc exp_tmp5
   bne @batch
 @foot:
-  lda #UI_H
-  sta exp_tmp3
   lda #24
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
   lda #25
   ldx #3
   jsr b1_set_rc
@@ -1535,8 +1559,9 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach,<@flipped
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach,>@flipped
+@flipped: .byte "MIRROR GRADE ",0
 @plan_label: .byte "PLAN"
 @first: .byte "FIRST    ",0
 @next: .byte "NEXT     ",0
@@ -1554,7 +1579,7 @@ trn_study:
 @coach: .byte "YOURS           COACH",0
 @locked: .byte "LOCKED          AFTER",0
 @back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
-@controls: .byte "LEFT: TIPS  A/START: PLAY",0
+@controls: .byte "L:TIPS  UP:FLIP  A:PLAY",0
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$0A,$0A,$AA,$AA,$AA,$8A,$AA
@@ -1800,7 +1825,7 @@ trn_eval_lock:
   lda trn_hits,y
   beq @ready
   pha
-  and #7
+  jsr trn_column
   sta gq_col,x
   pla
   lsr
@@ -1918,12 +1943,8 @@ trn_result_draw:
   sta PPUDATA
   jsr trn_feedback
 
-  lda #UI_H
-  sta exp_tmp3
   lda #23
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b1_hline
+  jsr b1_divider
 
   lda #25
   ldx #4

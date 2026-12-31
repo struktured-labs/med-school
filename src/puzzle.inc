@@ -120,22 +120,12 @@ puz_calc_idx:
 
 ; Read solved byte for puzzle A (0..251) from active SRAM slot -> A
 puz_get_solved_byte:
-  sta exp_tmp0
-  lda sram_slot_ptr
-  clc
-  adc #SV_PUZ_BASE
+  .assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "puzzle save alignment"
+  tay
+  lda #SV_PUZ_BASE
   sta exp_ui_ptr
   lda sram_slot_ptr+1
-  adc #0
   sta exp_ui_ptr+1
-  lda exp_ui_ptr
-  clc
-  adc exp_tmp0
-  sta exp_ui_ptr
-  lda exp_ui_ptr+1
-  adc #0
-  sta exp_ui_ptr+1
-  ldy #0
   lda (exp_ui_ptr),y
   rts
 
@@ -504,12 +494,8 @@ puz_picker_selectors:
   rts
 @full_info:
   ; Divider row 17
-  lda #UI_H
-  sta exp_tmp3
   lda #17
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
 
   ; Stats (rows 19..21)
   b2_text 19, 3, str_rec_solv
@@ -549,12 +535,8 @@ puz_picker_selectors:
   sta PPUDATA
 
   ; Divider row 24 + Footer rows 25..26
-  lda #UI_H
-  sta exp_tmp3
   lda #24
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
 
   b2_text 25, 3, str_puz_f1
 
@@ -1199,6 +1181,30 @@ apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
   bne :+
+  lda trn_mirror
+  beq @normal
+  ; Reflect from the untouched opening. Swap only left/right links.
+  ldx #127
+@flip:
+  txa
+  eor #7
+  tay
+  lda mask2,y
+  cmp #$30
+  bcc @store
+  eor #$70
+@store:
+  sta board1,x
+  dex
+  bpl @flip
+  ; Keep the reflected opening for review.
+  ldx #127
+@save:
+  lda board1,x
+  sta mask2,x
+  dex
+  bpl @save
+@normal:
   lda exp_lesson
   jmp @number
 :
@@ -1567,12 +1573,8 @@ puz_result_draw:
   sta PPUDATA
 
 @foot:
-  lda #UI_H
-  sta exp_tmp3
   lda #23
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
 
   lda #25
   ldx #4

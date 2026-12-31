@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
-    .venv/bin/python tools/check_release.py    # 35 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 36 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -24,6 +24,18 @@ first two capsules, speed and par. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. During a drill, SELECT retries it.
+
+Press UP on a coach card to open Mirror practice. The bottle and incoming
+junk switch sides. Your capsule colors stay in the same order, so check
+which half should land on the left before you rotate. For Wall Kick,
+descend upright along the left wall and turn flat at the floor.
+UP on the study screen switches sides again. LEFT returns to the original
+tips and board. A or START plays the side on display. SELECT retries that
+side during play. Each new lesson starts on its ordinary coach card.
+
+Mirror has its own grades, best times and 255 stars. Press SELECT in
+Records to switch between regular and mirrored progress. Earlier saves
+keep their regular records and start with an empty Mirror page.
 
 On a coach card, SELECT starts a five-drill path for that skill. You
 begin at the first drill even if you opened the card for a later one.

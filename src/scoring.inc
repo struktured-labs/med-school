@@ -123,7 +123,10 @@ b2_puts:
   rts
 
 ; Draw outer frame top/bottom/divider/sides on cols 1..30 (width 30)
-; A = row, X = left tile, Y = right tile, exp_tmp3 = fill tile
+; A = row, X = left tile, Y = right tile
+b2_divider:
+  ldx #UI_ML
+  ldy #UI_MR
 b2_hline:
   stx exp_tmp4
   sty exp_tmp5
@@ -131,7 +134,7 @@ b2_hline:
   jsr b2_set_rc
   lda exp_tmp4
   sta PPUDATA
-  lda exp_tmp3
+  lda #UI_H
   ldx #28
 @f:
   sta PPUDATA
@@ -166,8 +169,6 @@ b2_vbars:
 ; Draw standard outer box (rows 1..28, cols 1..30) with gold banner on row 2
 b2_draw_shell:
   ; Row 1: top border
-  lda #UI_H
-  sta exp_tmp3
   lda #1
   ldx #UI_TL
   ldy #UI_TR
@@ -177,15 +178,9 @@ b2_draw_shell:
   ldx #27
   jsr b2_vbars
   ; Row 3: divider under banner
-  lda #UI_H
-  sta exp_tmp3
   lda #3
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
   ; Row 28: bottom border
-  lda #UI_H
-  sta exp_tmp3
   lda #28
   ldx #UI_BL
   ldy #UI_BR
@@ -478,6 +473,8 @@ exp_save_training_b2:
   lda sram_target_ptr
   sta exp_ui_ptr
   lda sram_target_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
   ; Commit the new time in the same CRC slot as the grade.
   ldx trn_faster
@@ -498,6 +495,8 @@ exp_save_training_b2:
   lda gframe+1
   sta (exp_ui_ptr),y
   lda sram_target_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
 @grades:
   ; Skip the solved cases at 16 and the clock table at 64.
@@ -553,6 +552,8 @@ exp_save_training_b2:
   sta exp_tmp0             ; cleared count
   sta exp_tmp1             ; stars sum
   lda sram_target_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
   ldx #0
 @sum:
@@ -586,6 +587,8 @@ exp_save_training_b2:
   cpx #TRN_LESSONS
   bne @sum
   lda sram_target_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
   ldy #SV_RES_CLEARED
   lda exp_tmp0
@@ -657,27 +660,10 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
 @nodaily:
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
-  ; Since $C0 + 251 = $1BB (> 255), compute 16-bit address in exp_ui_ptr!
-  lda sram_target_ptr
-  clc
-  adc #SV_PUZ_BASE
-  sta exp_tmp4
-  lda sram_target_ptr+1
-  adc #0
-  sta exp_tmp5
-  lda exp_tmp4
-  clc
-  adc exp_puz_idx
-  sta exp_tmp4
-  lda exp_tmp5
-  adc #0
-  sta exp_tmp5
-  ; Read existing puzzle byte
-  lda exp_tmp4
+  ; Slot bases are page aligned. Indexed indirect carries into page 1.
+  lda #SV_PUZ_BASE
   sta exp_ui_ptr
-  lda exp_tmp5
-  sta exp_ui_ptr+1
-  ldy #0
+  ldy exp_puz_idx
   lda (exp_ui_ptr),y
   sta exp_tmp1             ; old byte
   and #$07
@@ -717,6 +703,7 @@ exp_records_enter:
   sta exp_screen
   lda #0
   sta exp_arm
+  sta trn_mirror
   jsr exp_records_draw
   rts
 
@@ -810,17 +797,19 @@ exp_records_draw:
   jmp @r1p
 @r1p_done:
 
-  lda #UI_H
-  sta exp_tmp3
   lda #11
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
 
   ; Grades occupy eleven rows including the five Finals.
+  lda trn_mirror
+  beq :+
+  b2_text 12, 3, str_rec_flip
+  jmp records_totals
+:
   b2_text 12, 3, str_rec_clr
+records_totals:
   ldy #SV_RES_CLEARED
-  jsr b2_profile_byte
+  jsr b2_training_byte
   jsr b2_put2d
   lda #'/'
   sta PPUDATA
@@ -832,7 +821,7 @@ exp_records_draw:
   sta exp_ui_ptr+1
   jsr b2_puts
   ldy #SV_RES_STARS
-  jsr b2_profile_byte
+  jsr b2_training_byte
   jsr b2_put_count
   lda #'/'
   sta PPUDATA
@@ -874,6 +863,8 @@ exp_records_draw:
   lda sram_slot_ptr
   sta exp_ui_ptr
   lda sram_slot_ptr+1
+  clc
+  adc trn_mirror
   sta exp_ui_ptr+1
   lda exp_tmp6
   cmp #TRN_FIRST_PAGE
@@ -940,21 +931,23 @@ exp_records_draw:
   sta PPUDATA
 
   ; Divider row 26 + Footer row 27
-  lda #UI_H
-  sta exp_tmp3
   lda #26
-  ldx #UI_ML
-  ldy #UI_MR
-  jsr b2_hline
+  jsr b2_divider
 
   b2_text 27, 4, str_rec_foot
 
   jmp screen_on
 
+b2_training_byte:
+  lda trn_mirror
+  jmp b2_page
 b2_profile_byte:
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
+  lda #0
+b2_page:
+  ldx #0
+  stx exp_ui_ptr
+  clc
+  adc sram_slot_ptr+1
   sta exp_ui_ptr+1
   lda (exp_ui_ptr),y
   rts
@@ -984,7 +977,13 @@ exp_records_tick:
   sta exp_screen
   jmp call_enter_menu
 @stay:
-  rts
+  lda padnew
+  and #BTN_SELECT
+  beq @wait
+  lda trn_mirror
+  eor #TRN_MIRROR_PAGE
+  sta trn_mirror
+  jmp exp_records_draw
 
 .segment "BANK2_RO"
 
@@ -1012,10 +1011,11 @@ b2_pow10_hi:    .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
 str_rec_title: .byte "MED SCHOOL RECORDS",0
 str_rec_1p:    .byte "1P HIGH SCORES",0
 str_rec_empty: .byte "--------  ---  --   -",0
+str_rec_flip:  .byte "MIRROR ",0
 str_rec_clr:   .byte "CLEAR: ",0
 str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
 str_rec_solv:  .byte "SOLVED: ",0
 str_rec_strk:  .byte  " STREAK: ",0
 str_rec_best:  .byte "BEST: ",0
 str_rec_daily: .byte "    DAILY: ",0
-str_rec_foot:  .byte "B OR START: MAIN MENU",0
+str_rec_foot:  .byte "SEL: FLIP   B/START: MENU",0

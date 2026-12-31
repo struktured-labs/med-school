@@ -13,7 +13,7 @@ LOGS = ROOT / "build" / "checks"
 # Start the longest checks first. Keep all checks independent, including
 # after a failure, so one bad menu assertion can't hide a gameplay failure.
 CHECKS = """
-puzzle_mode builtin_cpu cpu_vs_controller cpu_random
+puzzle_mode builtin_cpu cpu_vs_controller mirror cpu_random
 study_board endurance pulse on_call chief_rounds drop_review
 fellowship overtime zero_waste pause_commentary puzzle_draws
 training_mode menu_music menu_fast_scroll preset_status coach_compare
