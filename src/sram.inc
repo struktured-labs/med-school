@@ -29,8 +29,7 @@ SRAM_DST_ZP      = $FD         ; [2] ZP copy dst (shares $FD/$FE with pc_ptr; ne
 sram_status      = $7800       ; bit7=present, bit2=inited, bit1=B valid, bit0=A valid
 sram_active      = $7801       ; 0 = Slot A active, 1 = Slot B active
 sram_gen         = $7802       ; [2] active generation counter (LE)
-sram_crc         = $7804       ; [2] CRC-16/CCITT-FALSE accumulator (lo, hi)
-sram_len         = $7806       ; [2] reserved
+; $7804..$7807 reserved
 sram_valid_a     = $7808       ; 0 or 1
 sram_valid_b     = $7809       ; 0 or 1
 sram_slot_ptr    = $780A       ; [2] active slot base ($6000 or $6C00)
@@ -50,17 +49,16 @@ sram_set_ptr_slot:
   rts
 @pages: .byte >SRAM_SLOT_A, >SRAM_SLOT_B
 
-; Fast inlined CRC-16/CCITT-FALSE for slot in A (0=A, 1=B).
-; Uses tmp0 (crc_lo) and tmp1 (crc_hi) in ZP (~31 cycles/byte, ~3.2 frames/slot).
-; Result stored in sram_crc (lo) and sram_crc+1 (hi).
+; Both callers already have the slot base in ptr. Save only its high
+; byte during the page walk. Return ptr restored, Y at the CRC field
+; and the CCITT-FALSE result in tmp0:tmp1 (low, high).
 sram_compute_slot_crc:
-  sta tmp2                 ; slot argument (A); tmp2 is free until the page loop sets it
   lda mmc1_bank            ; CRC tables live in bank 1 (fixed bank holds music data)
+  pha
+  lda ptr+1
   pha
   lda #1
   jsr mmc1_set_bank
-  lda tmp2
-  jsr sram_set_ptr_slot
   lda #$FF
   sta tmp0                 ; crc_lo
   sta tmp1                 ; crc_hi
@@ -96,30 +94,24 @@ sram_compute_slot_crc:
   inc ptr+1
   dec tmp2
   bne @pl
-  lda tmp0
-  sta sram_crc
-  lda tmp1
-  sta sram_crc+1
+  pla
+  sta ptr+1
+  ldy #$0A
   pla
   jmp mmc1_set_bank
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
 sram_validate_slot:
-  sta tmp3
   jsr sram_set_ptr_slot
-  ; Check magic "MSAV" (+$00..+$03)
+  ; Match magic and version. Flags remain covered by the CRC.
   ldy #0
 @mag:
   lda (ptr),y
   cmp sram_magic,y
   bne @bad
   iny
-  cpy #4
+  cpy #5
   bne @mag
-  ; Check version (+$04)
-  lda (ptr),y              ; y = 4
-  cmp #SRAM_VERSION
-  bne @bad
   ; Check payload length (+$08..+$09) == $0BF0
   ldy #8
   lda (ptr),y
@@ -140,17 +132,13 @@ sram_validate_slot:
   cpy #SRAM_HDR_SIZE
   bne @com
   ; Verify CRC-16/CCITT-FALSE
-  lda tmp3
   jsr sram_compute_slot_crc
-  lda tmp3
-  jsr sram_set_ptr_slot
-  ldy #$0A
   lda (ptr),y
-  cmp sram_crc
+  cmp tmp0
   bne @bad
   iny
   lda (ptr),y
-  cmp sram_crc+1
+  cmp tmp1
   bne @bad
   sec
   rts
@@ -199,21 +187,14 @@ sram_copy_active_to_target:
 ; Write header (+$00..+$09), compute & store CRC (+$0A..+$0B), and write commit marker (+$0C..+$0F) LAST.
 ; Input: A = slot (0=A, 1=B), sram_gen = generation to write.
 sram_finalize_slot:
-  sta tmp3
   jsr sram_set_ptr_slot
   ldy #0
 @mag:
   lda sram_magic,y
   sta (ptr),y
   iny
-  cpy #4
+  cpy #6                   ; write magic, version and zero flags
   bne @mag
-  lda #SRAM_VERSION
-  sta (ptr),y              ; +$04
-  iny
-  lda #0
-  sta (ptr),y              ; +$05
-  iny
   lda sram_gen
   sta (ptr),y              ; +$06
   iny
@@ -225,15 +206,11 @@ sram_finalize_slot:
   iny
   lda #>SRAM_PAYLOAD_LEN
   sta (ptr),y              ; +$09
-  lda tmp3
   jsr sram_compute_slot_crc
-  lda tmp3
-  jsr sram_set_ptr_slot
-  ldy #$0A
-  lda sram_crc
+  lda tmp0
   sta (ptr),y
   iny
-  lda sram_crc+1
+  lda tmp1
   sta (ptr),y
   ; Write commit marker LAST (+$0C..+$0F)
   ldy #$0C
@@ -388,7 +365,7 @@ sram_commit_save:
   rts
 
 .segment "RODATA"
-sram_magic:      .byte "MSAV"
+sram_magic:      .byte "MSAV", SRAM_VERSION, 0
 sram_commit_tag: .byte "OK!", $00
 .segment "BANK1_RO"
 ; CRC-16/CCITT-FALSE tables, read only by sram_compute_slot_crc with bank 1 mapped.

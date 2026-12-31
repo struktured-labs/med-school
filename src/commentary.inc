@@ -75,15 +75,37 @@ PC_WIDTH = 28
 .segment "BANK1"
 
 ; ------------------------------------------------------------- enter / leave
-pc_start:
-  lda #0
-  sta PPUCTRL
-  jsr wait_present
+; The chart and frozen board keep NMI enabled during the transition.
+; Reading PPUSTATUS in a tight loop can miss VBlank at the boundary,
+; stretching a blank frame over the next controller press.
+pc_blank:
+  lda nmi_ready
+  pha
+  lda #NMI_BLANK
+  sta nmi_ready
+  jsr b1_wait_blank
   lda #0
   sta PPUMASK
+  bit PPUSTATUS
+  pla                       ; pending upload on entry
+  rts
 
-  ; Preserve any board/HUD upload that had not reached the PPU yet.
+b1_wait_blank:
   lda nmi_ready
+:
+  cmp nmi_ready
+  beq :-
+  rts
+
+pc_present:
+  jsr b1_wait_blank
+  lda #0
+  sta nmi_ready
+  rts
+
+pc_start:
+  jsr pc_blank
+  ; Preserve any board/HUD upload that had not reached the PPU yet.
   beq @nopend
   and #1
   beq @pendhud
@@ -109,7 +131,6 @@ pc_start:
   jmp @he
 @nopend:
   lda #0
-  sta nmi_ready
   sta hudbuf
 
   lda #0
@@ -147,7 +168,7 @@ pc_start:
   ; the final vblank first can swallow a fresh START on the chart.
   jsr read_pads
 pc_present_chart:
-  jsr wait_present
+  jsr pc_present
   jsr pc_load_pal
   lda #0
   sta PPUSCROLL
@@ -193,16 +214,7 @@ pc_stop:
 ; 1 colors, 2 columns (one/frame), 3 combos (one/frame),
 ; 4 verdict, 5 compose line, 6 typewrite, 7 done
 pc_toggle:
-  lda pc_view
-  ldx #0
-  cmp #1
-  bne :+
-  ldx #$11
-:
-  stx PPUCTRL
-  jsr wait_present
-  lda #0
-  sta PPUMASK
+  jsr pc_blank
   jsr read_pads            ; sample SELECT release during the blank frame
   lda pc_view
   cmp #1
@@ -226,7 +238,7 @@ pc_toggle:
   bne @o2
   lda #3
   sta pc_view
-  jsr wait_present
+  jsr pc_present
   jsr restore_play_palette
   lda #0
   sta PPUSCROLL
@@ -1535,7 +1547,7 @@ pc_location:
 pc_draw_static:
   ldy #0
   ; The horizontal tees must replace both vertical rails at every divider.
-  lda #4                    ; vertical increment for both sides
+  lda #$84                    ; vertical increment for both sides
   sta PPUCTRL
 @rail:
   jsr @position
@@ -1543,7 +1555,7 @@ pc_draw_static:
   jsr @fill
   cpy #@banner-@items
   bcc @rail
-  lda #0
+  lda #$80
   sta PPUCTRL
 @band:
   jsr @position

@@ -104,6 +104,7 @@ ptr:  .res 2
 ctp:  .res 2           ; cell -> tile table for this frame (germ animation phase)
 nmi_count: .res 1
 nmi_ready: .res 1
+NMI_BLANK = 6             ; count VBlanks above the regular upload modes
 layout: .res 1          ; 0 = 1P screen, 1 = versus screen
 pad1: .res 1
 pad2: .res 1
@@ -2771,8 +2772,14 @@ nmi:
   bne @nmi_pending
   jmp nmi_skip
 @nmi_pending:
-  cmp #5
-  bne :+
+  cmp #NMI_BLANK-1
+  bcc :+
+  beq @training
+  ; During a full screen change keep the PPU address intact.
+  ; Signal VBlank without touching the scroll, audio or repeat clock.
+  inc nmi_ready
+  jmp nmi_restore
+@training:
   jsr trn_nmi_refresh      ; bank 1 held by the lesson picker
   jmp @refresh_done
 :
@@ -2852,6 +2859,7 @@ nmi_skip:
   jsr audio_nmi
 .endif
   inc nmi_count
+nmi_restore:
   pla
   tay
   pla

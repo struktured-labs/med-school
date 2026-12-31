@@ -75,20 +75,35 @@ def test_headers():
         assert (64 << nvram_shift) == 8192
     print("OK  NES 2.0 headers (all 4 variants: 64KB PRG, 8KB CHR, 8KB battery PRG-RAM, M1/M100)")
 
-def run_6502_in_workram(r, code_bytes, frames=4):
-    """Run a small 6502 routine placed at $7A00 by temporarily hijacking the main_loop hook
-    via a JSR-style trampoline? Simpler: we patch a single-shot call or run from a clean
-    reset? Even cleaner: write a small routine at $7A00 ending in JMP main_loop, or since
-    cynes doesn't expose PC directly, we test via a dedicated reset-free helper!
-    Wait: we CAN test MMC1 bank switching and SRAM save/commit directly by building a tiny
-    6502 driver ROM or by calling them cleanly! Let's check: does cynes expose PC? No, so
-    we can either assemble a tiny test harness linked with src/mmc1.inc + src/sram.inc OR
-    verify live ROM behavior directly! Let's do BOTH:
-    1) Live ROM verification of boot, reset, corruption recovery, wrap-around, pause Bank 1 switch.
-    2) Dedicated 6502 stress ROM assembled from the EXACT same src/mmc1.inc + src/sram.inc + src/mmc1.cfg
-       that runs 120 frames of tight Bank 0/1/2 switching under live NMI + sram_begin_save/sram_commit_save!
-    """
-    pass
+def test_slot_header_boundaries():
+    """A correct checksum cannot make a malformed save header valid."""
+    r = Rom(ROM, LAB)
+    r.step(0, 35)
+    clean = read_sram(r, SLOT_A, SLOT_SIZE)
+    for target, fallback in ((SLOT_A, SLOT_B), (SLOT_B, SLOT_A)):
+        write_sram(r, fallback, clean)
+        for offset in (0, 3, 4, 5, 8, 9, 10, 11, 12, 15):
+            header = bytearray(clean[:16])
+            header[6] = 2
+            if offset < 10:
+                header[offset] ^= 1
+            crc = crc16_ccitt_false(header[:10] + clean[16:])
+            header[10:12] = crc.to_bytes(2, "little")
+            if offset >= 10:
+                header[offset] ^= 1
+            write_sram(r, target, header)
+            before = read_sram(r, SLOT_A, 2*SLOT_SIZE)
+            r.nes.reset()
+            r.step(0, 35)
+            # The flags byte participates in the CRC but is not part of
+            # the version signature. Preserve the existing v1 behavior.
+            live = target if offset == 5 else fallback
+            status = 0x83 if offset == 5 else (0x81 if live == SLOT_A else 0x82)
+            assert r.nes[0x7800] == status, (target, offset)
+            assert r.ram(0x780A, 2) == [0, live >> 8], (target, offset)
+            assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == before
+    print("OK  both save slots distinguish magic, version, flags, length, CRC and commit")
+
 
 def test_live_rom_sram_and_banking():
     r = Rom(ROM, LAB)
@@ -543,6 +558,7 @@ def test_interrupted_case_save():
 if __name__ == "__main__":
     test_interrupted_case_save()
     test_headers()
+    test_slot_header_boundaries()
     test_live_rom_sram_and_banking()
     test_nmi_stress_and_save_driver_6502()
     print("PASS test/mmc1_sram.py")

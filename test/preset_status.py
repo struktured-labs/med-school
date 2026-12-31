@@ -46,13 +46,33 @@ def check_pause_edges(r, screen, port):
                 assert r.r("mode") == 3 and r.nes[0x7811] == screen
                 assert not r.r("paused") and not r.r("pc_view")
             elif action == BTN_START:
-                assert r.r("mode") == 2 and not r.r("paused")
+                assert r.r("mode") == 2 and not r.r("paused"), (screen,view,port)
             else:
                 # B still belongs to rotation on the frozen board.
                 want = 1 if action == BTN_SEL and view == 1 else 3
                 assert r.r("paused") and r.r("pc_view") == want, (screen,view,action)
             assert r.ram(0x6000,0x1800) == saved
     r.nes.load(active)
+
+
+def check_board_resume():
+    # Vary the point in the chart's typewriter animation. A transition
+    # must take one blank frame even if a pending letter just uploaded.
+    from puzzle_draws import launch
+    r = launch(17,15,3)
+    r.press(BTN_START, gap=12)
+    frozen = frames(r)
+    for delay in range(24):
+        assert r.r("pc_view") == 1 and r.r("paused")
+        state = r.nes.save()
+        r.step(BTN_SEL)
+        r.step()
+        assert r.r("pc_view") == 3 and frames(r) == frozen, delay
+        r.step(0,btn2=BTN_START)
+        r.step(0,5)
+        assert not r.r("paused") and frames(r) > frozen, delay
+        r.nes.load(state)
+        r.step()
 
 
 def check_exit():
@@ -289,6 +309,7 @@ def main():
     check_play_tiles()
     check_preview()
     check_exit()
+    check_board_resume()
     for idx, label in ((16, b"EMPTY"), (24, b"1L/DROP"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
         panel = nt(start(idx), NT0)
         assert panel[18*32+2:18*32+2+len(label)] == label, panel[18*32:19*32]
