@@ -1630,120 +1630,57 @@ copro_publish:
 PLAN = $03C0 + PNUM * 16
 
 ; empty / legal-anchor masks of every row into the shared scratch (bit c = column c)
-build_masks:               ; rows max(py-1,0)..15 (rows above are never consulted)
-  ldx py
-  beq @s
-  dex
-@s:
+build_row:
+  ; Live steering only needs row X. Rebuild X-1 as well because
+  ; the other player may have used the shared scratch last frame.
   txa
-  asl a
-  asl a
-  asl a
+  clc
+  adc #1
+  bne mask_range
+build_masks:
+  ldx py
+  lda ai_ty
+  clc
+  adc #1
+mask_range:
+  ; Build rows X through A-1, starting one row earlier for the
+  ; upper half of vertical drops. Only the requested rows are valid.
+  sta tmp1
+  cpx #0
+  beq :+
+  dex
+:
+  txa
+  asl
+  asl
+  asl
   tay
-@l:
-  lda board+7,y
-  cmp #1
-  rol tmp0
-  lda board+6,y
-  cmp #1
-  rol tmp0
-  lda board+5,y
-  cmp #1
-  rol tmp0
-  lda board+4,y
-  cmp #1
-  rol tmp0
-  lda board+3,y
-  cmp #1
-  rol tmp0
-  lda board+2,y
-  cmp #1
-  rol tmp0
-  lda board+1,y
-  cmp #1
-  rol tmp0
-  lda board+0,y
-  cmp #1
-  rol tmp0
+@row:
+  ; Bit c means column c is empty. Eight rotates replace all bits.
+  .repeat 8, col
+    lda board+7-col,y
+    cmp #1
+    rol tmp0
+  .endrepeat
   lda tmp0
   eor #$FF
   sta PL_EM,x
-  lsr a
-  and PL_EM,x
-  and #$7F
+  lsr
+  and PL_EM,x              ; shifting already excludes the right edge
   sta PL_LH,x
   lda PL_EM,x
   cpx #0
-  beq @v0
+  beq :+                   ; vertical top half clips on row zero
   and PL_EM-1,x
-  jmp @sv
-@v0:
-                           ; row 0 vertical: any empty column (top half clipped, as legal())
-@sv:
+:
   sta PL_LV,x
   tya
   clc
   adc #8
   tay
   inx
-  cpx #16
-  bne @l
-  rts
-
-; empty bits of row X -> A (bit c = column c empty); preserves X
-row_empty:
-  txa
-  asl a
-  asl a
-  asl a
-  tay
-  lda board+7,y
-  cmp #1
-  rol tmp0
-  lda board+6,y
-  cmp #1
-  rol tmp0
-  lda board+5,y
-  cmp #1
-  rol tmp0
-  lda board+4,y
-  cmp #1
-  rol tmp0
-  lda board+3,y
-  cmp #1
-  rol tmp0
-  lda board+2,y
-  cmp #1
-  rol tmp0
-  lda board+1,y
-  cmp #1
-  rol tmp0
-  lda board+0,y
-  cmp #1
-  rol tmp0
-  lda tmp0
-  eor #$FF
-  rts
-
-; masks of row X only (EM, LH, LV); uses EM of row X-1 recomputed directly
-build_row:
-  jsr row_empty
-  sta PL_EM,x
-  lsr a
-  and PL_EM,x
-  and #$7F
-  sta PL_LH,x
-  cpx #0
-  beq @t
-  dex
-  jsr row_empty
-  inx
-  and PL_EM,x
-  sta PL_LV,x
-  rts
-@t:
-  lda PL_EM,x              ; row 0 vertical: any empty column (top half clipped, as legal())
-  sta PL_LV,x
+  cpx tmp1
+  bne @row
   rts
 
 ; straight landing row for anchor ai_fin / ai_o from the current row -> ai_ty
@@ -1845,6 +1782,8 @@ plan_rows:
   rts
 @lower:
   inc ai_ty
+  ldx ai_ty
+  jsr build_row          ; extend legal masks with the new target
   jmp @fwd_next
 @tgt:
   lda ai_o
@@ -1957,31 +1896,6 @@ plan_rows:
   ldx pl_y
   sta PLAN,x
   jmp @back
-
-; pl_sa = {state A}  (state = x | o<<3)
-set_single:
-  pha
-  lda #0
-  sta pl_sa
-  sta pl_sa+1
-  sta pl_sa+2
-  sta pl_sa+3
-  pla
-  pha
-  and #7
-  tax
-  lda bit_tab,x
-  sta tmp0
-  pla
-  lsr a
-  lsr a
-  lsr a
-  tax
-  lda tmp0
-  sta pl_sa,x
-  rts
-
-
 
 ; =====================================================================
 ;  Built-in CPU clear bonus (VS CPU on a machine without the coprocessor).

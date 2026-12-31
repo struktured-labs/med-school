@@ -6,6 +6,39 @@ from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 
 
+def check_row_masks():
+    # Both planners write the same scratch page. Isolate one CPU at a
+    # time so the opponent cannot replace its masks before we read them.
+    for side in (0,1):
+        r = Rom(ROM, LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+        p = ("P1::","P2::")[side]
+        r.w(r.L[("P2::cpu","P1::cpu")[side]],0)
+        # An open spawn, edge blockers, offset roofs and an empty row.
+        occupied = [0x81,0x42,0x03,0x60,0,0x05,0x41,0x84,0xC2,
+                    0x13,0x45,0xC3,0x27,0xF1,0x55,0xF7]
+        if side:
+            occupied = [int(f"{v:08b}"[::-1],2) for v in occupied]
+        board = [5+(x+y)%3 if row & (1<<x) else 0
+                 for y,row in enumerate(occupied) for x in range(8)]
+        for j,cell in enumerate(board):
+            r.w(0x400+side*256+j,cell)
+        for _ in range(90):
+            r.step(0)
+            if r.r(p+"ai_have") == 2:
+                break
+        assert r.r(p+"ai_have") == 2 and r.r(p+"py") == 0
+        assert r.r(p+"ai_ty") == 15  # the channel reaches the floor
+        for y in range(16):
+            def empty(x,row):
+                return x < 8 and (row < 0 or not board[8*row+x])
+            for addr,dx,dy in ((0x100,0,0),(0x110,1,0),(0x120,0,-1)):
+                expected = sum(1 << x for x in range(8)
+                               if empty(x,y) and empty(x+dx,y+dy))
+                assert r.nes[addr+y] == expected, (side,y,addr,expected,r.nes[addr+y])
+    print("PASS single, horizontal and clipped vertical anchors on both boards")
+
+
 def check_blocked_candidate():
     # A blocked first drop used to leave the previous turn's scratch board
     # in service. Seed a tempting phantom clear and a different real one.
@@ -43,6 +76,7 @@ def check_blocked_candidate():
     print("PASS both CPUs ignore stale clears when column one is blocked")
 
 
+check_row_masks()
 check_blocked_candidate()
 out = []
 for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):

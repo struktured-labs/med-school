@@ -188,6 +188,25 @@ pl_ry: .res 1
   .include "player.inc"
 .endscope
 
+; pl_sa = {state A}  (state = x | o<<3)
+set_single:
+  ldx #0
+  stx pl_sa
+  stx pl_sa+1
+  stx pl_sa+2
+  stx pl_sa+3
+  tax
+  and #7
+  tay
+  txa
+  lsr a
+  lsr a
+  lsr a
+  tax
+  lda bit_tab,y
+  sta pl_sa,x
+  rts
+
 preset_solo:
   lda #0
   sta exp_screen
