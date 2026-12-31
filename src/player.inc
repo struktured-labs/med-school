@@ -1837,7 +1837,33 @@ landing_row:
   inx
   stx ly
   jsr legal
-  bcs landing_row
+  bcc @stop
+  ; Y now points to the first valid anchor. Stay in this
+  ; column and check only cells that enter the footprint.
+  lda lo_
+  lsr
+  bcs @upright
+@flat:
+  inx
+  tya
+  adc #8                    ; C clear, index never exceeds 135
+  bmi @stop
+  tay
+  lda board,y
+  ora board+1,y
+  beq @flat
+  bne @stop
+@upright:
+  clc
+@single:
+  inx
+  tya
+  adc #8
+  bmi @stop
+  tay
+  lda board,y                ; upper half reuses previous anchor
+  beq @single
+@stop:
   dex
   rts
 

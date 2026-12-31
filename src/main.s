@@ -3700,6 +3700,18 @@ turn_sources:
 
 ; in-row closure of pl_sa at row Y under lateral moves and A/B rotation (left kick)
 close_fwd:
+  ; Often every legal pose can already descend from the row above.
+  ; Neither shifting nor kicking can add a pose outside these masks.
+  lda pl_sa
+  and pl_sa+2
+  cmp PL_LH,y
+  bne :+
+  lda pl_sa+1
+  and pl_sa+3
+  cmp PL_LV,y
+  bne :+
+  rts
+:
   lda PL_LH,y              ; fully open row: any seed reaches every state
   cmp #$7F
   bne @loop
@@ -3756,41 +3768,54 @@ close_fwd:
   inx
   cpx #4
   bne @lo
-  ; rotations into orientation X from X-1 and X+1
-  lda #0
-  sta pl_chg
-  ldx #0
-@o:
-  jsr turn_sources
-  beq @rh
-  lda tmp1
-  and PL_LV,y
-  jmp @acc
-@rh:
+  ; Both turns from an upright pair have the same set of legal
+  ; horizontal anchors. Compute the no-kick and left-kick targets
+  ; once and add them to both horizontal orientations.
+  lda pl_sa+1
+  ora pl_sa+3
+  sta tmp1
   lda PL_LH,y
   eor #$FF
   and tmp1
-  lsr a
+  lsr
+  ora tmp1
   and PL_LH,y
-  sta tmp2
-  lda tmp1
-  and PL_LH,y
-  ora tmp2
-@acc:
-  ora pl_sa,x
-  cmp pl_sa,x
-  beq @nc
-  sta pl_sa,x
-  inc pl_chg
-@nc:
-  inx
-  cpx #4
-  bne @o
-  lda pl_chg
-  beq @done
-  jmp @loop
-@done:
+  tax
+  ora pl_sa
+  cmp pl_sa
+  sta pl_sa
+  bne @changed
+  txa
+  ora pl_sa+2
+  cmp pl_sa+2
+  sta pl_sa+2
+  bne @again
+  ; Turning upright never kicks. Repeat lateral closure whenever
+  ; either orientation gains an anchor.
+  ora pl_sa
+  and PL_LV,y
+  tax
+  ora pl_sa+1
+  cmp pl_sa+1
+  sta pl_sa+1
+  bne @more
+  txa
+  ora pl_sa+3
+  cmp pl_sa+3
+  sta pl_sa+3
+  bne @again
   rts
+@changed:
+  txa
+  ora pl_sa+2
+  sta pl_sa+2
+  jmp @loop
+@more:
+  txa
+  ora pl_sa+3
+  sta pl_sa+3
+@again:
+  jmp @loop
 
 ; one backward layer at row Y: pl_sa |= predecessors(pl_sa); pl_chg = changed
 pred_step:

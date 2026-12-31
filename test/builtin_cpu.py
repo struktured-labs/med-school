@@ -1,14 +1,79 @@
 """Built-in (no-copro) CPU: CPU vs CPU and VS CPU run on the 6502; check it plays, clears
 viruses on both sides and finishes each seeded round."""
 import sys, json, random
-sys.path.insert(0, "test"); sys.path.insert(0, "ref")
+sys.path.insert(0, "tools"); sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 
 
-def check_row_masks():
-    sys.path.insert(0, "tools")
+def check_landings(r, board, side):
     from gen_puzzles import reachable_locks, is_grounded, can_place
+    # Compare the complete set of legal landings against the puzzle
+    # solver's controller search, including pockets beyond blockers.
+    actual = set()
+    for i,mask in enumerate(r.ram(0x130,64)):
+        y,turn = divmod(i,4)
+        for x in range(8):
+            if mask & (1 << x):
+                assert can_place(board,x,y,turn), (side,x,y,turn)
+                if is_grounded(board,x,y,turn):
+                    actual.add((x,y,turn))
+    expected = set(reachable_locks(board))
+    assert actual == expected, (side,actual ^ expected)
+
+
+def check_overhangs():
+    # Ask for row 15 so the CPU must compute every row, including
+    # inaccessible pockets. Compare with the puzzle solver's BFS.
+    rng = random.Random(176)
+    for side, p in enumerate(("P1::","P2::")):
+        r = Rom(ROM, LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=3)
+        r.w(r.L[("P2::cpu","P1::cpu")[side]], 0)
+        for _ in range(60):
+            if r.nes[0x57f0+side]:
+                break
+            r.step()
+        assert r.nes[0x57f0+side]
+        initial = r.nes.save()
+        for sample in range(32):
+            r.nes.load(initial)
+            board = [5 if rng.randrange(10) < 1+sample%5 else 0 for _ in range(128)]
+            board[3:5] = [0,0]
+            for j,cell in enumerate(board):
+                r.w(0x400+256*side+j,cell)
+            for j,value in enumerate((1,2,2,1,15)):
+                r.w(0x5484+512*side+j,value)
+            for field,value in (("k_tuck",1),("pflags",0),("react_t",0)):
+                r.w(r.L[p+field],value)
+            for _ in range(5):
+                r.step()
+                if r.r(p+"ai_have") == 2:
+                    break
+            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ty") == 15
+            check_landings(r, board, side)
+        # The same mailbox without a tuck must stop at the first
+        # blocked cell under either half, or at the floor.
+        heights = [1, 16, 13, 6, 11, 4, 9, 16]
+        if side:
+            heights.reverse()
+        for orientation, turn in enumerate((3, 1, 0, 2)):
+            width = 1 if turn & 1 else 2
+            for col in range(9-width):
+                r.nes.load(initial)
+                for j in range(128):
+                    r.w(0x400+256*side+j, 5 if j//8 >= heights[j%8] else 0)
+                for j,value in enumerate((1,col,orientation,255,255)):
+                    r.w(0x5484+512*side+j,value)
+                r.w(r.L[p+"pflags"],0)
+                r.w(r.L[p+"react_t"],0)
+                r.step()
+                assert r.r(p+"ai_have") == 2
+                assert r.r(p+"ai_ty") == min(heights[col:col+width])-1, (side,col,turn)
+    print("PASS grounded CPU poses agree with BFS across 64 overhang boards")
+
+
+def check_row_masks():
     # Both planners write the same scratch page. Isolate one CPU at a
     # time so the opponent cannot replace its masks before we read them.
     for side in (0,1):
@@ -38,18 +103,7 @@ def check_row_masks():
                 expected = sum(1 << x for x in range(8)
                                if empty(x,y) and empty(x+dx,y+dy))
                 assert r.nes[addr+y] == expected, (side,y,addr,expected,r.nes[addr+y])
-        # Compare the complete set of legal landings against the puzzle
-        # solver's controller search, including pockets beyond blockers.
-        actual = set()
-        for i,mask in enumerate(r.ram(0x130,64)):
-            y,turn = divmod(i,4)
-            for x in range(8):
-                if mask & (1 << x):
-                    assert can_place(board,x,y,turn), (side,x,y,turn)
-                    if is_grounded(board,x,y,turn):
-                        actual.add((x,y,turn))
-        expected = set(reachable_locks(board))
-        assert actual == expected, (side,actual ^ expected)
+        check_landings(r, board, side)
     print("PASS all row masks and grounded landings on both boards")
 
 
@@ -292,6 +346,7 @@ check_edge_scores()
 check_delayed_turn(2,1,1)
 check_delayed_turn(1,2,3)
 check_row_masks()
+check_overhangs()
 check_blocked_candidate()
 out = []
 for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
@@ -312,8 +367,8 @@ for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
         if r.r("P1::state") in (5, 6) or r.r("P2::state") in (5, 6): break
     if gid == 0:
         # Same board, simultaneous plans. Exclude setup and keep at
-        # least 99.6 percent of the first 5000 frames playable.
-        assert missed * 5000 <= 20 * min(5000, f-30), missed
+        # least 99.84 percent of the first 5000 frames playable.
+        assert missed * 5000 <= 8 * min(5000, f-30), missed
         print(f"Level 8 simultaneous planning: {missed}/{min(5000, f-30)} missed ticks")
     out.append(dict(gid=gid, lv=lv, frames=f, v0=v0, v1=(r.r("P1::vcount"), r.r("P2::vcount")),
                     locks=locks, st=(r.r("P1::state"), r.r("P2::state"))))
