@@ -210,8 +210,16 @@ bank0_sig: .byte "BNK0"
 .segment "TEXT2"
 .segment "BANK1"
 pc_start:
-pc_tick:
 pc_stop:
+  rts
+pc_tick:
+  ldx #CASE_CHART_VECTOR
+  jsr bank_call
+  lda mmc1_bank
+  cmp #1
+  bne @bad
+  inc tmp1
+@bad:
   rts
 trn_study:
   jsr call_exp_apply_preset
@@ -222,6 +230,14 @@ trn_study:
 @bad:
   rts
 .segment "BANK2"
+puz_chart_line:
+  lda mmc1_bank
+  cmp #2
+  bne @bad
+  lda #$60
+  sta tmp1
+@bad:
+  rts
 msr_tick:
 exp_save_training_b2:
   rts
@@ -364,6 +380,11 @@ reset:
   jsr call_record_1p_score
   lda tmp1
   cmp #$52
+  bne @err3
+  ; Chart composition calls Bank 2 from Bank 1, then resumes Bank 0.
+  jsr call_pc_tick
+  lda tmp1
+  cmp #$61
   bne @err3
 @restored:
   ; Verify Bank 0 was restored cleanly

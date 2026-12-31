@@ -3,7 +3,7 @@
 ; Continue the MMC1 call table so UI dispatch can use the same RTS stub.
 ; Screen ticks come first, followed by entry points in menu order.
 UI_VECTOR_BASE = * - bank_targets
-.assert UI_VECTOR_BASE = 16, error, "UI vectors must follow MMC1 call table"
+.assert UI_VECTOR_BASE = CASE_CHART_VECTOR + 2, error, "UI vectors must follow MMC1 call table"
   .word trn_picker_tick-1, trn_coach_tick-1, trn_result_tick-1
   .word puz_picker_tick-1, puz_result_tick-1, exp_records_tick-1
   .word trn_picker_enter-1, puz_picker_enter-1, exp_records_enter-1

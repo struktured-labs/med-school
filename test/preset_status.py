@@ -126,12 +126,14 @@ def check_chart_goals():
     from puzzle_draws import launch
     from pause_commentary import NT1
 
-    def chart(r, drops, advice=None):
+    def chart(r, drops, advice=None, setup=None):
         before = frames(r)
         r.press(BTN_START, gap=460)
         panel = nt(r, NT1)
         detail = panel[6*32+2:6*32+30].rstrip()
         assert detail.endswith(b"DROPS: " + drops), detail
+        if setup:
+            assert panel[13*32+2:13*32+30].rstrip() == setup, panel[13*32:14*32]
         if advice:
             assert panel[22*32+2:22*32+30].rstrip() == advice, panel[22*32:23*32]
         assert r.r("paused") and frames(r) == before
@@ -140,11 +142,19 @@ def check_chart_goals():
 
     # Double Bridge has a tempting first-turn clear. The same rule
     # applies to case 235. Both have a quiet setup and one finishing drop.
-    for r, move in ((start(81), (1,3,2)), (launch(17,13), (0,0))):
-        chart(r, b"0/2", b"RX: NO CLEARS UNTIL DROP 2")
+    for r, move, trap in ((start(81), (1,3,2), (6,1)), (launch(17,13), (0,0), (7,3))):
+        col = str(trap[0]+1).encode()
+        chart(r, b"0/2", b"RX: NO CLEARS UNTIL DROP 2", b"AVOID YELLOW IN COL " + col)
+        # Actually follow the highlighted bad drop. Both cases must
+        # fail immediately, before the finishing turn.
+        before = r.nes.save()
+        steer_and_drop(r, *trap)
+        r.step(0, 24)
+        assert r.nes[0x781E] == 2 and r.nes[0x7817] == 1 and r.nes[0x781C]
+        r.nes.load(before)
         steer_and_drop(r, *move)
         r.step(0, 10)
-        chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW")
+        chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW", b"YELLOW 3-STACK: COL " + col)
 
     solo = Rom(ROM, LAB)
     solo.start_game(3, 1, 31, 57)
@@ -204,27 +214,33 @@ def check_case_chart():
     from puzzle_draws import launch
     from pause_commentary import NT1, wait_done
 
-    def check(r, header, rule):
+    def check(r, header, category, rule):
         frozen = frames(r), r.ram(0x400,128)
         r.press(BTN_START, gap=8)
         wait_done(r)
         panel = nt(r, NT1)
         rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
-        assert rows == [header, b"CLEAR ALL GERMS", rule, b""], rows
+        assert rows == [header, category, b"CLEAR ALL GERMS", rule], rows
         assert frozen == (frames(r), r.ram(0x400,128))
         r.press(BTN_START, gap=10)
         assert not r.r("paused")
 
-    check(launch(1,0), b"CASE #01", b"")
-    check(launch(1,12), b"CASE #217    LINES 0/3", b"3 OR MORE LINES ON ONE DROP")
+    check(launch(1,0), b"CASE #01", b"1-MOVE CLEAR EASY", b"")
+    check(launch(1,12), b"CASE #217    LINES 0/3", b"TRIPLE PLAY  EASY",
+          b"3 OR MORE LINES ON ONE DROP")
+    # Random and Daily must identify the draw even though the selector
+    # stays on its special entry. Also cover both ends of the tier table.
+    check(launch(17,14,2), b"CASE #171    RELAY 0/3", b"CHAIN RELAY  MED",
+          b"2 OR MORE WAVES PER DROP")
+    check(launch(2427,15,3), b"CASE #17", b"1-MOVE CLEAR HARD", b"")
     r = launch(1,10)
     rule = b"ALTERNATE 1 THEN 2 WAVES"
-    check(r, b"CASE #181    1X OK 0/2", rule)
+    check(r, b"CASE #181    1X OK 0/2", b"PULSE CHECK  EASY", rule)
     steer_and_drop(r,0,0)
     r.step(0,10)
-    check(r, b"CASE #181    2X OK 1/2", rule)
+    check(r, b"CASE #181    2X OK 1/2", b"PULSE CHECK  EASY", rule)
     r.press(BTN_SEL, gap=20)
-    check(r, b"CASE #181    1X OK 0/2", rule)
+    check(r, b"CASE #181    1X OK 0/2", b"PULSE CHECK  EASY", rule)
 
 
 def main():

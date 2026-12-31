@@ -23,9 +23,10 @@ paused board. Press START again to resume. The chart shows drops used
 against par. Pause a regular Training drill to reread the three coach
 tips below the virus meters. Mirror shows the goal there because the
 original tips may name specific columns. In Puzzle the same rows show
-the case number, any extra rule and your progress on that rule.
-In Hold Fire, it names the drop to wait for and tells you
-when to clear. In standard solo play the chart counts drops for the
+the case number, category, difficulty and progress on any extra rule.
+Random and Daily Dose show the category and difficulty of the current draw.
+In Hold Fire, the chart flags a color and column that would clear too
+soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.
 
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,

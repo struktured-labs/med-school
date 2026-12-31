@@ -860,13 +860,18 @@ pc_case:
   jmp pc_composed
 @goal:
   cmp #7
-  bne @rule
-  lda #S_GERMS
-  jmp pc_emit_done
-@rule:
+  bne :+
+  ldx #CASE_CHART_VECTOR
+  jsr bank_call
+  jmp pc_composed
+:
+  ldx #0                   ; every case requires clearing all germs
+  cmp #8
+  beq @emit
   ldx exp_obj_param
   stx pc_a
   ldx exp_obj_type
+@emit:
   lda @rules,x
   jmp pc_emit_done
 @rules:
@@ -957,47 +962,37 @@ pc_compose:
   lda #S_NOVIRUS
   jmp pc_emit_done
 @some:
-  ; find maximum and minimum colours
-  lda #1
-  sta pc_c
-  lda pc_rec+F_C,x
-  sta pc_a                 ; max
-  sta pc_b                 ; min
-  lda #1
-  sta pc_t0                ; min colour
+  ; Compare the actual count against the minimum before resetting
+  ; the tie flag for a new maximum. X walks the player's three totals.
+  lda #$FF
+  sta pc_b                 ; minimum
   lda #0
+  sta pc_a                 ; maximum
   sta pc_t1                ; number of colours present
-  sta pc_t2                ; ties for max
   ldy #1
 @cl:
-  tya
-  clc
-  adc pc_base
-  tax
-  lda pc_rec+F_C-1,x
-  beq @absent
+  lda pc_rec+F_C,x
+  cmp pc_b
+  bcs :+
+  sta pc_b
+  sty pc_t0                ; least common colour
+:
+  cmp #0
+  beq @next_color
   inc pc_t1
-@absent:
   cmp pc_a
-  bcc @notmax
+  bcc @next_color
   beq @tie
   sta pc_a
   sty pc_c
   lda #0
-  sta pc_t2
-  jmp @min
+  beq @flag
 @tie:
-  cpy #1
-  beq @min
-  inc pc_t2
-  jmp @min
-@notmax:
-@min:
-  cmp pc_b
-  bcs @mn
-  sta pc_b
-  sty pc_t0
-@mn:
+  lda #1
+@flag:
+  sta pc_t2                ; tie for maximum
+@next_color:
+  inx
   iny
   cpy #4
   bne @cl
@@ -1074,6 +1069,14 @@ pc_combo_text:
   clc
   adc #1
   sta pc_a
+  lda pc_rec+F_COMBO,x
+  cmp #2
+  bcc @normal
+  jsr pc_hold_turn
+  bcs @normal
+  lda #S_AVOID
+  bne pc_emit_done
+@normal:
   lda pc_rec+F_COMBO,x
   clc
   adc #S_NOCOMBO
@@ -1242,19 +1245,29 @@ pc_head_1p:
   lda #S_OK
   jmp pc_emit_done
 
-pc_advice:
-  ; Hold Fire rejects even a good partial match. Count locks, including
-  ; one still resolving, just as the DROPS line does.
+; Carry clear only while Hold Fire forbids a clear. Preserve X (player).
+; On return A identifies Hold Fire, as distinct from an ordinary turn.
+pc_hold_turn:
   lda exp_mode
-  beq @normal
+  beq @free
   lda exp_obj_type
   cmp #OBJ_HOLD
-  bne @normal
+  bne @free
+  ldy P1::locked           ; include a lock still resolving like DROPS does
+  iny
+  cpy exp_caps_par
+  rts
+@free:
+  lda #0
+  sec
+  rts
+
+pc_advice:
+  jsr pc_hold_turn
+  tay
+  beq @normal
   lda exp_caps_par
   sta pc_a
-  ldx P1::locked
-  inx
-  cpx pc_a
   lda #S_WAIT
   bcc :+
   lda #S_FINISH
@@ -1337,8 +1350,6 @@ pc_typewrite:
   cpx #EXP_PUZZLE
   bne @drill
   cmp #9
-  beq @skip
-  cmp #8
   bne @next
   lda exp_obj_type
   beq @skip

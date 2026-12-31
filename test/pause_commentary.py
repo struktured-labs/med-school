@@ -196,7 +196,19 @@ def buried():
     b.put(15, 2, V(BLUE))
     return b
 
+def colors(*germs):
+    b = Board()
+    for col, color in enumerate(germs):
+        b.put(15, col, V(color))
+    return b
+
+
 SCENARIOS = [
+    # A new maximum must not become a zero minimum. Yellow leads
+    # 1:2:0 while blue leads 2:2:3 by one, below the heavy threshold.
+    ("vs_color_extremes", 2, lambda: colors(RED,YELLOW,YELLOW),
+     lambda: colors(RED,YELLOW,BLUE,RED,YELLOW,BLUE,BLUE),
+     ["BLUE SHORTAGE", "BLUE LEADS THE VIRUS COUNT"]),
     ("1p_clean", 0, clean, None,
      ["CLEAN BOARD - NO CAPSULES", "VIRUS COLORS ARE BALANCED", "COLUMNS STABLE - TOP 1"]),
     ("1p_choked", 0, choked, None,

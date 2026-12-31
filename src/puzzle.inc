@@ -294,13 +294,39 @@ puz_show_category:
   tax
   ldy #12
 puz_write_field:
+  lda paused
+  bne @chart
+@ppu:
   lda puz_cat_names,x
   sta PPUDATA
   inx
   dey
-  bne puz_write_field
+  bne @ppu
+  rts
+@chart:
+  sty exp_tmp1
+  ldy pc_len
+@copy:
+  lda puz_cat_names,x
+  sta pc_buf,y
+  inx
+  iny
+  dec exp_tmp1
+  bne @copy
+  sty pc_len
   rts
 
+; The pause chart and result use the drawn case, even in Random or Daily.
+puz_chart_line:
+  jsr puz_split_case
+  tya
+  pha
+  txa
+  jsr puz_show_category
+  ldx #puz_fields-puz_cat_names   ; leading space
+  ldy #1
+  jsr puz_write_field
+  pla
 puz_show_difficulty:
   asl
   asl                       ; four letters per tier, carry clear
@@ -1399,15 +1425,7 @@ puz_result_draw:
   jsr b2_put_count
 
   ui_position 8, 5
-  jsr puz_split_case
-  tya
-  pha
-  txa
-  jsr puz_show_category
-  lda #' '
-  sta PPUDATA
-  pla
-  jsr puz_show_difficulty
+  jsr puz_chart_line
 
   b2_text 10, 5, str_puz_rcaps
   jsr preset_put_caps
