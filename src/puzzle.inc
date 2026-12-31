@@ -1444,9 +1444,10 @@ puz_eval_lock:
 ;  Puzzle Result Card (ESCR_PUZ_RES)
 ; -------------------------------------------------------------
 puz_stat:
-  .word 0, str_puz_chain, str_puz_lines, str_case_blocked, str_remain
-  .word str_puz_attacks, 0, str_relay, 0, str_beat
-  .assert *-puz_stat = OBJ_HOLD*2, error, "puzzle stat table"
+  .byte 0, str_puz_chain-str_rec_empty, str_puz_lines-str_rec_empty
+  .byte str_case_blocked-str_rec_empty, str_remain-str_rec_empty
+  .byte str_puz_attacks-str_rec_empty, 0, str_relay-str_rec_empty, 0, str_beat-str_rec_empty
+  .assert *-puz_stat = OBJ_HOLD, error, "puzzle stat table"
 
 ; A = counting objective. Keep grading and displayed totals in sync.
 puz_measure:
@@ -1534,15 +1535,12 @@ puz_before_par:
 puz_hold_done:
   jmp puz_result_grade
 :
-  ; Index the same rule used during play. A null pointer means the
+  ; Index the same rule used during play. A zero offset means the
   ; germ count alone describes this result.
-  asl
   tax
-  lda puz_stat+1,x
-  beq puz_result_grade
-  sta exp_ui_ptr+1
   lda puz_stat,x
-  sta exp_ui_ptr
+  beq puz_result_grade
+  jsr b2_short_pointer
   lda exp_obj_type
   cmp #OBJ_NECK_CLR
   bne :+
@@ -1749,11 +1747,8 @@ puz_move_cue:
 @tuck:
   lda hint_row,x
   bne @earlier
-  lda #<str_entry
-  sta exp_ui_ptr
-  lda #>str_entry
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  lda #(str_entry-str_rec_empty)
+  jsr b2_short_text
   jsr @column
   jmp @suffix
 @earlier:
@@ -1899,13 +1894,14 @@ puz_miss_hint:
   adc #6
   tax
 @word:
-  lda @lo,x
-  sta exp_ui_ptr
-  lda @hi,x
-  sta exp_ui_ptr+1
-  jmp b2_puts
-@lo: .byte <str_hint_ask,<str_hint_move,<str_hint_col,<str_hint_row,<str_hint_tuck,<str_hint_flat,<str_hint_up,<str_hint_r,<str_hint_y,<str_hint_b
-@hi: .byte >str_hint_ask,>str_hint_move,>str_hint_col,>str_hint_row,>str_hint_tuck,>str_hint_flat,>str_hint_up,>str_hint_r,>str_hint_y,>str_hint_b
+  lda @words,x
+  jmp b2_short_text
+@words:
+  .byte str_hint_ask-str_rec_empty, str_hint_move-str_rec_empty
+  .byte str_hint_col-str_rec_empty, str_hint_row-str_rec_empty
+  .byte str_hint_tuck-str_rec_empty, str_hint_flat-str_rec_empty
+  .byte str_hint_up-str_rec_empty, str_hint_r-str_rec_empty
+  .byte str_hint_y-str_rec_empty, str_hint_b-str_rec_empty
 
 ; Replay only the coach lock at the first deviation. Puzzle drops
 ; have no incoming junk, so the previous resolved snapshot is exact.

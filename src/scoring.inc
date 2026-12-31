@@ -20,6 +20,19 @@ b2_offset .set 0
   .popseg
   b2_offset .set b2_offset + 3
 .endmacro
+; Variable-position record, coaching and result labels all start
+; within 256 bytes of the blank leaderboard entry.
+b2_short_text:
+  jsr b2_short_pointer
+  jmp b2_puts
+b2_short_pointer:
+  clc
+  adc #<str_rec_empty
+  sta exp_ui_ptr
+  lda #>str_rec_empty
+  adc #0
+  sta exp_ui_ptr+1
+  rts
 b2_at:
   label_address b2_labels
 ; Compressed labels outside the picker refresh. Bit 7 selects a
@@ -77,11 +90,8 @@ b2_solved_streak:
   sta PPUDATA
   lda #PUZ_COUNT
   jsr b2_put_count
-  lda #<str_rec_strk
-  sta exp_ui_ptr
-  lda #>str_rec_strk
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  lda #(str_rec_strk-str_rec_empty)
+  jsr b2_short_text
   ldy #SV_PUZ_STREAK
   jsr b2_profile_byte
   jmp b2_put_count
@@ -90,11 +100,8 @@ b2_best_daily:
   ldy #SV_PUZ_BEST_STR
   jsr b2_profile_byte
   jsr b2_put_count
-  lda #<str_rec_daily
-  sta exp_ui_ptr
-  lda #>str_rec_daily
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  lda #(str_rec_daily-str_rec_empty)
+  jsr b2_short_text
   ldy #SV_DAILY_BEST
   jsr b2_profile_byte
   clc
@@ -633,11 +640,8 @@ exp_records_draw:
   jsr ui_put_grade
   jmp @next_1p
 @empty_1p:
-  lda #<str_rec_empty
-  sta exp_ui_ptr
-  lda #>str_rec_empty
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  lda #(str_rec_empty-str_rec_empty)
+  jsr b2_short_text
 @next_1p:
   inc exp_tmp6
   lda exp_tmp6
@@ -664,11 +668,8 @@ records_totals:
   sta PPUDATA
   lda #TRN_LESSONS
   jsr ui_put2d
-  lda #<str_rec_stars
-  sta exp_ui_ptr
-  lda #>str_rec_stars
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  lda #(str_rec_stars-str_rec_empty)
+  jsr b2_short_text
   ldy #SV_RES_STARS
   jsr b2_training_byte
   jsr b2_put_count

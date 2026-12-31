@@ -178,7 +178,7 @@ b1_offset .set 0
 b1_at:
   label_address b1_labels
   bne b1_puts              ; pointer high byte includes $80
-; Instructor, objective statistics and page titles share a 256-byte
+; Instructor, goal stats, page titles and feedback use one 256-byte
 ; window. Keep X intact for the stat value after printing its label.
 trn_short_text:
   clc
@@ -778,11 +778,8 @@ trn_coach_draw:
   b1_text 2, 5, str_coach_hdr
   lda exp_lesson
   jsr trn_number
-  lda #<str_coach_hdr2
-  sta exp_ui_ptr
-  lda #>str_coach_hdr2
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda #(str_coach_hdr2-trn_grad)
+  jsr trn_short_text
 
   ; Instructor role line (row 7)
   lda #7
@@ -843,11 +840,8 @@ trn_coach_draw:
 @clock:
   b1_text 17, 3, st_best
   jsr trn_print_best
-  lda #<st_race
-  sta exp_ui_ptr
-  lda #>st_race
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda #(st_race-trn_grad)
+  jsr trn_short_text
 @line:
   ; Divider row 18
   lda #18
@@ -939,13 +933,9 @@ trn_draw_par:
   rol
   and #3
   tax
-  lda @lo,x
-  sta exp_ui_ptr
-  lda @hi,x
-  sta exp_ui_ptr+1
-  jmp b1_puts
-@lo: .byte <str_coach_low,<str_coach_med,<str_coach_hi
-@hi: .byte >str_coach_low,>str_coach_med,>str_coach_hi
+  lda @speed,x
+  jmp trn_short_text
+@speed: .byte str_coach_low-trn_grad, str_coach_med-trn_grad, str_coach_hi-trn_grad
 
 ; Five columns on every coach card. Mark this lesson even if SELECT
 ; would start earlier in its path. Grades use the ordinary profile.
@@ -1465,11 +1455,8 @@ trn_study:
   lda #26
   ldx #3
   jsr ui_set_rc
-  lda #<str_trn_rp2
-  sta exp_ui_ptr
-  lda #>str_trn_rp2
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda #(str_trn_rp2-trn_grad)
+  jsr trn_short_text
 @controls_row:
   lda #27
   ldx #3
@@ -2086,26 +2073,17 @@ trn_result_draw:
   lda exp_result
   cmp #1
   bne @ft
-  lda #<str_trn_pass
-  sta exp_ui_ptr
-  lda #>str_trn_pass
-  sta exp_ui_ptr+1
-  jmp @pt
+  lda #(str_trn_pass-trn_grad)
+  bne @pt
 @ft:
   lda trn_faster
   bpl :+
-  lda #<st_late
-  sta exp_ui_ptr
-  lda #>st_late
-  sta exp_ui_ptr+1
-  jmp @pt
+  lda #(st_late-trn_grad)
+  bne @pt
 :
-  lda #<str_trn_fail
-  sta exp_ui_ptr
-  lda #>str_trn_fail
-  sta exp_ui_ptr+1
+  lda #(str_trn_fail-trn_grad)
 @pt:
-  jsr b1_puts
+  jsr trn_short_text
 
   lda trn_mirror
   beq :+
@@ -2249,11 +2227,8 @@ trn_feedback:
   beq :+
   lda P1::vcount
   beq :+
-  lda #<st_early
-  sta exp_ui_ptr
-  lda #>st_early
-  sta exp_ui_ptr+1
-  jmp b1_puts
+  lda #(st_early-trn_grad)
+  jmp trn_short_text
 :
   cpx #OBJ_TIME
   bne @stat
@@ -2353,16 +2328,12 @@ trn_margin:
   bne @ahead
   lda trn_faster
   bmi @race_tie
-  lda #<st_margin_exact
-  ldx #>st_margin_exact
+  lda #(st_margin_exact-trn_grad)
   bne @text
 @race_tie:
-  lda #<st_margin_tie
-  ldx #>st_margin_tie
+  lda #(st_margin_tie-trn_grad)
 @text:
-  sta exp_ui_ptr
-  stx exp_ui_ptr+1
-  jmp b1_puts
+  jmp trn_short_text
 @behind:
   lda #0
   sec
@@ -2371,17 +2342,12 @@ trn_margin:
   lda #0
   sbc exp_tmp1
   sta exp_tmp1
-  lda #<st_margin_over
-  sta exp_ui_ptr
-  lda #>st_margin_over
-  jmp @show
+  lda #(st_margin_over-trn_grad)
+  bne @show
 @ahead:
-  lda #<st_margin_spare
-  sta exp_ui_ptr
-  lda #>st_margin_spare
+  lda #(st_margin_spare-trn_grad)
 @show:
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_short_text
   lda exp_tmp0
   jmp trn_print_frames
 
@@ -2435,11 +2401,8 @@ trn_clock_result:
   lda trn_faster
   cmp #1
   bne @old
-  lda #<st_new
-  sta exp_ui_ptr
-  lda #>st_new
-  sta exp_ui_ptr+1
-  jmp b1_puts
+  lda #(st_new-trn_grad)
+  jmp trn_short_text
 @old:
   lda trn_best
   ora trn_best+1
@@ -2447,11 +2410,8 @@ trn_clock_result:
   lda #' '
   sta PPUDATA
   sta PPUDATA
-  lda #<st_best
-  sta exp_ui_ptr
-  lda #>st_best
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda #(st_best-trn_grad)
+  jsr trn_short_text
   jmp trn_print_best
 @done:
   rts
