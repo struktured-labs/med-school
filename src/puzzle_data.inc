@@ -7,7 +7,7 @@ PUZ_PER_BUCKET = 6
 .segment "BANK2_RO"
 
 puz_entries:
-  .byte 64, 33, 64, 33, 64, 33, 82, 67, 36, 37, 0, 51, 52, 70, 0, 48, 0, 55, 0, 64, 64, 0, 17, 17, 88, 89, 64, 0, 54, 33, 67, 67, 64, 35, 38, 38
+  .byte 64, 49, 80, 66, 49, 64, 82, 67, 36, 37, 0, 51, 52, 70, 0, 48, 0, 55, 0, 64, 64, 0, 17, 17, 88, 89, 64, 0, 54, 33, 67, 67, 64, 35, 38, 38
 puz_ends:
   .word puz_end_0, puz_end_1, puz_end_2, puz_end_3, puz_end_4, puz_end_5, puz_end_6, puz_end_7, puz_end_8, puz_end_9
 puz_end_0: .byte " FLAT TAP LEFT",0
@@ -507,26 +507,26 @@ puz_rec_54: ; cat=3 diff=0 par=1 cells=6 (6B)
   .byte $00
   .byte $81
   .byte $FB, $E6, $E3, $68
-puz_rec_55: ; cat=3 diff=0 par=1 cells=6 (8B)
+puz_rec_55: ; cat=3 diff=0 par=1 cells=5 (7B)
+  .byte $00
+  .byte $04
+  .byte $FC, $07, $66, $51, $EF
+puz_rec_56: ; cat=3 diff=0 par=1 cells=12 (11B)
+  .byte $00
+  .byte $47
+  .byte $F4, $0F, $E5, $07, $28, $E2, $E3, $48, $0C
+puz_rec_57: ; cat=3 diff=0 par=1 cells=8 (8B)
+  .byte $01
+  .byte $81
+  .byte $FB, $1F, $20, $CE, $CE, $60
+puz_rec_58: ; cat=3 diff=0 par=1 cells=10 (10B)
   .byte $00
   .byte $07
-  .byte $FB, $66, $42, $CC, $0F, $27
-puz_rec_56: ; cat=3 diff=0 par=1 cells=6 (7B)
+  .byte $E4, $06, $20, $26, $50, $C2, $41, $FA
+puz_rec_59: ; cat=3 diff=0 par=1 cells=9 (11B)
   .byte $00
   .byte $46
-  .byte $FB, $2F, $17, $D6, $48
-puz_rec_57: ; cat=3 diff=0 par=1 cells=6 (8B)
-  .byte $00
-  .byte $83
-  .byte $FB, $5E, $42, $E3, $07, $1F
-puz_rec_58: ; cat=3 diff=0 par=1 cells=6 (6B)
-  .byte $00
-  .byte $05
-  .byte $FB, $EF, $CC, $40
-puz_rec_59: ; cat=3 diff=0 par=1 cells=6 (7B)
-  .byte $00
-  .byte $42
-  .byte $FB, $3E, $42, $D6, $E8
+  .byte $E3, $2B, $2E, $13, $2E, $23, $08, $48, $C7
 puz_rec_60: ; cat=3 diff=1 par=2 cells=25 (21B)
   .byte $28, $12
   .byte $EC, $FB, $E6, $31, $88, $71, $1F, $68, $09, $82, $01, $B6, $32, $09, $48, $DA

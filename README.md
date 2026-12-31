@@ -205,6 +205,11 @@ save room for the finish. The last two cases require a slide under a
 shelf. Each of these 12 boards has only one winning opening cell and
 at least one trap that clears germs. Earlier grades carry over.
 
+Easy Tuck & Slide starts with a floor slide and a two-cell opening.
+Use the raised support in case 57, turn upright inside the gap in 58,
+and enter above the floor in 59. In 60 the roof itself starts the
+second wave. All six require a move under cover.
+
 In Hard Tuck & Slide, the first four cases require at least two tucks.
 The last two need three, one above the next. Leave the loose half
 beside the gap to support your next entry. These six replacements

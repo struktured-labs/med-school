@@ -398,29 +398,22 @@ def build_cat2(diff, var):
         return b, q, 1, OBJ_CHAIN_2X, 2, 0
 
 def build_cat3(diff, var):
-    b = [0] * 128
-    c1 = rot_colors(1, var)
-    c2 = rot_colors(2, var)
-    c3 = rot_colors(3, var)
-    if diff == 0:
-        side = var % 2
-        if side == 0:
-            b[idx(15, 0)] = germ(c1)
-            b[idx(15, 1)] = single(c1)
-            b[idx(15, 2)] = single(c1)
-            b[idx(14, 2)] = single(c3)
-            b[idx(13, 2)] = link_l(c3)
-            b[idx(13, 3)] = link_r(c2)
-            pid = PILL_ID[(c1, c2)]
-        else:
-            b[idx(15, 7)] = germ(c1)
-            b[idx(15, 6)] = single(c1)
-            b[idx(15, 5)] = single(c1)
-            b[idx(14, 5)] = single(c3)
-            b[idx(13, 5)] = link_r(c3)
-            b[idx(13, 4)] = link_l(c2)
-            pid = PILL_ID[(c2, c1)]
-        return b, [pid, PILL_ID[(c3, c3)]], 1, OBJ_CLEAR_ALL, 0, 0
+    # Columns read upward. Each linked roof blocks the winning drop.
+    # Introduce a floor slide, two-cell finish, raised support, upright
+    # double, capped column, then a release into the column below.
+    cases = [
+        (['R','r','rb','','','','',''], (13,2,'by'), 'ry'),
+        (['b','','','','','','R','r'], (14,5,'yb'), 'rr'),
+        (['byb','yR','br','yr','','b','',''], (13,3,'by'), 'rb'),
+        (['RY','ry','ry','','','','',''], (13,2,'br'), 'ry'),
+        (['','','b','','','Rrr','bryb',''], (11,5,'by'), 'yr'),
+        (['...R','...R','...Rb','Yyy','','','',''], (10,2,'by'), 'ry'),
+    ]
+    cols, pair, pill = cases[var]
+    b, colors = paint_columns(cols, pair, var)
+    first = PILL_ID[colors[pill[0]], colors[pill[1]]]
+    return b, [first, PILL_ID[colors["b"],colors["b"]]], 1, OBJ_CLEAR_ALL, 0, 0
+
 
 def build_cat4(diff, var):
     b = [0] * 128
@@ -1288,7 +1281,7 @@ def hold_fire(diff,var):
     return compose_case(cols,pair,queue,moves,OBJ_HOLD,1,var,diff)
 
 
-def compose_case(cols, pair, queue, moves, obj, param, var, speed):
+def paint_columns(cols, pair, var):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
     b = [0]*128
@@ -1302,6 +1295,12 @@ def compose_case(cols, pair, queue, moves, obj, param, var, speed):
         y, x, (a, d) = pair
         b[idx(y,x)] = link_l(colors[a])
         b[idx(y,x+1)] = link_r(colors[d])
+    return b, colors
+
+
+def compose_case(cols, pair, queue, moves, obj, param, var, speed):
+    b, colors = paint_columns(cols, pair, var)
+    red, blue = colors["r"], colors["b"]
     if var % 2:
         b = [b[i ^ 7] for i in range(128)]
         for i,v in enumerate(b):

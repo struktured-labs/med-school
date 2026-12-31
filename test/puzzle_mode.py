@@ -162,6 +162,7 @@ def puzzle_records():
 def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
+    easy_roofs = set()
     for pid, rec in recs.items():
         board = [0] * 128
         for ci, cv in rec["cells"]:
@@ -248,6 +249,21 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
+        if rec["cat"] == 3 and rec["diff"] == 0:
+            # Color changes and reflections alone do not teach a new entry.
+            occupied = tuple(i for i, _ in rec["cells"])
+            shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
+            assert shape not in easy_roofs, pid
+            easy_roofs.add(shape)
+            winners = {move[:2] for move in gp.reachable_locks(board)
+                       if not gp.count_viruses(gp.lock_capsule(board, rec["queue"][0], *move)[0])}
+            assert winners == {sol[0][:2]}, (pid, winners)
+            assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1,
+                                       straight=True), pid
+            if pid == 57:
+                assert sol[0][2] & 1 and waves == 1 and lines == 2
+            if pid == 59:
+                assert waves == 2 and lines == 2
         if rec["cat"] == 3 and rec["diff"] == 2:
             # The second and third entries must land a row above
             # the previous one, including after debris settles.
