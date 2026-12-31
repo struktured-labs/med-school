@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 180 verified puzzles: 10 categories x 3 difficulties x 6 puzzles each:
+Generates 198 verified puzzles: 11 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
@@ -14,6 +14,7 @@ Generates 180 verified puzzles: 10 categories x 3 difficulties x 6 puzzles each:
   Cat 8: LINK BREAK    (release a linked pair)
 
   Cat 9: CHAIN RELAY   (2, 3 or 5 cascades)
+  Cat 10: PULSE CHECK (alternate one and two waves)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -43,6 +44,7 @@ OBJ_COMBO_2L  = 2
 OBJ_NECK_CLR  = 3
 OBJ_SEND      = 5
 OBJ_RELAY     = 7
+OBJ_PULSE     = 9
 
 def idx(r, c): return r * 8 + c
 
@@ -243,10 +245,16 @@ def place_capsule(board, pid, x, y, o):
 def lock_capsule(board, pid, x, y, o):
     return settle_board(place_capsule(board, pid, x, y, o))
 
+def qualifies(obj, depth, waves, lines):
+    if obj == OBJ_PULSE:
+        return waves == 1 + depth % 2
+    return (waves if obj == OBJ_RELAY else lines) >= 2
+
+
 def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
     if count_viruses(board_after) > 0:
         return False
-    if obj_type in (OBJ_SEND, OBJ_RELAY):
+    if obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE):
         return sends >= obj_param
     if obj_type == OBJ_CHAIN_2X:
         return waves >= max(2, obj_param)
@@ -262,7 +270,7 @@ def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
 
 def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
     def dfs(b, depth, max_waves, max_lines, sends, path):
-        if depth == max_caps or (obj_type in (OBJ_SEND, OBJ_RELAY) and sends + max_caps - depth < obj_param):
+        if depth == max_caps or (obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE) and sends + max_caps - depth < obj_param):
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
@@ -271,7 +279,7 @@ def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
             if straight and not is_straight_drop_reachable(b, x, y, o):
                 continue
             nb, w, l = lock_capsule(b, pid, x, y, o)
-            attacks = sends + ((w if obj_type == OBJ_RELAY else l) >= 2)
+            attacks = sends + qualifies(obj_type, depth, w, l)
             nw = max(max_waves, w)
             nl = max(max_lines, l)
             npath = path + [(x, y, o)]
@@ -484,7 +492,7 @@ def replay_solution(board, queue, sol, obj_type, obj_param):
         pid = queue[depth]
         nb = place_capsule(b, pid, x, y, o)
         nb, waves, lines_total = settle_board(nb, cleared)
-        sends += (waves if obj_type == OBJ_RELAY else lines_total) >= 2
+        sends += qualifies(obj_type, depth, waves, lines_total)
         mw = max(mw, waves)
         ml = max(ml, lines_total)
         b = nb
@@ -953,6 +961,52 @@ def chain_relay(diff, var):
     return compose_case(cols, pair, queue, moves, OBJ_RELAY, len(queue), var, diff)
 
 
+def pulse_check(diff, var):
+    """Flat double clears alternate with delayed matches under pressure."""
+    pair = None
+    if var < 2:
+        cols = ['Yyy','Bbb','','','','','rYyy','Bbb']
+        queue, moves = ['yb','yb'], [(0,0),(6,0)]
+        if diff:
+            cols[3:5] = ['Rrr','Yyy']
+            queue.append('yr')
+            moves.append((3,2))
+        if diff == 2:
+            cols[0] += 'rrr'
+            cols[1] += 'yyy'
+            cols[6] += 'bbb'
+            cols[7] += 'rrr'
+            queue[:0] = ['ry','rb']
+            moves[:0] = [(0,0),(6,2)]
+    elif var < 4:
+        cols = ['','RrrYyy','','','','Bbb','Rrr','']
+        queue, moves = ['rb','ry'], [(5,2),(1,3)]
+        if diff:
+            cols[3] = 'Yy'
+            queue.append('yy')
+            moves.append((3,1))
+        if diff == 2:
+            cols[1] += 'bbbrrr'
+            cols[5] += 'yyy'
+            cols[6] += 'bbb'
+            queue[:0] = ['by','rb']
+            moves[:0] = [(5,2),(1,1)]
+    else:
+        cols = ['R','r','','','','','YyyBbb','']
+        pair = (14,1,'by')
+        queue, moves = ['rr','by'], [(2,0),(6,1)]
+        if diff:
+            cols[4:6] = ['Bbb','Rrr']
+            queue, moves = ['rb','by','rr'], [(4,2),(6,1),(2,0)]
+        if diff == 2:
+            cols[4] += 'yyy'
+            cols[5] += 'bbb'
+            cols[6] += 'yyyrrr'
+            queue[:0] = ['yb','yr']
+            moves[:0] = [(4,0),(6,3)]
+    return compose_case(cols, pair, queue, moves, OBJ_PULSE, len(queue), var, diff)
+
+
 def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
@@ -991,50 +1045,63 @@ def pack_queue(queue):
     return [a + (b << 4) for a,b in zip(queue[::2], queue[1::2]+[0])]
 
 
+# Frequent adjacent bytes from the original 180 cases and 64 lessons.
+# Codes $C0..$FF expand into two earlier symbols. Keeping this table
+# fixed makes a lesson build independent of the puzzle generator run.
+CELL_PAIRS = bytes([
+    0, 16, 0, 8, 16, 8, 8, 8, 16, 0, 0, 0, 16, 16, 8, 0,
+    8, 16, 8, 32, 16, 40, 6, 8, 17, 8, 22, 0, 16, 24, 0, 24,
+    192, 8, 0, 40, 32, 16, 14, 16, 40, 16, 40, 24, 9, 0, 1, 16,
+    0, 193, 9, 16, 24, 40, 1, 8, 32, 32, 32, 0, 18, 8, 194, 16,
+    17, 0, 22, 8, 192, 0, 10, 0, 5, 8, 40, 40, 8, 193, 24, 32,
+    14, 0, 6, 16, 16, 193, 0, 192, 16, 194, 8, 192, 24, 193, 18, 0,
+    32, 40, 24, 197, 2, 8, 17, 9, 203, 211, 40, 32, 40, 0, 32, 8,
+    24, 0, 33, 195, 194, 192, 1, 0, 24, 8, 9, 8, 15, 92, 2, 16,
+])
+
+
 def pack_cells(cells):
-    """A three-bit gap followed by a five-bit single, germ or pair code.
-    The cursor advances one cell per record. Omit the second linked half
-    even for vertical pairs, where intervening cells have their own tags.
-    """
+    """Encode six single types and eighteen linked pairs with three gap bits."""
     board = dict(cells)
-    cursor = count = 0
+    cursor = 0
     data = []
     for i, value in cells:
         link = value >> 4
-        if i < cursor:
-            continue
         if link in (1, 3):
             continue
         skip = i - cursor
         assert 0 <= skip and i < 128 and value & 3
-        tag = value
-        run = 1
-        if value < 4:
-            while run < 3 and i%8 + run < 8 and board.get(i+run) == value:
-                run += 1
-            if run > 1:
-                tag = 25 + (run-2)*3 + value
+        tag = value - (1 if value < 4 else 2)
         if link:
             partner = board[i + LINK_DELTA[link]]
             assert (link, partner >> 4) in ((4,3), (2,1))
-            tag = (8 if link == 4 else 17) + PILL_ID[value & 3, partner & 3]
-        assert tag < 32
-        data.append(min(7, skip) << 5 | tag)
+            tag = (6 if link == 4 else 15) + PILL_ID[value & 3, partner & 3]
+        assert 0 <= tag < 24
+        data.append(tag << 3 | min(7, skip))
         if skip >= 7:
             data.append(i)
-        cursor = i + run
-        count += 1
-    return count, data
+        cursor = i + 1
+    assert 0 < len(data) <= 128  # mask2 scratch
+    packed = bytes(data)
+    depth = [0]*192
+    for i in range(0, len(CELL_PAIRS), 2):
+        pair = CELL_PAIRS[i:i+2]
+        depth.append(1 + max(depth[c] for c in pair))
+        packed = packed.replace(pair, bytes([192 + i//2]))
+    assert max(depth) <= 6
+    return len(packed), list(packed)
 
 
 def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(10):
+    for cat in range(11):
         for diff in range(3):
             for var in range(6):
-                if cat == 9:
+                if cat == 10:
+                    board, queue, par, obj_type, obj_param, speed, sol = pulse_check(diff, var)
+                elif cat == 9:
                     board, queue, par, obj_type, obj_param, speed, sol = chain_relay(diff, var)
                 elif cat == 8:
                     board, queue, par, obj_type, obj_param, speed, sol = link_break(diff, var)
@@ -1069,7 +1136,7 @@ def main():
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
-                    end_tuck = cat in (7,8,9) and var // 2 == 2
+                    end_tuck = cat in (7,8,9,10) and var // 2 == 2
                     if (cat == 3 or dig_tuck or end_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
                         continue
@@ -1099,16 +1166,18 @@ def main():
                 solutions.append({"id": pid_idx, "cat": cat, "diff": diff, "par": par, "obj_type": obj_type, "queue": queue, "solution": sol})
     os.makedirs("src", exist_ok=True)
     os.makedirs("test", exist_ok=True)
-    total_bytes = 0
+    total_bytes = len(CELL_PAIRS)
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (10 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (11 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",
         "",
         '.segment "BANK2_RO"',
         "",
+        "puz_pairs:",
+        *["  .byte " + ", ".join(map(str,CELL_PAIRS[i:i+16])) for i in range(0,128,16)],
         "puz_ptr_lo:",
     ]
     for p in puzzles:

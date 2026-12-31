@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (180 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (198 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -10,7 +10,7 @@ hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
-PUZ_RANDOM = 10
+PUZ_RANDOM = 11
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -52,7 +52,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 180-case bucket fits in a byte. Reject the partial tail.
+; One full 198-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -90,7 +90,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..179) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..197) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -284,6 +284,9 @@ puz_picker_selectors:
   iny
   lda (exp_ui_ptr),y
   and #$0F
+  ldx #8
+  cmp #OBJ_PULSE
+  beq @send
   ldx #4
   cmp #OBJ_RELAY
   beq @send
@@ -298,7 +301,7 @@ puz_picker_selectors:
   and #3
   bne @send
   beq @row_case
-@send_text: .byte " 2L+"," 2X+"
+@send_text: .byte " 2L+"," 2X+"," 1-2"
 :
   cmp #OBJ_CHAIN_2X
   bne @row_case
@@ -679,7 +682,7 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Categories 9 and 10 use a second mask.
+  ; run can start with any specialty. Categories 9 to 11 use a second mask.
   sta exp_tmp2
   sta exp_tmp3
   ldx #0
@@ -849,6 +852,26 @@ puz_pointer:
   sta exp_ui_ptr+1
   rts
 
+; Codes $C0..$FF expand to pairs of earlier symbols (bounded at build time).
+puz_expand:
+  cmp #$C0
+  bcc @literal
+  asl
+  sty exp_tmp3
+  tay
+  lda puz_pairs-$80+1,y
+  pha
+  lda puz_pairs-$80,y
+  ldy exp_tmp3
+  jsr puz_expand
+  pla
+  jmp puz_expand
+@literal:
+  sta mask2,x
+  inx
+  rts
+
+.assert SV_PUZ_BASE + PUZ_COUNT <= $1C0, error, "case table overlaps grades"
 apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
@@ -910,7 +933,7 @@ apply_preset_b2:
   sta hint_high
   iny
   lda (exp_ui_ptr),y
-  sta exp_tmp0             ; number of cell tags
+  sta exp_tmp0             ; compressed length
   iny                      ; packed queue starts here
 
   ; Clear board1 & mask1
@@ -973,61 +996,43 @@ apply_preset_b2:
   cpx exp_caps_par
   bne @anchors
 @cells:
-  ; Each tag carries a five-bit cell code and a three-bit gap from
-  ; the previous index + 1. Gap 7 escapes to an absolute index byte.
-  lda #0
-  sta P1::vcount
-  sta exp_tmp1
-  lda exp_tmp0
-  beq @done_cells
-@cl:
+  ; Expand the board into the idle second match mask. Coach review
+  ; replaces this scratch with the full opening after decoding.
+  ldx #0
+@packed:
   lda (exp_ui_ptr),y
   iny
-  sta exp_tmp2
-  and #$1F
+  jsr puz_expand
+  dec exp_tmp0
+  bne @packed
+  stx exp_tmp0
+  ldy #0
+  sty P1::vcount
+  sty exp_tmp1
+@cl:
+  lda mask2,y
+  iny
+  pha
+  lsr
+  lsr
+  lsr
   tax
-  lda exp_tmp2
-  cmp #$E0
+  pla
+  and #7
+  cmp #7
   bcc @near
-  lda (exp_ui_ptr),y
+  lda mask2,y
   iny
   jmp @place
 @near:
-  lsr
-  lsr
-  lsr
-  lsr
-  lsr
-  clc
-  adc exp_tmp1
+  adc exp_tmp1             ; carry clear from gap comparison
 @place:
   sta exp_tmp1
-  ; 8..16 are horizontal pairs, 17..25 are vertical pairs.
-  cpx #26
-  bcc @pair
-  ; 26..28 repeat a loose color twice, 29..31 three times.
-  txa
-  ldx exp_tmp1
-  cmp #29
-  bcc @double
-  sbc #28
-  sta board1,x
-  inx
-  bne @repeat
-@double:
-  sec
-  sbc #25
-@repeat:
-  sta board1,x
-  inx
-  stx exp_tmp1
-  jmp @write
-@pair:
-  cpx #8
+  cpx #6
   bcc @single
   stx exp_tmp2
-  lda puz_partner-8,x
-  cpx #17
+  lda puz_partner-6,x
+  cpx #15
   ldx exp_tmp1
   bcs @vertical
   sta board1+1,x
@@ -1046,9 +1051,8 @@ apply_preset_b2:
   inc P1::vcount
 :
   inc exp_tmp1
-  dec exp_tmp0
+  cpy exp_tmp0
   bne @cl
-@done_cells:
   lda exp_mode
   cmp #EXP_TRAINING
   bne :+
@@ -1091,6 +1095,16 @@ puz_eval_lock:
   sta exp_max_chain
 @nc:
   lda exp_obj_type
+  cmp #OBJ_PULSE
+  bne :+
+  lda exp_caps_used
+  and #1
+  clc
+  adc #1
+  cmp exp_cur_waves
+  beq @hit
+  bne @nohit
+:
   cmp #OBJ_RELAY
   bne @lines
   lda exp_cur_waves
@@ -1099,9 +1113,10 @@ puz_eval_lock:
   lda exp_cur_lines
 @credit:
   cmp #2
-  bcc :+
+  bcc @nohit
+@hit:
   inc exp_successes
-:
+@nohit:
   lda exp_cur_lines
   cmp exp_max_lines
   bcc @nl
@@ -1125,6 +1140,8 @@ puz_eval_lock:
   jmp @not_met
 :
   lda exp_obj_type
+  cmp #OBJ_PULSE
+  beq @multi
   cmp #OBJ_RELAY
   beq @multi
   cmp #OBJ_SEND
@@ -1287,6 +1304,13 @@ puz_result_draw:
   lda exp_obj_type
   cmp #OBJ_CHAIN_2X
   beq @chain
+  cmp #OBJ_PULSE
+  bne :+
+  lda #<str_beat
+  sta exp_ui_ptr
+  lda #>str_beat
+  jmp @total
+:
   cmp #OBJ_RELAY
   bne :+
   lda #<str_relay
@@ -1664,7 +1688,7 @@ b2_puz_attr:
 ; Indexed by packed group and color. Group 0 is loose, group 1 a
 ; germ, then the bottom, top, right and left halves of linked capsules.
 puz_cell_value:
-  .byte 0,1,2,3, 0,5,6,7
+  .byte 1,2,3,5,6,7
   .repeat 9, pid
     .byte $41 + pid / 3
   .endrepeat
@@ -1690,6 +1714,7 @@ puz_cat_names:
   .byte "CROSS FIRE  "
   .byte "LINK BREAK  "
   .byte "CHAIN RELAY "
+  .byte "PULSE CHECK "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1704,12 +1729,13 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_puz_rnd_desc: .byte "RANDOM / 180",0
+str_puz_rnd_desc: .byte "RANDOM / 198",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0
 str_puz_pass:     .byte "CASE SOLVED!",0
 str_puz_fail:     .byte "CASE MISSED",0
+str_beat:         .byte "ON BEAT:      ",0
 str_relay:        .byte "CASCADES:     ",0
 str_puz_attacks:  .byte "ATTACKS:      ",0
 str_puz_chain:    .byte "BEST CHAIN:   ",0
