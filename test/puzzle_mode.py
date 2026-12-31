@@ -78,6 +78,7 @@ def puzzle_records():
         return [int(x) for x in re.findall(r"\d+", line)]
     flags, goals = table("puz_flags"), table("puz_goals")
     assert len(flags) == len(goals)
+    shared = table("puz_shared")
     pairs = source.split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
     assert len(numbers) == 128
@@ -104,13 +105,28 @@ def puzzle_records():
         rec["speed"] = (flags[group] >> 3) & 3
         rec["obj"] = goals[group]
         rec["obj_param"] = flags[group] >> 5
-        offset = (rec["par"]+3)//4
-        rec["turns"] = int.from_bytes(bs[:offset], "little")
-        start = offset + (rec["par"]+2)//2
-        rec["queue"] = [(bs[offset+i//2] >> (4*(i%2))) & 15 for i in range(rec["par"]+1)]
-        assert all(pid < 9 for pid in rec["queue"])
-        rec["targets"] = bs[start:start + rec["par"]]
-        vals = bs[start + rec["par"]:]
+        n = rec["par"]
+        if pid % 2 and shared[pid//16] >> (pid//2 % 8) & 1:
+            previous = recs[pid-1]
+            assert previous["par"] == n
+            cycle = (1, 2, 0)
+            rec["queue"] = [3*cycle[p//3]+cycle[p%3] for p in previous["queue"]]
+            rec["turns"] = 0
+            rec["targets"] = []
+            for step, pos in enumerate(previous["targets"]):
+                orientation = previous["turns"] >> (2*step) & 3
+                rec["turns"] |= (2,1,0,3)[orientation] << (2*step)
+                row, x = divmod(pos, 8)
+                rec["targets"].append(row*8 + (7 if orientation % 2 else 6) - x)
+            vals = bs
+        else:
+            offset = 0 if n == 2 else (n+3)//4
+            rec["turns"] = bs[1] >> 4 if n == 2 else int.from_bytes(bs[:offset], "little")
+            start = offset + (n+2)//2
+            rec["queue"] = [(bs[offset+i//2] >> (4*(i%2))) & 15 for i in range(n+1)]
+            rec["targets"] = bs[start:start+n]
+            vals = bs[start+n:]
+        assert all(pill < 9 for pill in rec["queue"])
         # Decode in column order and convert back to row-major RAM.
         cells = {}
         assert vals and len(bs) < 256
@@ -322,6 +338,13 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     board = [0]*128
     for ci, cv in rec["cells"]:
         board[ci] = cv
+    # Verify the cartridge reconstructed the entire coaching route,
+    # including tucked anchors, preview pill and fifth orientation.
+    par = rec["par"]
+    assert r.ram(0x311, par+1) == rec["queue"], pid
+    assert r.ram(0x7852, par) == rec["targets"], pid
+    rotation_bits = r.nes[0x784C] | r.nes[0x7848] << 8
+    assert rotation_bits & ((1 << (2*par))-1) == rec["turns"], pid
     assert r.r("P1::speed") == rec["speed"]
     assert r.ram(0x7818, 3) == [rec["par"], rec["obj"], rec["obj_param"]]
     for pill, move in zip(rec["queue"], solution["solution"]):
@@ -497,6 +520,9 @@ def replay_buckets(recs, sols):
         solve_active(r, pid, recs[pid], sols[pid])
         assert r.nes[0x7821] == step + 1
         assert r.nes[active_slot_base(r) + 0x14] == step + 1
+        r.step(0,12)
+        label = b"END DAILY DOSE" if step == 4 else b"NEXT CASE"
+        assert b"A/START: " + label in nt(r,NT0)[25*32:26*32], step
     tap(BTN_A)
     assert r.nes[0x7811] == 4
     r.nes.reset()

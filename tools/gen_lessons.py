@@ -21,7 +21,6 @@ def cards(source):
 
 def coach_text(source):
     """Each dictionary code expands to two earlier symbols. Limit stack use."""
-    labels = ("name", "tip1", "tip2", "tip3", "obj")
     strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
     count = len(strings)
     ui = []
@@ -93,15 +92,35 @@ def coach_text(source):
         end = bytes([64 if ends[i] else 0])
         if i >= count:
             lines += [f"{ui[i-count]}:", data(encoded + end)]
-        elif i % 5 != 4 or originals[i] not in originals[:i]:
+        elif i % 5 != 4:
             lines += [f"trn_line_{i}:", data(encoded + end)]
-    for j in (0, 4):
-        label = labels[j]
-        for part, op in (("lo","<"), ("hi",">")):
-            lines.append(f"trn_{label}_{part}:")
-            for i in range(j,count,len(labels)):
-                ref = i if j == 0 else originals.index(originals[i])
-                lines.append(f"  .byte {op}trn_line_{ref}")
+
+    # One page byte per eight titles. The picker only has to check
+    # the intervening low bytes for wraps within that group.
+    lines.append("trn_name_lo:")
+    for i in range(0, count, 5):
+        lines.append(f"  .byte <trn_line_{i}")
+        if i:
+            lines.append(f'  .assert trn_line_{i} - trn_line_{i-5} < 256, error, "card too long"')
+    lines.append("trn_name_hi:")
+    for i in range(0, count, 40):
+        lines.append(f"  .byte >trn_line_{i}")
+
+    # Shared goals use half-offsets into a pool of even-length records.
+    # No linker alignment required. Start each goal at an even offset.
+    lines.append("trn_goals:")
+    offsets = {}
+    size = 0
+    for i in range(4, count, 5):
+        if originals[i] not in offsets:
+            offsets[originals[i]] = size // 2
+            record = packed[i] + bytes(2 - len(packed[i]) % 2)
+            lines.append(data(record))
+            size += len(record)
+    assert size <= 512
+    lines.append("trn_obj_offset:")
+    for i in range(4, count, 5):
+        lines.append(f"  .byte {offsets[originals[i]]}")
     return lines + [".popseg"]
 
 

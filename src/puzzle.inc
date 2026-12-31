@@ -881,7 +881,32 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ; Adjacent records are shorter than a page. Each low-byte wrap
 ; advances the page. Only the untimed loader walks this table.
+; An odd case can borrow the preceding route. In that case point to
+; the preceding header and remember the offset to our own board.
 puz_pointer:
+  lda #0
+  sta exp_tmp4
+  txa
+  lsr
+  bcc @base
+  and #7
+  tay
+  txa
+  lsr
+  lsr
+  lsr
+  lsr
+  tax
+  lda puz_shared,x
+  ldx exp_puz_idx
+  and puz_cat_bits,y
+  beq @base
+  lda puz_ptr_lo,x
+  sec
+  sbc puz_ptr_lo-1,x
+  sta exp_tmp4
+  dex
+@base:
   lda #>puz_rec_0
   sta exp_ui_ptr+1
   lda puz_ptr_lo,x
@@ -896,6 +921,41 @@ puz_pointer:
   inc exp_ui_ptr+1
   bne @walk
 @done:
+  rts
+
+; Reflect the recorded anchor about the bottle center. A vertical
+; anchor maps to 7-x, the left end of a flat capsule maps to 6-x.
+; Flat orientations swap 0/2. Vertical ones keep their order.
+puz_reflect_route:
+  lda hint_turns
+  sta exp_tmp3
+  and #$55
+  asl
+  eor #$AA
+  eor hint_turns
+  sta hint_turns
+  ldx #0
+@anchor:
+  cpx #4
+  bne :+
+  lda hint_high
+  sta exp_tmp3
+  and #1
+  bne :+
+  lda hint_high
+  eor #2
+  sta hint_high
+:
+  lda hint_target,x
+  eor #7
+  lsr exp_tmp3
+  sbc #0
+  sta hint_target,x
+  lsr exp_tmp3
+  inx
+  cpx exp_caps_par
+  bne @anchor
+  ldy exp_tmp4
   rts
 
 ; Codes $C0..$FF expand to pairs of earlier symbols (bounded at build time).
@@ -993,6 +1053,19 @@ apply_preset_b2:
   ldy #0
   sty hint_turn
   sty hint_high
+  lda exp_caps_par
+  cmp #2
+  bne @turns
+  iny
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  sta hint_turns
+  dey
+  beq @queue
+@turns:
   lda (exp_ui_ptr),y
   sta hint_turns
   iny
@@ -1018,6 +1091,8 @@ apply_preset_b2:
   lda (exp_ui_ptr),y
   sta exp_tmp0             ; Training records include their board length
   iny
+  lda #0
+  sta exp_tmp4
 @queue:
   ; Clear board1 & mask1
   ldx #0
@@ -1053,6 +1128,22 @@ apply_preset_b2:
   dec exp_tmp1
   bne @ql
 @last:
+  ; The shared queue advances each color once, including NEXT.
+  sty exp_tmp3
+  ldy exp_tmp4
+  beq @unchanged
+  stx exp_tmp2
+@rotate:
+  dex
+  ldy pills,x
+  lda @color,y
+  sta pills,x
+  cpx #1
+  bne @rotate
+  ldx exp_tmp2
+  lda pills-1,x
+@unchanged:
+  ldy exp_tmp3
   sta exp_tmp2
   ; Fill rest of pills[x..127] with last pill ID
 @qfill:
@@ -1083,6 +1174,10 @@ apply_preset_b2:
   inx
   cpx exp_caps_par
   bne @anchors
+  lda exp_tmp4
+  beq :+
+  jsr puz_reflect_route
+:
   ; Adjacent records are less than 256 bytes apart, including
   ; the final record and its sentinel. Low-byte subtraction suffices.
   ldx exp_puz_idx
@@ -1222,8 +1317,8 @@ apply_preset_b2:
   sta exp_lock_flag
   sta exp_result
   sta exp_successes
-  jsr puz_tutor_tutor_install
-  rts
+  jmp puz_tutor_tutor_install
+@color: .byte 4,5,3,7,8,6,1,2,0
 
 ; -------------------------------------------------------------
 ;  Live Objective Evaluator (called from game_tick when lock finishes)
@@ -1582,6 +1677,17 @@ puz_result_draw:
   lda exp_result
   cmp #1
   bne @ff
+  lda exp_in_daily
+  beq @next
+  lda exp_daily_step
+  cmp #4
+  bne @next
+  lda #<str_daily_done
+  sta exp_ui_ptr
+  lda #>str_daily_done
+  sta exp_ui_ptr+1
+  jmp @pf
+@next:
   lda #<str_puz_rp1
   sta exp_ui_ptr
   lda #>str_puz_rp1
@@ -2020,6 +2126,7 @@ str_puz_rcaps:    .byte "CAPSULES:     ",0
 str_puz_rgrade:   .byte "GRADE:        ",0
 str_puz_rstrk:    .byte "STREAK:       ",0
 str_puz_rdaily:   .byte "DAILY SCORE:  ",0
+str_daily_done:   .byte "A/START: END DAILY DOSE",0
 str_puz_rp1:      .byte "A/START: NEXT CASE",0
 str_puz_rf1:      .byte "A/START: RETRY CASE",0
 str_puz_rp2:      .byte "SELECT: RETRY   B: LIST",0

@@ -731,13 +731,6 @@ trn_coach_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; Lesson title (row 5)
-  lda #5
-  ldx #4
-  jsr b1_set_rc
-  ldx exp_lesson
-  jsr trn_show_name
-
   ; Instructor role line (row 7)
   lda #7
   ldx #4
@@ -748,19 +741,14 @@ trn_coach_draw:
   lda #9
   jsr b1_divider
 
-  ; Skip the title and advance past each compressed tip terminator.
+  ; Lesson title (row 5)
+  lda #5
+  ldx #4
+  jsr b1_set_rc
   ldx exp_lesson
-  lda trn_name_lo,x
-  sta exp_ui_ptr
-  lda trn_name_hi,x
-  sta exp_ui_ptr+1
-  ldy #0
-@title:
-  lda (exp_ui_ptr),y
-  beq @first_tip
-  iny
-  bne @title
-@first_tip:
+  jsr trn_show_name
+
+  ; The title leaves the pointer and Y on its terminator.
   lda #11
   sta exp_tmp4
 @tip:
@@ -2074,15 +2062,39 @@ trn_feedback:
 trn_show_name:
   lda trn_name_lo,x
   sta exp_ui_ptr
-  lda trn_name_hi,x
+  txa
+  lsr
+  lsr
+  lsr
+  tay
+  lda trn_name_hi,y
   sta exp_ui_ptr+1
+@walk:
+  txa
+  and #7
+  beq @ready
+  dex
+  lda trn_name_lo+1,x
+  cmp trn_name_lo,x
+  bcs @walk
+  inc exp_ui_ptr+1
+  bne @walk
+@ready:
   jmp b1_puts
 
 trn_show_obj:
-  lda trn_obj_lo,x
+  lda trn_obj_offset,x
+  asl
   sta exp_ui_ptr
-  lda trn_obj_hi,x
+  lda #>trn_goals
+  adc #0
   sta exp_ui_ptr+1
+  lda exp_ui_ptr
+  adc #<trn_goals
+  sta exp_ui_ptr
+  bcc :+
+  inc exp_ui_ptr+1
+:
   jmp b1_puts
 
 ; Report the absolute difference in active frames before rounding.
