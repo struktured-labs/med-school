@@ -99,49 +99,20 @@ b2_best_daily:
 
 ; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 ASCII digits in PPUDATA
 b2_put_score8:
-  ldy #0
+  ldy #2
+@load:
   lda (exp_ui_ptr),y
-  sta exp_tmp0
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp1
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp2
-  ; Emit 6 decimal digits from 24-bit value, followed by "00"
+  sta tmp0,y
+  dey
+  bpl @load
+  jsr format_score
   ldx #0
-@dig:
-  lda #0
-  sta exp_tmp3
-@sub:
-  sec
-  lda exp_tmp0
-  sbc b2_pow10_lo,x
-  sta exp_tmp4
-  lda exp_tmp1
-  sbc b2_pow10_md,x
-  sta exp_tmp5
-  lda exp_tmp2
-  sbc b2_pow10_hi,x
-  bcc @done_d
-  sta exp_tmp2
-  lda exp_tmp4
-  sta exp_tmp0
-  lda exp_tmp5
-  sta exp_tmp1
-  inc exp_tmp3
-  jmp @sub
-@done_d:
-  lda exp_tmp3
-  clc
-  adc #'0'
+@digit:
+  lda digits,x
   sta PPUDATA
   inx
-  cpx #6
-  bne @dig
-  lda #'0'
-  sta PPUDATA
-  sta PPUDATA
+  cpx #8
+  bcc @digit
   rts
 
 ; -------------------------------------------------------------
@@ -696,6 +667,3 @@ b2_rec_attr:
   .byte $5A,$00,$00,$FF,$AF,$55,$AA,$AA
 
 b2_spd2:        .byte "LOMDHI"
-b2_pow10_lo:    .byte <100000, <10000, <1000, <100, <10, <1
-b2_pow10_md:    .byte >100000, >10000, >1000, >100, >10, >1
-b2_pow10_hi:    .byte ^100000, ^10000, ^1000, ^100, ^10, ^1

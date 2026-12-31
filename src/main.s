@@ -2621,12 +2621,16 @@ tro_half: .byte 0, 2, 0, 2, 0, 2
 tro_slot: .byte 0, 0, 1, 1, 2, 2
 
 score_digits:
-  lda P1::score
-  sta tmp0
-  lda P1::score+1
-  sta tmp1
-  lda P1::score+2
-  sta tmp2
+  ldx #2
+@copy:
+  lda P1::score,x
+  sta tmp0,x
+  dex
+  bpl @copy
+; HUD and Records both store points in hundreds. Convert tmp0..2
+; (least significant byte first) into the eight display tiles.
+format_score:
+  .assert tmp2 = tmp0+2 .and tmp1 = tmp0+1, error, "score scratch layout"
   ldx #0
 @d:
   lda #'0'

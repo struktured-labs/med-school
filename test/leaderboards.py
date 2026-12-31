@@ -81,6 +81,11 @@ def check_grade_pages():
     r = Rom(ROM, LAB)
     profile = bytearray(SLOT_SIZE)
     profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+    # Check every decimal column and the carries between score bytes.
+    scores = (999999, 65536, 65535, 256, 1)
+    for i, units in enumerate(scores):
+        off = 0x20 + 8*i
+        profile[off:off+8] = units.to_bytes(3,"little") + bytes((20-i,1,5,i,1))
     expected = []
     for page in (0, 0x400):
         grades = bytearray()
@@ -99,13 +104,24 @@ def check_grade_pages():
     r.press(BTN_START, gap=16)
     for grades in expected:
         screen = nt(r, NT0)
+        for i, units in enumerate(scores):
+            row = (6+i)*32
+            assert screen[row+7:row+19] == f"{units*100:08} L{20-i:02}".encode(), screen[row:row+32]
         for i in range(0, 85, 8):
             row = (13 + i//8)*32
             assert screen[row+3:row+9] == f"{i+1:02}-{min(85,i+8):02} ".encode()
             group = grades[i:i+8]
             assert screen[row+9:row+9+2*len(group):2] == group, (i, screen[row:row+32])
         r.press(BTN_SEL, gap=18)
-    print("OK  All 85 grade positions on both Records pages")
+    # Exercise the live HUD on the same boundaries, including zero.
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,37,41)
+    for units in (*scores, 255, 0):
+        for i, part in enumerate(units.to_bytes(3,"little")):
+            r.w(r.L["P1::score"]+i, part)
+        r.step(0,5)
+        assert nt(r,NT0)[0x1C1:0x1C9] == f"{units*100:08}".encode(), units
+    print("OK  Live scores and all 85 grade positions on both Records pages")
 
 
 def check_full_board():
