@@ -425,6 +425,10 @@ In Hard Chain Setup case 53, the two red halves fire on waves two
 and four. Open the right shaft first. Swapping the setup drops can
 clear every germ but leave you one wave short.
 
+In Neck Escape 80, stop the drop as the double reaches the side stacks.
+One left tap clears two lines but misses a germ. Tap left again to
+slip under the lip before the pair locks.
+
 Hard Neck Escape gives you three drops. Open both stacks at once and
 save room for the finish. In 85, stand the double upright or leave it
 flat as a bridge for a three-line finish. In 86, move the double one

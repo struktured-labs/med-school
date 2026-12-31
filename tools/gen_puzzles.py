@@ -649,11 +649,12 @@ def medium_edges(cat, var):
                         'byrbyrrBbbRrr','rbyrbyrbybYyy']
             queue[1], moves[1] = 'yb', (3,3)
         if var == 1:
-            # Turn to open both caps, then slide the blue finish one column over.
-            cols[3] = 'byrbyryrrb'+'Yyy'
-            cols[4] = 'rbyrbyr'+'Bbb'+'Rrr'
-            cols[5] = 'byryryr'+'Bbb'
-            queue, moves = ['yr','bb'], [(3,0),(4,0)]
+            # Open the neck to reach a three-wide landing. The
+            # exposed two stacks score, but only a slide cuts both germs.
+            cols[3:] = ['byrbyryrrrYyy','rbyrbyrbbbRrr','byryryrBbb',
+                        'rybryryBbb','rybryryryry']
+            pair = (4,6,'ry')
+            queue, moves = ['yr','bb'], [(3,0),(5,2)]
         if shape == 1:
             cols[4]='rbyrbybyyb'+'Yyy'
             cols[2]='rybryrb'+'Rrr'
@@ -1986,6 +1987,7 @@ def main():
                         continue
                     dig_tuck = cat == 5 and ((diff, var // 2) in ((0, 1), (2, 0)) or (diff, var) == (2, 4))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
+                    end_tuck |= case == (4,1,1)
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
                     chain_tucks = case == (2,2,4)
                     if chain_tucks or (diff == 2 and (cat == 3 or (cat == 13 and var % 2))):
