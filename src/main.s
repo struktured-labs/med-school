@@ -638,7 +638,7 @@ read_stable:
 ; on the first playable frame must produce a fresh shift or turn.
 pause_releases:
   lda exp_mode
-  bne @done
+  bne @shared               ; presets also take either controller
   lda game_mode
   cmp #2
   bcc @shared

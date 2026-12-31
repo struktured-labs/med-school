@@ -79,6 +79,38 @@ def check_pause_edges(r, screen, port):
     r.nes.load(active)
 
 
+def check_resume_input():
+    from puzzle_draws import launch
+    # An uninterrupted hold must not repeat. Releasing during pause
+    # rearms the key even if it is down again before START resumes.
+    for name, r in (("Training", start(0)), ("Puzzle", launch(1, 0))):
+        for _ in range(40):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        ready = r.nes.save()
+        for port in (1, 2):
+            def play(keys, ticks=1):
+                r.step(keys if port == 1 else 0, ticks, keys if port == 2 else 0)
+            for key, field, first, again in ((BTN_A, "po", 3, 2), (BTN_LEFT, "px", 2, 1)):
+                for action in ("hold", "tap", "repress"):
+                    r.nes.load(ready)
+                    play(key)
+                    assert r.r("P1::"+field) == first
+                    play(BTN_START | key)
+                    play(key if action == "hold" else 0, 15)
+                    play(key, 4)
+                    end = 0 if action == "tap" else key
+                    play(end, 2)
+                    assert r.r("paused") and r.r("P1::"+field) == first
+                    play(BTN_START | end)
+                    play(end, 3)
+                    assert not r.r("paused")
+                    expected = again if action == "repress" else first
+                    assert r.r("P1::"+field) == expected, (name, port, key, action)
+    print("PASS Training and falling Puzzle controls rearm on either pad during pause")
+
+
 def check_board_resume():
     # Vary the point in the chart's typewriter animation. A transition
     # must take one blank frame even if a pending letter just uploaded.
@@ -507,6 +539,7 @@ def check_solo_clears():
 
 
 def main():
+    check_resume_input()
     check_solo_clears()
     check_retry_preview()
     check_long_plan()
