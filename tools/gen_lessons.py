@@ -127,33 +127,36 @@ def coach_text(source):
     lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet),
              f"TRN_LITERALS = {literals}"]
     lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
-    lines.append("pc_strings:")
-    for i, name in enumerate(chart):
-        lines += [f"S_{name} = {i}", f"  .word pcstr_{name}"]
+    indexed = [f"trn_line_{i}" for i in range(0, count, 5)]
+    for name in chart:
+        lines.append(f"S_{name} = {len(indexed)}")
+        indexed.append("pcstr_" + name)
+    assert len(indexed) <= 256
     for offset in (0, 1):
         lines.append(f"trn_part{offset}:")
         part = pairs[offset::2]
         for start in range(0, len(part), 16):
             lines.append(data(part[start:start+16]))
-    for i, (original, encoded) in enumerate(zip(strings, packed)):
+    for original, encoded in zip(strings, packed):
         assert b"".join(phrases[k] for k in encoded) == original
-        # Keep the three tips immediately after each title. The coach
-        # advances over each terminator instead of storing three pointers per card.
-        if i >= count:
-            lines += [f"{ui[i-count]}:", data(encoded)]
-        elif i % 5 != 4:
-            lines += [f"trn_line_{i}:", data(encoded)]
+    # Tips follow the title. The coach advances over each terminator.
+    for i in range(count):
+        if i % 5 != 4:
+            lines += [f"trn_line_{i}:", data(packed[i])]
+    # Place the indexed chart messages immediately after the cards so
+    # the shared page lookup can spot every wrap from low bytes alone.
+    labels = list(zip(ui, packed[count:]))
+    for name, encoded in labels[-len(chart):] + labels[:-len(chart)]:
+        lines += [name + ":", data(encoded)]
 
-    # One page byte per eight titles. The picker only has to check
-    # the intervening low bytes for wraps within that group.
     lines.append("trn_name_lo:")
-    for i in range(0, count, 5):
-        lines.append(f"  .byte <trn_line_{i}")
+    for i, label in enumerate(indexed):
+        lines.append(f"  .byte <{label}")
         if i:
-            lines.append(f'  .assert trn_line_{i} - trn_line_{i-5} < 256, error, "card too long"')
+            lines.append(f'  .assert {label} - {indexed[i-1]} < 256, error, "text record too long"')
     lines.append("trn_name_hi:")
-    for i in range(0, count, 40):
-        lines.append(f"  .byte >trn_line_{i}")
+    for label in indexed[::8]:
+        lines.append(f"  .byte >{label}")
 
     # Two overlapping 256-byte windows let every goal start immediately
     # after its predecessor. Put goals shared across the split in the overlap.

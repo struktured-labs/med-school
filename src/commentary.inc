@@ -1395,15 +1395,9 @@ pc_typewrite:
 pc_rows: .byte 5,6, 10,11,12,13, 16,17,18,19, 22
 
 ; ---- text expansion
-pc_emit:                   ; A = string id
-  asl a
+pc_emit:                   ; chart IDs follow lesson IDs in the same index
   tax
-  lda pc_strings,x
-  sta pc_ptr
-  lda pc_strings+1,x
-  sta pc_ptr+1
-  .assert pc_ptr = exp_ui_ptr, error, "shared text pointer"
-  jmp b1_puts
+  jmp trn_show_name
 
 ; The decoder needs Y for the next token. All substitutions preserve Y.
 pc_token:
