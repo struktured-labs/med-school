@@ -258,6 +258,51 @@ def check_exhibition_exit():
     print("PASS CPU exhibition exit on either pad and automatic continuation")
 
 
+def check_falling_warning():
+    # An incoming single passes through all four danger rows. A
+    # pre-existing stack on the other side of the neck must stay visible.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 34, 37, mode=2, level2=0, speed2=0, chars=(3,4))
+    game.step(0, 40)
+    initial = game.nes.save()
+    for side in (0, 1):
+        base = 0x400+256*side
+        state = game.L[f"P{side+1}::state"]
+        for fill, col in ((16,4), (1,4), (2,3)):
+            game.nes.load(initial)
+            for i in range(128):
+                game.w(base+i, 5 if i == 120 else 0)
+            game.w(game.L[f"P{side+1}::vcount"], 1)
+            for y in range(fill,16):
+                game.w(base+8*y+col, 1+y%2)
+            game.w(state, 0)
+            game.w(0x390+side, 1)
+            game.w(0x392+side*4, 3)
+            game.w(0x39a+side*4, 3)
+            blink = set()
+            shake = set()
+            for frame in range(300):
+                game.step()
+                if game.nes[state] != 4:
+                    assert frame >= 24
+                    break
+                blink.add(game.nes[0x220+8*side] != 255)
+                shake.add(game.nes[0x243+16*side])
+            assert game.nes[state] == 2
+            assert blink == ({False,True} if fill==1 else {False}), (side,fill,blink)
+            x = 80+128*side
+            assert shake == ({x,x+2} if fill < 16 else {x}), (side,fill,shake)
+            assert game.nes[base+8*(fill-1 if col==3 else 15)+3] == 3
+            game.step(0, 3)
+            seen = set()
+            for _ in range(20):
+                game.step()
+                seen.add(game.nes[0x220+8*side] != 255)
+            assert seen == ({False,True} if fill < 16 else {False}), (side,fill,seen)
+    print("PASS neck and mascot warnings track settled stacks through incoming junk")
+
+
+check_falling_warning()
 check_exhibition_exit()
 check_decider()
 check_top_out()

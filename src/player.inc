@@ -39,7 +39,7 @@ ai_o: .res 1
 ai_col: .res 1      ; column steered to now
 ai_fin: .res 1      ; final column (tuck target)
 ai_trig: .res 1     ; tuck trigger row ($FF none)
-ai_rel: .res 1      ; (unused, kept zeroed)
+junk_warning: .res 1 ; bit 7 in flight, bit 1 mascot, bit 0 neck
 ai_ty: .res 1       ; target row of the plan
 ai_ok: .res 1       ; 1 = row plan valid
 ai_lc: .res 1       ; last adopted live copro column ($FF none)
@@ -127,7 +127,7 @@ new_round:
   sta lines
   sta from_lock
   sta ai_have
-  sta ai_rel
+  sta junk_warning
   lda #ST_SPAWN
   sta state
   lda #1
@@ -414,6 +414,18 @@ st_spawn:
   lda gq_n,x
   beq @nog
   sta tmp0
+  ; Keep actual stack warnings while the volley passes through the
+  ; upper four rows. Re-evaluate as soon as the first gravity pass
+  ; with no movement completes, before checking chains or spawning.
+  jsr neck_cells
+  cmp #1
+  jsr shake_cells            ; preserves carry from the neck check
+  beq :+
+  lda #1
+:
+  rol
+  ora #$80
+  sta junk_warning
   ldx #(PNUM*4)
 @gl:
   ldy gq_col,x
@@ -513,7 +525,7 @@ init_capsule:
   sta pcnt,x
   sta pdas,x
   sta ai_have,x
-  sta ai_rel,x
+  sta junk_warning,x
   lda #$FF
   sta ai_lc,x
   sta ai_lo,x
@@ -1030,6 +1042,7 @@ st_grav:
   jmp audio_sfx
 @set:
   lda #0
+  sta junk_warning
   sta fall_snd
   lda #ST_CHECK
   sta state
@@ -1358,11 +1371,19 @@ neck_warn:
   ldy nxt_id
   jmp ::P1::neck_lose
 :
+  lda junk_warning
+  bpl :+
+  and #1
+  jmp ::P1::neck_check
+:
+  jsr neck_cells
+  jmp ::P1::neck_check
+neck_cells:
   lda board+3
   ora board+4
   ora board+11
   ora board+12
-  jmp ::P1::neck_check
+  rts
 
 .if PNUM = 0
 ; X points at this bottle's two warning sprites. The loss animation
@@ -2480,6 +2501,14 @@ avatar_anim:
   sta tmp5
   lda state
   sta tmp4
+  lda junk_warning
+  bpl :+
+  and #2
+  jmp avatar_mood
+:
+  jsr shake_cells
+  jmp avatar_mood
+shake_cells:
   ; Shake only for stacks near the neck, rows 2-3, columns 2-5.
   lda board+18
   ora board+19
@@ -2489,7 +2518,7 @@ avatar_anim:
   ora board+27
   ora board+28
   ora board+29
-  jmp avatar_mood
+  rts
 
 ; ---- CPU personality / difficulty layer
 .if PNUM = 0

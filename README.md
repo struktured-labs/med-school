@@ -922,6 +922,7 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   top is enough, even if the rest of the bottle is empty. In versus, garbage that lands on a column filled to row 1
   can be the piece that blocks the spawn. The losing bottle shows TOP OUT! for a blocked spawn and LOSE when the other player clears first.
 - New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
-  occupied. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
+  occupied. While incoming junk falls, the neck warning and mascot keep reflecting the existing stack.
+  They update when the junk settles. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
   Sprites 8-11 (OAM $20-$2F) are used for this.
 - The title plays its own looping Title Theme (song 3). The attract demo keeps it. In-game songs are unchanged.
