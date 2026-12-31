@@ -143,6 +143,36 @@ def check_edge_scores():
             assert score == 20 + 3*48 + 12 + bonus, (p,cells,score)
 
 
+def check_trigger_rows():
+    # Drive the actual mailbox on both ports. The stack below columns
+    # 2-3 makes row 13 the first straight landing, distinct from row 15.
+    ports = ("P1::", "P2::")
+    for trigger, expected in ((7,7), (16,13), (255,13), (15,15)):
+        r = Rom(ROM, LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=3)
+        for _ in range(60):
+            r.step(0)
+            if all(r.nes[0x57f0+i] for i in range(2)):
+                break
+        else:
+            raise AssertionError("missing CPU request")
+        for i,p in enumerate(ports):
+            for cell in range(128):
+                r.w(0x400+i*256+cell, 5 if cell==14*8+2 and trigger!=15 else 0)
+            for j,value in enumerate((1,2,2,1,trigger)):
+                r.w(0x5484+i*512+j,value)
+            r.w(r.L[p+"k_tuck"],1)
+            r.w(r.L[p+"pflags"],0)
+        for _ in range(60):
+            r.step(0)
+            if all(r.r(p+"ai_have")==2 for p in ports):
+                break
+        for p in ports:
+            plan = tuple(r.r(p+v) for v in ("ai_have","ai_ok","ai_fin","ai_ty"))
+            assert plan == (2,1,2,expected), (p,trigger,plan)
+
+
+check_trigger_rows()
 check_edge_scores()
 check_delayed_turn()
 check_row_masks()

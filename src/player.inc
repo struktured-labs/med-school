@@ -2896,6 +2896,8 @@ drive_core:
   cmp #8
   bcs @nt
   lda WIN+$88
+  cmp #16                  ; malformed trigger would index beyond the route masks
+  bcs @nt
   sta ai_ty
   lda k_sdt                ; latency-aware (bit2): a tuck whose trigger row the capsule has
   and #4                   ; already passed (the answer came late) cannot be executed any more;
