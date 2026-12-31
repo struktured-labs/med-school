@@ -653,8 +653,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (8,47,78):
         assert r.ram(0x7858,rec["par"]) == {8:[2],47:[0,2],78:[1,2]}[pid], pid
-    if expect_pass and pid in (37,38,39):
-        assert r.ram(0x781B,2) == {37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
+    if expect_pass and pid in (36,37,38,39):
+        assert r.ram(0x781B,2) == {36:[2,2], 37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
     if expect_pass and 12 <= pid <= 17:
         assert r.nes[0x781B] >= 3, pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
@@ -695,6 +695,7 @@ def replay_buckets(recs, sols):
         31: ([(2,9,0),(3,12,1)], 2),
         33: ([(5,12,3),(6,9,0)], 1),
         47: ([(4,15,3),(4,13,0)], 1),
+        36: ([(6,12,0)], 2),
         37: ([(2,9,0)], 1),
         38: ([(0,11,0)], 5),
         39: ([(5,15,1)], 1),
@@ -858,6 +859,8 @@ def replay_buckets(recs, sols):
                 assert r.nes[0x784D] == (1 if pid == 31 else 0)
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
+                if pid == 36:
+                    assert r.ram(0x781B,2) == [1,2] and r.nes[0x781E] == 2
                 if pid == 208:
                     # Clearing one crossing leaves the floor entry blocked.
                     assert r.ram(0x781B,2) == [1,2]

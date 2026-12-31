@@ -392,7 +392,7 @@ def build_cat2(diff, var):
     # Columns run from the floor up. Keep the original row trigger
     # first, then teach different ways to release the second color.
     if var == 0:
-        return easy_columns(var, ['','Yyyry','bbrR','bybr','yby','','',''], ['rb','yb'], OBJ_CHAIN_2X)
+        return easy_columns(var, ['Y','Ry','ry','ry','','by','rrr','bbb'], ['rb','yb'], OBJ_CHAIN_2X, (14,1,'yy'))
     if var == 1:
         # Drill through the upper half of the tower into the lower one.
         return easy_columns(var, ['rrr','b','YyyRrr','b','y','yy','b',''], ['ry','bb'], OBJ_CHAIN_2X)
@@ -1845,11 +1845,19 @@ def main():
                 if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
-                if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
+                if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (0,1,2,3))):
                     wins = [move for move in reachable_locks(board)
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
                     assert has_losing_clear(board, queue), case
+                if case == (2,0,0):
+                    assert sum(map(bool, board)) <= 16 and sol == [(4,15,1)]
+                    # The two towers are two lines but only one wave.
+                    trap = (6,12,0)
+                    controller_route(board,trap)
+                    after, waves, lines = lock_capsule(board,queue[0],*trap)
+                    assert (waves, lines, count_viruses(after)) == (1,2,2)
+                    assert lock_capsule(board,queue[0],*sol[0])[1:] == (2,2)
                 if case == (4,0,1):
                     # A reachable germ clear must still block the neck.
                     miss = (3,2,2)

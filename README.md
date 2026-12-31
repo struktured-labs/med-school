@@ -296,7 +296,9 @@ Build a flat bridge for the second pair in 22. In case 23, resist clearing
 the exposed row until you can release the other half into it. In 24,
 let one tower hold up the row trigger for a three-wave finish.
 
-In Chain Setup, drill into the buried stack in case 38. In 39, drop
+Chain Setup starts with a choice in case 37. The twin towers give two lines
+in one wave. Trigger the buried row to make the second wave instead.
+Drill into the buried stack in case 38. In 39, drop
 the linked pair intact to finish both colors on the floor. Case 40
 needs a third wave to clear the last germ. Case 41
 uses a linked pair and case 42 a suspended row. In Neck Escape, 76
