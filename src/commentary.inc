@@ -32,7 +32,6 @@ pc_a     = PC+16
 pc_b     = PC+17
 pc_c     = PC+18
 pc_who   = PC+19
-pc_sy    = PC+20
 pc_save  = PC+21            ; [2]
 pc_bur   = PC+23            ; [2]
 pc_row   = PC+25
@@ -70,13 +69,6 @@ PC_USED  = 105
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
-T_WHO = 1
-T_COL = 2
-T_A   = 3
-T_B   = 4
-T_OPP = 5
-T_P1  = 6
-T_P2  = 7
 
 .export pc_view, pc_state, pc_rec, pc_buf, pc_line, pc_pl, pc_ptr
 
@@ -126,12 +118,7 @@ pc_start:
   jsr pc_load_pal
 
   lda #0
-  ldx #PC_SIZE-1
-@clr:
-  sta PC,x
-  dex
-  cpx #$FF
-  bne @clr
+  jsr pc_fill
 
   bit PPUSTATUS
   lda #$24
@@ -195,17 +182,23 @@ upload_full_1p_or_vs:
 @vs:
   jmp upload_full_vs
 
+; Clear both halves of sprite scratch within the chart entry frame.
+pc_fill:
+  .assert PC_SIZE .mod 2 = 0 .and PC_SIZE <= 256, error, "pause scratch size"
+  ldx #PC_SIZE/2-1
+@loop:
+  sta PC,x
+  sta PC+PC_SIZE/2,x
+  dex
+  bpl @loop
+  rts
+
 pc_stop:
   lda #0
   sta PPUMASK              ; rendering off: the pause palette can be undone now,
   jsr pc_restore_pal       ; outside the NMI upload budget
-  ldx #PC_SIZE-1
   lda #$FF
-@l:
-  sta PC,x
-  dex
-  cpx #$FF
-  bne @l
+  jsr pc_fill
   lda #0
   sta hudbuf
   lda #2
@@ -371,8 +364,7 @@ pc_colors:
   inc pc_rec+F_CAPS,x
 @n:
   iny
-  cpy #128
-  bne @l
+  bpl @l
   lda #0
   sta pc_col
   inc pc_state
@@ -1325,60 +1317,35 @@ pc_emit:                   ; A = string id
   sta pc_ptr
   lda pc_strings+1,x
   sta pc_ptr+1
-  ldy #0
-@l:
-  sty pc_sy
-  lda (pc_ptr),y
-  beq @done
+  .assert pc_ptr = exp_ui_ptr, error, "shared text pointer"
+  jmp b1_puts
+
+; The decoder needs Y for the next token. All substitutions preserve Y.
+pc_token:
   cmp #8
-  bcs @lit
+  bcs pc_putc
   cmp #T_WHO
-  bne @t2
+  bne :+
   lda pc_who
-  jsr pc_name
-  jmp @next
-@t2:
+  jmp pc_name
+:
   cmp #T_COL
-  bne @t3
-  jsr pc_colorname
-  jmp @next
-@t3:
+  bne :+
+  jmp pc_colorname
+:
   cmp #T_A
-  bne @t4
+  bne :+
   lda pc_a
-  jsr pc_num
-  jmp @next
-@t4:
+  jmp pc_num
+:
   cmp #T_B
-  bne @t5
+  bne :+
   lda pc_b
-  jsr pc_num
-  jmp @next
-@t5:
-  cmp #T_OPP
-  bne @t6
-  lda pc_who
-  eor #1
-  jsr pc_name
-  jmp @next
-@t6:
-  cmp #T_P1
-  bne @t7
-  lda #0
-  jsr pc_name
-  jmp @next
-@t7:
-  lda #1
-  jsr pc_name
-  jmp @next
-@lit:
-  jsr pc_putc
-@next:
-  ldy pc_sy
-  iny
-  jmp @l
-@done:
-  rts
+  jmp pc_num
+:
+  sec
+  sbc #T_P1
+  jmp pc_name
 
 pc_putc:
   ldx pc_len
@@ -1476,125 +1443,6 @@ pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
 pc_analyzing: .byte "READING THE CHART...",0
 
 .segment "BANK1_RO"
-S_COUNTS = 0
-S_NOVIRUS = 1
-S_ALLONE = 2
-S_HEAVY = 3
-S_SHORT = 4
-S_MOSTLY = 5
-S_BALANCED = 6
-S_BURIED = 7
-S_CHOKED = 8
-S_NECKD = 9
-S_NECKB = 10
-S_STABLE = 11
-S_EMPTY = 12
-S_NOCOMBO = 13
-S_PAIR = 14
-S_HOR = 15
-S_VER = 16
-S_CROSS = 17
-S_CHAIN = 18
-S_EVEN = 19
-S_CLOSING = 20
-S_LEADS = 21
-S_BOARDS = 22
-S_VSCOUNT = 23
-S_PRESSURE = 24
-S_GARBAGE = 25
-S_1PDETAIL = 26
-S_ALLCLEAR = 27
-S_CODEBLUE = 28
-S_DANGER = 29
-S_ALMOST = 30
-S_CLEAN = 31
-S_OK = 32
-S_ADV_NECK = 33
-S_ADV_CHAIN = 34
-S_ADV_CLEAR = 35
-S_ADV_BUILD = 36
-S_WAIT = 37
-S_FINISH = 38
-S_CAPPED = 39
-pc_strings:
-  .word pcstr_COUNTS
-  .word pcstr_NOVIRUS
-  .word pcstr_ALLONE
-  .word pcstr_HEAVY
-  .word pcstr_SHORT
-  .word pcstr_MOSTLY
-  .word pcstr_BALANCED
-  .word pcstr_BURIED
-  .word pcstr_CHOKED
-  .word pcstr_NECKD
-  .word pcstr_NECKB
-  .word pcstr_STABLE
-  .word pcstr_EMPTY
-  .word pcstr_NOCOMBO
-  .word pcstr_PAIR
-  .word pcstr_HOR
-  .word pcstr_VER
-  .word pcstr_CROSS
-  .word pcstr_CHAIN
-  .word pcstr_EVEN
-  .word pcstr_CLOSING
-  .word pcstr_LEADS
-  .word pcstr_BOARDS
-  .word pcstr_VSCOUNT
-  .word pcstr_PRESSURE
-  .word pcstr_GARBAGE
-  .word pcstr_1PDETAIL
-  .word pcstr_ALLCLEAR
-  .word pcstr_CODEBLUE
-  .word pcstr_DANGER
-  .word pcstr_ALMOST
-  .word pcstr_CLEAN
-  .word pcstr_OK
-  .word pcstr_ADV_NECK
-  .word pcstr_ADV_CHAIN
-  .word pcstr_ADV_CLEAR
-  .word pcstr_ADV_BUILD
-  .word pcstr_WAIT, pcstr_FINISH, pcstr_CAPPED
-pcstr_WAIT: .byte "RX: NO CLEARS UNTIL DROP ", T_A, 0
-pcstr_FINISH: .byte "RX: CLEAR ALL GERMS NOW", 0
-pcstr_CAPPED: .byte "OVER 489", 0
-pcstr_COUNTS: .byte T_WHO, "  R:", T_A, "  Y:", T_B, "  B:", 0
-pcstr_NOVIRUS: .byte "NO VIRUSES LEFT - NICE WORK", 0
-pcstr_ALLONE: .byte "ALL ", T_COL, " LEFT (", T_A, ")", 0
-pcstr_HEAVY: .byte T_COL, " HEAVY (", T_A, ")", 0
-pcstr_SHORT: .byte T_COL, " SHORTAGE", 0
-pcstr_MOSTLY: .byte T_COL, " LEADS THE VIRUS COUNT", 0
-pcstr_BALANCED: .byte "VIRUS COLORS ARE BALANCED", 0
-pcstr_BURIED: .byte "COL ", T_A, " BURIED: ", T_B, " ROWS ABOVE", 0
-pcstr_CHOKED: .byte "COL ", T_A, " CHOKED - HEIGHT ", T_B, 0
-pcstr_NECKD: .byte "NECK DANGER: COL ", T_A, 0
-pcstr_NECKB: .byte "NECK BLOCKED: COL ", T_A, "!", 0
-pcstr_STABLE: .byte "COLUMNS STABLE - TOP ", T_A, 0
-pcstr_EMPTY: .byte "EMPTY BOTTLE - CLEAN SLATE", 0
-pcstr_NOCOMBO: .byte "NO CLEAR SETUP - BUILD PAIRS", 0
-pcstr_PAIR: .byte T_COL, " PAIR AT COL ", T_A, 0
-pcstr_HOR: .byte T_COL, " 3-ROW: DROP IN COL ", T_A, 0
-pcstr_VER: .byte T_COL, " 3-STACK: COL ", T_A, 0
-pcstr_CROSS: .byte T_COL, " DOUBLE CLEAR: COL ", T_A, 0
-pcstr_CHAIN: .byte "CHAIN: ", T_COL, " INTO COL ", T_A, 0
-pcstr_EVEN: .byte "DEAD EVEN - ANYONE CAN WIN", 0
-pcstr_CLOSING: .byte T_WHO, " CLOSING IN - ", T_A, " LEFT", 0
-pcstr_LEADS: .byte T_WHO, " LEADS BY ", T_A, 0
-pcstr_BOARDS: .byte T_WHO, " IN FRONT - SAFER BOTTLE", 0
-pcstr_VSCOUNT: .byte "VIRUSES: ", T_P1, " ", T_A, " / ", T_P2, " ", T_B, 0
-pcstr_PRESSURE: .byte T_WHO, " UNDER PRESSURE!", 0
-pcstr_GARBAGE: .byte T_WHO, ": ", T_A, " GARBAGE INCOMING", 0
-pcstr_1PDETAIL: .byte "VIRUSES: ", T_A, "  DROPS: ", 0
-pcstr_ALLCLEAR: .byte "ALL CLEAR - PATIENT CURED", 0
-pcstr_CODEBLUE: .byte "CODE BLUE! NECK BLOCKED", 0
-pcstr_DANGER: .byte "DANGER HIGH - CUT THE STACK", 0
-pcstr_ALMOST: .byte "ALMOST CLEAR - ", T_A, " TO GO", 0
-pcstr_CLEAN: .byte "CLEAN BOARD - NO CAPSULES", 0
-pcstr_OK: .byte "STABLE VITALS - KEEP GOING", 0
-pcstr_ADV_NECK: .byte "RX: ", T_WHO, " MUST CLEAR THE NECK", 0
-pcstr_ADV_CHAIN: .byte "RX: ", T_WHO, " CAN TRIGGER A CHAIN", 0
-pcstr_ADV_CLEAR: .byte "RX: ", T_WHO, " HAS A CLEAR READY", 0
-pcstr_ADV_BUILD: .byte "RX: GROUP MATCHING COLORS", 0
 .segment "BANK1"
 
 ; ------------------------------------------------------------- styled chart

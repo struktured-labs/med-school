@@ -219,6 +219,11 @@ b1_puts:
   jmp @expand
 @literal:
   lda trn_alphabet-1,x
+  ldx paused
+  beq trn_emit
+  jsr pc_token
+  clc                      ; only the terminator ends a compressed string
+  rts
 trn_emit:
   bit exp_arm              ; bit 7 only during picker staging
   bmi @stage
@@ -809,6 +814,10 @@ trn_card_frame:
   jsr ui_clear_nt
   jmp ui_draw_shell
 
+trn_review_footer:
+  b1_text 26, 3, str_trn_rp2
+  rts
+
 trn_coach_draw:
   jsr trn_card_frame
 
@@ -919,7 +928,7 @@ trn_coach_draw:
   lda #24
   jsr ui_divider
   b1_text 25, 3, st_tip_back
-  b1_text 26, 3, str_trn_rp2
+  jsr trn_review_footer
   jmp @tutor
 @brief:
   jsr trn_path_preview
@@ -1512,11 +1521,7 @@ trn_study:
   jsr trn_print_best
   jmp @controls_row
 @review_actions:
-  lda #26
-  ldx #3
-  jsr ui_set_rc
-  lda #(str_trn_rp2-trn_grad)
-  jsr trn_short_text
+  jsr trn_review_footer
 @controls_row:
   lda #27
   ldx #3

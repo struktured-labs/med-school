@@ -92,6 +92,25 @@ def coach_text(source):
     # Include the terminator in dictionary phrases. It can only appear at
     # the end of a phrase, so the decoder never needs to discard a suffix.
     assert all(32 <= min(line) and max(line) <= 95 for line in strings)
+    # The pause chart shares Bank 1 and the decoder. Substitutions
+    # are literal bytes below the printable range, expanded at runtime.
+    tokens = ("WHO", "COL", "A", "B", "P1", "P2")
+    chart = []
+    for row in Path("src/chart_labels.txt").read_text().splitlines():
+        name, literal = row.split(" ",1)
+        assert name not in chart and literal[0] == literal[-1] == '"'
+        text = literal[1:-1]
+        for i, token in enumerate(tokens, 1):
+            text = text.replace("{" + token + "}", chr(i))
+        assert "{" not in text and "}" not in text and "\0" not in text
+        chart.append(name)
+        ui.append("pcstr_" + name)
+        strings.append(text.encode("ascii"))
+    # Commentary indexes these adjacent runs by the analysis result.
+    for run in (["BURIED", "CHOKED", "NECKD", "NECKB"],
+                ["NOCOMBO", "PAIR", "HOR", "VER", "CROSS", "CHAIN"]):
+        start = chart.index(run[0])
+        assert chart[start:start+len(run)] == run
     alphabet = bytes(sorted(set(b"".join(strings))))
     code = {c:i for i,c in enumerate(alphabet, 1)}
     strings = [bytes(code[c] for c in line) + b"\0" for line in strings]
@@ -107,6 +126,10 @@ def coach_text(source):
 
     lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet),
              f"TRN_LITERALS = {literals}"]
+    lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
+    lines.append("pc_strings:")
+    for i, name in enumerate(chart):
+        lines += [f"S_{name} = {i}", f"  .word pcstr_{name}"]
     for offset in (0, 1):
         lines.append(f"trn_part{offset}:")
         part = pairs[offset::2]

@@ -3,7 +3,7 @@ AUDIO ?= 1
 PASTEL ?= 0
 NAME ?= medschool
 all: build/$(NAME).nes
-build/lesson_data.inc: tools/gen_lessons.py tools/gen_puzzles.py src/lessons.txt src/lesson_labels.txt src/case_labels.txt src/lesson_paths.txt
+build/lesson_data.inc: tools/gen_lessons.py tools/gen_puzzles.py src/lessons.txt src/lesson_labels.txt src/chart_labels.txt src/case_labels.txt src/lesson_paths.txt
 	python3 tools/gen_lessons.py
 ASSETS := build/chr.bin build/nt_title.bin build/nt_menu.bin build/nt_vs.bin build/nt_game.bin
 $(ASSETS) &: tools/mkassets.py tools/pause_chr.py
