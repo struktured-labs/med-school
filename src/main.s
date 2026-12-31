@@ -2100,21 +2100,25 @@ round_over_tick:
   bne @tt
   lda mtimer
   cmp #200
-  bcc @auto
+  bcc @wait
 @tt:
   jmp enter_title
 @na:
-  lda game_mode
-  cmp #3
-  beq @auto
   lda padnew
   and #BTN_START
+  beq @idle
+  lda game_mode
+  cmp #3
   bne @go
-  jmp build_frame
-@auto:
+  jmp enter_menu_game       ; spectator can leave between rounds
+@idle:
+  lda game_mode
+  cmp #3
+  bne @wait
   lda mtimer
   cmp #200
   bcs @go
+@wait:
   jmp build_frame
 @go:
   ; Level 20 graduation cutscene hook: the whole round-over decision (1P next
@@ -2997,14 +3001,16 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   lda mtimer
   cmp #2
   bne @tsame
+  lda attract
+  bne @tsame
+  ldx #14
   lda game_mode
   cmp #3
-  bcs @tsame
-  ldx #0
+  beq :+
   lda mstate
   cmp #2
-  bne :+
-  ldx #14
+  beq :+
+  ldx #0
 :
   ldy #0
 @cue:

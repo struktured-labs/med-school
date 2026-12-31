@@ -97,7 +97,9 @@ def check_headers():
         game.step(0, 32)
         for phase in ("start", "resume", "result", "next"):
             page = nt(game, NT0)
-            footer = b"START:NEXT" if phase == "result" and mode != 3 else b"MED SCHOOL"
+            footer = b"MED SCHOOL"
+            if phase == "result":
+                footer = b"START:MENU" if mode == 3 else b"START:NEXT"
             assert page[907:917] == footer, (phase, mode, page[907:917])
             for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
                 assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
@@ -113,7 +115,8 @@ def check_headers():
                 game.step(0, 16)
                 assert banners(game)[0] == b"  WIN!  "
             elif phase == "result":
-                game.press(0x10)
+                if mode != 3:
+                    game.press(0x10)
                 game.step(0, 230 if mode == 3 else 45)  # CPU exhibition advances automatically
                 assert game.r("mstate") == 0 and game.r("round_no") == 2, (mode,game.r("mstate"),game.r("round_no"))
     print("PASS VS roles and independent levels and speeds through resume and next round")
@@ -223,6 +226,39 @@ def check_decider():
     print("PASS VS match point on either side and tied final round")
 
 
+def check_exhibition_exit():
+    game = Rom(ROM, LAB)
+    game.start_game(3, 0, 34, 37, mode=3, level2=3, nocopro=True)
+    game.step(0, 40)
+    live = game.nes.save()
+    battery = game.ram(0x6000, 0x1800)
+    for prior in (0, 2):
+        game.nes.load(live)
+        game.w(game.L["P2::wins"], prior)
+        game.w(game.L["P2::state"], 5)
+        game.step(0, 12)
+        result = game.nes.save()
+        for port in (1, 2):
+            game.nes.load(result)
+            game.step(0x10 if port == 1 else 0, 1, 0x10 if port == 2 else 0)
+            game.step(0, 40)
+            assert game.r("mode") == 1, (prior, port, game.r("mode"))
+            assert game.nes[0x305] == 3  # cfg_mode
+            assert game.ram(0x6000, 0x1800) == battery
+        game.nes.load(result)
+        assert nt(game, NT0)[907:917] == b"START:MENU"
+        game.step(0, 160)
+        assert game.r("mstate") == (2 if prior else 1)
+        game.step(0, 65)
+        assert game.r("mode") == 2 and not game.r("mstate")
+        assert game.r("round_no") == (1 if prior else 2)
+        assert game.r("P2::wins") == (0 if prior else 1)
+        assert nt(game, NT0)[907:917] == b"MED SCHOOL"
+        assert game.ram(0x6000, 0x1800) == battery
+    print("PASS CPU exhibition exit on either pad and automatic continuation")
+
+
+check_exhibition_exit()
 check_decider()
 check_top_out()
 check_incoming()
