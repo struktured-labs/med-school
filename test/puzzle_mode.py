@@ -212,6 +212,18 @@ def verify_all_puzzles_offline(recs, sols):
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            if pid == 33:
+                assert (waves,lines) == ((2,2),(1,2))[step]
+                if not step:
+                    assert board[86:88] == [0x43,0x32] and current[110] == 3
+                    wins = []
+                    for first in gp.reachable_locks(board):
+                        mid, _, _ = gp.lock_capsule(board, rec["queue"][0], *first)
+                        for last in gp.reachable_locks(mid):
+                            end, _, _ = gp.lock_capsule(mid, rec["queue"][1], *last)
+                            if not gp.count_viruses(end):
+                                wins.append((first,last))
+                    assert wins == [((7,9,3),(5,12,2))], wins
             if pid == 32:
                 assert (waves, lines) == (2, 2)
             if pid == 106:
@@ -644,6 +656,7 @@ def replay_buckets(recs, sols):
         4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
         8: ([(3,14,0)], 1),
+        33: ([(5,12,3),(6,9,0)], 1),
         47: ([(4,15,3),(4,13,0)], 1),
         37: ([(2,9,0)], 1),
         38: ([(0,11,0)], 5),

@@ -853,6 +853,13 @@ def hard_case(cat, var):
         cols = ['Rrrbbb','Yyyrrr','bbb','','','rrr','bbb','r']
         queue, moves = ['rb','yr'], [(0,3),(1,3)]
         obj, param = OBJ_COMBO_2L, 2
+    elif cat == 1 and var == 3:
+        # Pop the yellow cap to free the hanging blue. Red drops
+        # through the cap while blue builds the second triple.
+        cols[:3] = ['Rrryy', 'Bb', 'Yyy']
+        pair = (10,0,'yb')
+        queue, moves = ['ry','by'], [(0,3),(1,0)]
+        obj, param = OBJ_COMBO_2L, 2
     elif cat == 1 and var in (4, 5):
         # The loose red half must complete a buried triple. Drop it
         # through its own blue support or across the edge of the cap.
@@ -1842,6 +1849,12 @@ def main():
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
                     if diff and cat in (0,4):
                         if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var, diff == 2):
+                            continue
+                    if cat == 1 and diff == 2 and var == 3:
+                        after, waves, lines = lock_capsule(board, queue[0], *sol[0])
+                        if (waves,lines) != (2,2) or after[idx(13,6)] != 3:
+                            continue
+                        if lock_capsule(after,queue[1],*sol[1])[1:] != (1,2):
                             continue
                     if cat == 1 and diff == 2 and var >= 4:
                         if lock_capsule(board, queue[0], *sol[0])[1:] != (1,1):
