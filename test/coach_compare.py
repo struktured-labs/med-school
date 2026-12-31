@@ -108,9 +108,58 @@ def check_list_edges(rom, lab):
     print("OK Training, Puzzle and Records react on their first visible frame",rom)
 
 
+def check_repeat_taps(rom, lab):
+    # Press once, release during blanking, then tap the same button
+    # on the first visible frame. Holding throughout must act only once.
+    def repeat(screen, key, first, second):
+        start = r.nes.save()
+        saved = r.ram(0x6000,0x1800)
+        for port in (0,1):
+            def press(frames):
+                r.step(0 if port else key, frames, key if port else 0)
+            r.nes.load(start)
+            press(1)
+            first_card(r,screen)
+            visible = nt(r,NT0)
+            assert first in visible, (screen,port,first)
+            press(1)
+            r.step(0,20)
+            assert second in nt(r,NT0) and nt(r,NT0) != visible, (screen,port,second)
+            assert r.ram(0x6000,0x1800) == saved
+            r.nes.load(start)
+            press(28)
+            assert nt(r,NT0) == visible, (screen,port,"held")
+        r.nes.load(start)
+
+    r = Rom(rom,lab)
+    to_menu(r)
+    for key in [BTN_RIGHT]*4+[BTN_START,BTN_A]:
+        r.press(key,gap=16)
+    repeat(2,BTN_UP,b"MIRROR GRADE",b"ORIENTATION")
+    # An action begun during the redraw and held into the next page
+    # still belongs to the new screen.
+    r.step(BTN_UP)
+    r.step(BTN_A,32)
+    assert r.r("mode") == 2 and nt(r,NT0)[130:136] == b"MIRROR"
+    r = Rom(rom,lab)
+    to_menu(r)
+    for key in [BTN_RIGHT]*6+[BTN_START]:
+        r.press(key,gap=16)
+    repeat(6,BTN_SEL,b"MIRROR 00/85",b"CLEAR: 00/85")
+    r = Rom(rom,lab)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_RIGHT]*3+[BTN_DOWN]*2+[BTN_RIGHT,BTN_A]:
+        r.press(key,gap=16)
+    solve_active(r,55,puzzle_records()[55],{"solution":[(2,13,0)]},expect_pass=False)
+    r.step(0,18)
+    repeat(5,BTN_RIGHT,b"RIGHT: COMPARE",b"YOURS    #56    COACH")
+    print("OK repeat taps during study, Records and review",rom)
+
+
 def main():
     check_list_edges(ROM, LAB)
     check_card_edges(ROM, LAB)
+    check_repeat_taps(ROM, LAB)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
     for pid,turn,wrong in ((6,0,(0,12,0)), (36,0,(6,12,0)), (26,0,(2,11,0)),

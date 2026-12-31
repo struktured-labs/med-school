@@ -1568,7 +1568,7 @@ trn_study:
   inx
   cpx #4
   bne @pal
-  jmp present_frame
+  jmp show_prepared_card
 @mark_locks:
   ; Highlight the bottom or left half on the numbered column rail.
   ldx trn_step

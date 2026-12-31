@@ -67,8 +67,9 @@ practice and M RACE when racing your mirrored best. Each new lesson
 starts on its ordinary coach card. The PATH row always previews regular grades.
 
 Mirror has its own grades, best times and 255 stars. Press SELECT in
-Records to switch between regular and mirrored progress. Earlier saves
-keep their regular records and start with an empty Mirror page.
+Records to switch between regular and mirrored progress.
+You can tap SELECT again on the first visible frame to switch back.
+Earlier saves keep their regular records and start with an empty Mirror page.
 
 The PATH row on each coach card lists five lesson numbers and your
 best grade for each. The arrow marks the open lesson and a dash means

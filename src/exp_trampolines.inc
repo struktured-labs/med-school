@@ -52,14 +52,23 @@ call_exp_ui_tick:
   jmp exp_dispatch
 ; Check for release as a list, coach or result card appears. Waiting for
 ; the first normal tick would discard a new tap on the visible card.
-; Subpages already have an armed state and keep their pad history.
+; On subpages remember releases during the redraw. Only buttons held
+; across it suppress a new edge. Keep new presses for the normal tick.
 screen_on:
   jsr prepare_card
 show_prepared_card:
   jsr present_frame
-  lda exp_arm
-  bne card_wait
   jsr read_pads
+  lda exp_arm
+  beq @enter
+  lda pad1
+  and padprev
+  sta pad1
+  lda pad2
+  and padprev2
+  sta pad2
+  rts
+@enter:
   ldx exp_screen
   dex
 card_release:
