@@ -830,6 +830,14 @@ def replay_buckets(recs, sols):
                     assert r.ram(0x781B,2) == [waves,2] and r.r("P1::vcount") == left, (pid,miss)
                     assert not r.nes[active_slot_base(r)+0xC0+pid]
                     tap(BTN_SEL)
+            if pid == 24:
+                # A flat finisher at the wall frees only one end. The
+                # support clears but the floor row is still one short.
+                miss = [(0,13,2),(0,12,0)]
+                solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
+                assert r.ram(0x781B,2) == [1,1] and r.r("P1::vcount") == 2
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid in (5,22):
                 # A cascade on the wrong wall, or a clear from either
                 # end of the raised row, leaves the marked target.

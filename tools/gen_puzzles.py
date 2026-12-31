@@ -718,7 +718,11 @@ def medium_setup(cat, var):
     if cat == 1:
         # Form two parallel rows on end, or split one component off
         # a column to reach the germ on the floor.
-        if k == 0:
+        # Bridge the gap at the wall. Both freed ends must fall into the low row.
+        if var == 0:
+            cols[:4] = ["Rr", "", "Y", "y"]
+            queue, moves = ["yr","ry"], [(0,2),(0,1)]
+        elif k == 0:
             cols[:2] = ['RY','ry']
             queue, moves = ['yr','ry'], [(2,3),(3,1)]
         elif var == 5:
@@ -2003,6 +2007,14 @@ def main():
                     budget = 0 if par == 1 else 2 if case == (11,0,5) else 1
                 if cat == 0 and diff == 1 and var in (2,3,5):
                     budget = 3  # read the stack and commit to the outer columns
+                if case == (1,1,0):
+                    budget = 5
+                    for pose in reachable_locks(board):
+                        post, _, _ = lock_capsule(board, queue[0], *pose)
+                        if pose != sol[0]:
+                            assert not solve_puzzle(post,queue[1:],obj_type,obj_param,1), pose
+                        else:
+                            assert lock_capsule(post,queue[1],*sol[1])[1:] == (2,2)
                 shortcut = cheap_win(board, queue, par, obj_type, obj_param,
                                      budget, spawn_only=intro)
                 assert not shortcut, (case, shortcut)
