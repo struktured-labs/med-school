@@ -35,6 +35,8 @@ def revised_drill(idx, name, moves, clock):
         enter_picker(r)
         for _ in range(85-idx if idx >= 32 else idx):
             r.press(BTN_UP if idx >= 32 else BTN_DOWN,gap=9)
+        expected = f"BEST {time/60:05.2f}S".encode() if visit else b" "*11
+        assert nt(r,NT0)[4*32+10:4*32+21] == expected, (idx, visit)
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
         assert name in card and b"S 3/3" in card

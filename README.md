@@ -29,7 +29,9 @@ In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.
 
-Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
+Training has 85 lessons and 255 stars. The picker shows the selected
+lesson’s best regular time above the list once you have one.
+Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten
 lists. Each heading shows the stars earned on that list and how many

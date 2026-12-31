@@ -46,6 +46,19 @@ watch(0x7816)
 
 -- A long case label could delay the rendering restart until
 -- the pre-render line, which Mesen reports as scanline -1.
+local updates, finishing, last, outside = 0, false, 0, nil
+emu.addMemoryCallback(function()
+  if rd(NMI_READY)==5 then finishing=true end
+end, emu.callbackType.write, 0x2007)
+emu.addMemoryCallback(function()
+  if not finishing then return end
+  finishing=false
+  local s=emu.getState()
+  local line,dot=s["ppu.scanline"],s["ppu.cycle"]
+  updates=updates+1
+  if line<241 or line>260 then outside="lesson "..(rd(0x7812)+1).." line "..line.." dot "..dot end
+  last=math.max(last,line*341+dot)
+end,emu.callbackType.write,0x2000)
 local redraws, late, latest = 0, nil, 0
 emu.addMemoryCallback(function(a,v)
   if rd(NMI_READY) ~= 4 or v ~= 0x1e then return end
@@ -477,6 +490,33 @@ local function main()
   end
   tap("up"); tap("up")
   check(rd(0x7812)==lesson and rowtext(22):find("GRAD   - DIRECTOR",1,true),rowtext(22))
+  -- Ordinary and revised clocks use different records. A blank between
+  -- them must clear the previous time, including across a page boundary.
+  wr(base+0x280,61)
+  wr(base+0x281,0)
+  wr(base+0x32A,0)
+  wr(base+0x32B,0)
+  wr(base+0x358,255)
+  wr(base+0x359,2)
+  local oldUpdates=updates
+  for i=1,85 do
+    tap("down"); idle(8)
+    check(rd(0x7812)==i%85,"lesson skipped at "..i)
+    local want = i==85 and "BEST 01.02S" or i==16 and "BEST 12.78S" or "           "
+    check(rowtext(4):sub(8,18)==want,"best at "..i..": "..rowtext(4))
+  end
+  check(updates-oldUpdates==75,"expected 75 in-page updates across ten lists")
+  -- Exercise the longest redraw too, restoring a displaced page hint
+  -- along with objective, speed, clock, arrows and instructor.
+  tap("select"); idle(10)
+  tap("right")
+  check(rowtext(24):find("NO OTHER UNGRADED",1,true),rowtext(24))
+  tap("down")
+  check(rowtext(24):find("02/10",1,true) and rd(0x7812)==17,rowtext(24))
+  tap("select+up"); idle(10)
+  check(rd(0x7812)==0,"page restore lost lesson")
+  log("Training refreshes "..(updates-oldUpdates)..", latest line "..math.floor(last/341).." dot "..last%341)
+  check(not outside, outside or "")
   -- Two missing lessons, both beyond the second SRAM page boundary.
   wr(base+0x200+1,0)
   wr(base+0x27C+1,0)
@@ -657,7 +697,7 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>5000 + 252*5 then  -- five frames per additional SELECT tap
+  elseif f>5000 + 252*5 + 85*13 + 40 then  -- puzzle taps and one full lesson sweep
     finish(false,"test timed out")
   end
 end,emu.eventType.endFrame)

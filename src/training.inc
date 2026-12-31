@@ -263,6 +263,9 @@ trn_picker_draw:
   ; Gold Banner (row 2)
   b1_text 2, 5, str_trn_title
 
+  ui_position 4, 10
+  jsr trn_picker_best
+
   ; Curriculum header (row 5)
   ui_position 5, 3
   lda exp_lesson
@@ -402,6 +405,15 @@ trn_picker_move:
   inx
   stx exp_tmp6
   jsr trn_instructor
+  ldx #10
+  lda #' '
+:
+  sta mask1+101,x
+  dex
+  bpl :-
+  lda #101
+  sta exp_tmp6
+  jsr trn_picker_best
   ldx exp_lesson
   cpx #TRN_FIRST_PAGE
   bcc trn_publish
@@ -427,7 +439,7 @@ trn_publish:
   jmp puz_refresh_resume
 
 ; mask1 holds 51 tiles for the selection, a 25-tile page hint cached
-; at page entry and a 25-tile search notice. No OAM DMA is needed.
+; at page entry, a 25-tile search notice and 11 tiles for the best time.
 trn_nmi_refresh:
   ldy #76
   lda exp_tmp7
@@ -435,8 +447,16 @@ trn_nmi_refresh:
   bne :+
   jmp trn_upload_hint     ; failed search keeps the same selection
 :
-  ldy #51
-  jsr trn_upload_hint
+  ; Only undo a displayed search notice. Ordinary cursor moves
+  ; leave the 25-tile page hint untouched.
+  lda mask1+76
+  beq :+
+  jsr trn_restore_hint
+:
+  ui_position 4, 10
+  ldy #101
+  ldx #11
+  jsr trn_write
   lda exp_tmp7
   jsr trn_arrow
   lda #' '
@@ -506,6 +526,9 @@ trn_page_hint:
   jsr trn_board_text
   pla
   sta exp_arm
+trn_restore_hint:
+  lda #0
+  sta mask1+76
   ldy #51
 trn_upload_hint:
   ui_position 24, 3
@@ -2320,9 +2343,9 @@ trn_print_frames:
 @frac:
   sta exp_tmp0
   txa
-  jsr ui_put2d
+  jsr trn_clock_digits
   lda #'.'
-  sta PPUDATA
+  jsr trn_emit
   ; hundredths = frames + floor((2 * frames + 1) / 3)
   lda exp_tmp0
   asl
@@ -2337,9 +2360,23 @@ trn_print_frames:
   jmp @third
 @decimal:
   txa
-  jsr ui_put2d
+  jsr trn_clock_digits
   lda #'S'
-  sta PPUDATA
+  jmp trn_emit
+
+trn_clock_digits:
+  jsr two_digits
+  pha
+  txa
+  jsr trn_emit
+  pla
+  jmp trn_emit
+
+trn_picker_best:
+  jsr trn_load_best
+  lda trn_best
+  ora trn_best+1
+  bne trn_best_text
   rts
 
 trn_clock_result:
@@ -2360,11 +2397,13 @@ trn_clock_result:
   lda #' '
   sta PPUDATA
   sta PPUDATA
+  jmp trn_best_text
+@done:
+  rts
+trn_best_text:
   lda #(st_best-trn_grad)
   jsr trn_short_text
   jmp trn_print_best
-@done:
-  rts
 
 
 trn_fraction:
