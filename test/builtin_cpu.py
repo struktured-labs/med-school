@@ -39,7 +39,7 @@ def check_row_masks():
     print("PASS single, horizontal and clipped vertical anchors on both boards")
 
 
-def check_delayed_turn():
+def check_delayed_turn(a,b,rotation):
     # A ceiling block separates each outer stack from spawn on row
     # zero. Both CPUs must descend flat, then turn toward opposite walls.
     r = Rom(ROM, LAB)
@@ -54,7 +54,7 @@ def check_delayed_turn():
         if all(r.r(p+"state") == 1 for p in sides):
             break
     for p in sides:
-        for key, value in (("vcount",5),("cur_a",2),("cur_b",1),("pflags",3),("react_t",0)):
+        for key, value in (("vcount",5),("cur_a",a),("cur_b",b),("pflags",3),("react_t",0)):
             r.w(r.L[p+key],value)
     for _ in range(80):
         r.step(0)
@@ -63,7 +63,7 @@ def check_delayed_turn():
     for i,p in enumerate(sides):
         assert r.r(p+"ai_ok") and r.r(p+"ai_ty") == 12
         # The other side must not overwrite this plan in shared scratch.
-        assert r.ram(0x3C0+16*i,13) == [3] + [8+7*i]*12, p
+        assert r.ram(0x3C0+16*i,13) == [3] + [8*rotation+7*i]*12, p
     r.step(0,180)
     for i,p in enumerate(sides):
         assert r.r(p+"vcount") == 2
@@ -174,7 +174,8 @@ def check_trigger_rows():
 
 check_trigger_rows()
 check_edge_scores()
-check_delayed_turn()
+check_delayed_turn(2,1,1)
+check_delayed_turn(1,2,3)
 check_row_masks()
 check_blocked_candidate()
 out = []

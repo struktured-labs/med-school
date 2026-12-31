@@ -2612,7 +2612,9 @@ upload_tile2_loop:
 upload_hi: .byte $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23
 upload_lo: .byte $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $44, $64, $84, $A4, $C4, $E4, $04, $24, $44, $64, $84, $A4, $C4, $E4, $04, $24, $54, $74, $94, $B4, $D4, $F4, $14, $34, $54, $74, $94, $B4, $D4, $F4, $14, $34
 
-; ------------------------------------------------------------- CPU planner (shared)
+; Only the two player drivers call these helpers. Keep the search
+; and its bit-reversal table in the same bank as both drivers.
+.segment "BANK0"
 ; A = legal-anchor mask of row X for orientation Y  (preserves X, Y)
 mask_of:
   cpx #16
@@ -2627,6 +2629,22 @@ mask_of:
   rts
 @z:
   lda #0
+  rts
+
+; Both quarter turns lead to the two orientations of opposite
+; parity. Return their union in tmp1 and Z for horizontal X.
+turn_sources:
+  stx tmp2
+  txa
+  and #1
+  eor #1
+  tax
+  lda pl_sa,x
+  ora pl_sa+2,x
+  sta tmp1
+  ldx tmp2
+  txa
+  and #1
   rts
 
 ; in-row closure of pl_sa at row Y under lateral moves and A/B rotation (left kick)
@@ -2693,24 +2711,7 @@ close_fwd:
   sta pl_chg
   ldx #0
 @o:
-  txa
-  clc
-  adc #3
-  and #3
-  sta tmp1
-  txa
-  clc
-  adc #1
-  and #3
-  stx tmp2
-  tax
-  lda pl_sa,x
-  ldx tmp1
-  ora pl_sa,x
-  ldx tmp2
-  sta tmp1                 ; src
-  txa
-  and #1
+  jsr turn_sources
   beq @rh
   lda tmp1
   and PL_LV,y
@@ -2752,27 +2753,7 @@ pred_step:
   lsr a
   ora tmp0
   sta tmp0                 ; lateral preds (masked below)
-  stx tmp2
-  ; sources: orientations X-1, X+1 (opposite parity of X)
-  txa
-  clc
-  adc #1
-  and #3
-  tax
-  lda pl_sa,x
-  sta tmp1
-  ldx tmp2
-  txa
-  clc
-  adc #3
-  and #3
-  tax
-  lda pl_sa,x
-  ora tmp1
-  sta tmp1                 ; union of target-orientation sets
-  ldx tmp2
-  txa
-  and #1
+  jsr turn_sources
   bne @xv
   ; X horizontal: rotating into a vertical target keeps x
   lda tmp1
@@ -3093,10 +3074,13 @@ hexch:
 ; ------------------------------------------------------------- data
 .segment "RODATA"
 bit_tab: .byte 1,2,4,8,16,32,64,128
+.pushseg
+.segment "BANK0_RO"
 bitrev:
   .repeat 256, I
     .byte ((I&1)<<7)|((I&2)<<5)|((I&4)<<3)|((I&8)<<1)|((I&16)>>1)|((I&32)>>3)|((I&64)>>5)|((I&128)>>7)
   .endrepeat
+.popseg
 palette:
 .if PASTEL
   .byte $0F,$25,$38,$31, $0F,$30,$10,$21, $0F,$02,$12,$22, $0F,$30,$27,$38
