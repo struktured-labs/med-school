@@ -154,6 +154,20 @@ def main():
         # Check the path offered by each card, then restore the emulator
         # to that card to launch its ordinary lesson as well.
         state = r.nes.save()
+        # Independent browsing follows the same five titles, including
+        # wraparound, without entering the path or changing saved grades.
+        following = paths[idx][(paths[idx].index(idx)+1)%5]
+        name = coach[following][1][0].encode()
+        offer = f"DOWN: {following+1:02} ".encode()+name
+        assert screen[8*32+3:8*32+29] == offer.ljust(26), title
+        r.step(0 if idx%2 else BTN_DOWN, 2, BTN_DOWN if idx%2 else 0)
+        r.step(0,12)
+        other = nt(r,NT0)
+        assert r.ram(0x7811,2) == [2,following] and r.nes[0x7820] == 0
+        assert other[5*32+4:5*32+21] == name.ljust(17), title
+        assert other[23*32+3:23*32+28] == preview(following), title
+        assert r.ram(0x6000,0x1800) == saved
+        r.nes.load(state)
         r.press(BTN_SEL, gap=12)
         first, second = paths[idx][:2]
         assert r.ram(0x7811,2) == [2,first]

@@ -931,6 +931,16 @@ trn_coach_draw:
   jmp @footer
 @offer:
   b1_text 25, 16, str_offer
+  ; DOWN steps through the preview without committing to a full path.
+  b1_text 8, 3, st_browse
+  jsr trn_path_next
+  pha
+  jsr trn_number
+  lda #' '
+  sta PPUDATA
+  pla
+  tax
+  jsr trn_show_name
 @footer:
 
   ; Footer (row 26)
@@ -979,6 +989,7 @@ trn_path_preview:
   lda trn_paths,x
   cmp exp_lesson
   bne :+
+  stx trn_path_pos
   lda #UI_ARROW
   bne @mark
 :
@@ -997,6 +1008,18 @@ trn_path_preview:
   adc #PATH_COUNT
   cmp #TRN_LESSONS
   bcc @next
+  rts
+
+trn_path_next:
+  lda trn_path_pos
+  clc
+  adc #PATH_COUNT
+  cmp #TRN_LESSONS
+  bcc :+
+  sbc #TRN_LESSONS
+:
+  tax
+  lda trn_paths,x
   rts
 
 trn_path_begin:
@@ -1054,6 +1077,12 @@ trn_coach_tick:
   lda padnew
   and #BTN_SELECT
   bne trn_path_begin
+  lda padnew
+  and #BTN_DOWN
+  beq :+
+  jsr trn_path_next
+  sta exp_lesson
+  jmp trn_coach_enter
 :
   lda padnew
   and #BTN_LEFT

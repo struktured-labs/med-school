@@ -174,6 +174,23 @@ def main():
     check_page_stars()
     check_page_steps()
     check_scrolling()
+    # Browse from Rotation & Tucks to a different list page, wrap,
+    # then leave on lesson 13 and start it without entering a path.
+    r = Rom(ROM,LAB)
+    enter_picker(r)
+    tap(r,BTN_DOWN)
+    card = tap(r,BTN_A)
+    for n in (13,20,21,53,2):
+        assert f"DOWN: {n:02} ".encode() in card
+        card = tap(r,BTN_DOWN)
+        assert r.nes[0x7812] == n-1 and not r.nes[0x7820]
+    tap(r,BTN_DOWN)
+    tap(r,BTN_B)
+    assert r.ram(0x7811,2) == [1,12]
+    tap(r,BTN_A)
+    tap(r,BTN_START)
+    wait_for_play(r)
+    assert r.nes[0x7812] == 12 and not r.nes[0x7820]
     r = Rom(ROM,LAB)
     enter_picker(r)
     saved = r.ram(0x6000,0x1800)
@@ -183,6 +200,8 @@ def main():
     assert b"SEL: 5 DRILLS" in tap(r,BTN_A)
     card = tap(r,BTN_SEL)
     assert b"PATH 1/5" in card and b"LEVEL FIRST" in card
+    assert card[8*32+3:8*32+29] == b" "*26
+    assert tap(r,BTN_DOWN) == card
     tap(r,BTN_RIGHT)
     assert tap(r,BTN_LEFT) == card
     tap(r,BTN_B)
