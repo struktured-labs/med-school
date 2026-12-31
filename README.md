@@ -72,7 +72,9 @@ ungraded. Before starting a path, press DOWN to browse its next coach
 card. The fifth wraps to the first. A plays just the displayed lesson
 and B returns to its list entry. SELECT starts the five-drill path. You
 begin at the first drill even if you opened the card for a later one.
-The arrow after PATH shows the next lesson. A or START after a pass
+The arrow after PATH shows the next lesson. Look for its number and
+title on the path card and after a win. Outside a path, the win card
+shows the next lesson in list order. A or START after a pass
 continues the path. Retry a miss without losing your place. B exits to
 the list. Each lesson keeps its own best grade and time. Path position
 lasts until you leave Training or return to the list. During a path

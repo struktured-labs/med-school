@@ -200,7 +200,7 @@ def main():
     assert b"SEL: 5 DRILLS" in tap(r,BTN_A)
     card = tap(r,BTN_SEL)
     assert b"PATH 1/5" in card and b"LEVEL FIRST" in card
-    assert card[8*32+3:8*32+29] == b" "*26
+    assert card[8*32+3:8*32+29] == b"NEXT: 82 DOUBLE BRIDGE".ljust(26)
     assert tap(r,BTN_DOWN) == card
     tap(r,BTN_RIGHT)
     assert tap(r,BTN_LEFT) == card
@@ -219,6 +219,7 @@ def main():
     assert b"HIDDEN WINGS" in tap(r,BTN_A)
     card = tap(r,BTN_SEL)
     assert b"ROTATION & TUCKS" in card
+    assert b"NEXT: 13 UNDER THE LIP" in card
     # The right ASCII code used to display a frame rule. Verify the
     # visible letter in the title and the goal, independent of palette.
     r.step(0,2)
@@ -232,6 +233,7 @@ def main():
     attempt(r,[(3,2,4)])
     r.step(0,14)
     assert r.nes[0x781E] == 1
+    assert b"NEXT: 13 UNDER THE LIP" in nt(r,NT0)
     card = tap(r,BTN_A)
     assert b"PATH 2/5\x8220" in card and b"UNDER THE LIP" in card
     tap(r,BTN_B)
@@ -252,6 +254,9 @@ def main():
         expected = b"PATH:" + b"".join((b"\x82" if n == step else b" ") + label
                                        for n,label in enumerate(columns,1))
         assert card[23*32+3:23*32+28] == expected, (step, card[23*32:24*32])
+        next_name = (b"NEXT: 03 COLOR PAIRS", b"NEXT: 04 HORIZONTAL CLEAR",
+                     b"NEXT: 05 VERTICAL DRILL", b"NEXT: 06 JUNK CAPSULE PARK", b"")[step-1]
+        assert card[8*32+3:8*32+29] == next_name.ljust(26)
         if step < 5:
             dest = [3,4,5,6][step-1]
             assert f"PATH {step}/5".encode()+bytes([0x82])+f"{dest:02}".encode() in card
@@ -266,6 +271,7 @@ def main():
             r.step(0,14)
             assert r.nes[0x781E] == 2 and r.nes[0x7820] == step
             saved = r.ram(0x6000,0x1800)
+            assert b"NEXT:" not in nt(r,NT0)
             tips = tap(r,BTN_LEFT)
             assert tips[11*32:16*32] == card[11*32:16*32]
             assert b"LEFT: SCORE  RIGHT: BOARD" in tips
@@ -276,6 +282,7 @@ def main():
         attempt(r,route)
         r.step(0,14)
         assert r.nes[0x781E] == 1 and r.nes[0x7820] == step
+        assert nt(r,NT0)[24*32+3:24*32+29] == next_name.ljust(26)
         if step == 5:
             assert b"A/START: END PATH" in nt(r,NT0)
         card = tap(r,BTN_A)

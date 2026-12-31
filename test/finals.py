@@ -106,7 +106,10 @@ def main():
         assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
         r.step(0,10)
         footer = nt(r,NT0)[25*32:26*32]
-        action = b"FINISH" if i == 4 else b"NEXT LESSON"
+        action = b"FINISH" if i == 4 else b"CONTINUE"
+        upcoming = (b"NEXT: 82 DOUBLE BRIDGE", b"NEXT: 83 SAVE THE GAP",
+                    b"NEXT: 84 DELAYED FALL", b"NEXT: 85 LAST WORD", b"")[i]
+        assert nt(r,NT0)[24*32+3:24*32+29] == upcoming.ljust(26)
         assert b"A/START: " + action in footer, footer
         print("OK final clear",i+81)
     r.step(0,8)

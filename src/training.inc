@@ -620,10 +620,6 @@ trn_grade:
 ; RIGHT finds the next ungraded lesson. LEFT finds a completed drill
 ; that can still earn stars. Never leave the current lesson on no match.
 trn_find:
-  bit padnew
-  bvc :+                   ; B exits even when the search would fail
-  jmp call_enter_menu
-:
   and #BTN_LEFT
   sta exp_tmp4
   ldx exp_lesson
@@ -971,19 +967,16 @@ trn_coach_draw:
   ldx trn_path_pos
   lda trn_paths+PATH_COUNT,x
   jsr trn_number
+  b1_text 8, 3, st_next
+  jsr trn_path_next
+  jsr trn_destination
   jmp @footer
 @offer:
   b1_text 25, 16, str_offer
   ; DOWN steps through the preview without committing to a full path.
   b1_text 8, 3, st_browse
   jsr trn_path_next
-  pha
-  jsr trn_number
-  lda #' '
-  sta PPUDATA
-  pla
-  tax
-  jsr trn_show_name
+  jsr trn_destination
 @footer:
 
   ; Footer (row 26)
@@ -1068,6 +1061,16 @@ trn_path_preview:
   cmp #TRN_LESSONS
   bcc @next
   rts
+
+; Display a lesson without advancing the selection or the path.
+trn_destination:
+  pha
+  jsr trn_number
+  lda #' '
+  sta PPUDATA
+  pla
+  tax
+  jmp trn_show_name
 
 trn_path_next:
   lda trn_path_pos
@@ -2319,6 +2322,17 @@ trn_result_grade:
   b1_text 25, 4, str_path_end
   jmp @retry_line
 @advance:
+  b1_text 24, 3, st_next
+  lda trn_path_step
+  beq :+
+  jsr trn_path_next
+  jmp @destination
+:
+  lda exp_lesson
+  clc
+  adc #1
+@destination:
+  jsr trn_destination
   b1_text 25, 4, str_trn_rp1
   jmp @retry_line
 @retry:
