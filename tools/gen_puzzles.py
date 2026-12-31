@@ -776,6 +776,10 @@ def pressure_neck(var):
     if shape == 0:
         cols[1:5] = ['yrbyrbrYyy', 'bryrbyrBbb', 'byrbyryBbbRrr', 'rbyrbyrBbbYyy']
         queue, moves = ['yr', 'bb', 'yb'], [(3, 2), (3, 0), (1, 0)]
+    elif var == 3:
+        # The second double exposes the buried red on the outside.
+        cols[2:5] = ['byryRrrBbb', 'rybryryBbbRrr', 'rbyrbyryybYyy']
+        queue, moves = ['ry', 'bb', 'ry'], [(3, 0), (2, 2), (2, 1)]
     elif shape == 1:
         cols[2:5] = ['rybryryBbb', 'byryRrrBbbRrr', 'rbyrbyryybYyy']
         queue, moves = ['yr', 'bb', 'ry'], [(3, 2), (2, 0), (3, 1)]
@@ -827,6 +831,17 @@ def hard_case(cat, var):
     obj, param = OBJ_CLEAR_ALL, 0
     if cat == 0:
         return triple_wave(var)
+    elif cat == 1 and var in (4, 5):
+        # The loose red half must complete a buried triple. Drop it
+        # through its own blue support or across the edge of the cap.
+        if var == 4:
+            cols[1:3] = ['Rrbbb', 'Yyy']
+            queue, moves = ['br', 'yr'], [(1,1), (1,2)]
+        else:
+            cols[1:3] = ['Yyybbb', 'Rr']
+            queue, moves = ['br', 'yr'], [(1,0), (1,0)]
+        cols[6] = 'bbb'
+        obj, param = OBJ_COMBO_2L, 2
     elif cat == 1:
         # Peel two junk columns to reach the aligned virus stacks.
         x = 1 + k
@@ -1582,22 +1597,47 @@ def tuck_cue(board, target):
     return x, row, suffix
 
 
-def wins_without_steering(board, queue, par, obj, param, *, tap=None):
-    """Drop from spawn, optionally changing one opening pose by one tap."""
-    route = []
-    current = board
-    for step, pill in enumerate(queue[:par]):
-        x, o = tap[1:] if tap and step == tap[0] else (3, 0)
-        if not can_place(current, 3, 0, 0) or not can_place(current, x, 0, o):
-            return False
-        y = 0
-        while y < 15 and can_place(current, x, y+1, o):
-            y += 1
-        route.append((x, y, o))
-        current, _, _ = lock_capsule(current, pill, *route[-1])
-        if not count_viruses(current):
-            return replay_solution(board, queue, route, obj, param)[0]
-    return False
+def cheap_locks(board, budget, spawn_only):
+    """Count shifts and quarter turns. Gravity is free at every row."""
+    if not can_place(board, 3, 0, 0):
+        return
+    todo = deque([(3, 0, 0, 0)])
+    seen = set()
+    while todo:
+        x, y, o, cost = todo.popleft()
+        pose = x, y, o
+        if pose in seen:
+            continue
+        seen.add(pose)  # zero-cost edges go first, so this is minimum cost
+        if can_place(board, x, y+1, o):
+            todo.appendleft((x, y+1, o, cost))
+        else:
+            yield pose, cost
+        if cost == budget or (spawn_only and y):
+            continue
+        for dx, turn in ((-1,0), (1,0), (0,1), (0,-1)):
+            nx, no = x+dx, (o+turn) & 3
+            if not can_place(board, nx, y, no):
+                if not turn or no & 1 or not can_place(board, x-1, y, no):
+                    continue
+                nx = x-1
+            todo.append((nx, y, no, cost+1))
+
+
+def cheap_win(board, queue, par, obj, param, budget, *, spawn_only=False):
+    """Find a shortcut across the whole queue, including last-row slides."""
+    def search(current, route, remaining):
+        for move, cost in cheap_locks(current, remaining, spawn_only):
+            after, _, _ = lock_capsule(current, queue[len(route)], *move)
+            path = route + [move]
+            if not count_viruses(after):
+                if replay_solution(board, queue, path, obj, param)[0]:
+                    return path
+            elif len(path) < par:
+                win = search(after, path, remaining-cost)
+                if win:
+                    return win
+    return search(board, [], budget)
 
 
 def main():
@@ -1678,6 +1718,11 @@ def main():
                     if diff and cat in (0,4):
                         if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var, diff == 2):
                             continue
+                    if cat == 1 and diff == 2 and var >= 4:
+                        if lock_capsule(board, queue[0], *sol[0])[1:] != (1,1):
+                            continue
+                        if not has_losing_clear(board, queue):
+                            continue
                     if staged:
                         if sum(map(bool,board)) < 24 or not has_losing_clear(board, queue):
                             continue
@@ -1714,13 +1759,12 @@ def main():
                         if waves < 2:
                             assert not solve_puzzle(after, queue[1:], obj_type, obj_param,
                                                     par-1), (case, first)
-                assert not wins_without_steering(board, queue, par, obj_type, obj_param), case
-                if par > 1:
-                    for step in range(par):
-                        for x, turn in ((2,0), (4,0), (3,1), (3,3)):
-                            tap = (step, x, turn)
-                            assert not wins_without_steering(board, queue, par, obj_type,
-                                                             obj_param, tap=tap), (case, tap)
+                # The first two Clean Sweep slides teach a single timed tap.
+                intro = cat == 11 and diff == 0 and var in (4,5)
+                budget = 0 if par == 1 else 2 if diff == 2 else 1
+                shortcut = cheap_win(board, queue, par, obj_type, obj_param,
+                                     budget, spawn_only=intro)
+                assert not shortcut, (case, shortcut)
                 # Record a route for optional coaching. The first four rotations
                 # use one byte. The fifth gets a second byte. Each move adds its anchor cell
                 # (left or bottom half) and a flag for an obstructed drop.

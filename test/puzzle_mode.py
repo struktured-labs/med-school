@@ -211,9 +211,10 @@ def verify_all_puzzles_offline(recs, sols):
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
             if 211 <= pid <= 215 and step in (2,3):
                 assert orientation & 1 and (waves, lines) == (1, 3), (pid, step)
-            if pid in (19,20,21,23):
+            if pid in (19,20,21,23,34,35):
                 expected = {19:((1,1),(1,2)), 20:((2,2),(1,1)),
-                            21:((0,0),(2,3)), 23:((0,0),(3,3))}
+                            21:((0,0),(2,3)), 23:((0,0),(3,3)),
+                            34:((1,1),(1,2)), 35:((1,1),(1,2))}
                 assert (waves,lines) == expected[pid][step], (pid,step,waves,lines)
             if rec["cat"] == 13:
                 assert bool(waves) == (step == rec["par"]-1), (pid, step, waves)
@@ -221,7 +222,7 @@ def verify_all_puzzles_offline(recs, sols):
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
-        if pid in (19,20,21,23):
+        if pid in (19,20,21,23,34,35):
             # Count distinct placements, allowing either rotation of a
             # double. A scoring decoy must lose even with perfect follow-up.
             wins, traps = set(), set()
@@ -590,6 +591,15 @@ def replay_buckets(recs, sols):
                 r.step(0, 12)
                 assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
+                tap(BTN_SEL)
+            if pid in (34,35,87):
+                # A center flip no longer solves either combo. Even after
+                # opening the neck, repeating the same shift misses a germ.
+                moves = {34: [(3,6,2),(3,5,0)], 35: [(3,3,0),(3,2,2)],
+                         87: [(3,2,2),(4,5,0),(4,8,0)]}[pid]
+                solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
+                assert r.r("P1::vcount") == (1 if pid == 87 else 5)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid in (81,83):
                 # The former solutions only needed one right tap or turn
