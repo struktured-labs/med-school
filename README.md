@@ -41,7 +41,12 @@ off an upright pair and its top drops into a matching line. It also
 checks stacks of loose halves that fall together after a row clears.
 
 Training has 85 lessons and 255 stars. The picker shows the selected
-lesson’s best regular time above the list once you have one.
+lesson’s best time above the list once you have one. Press RIGHT and
+SELECT together to switch between regular and Mirror lists at the same
+lesson. Grades, stars, best times and both searches follow the list you
+choose. A or START opens that side’s tips. B from the tips, results or
+pause chart returns to that list. Returning to setup resets the list to
+regular.
 Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten
@@ -82,8 +87,8 @@ displayed side, including the turns and columns for Mirror. RIGHT returns
 to that board. A or START plays the side on display. When that side has
 a saved best, press DOWN to race the time shown. SELECT retries that
 side during play. The panel above the drill number reads MIRROR in
-practice and M RACE when racing your mirrored best. Each new lesson
-starts on its ordinary coach card. The PATH row always previews regular grades.
+practice and M RACE when racing your mirrored best. New lessons open on the selected list’s side.
+Skill paths always start on the regular side. The PATH row always previews regular grades.
 On Mirror cards it reads BASE. SEL:BASE PATH starts the regular path
 at its first lesson. The PLAY reminders apply during a drill.
 

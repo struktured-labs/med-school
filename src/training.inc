@@ -243,6 +243,7 @@ trn_list_number:
 ; path through the same session bytes. Ordinary play uses step zero.
 trn_path_step = exp_daily_step
 trn_path_pos = exp_puz_list
+trn_list_side = exp_puz_list+1  ; unaffected by UP on a single coach card
 PATH_COUNT = TRN_LESSONS / 5
 
 ; The second bottle is idle in the list. Keep the position before
@@ -252,13 +253,21 @@ trn_page_grace = $057C
 trn_page_keys = $057D
 trn_page_held = $057E
 trn_picker_enter:
+  ; Setup starts a new visit. A coach, review or pause exit returns
+  ; to the same list, even if the player flipped that single board.
+  lda exp_screen
+  ora exp_mode
+  bne :+
+  sta trn_list_side
+:
   jsr msr_reset
   ldx #ESCR_TRN_PICK
   jsr ui_enter_card
-  sta trn_mirror
   sta trn_path_step
   sta trn_page_grace
   sta trn_page_keys
+  lda trn_list_side
+  sta trn_mirror
   jsr screen_off
   jsr trn_picker_draw
   jmp screen_on
@@ -285,7 +294,13 @@ trn_picker_draw:
   jsr trn_page_poll
 
   ; Gold Banner (row 2)
+  lda trn_mirror
+  beq :+
+  b1_text 2, 5, str_trn_mirror
+  jmp @best
+:
   b1_text 2, 5, str_trn_title
+@best:
 
   ui_position 4, 10
   jsr trn_picker_best
@@ -392,6 +407,7 @@ trn_picker_draw:
   b1_text 25, 3, str_trn_f1
 
   b1_text 26, 3, str_trn_f2
+  b1_text 27, 3, str_trn_side
   jmp trn_page_poll
 
 ; Within a page, only two arrows, coach, objective and pace change.
@@ -715,15 +731,23 @@ trn_picker_tick:
   sta padnew
   jmp @set
 :
+  ; RIGHT + SELECT swaps lists. As with UP + SELECT, restore
+  ; the original selection if the first edge already moved it.
+  lda trn_page_held
+  ora padnew
+  and #(BTN_LEFT|BTN_RIGHT|BTN_SELECT|BTN_UP)
+  cmp #(BTN_RIGHT|BTN_SELECT)
+  beq @side
   lda trn_page_held
   ora padnew                ; the whole chord can fit inside a redraw
-  and #(BTN_SELECT|BTN_UP)
+  and #(BTN_SELECT|BTN_UP|BTN_RIGHT)
   beq @set
+  and #(BTN_SELECT|BTN_UP)
   cmp #(BTN_SELECT|BTN_UP)
   beq @both
   lda padnew
   beq @age
-  and #(BTN_SELECT|BTN_UP)
+  and #(BTN_SELECT|BTN_UP|BTN_RIGHT)
   beq @set
   lda exp_lesson
   sta trn_page_from
@@ -746,19 +770,36 @@ trn_picker_tick:
   cmp #(BTN_LEFT|BTN_RIGHT)
   beq @vertical
   jmp trn_find
+@side:
+  ldy #(BTN_RIGHT|BTN_SELECT)
+  bne @chord
 @both:
-  lda padnew
-  and #(BTN_SELECT|BTN_UP)
+  ldy #(BTN_UP|BTN_SELECT)
+@chord:
+  sty tmp0
+  tya
+  and padnew
   beq @set
   jsr msr_reset
-  ldy trn_page_grace
-  stx trn_page_grace
-  cmp #(BTN_UP|BTN_SELECT)   ; two fresh edges begin a new page turn
+  cmp tmp0
   lda exp_lesson
-  bcs @back
-  cpy #0
-  beq @back
+  bcs @choose
+  ldx trn_page_grace
+  beq @choose
   lda trn_page_from
+@choose:
+  ldx #0
+  stx trn_page_grace
+  cpy #(BTN_UP|BTN_SELECT)
+  beq @back
+  sta exp_lesson
+  lda trn_list_side
+  eor #TRN_MIRROR_PAGE
+  sta trn_list_side
+  sta trn_mirror
+  lda #$FF                 ; force a full page, including all grades
+  sta exp_tmp7
+  jmp trn_picker_move
 @back:
   cmp #TRN_FIRST_PAGE
   bcs :+
@@ -852,6 +893,10 @@ trn_print_best:
 trn_coach_enter:
   lda #0
   sta trn_race
+  ldx trn_path_step
+  bne :+                   ; paths always start on the regular side
+  lda trn_list_side
+:
   sta trn_mirror
   jsr trn_load_best
   ldx #ESCR_TRN_COACH

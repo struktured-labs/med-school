@@ -213,6 +213,70 @@ def check_page_steps():
     assert r.ram(0x6000,0x1800) == saved
 
 
+def check_mirror_list():
+    from fellowship import old_profile
+    from mmc1_sram import SLOT_A, write_sram, slot_crc_python
+    r = Rom(ROM,LAB)
+    profile = old_profile(r)
+    # Base has 16 S grades. Mirror has one S and one A on the last page.
+    profile[0x415:0x417] = bytes([2,5])
+    profile[0x480:0x484] = bytes([1,5,2,3])
+    profile[0x7D0:0x7D4] = bytes([1,4,2,2])
+    profile[0x680:0x682] = (123).to_bytes(2,"little")
+    profile[0x728:0x72A] = (245).to_bytes(2,"little")
+    write_sram(r,SLOT_A,profile)
+    write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+    enter_picker(r)
+    regular = tap(r,0)
+    initial = r.nes.save()
+    saved = r.ram(0x6000,0x1800)
+    assert b"STARS 48/48" in regular and b"RIGHT AND SEL: SWAP LIST" in regular
+    # Either first key alone would advance a whole page on this save.
+    for first,second in ((BTN_SEL,BTN_RIGHT),(BTN_RIGHT,BTN_SEL)):
+        for delay in (0,1,4):
+            r.nes.load(initial)
+            if delay:
+                r.step(first,delay)
+            r.step(first,12,btn2=second)
+            r.step(0,16)
+            screen = nt(r,NT0)
+            assert r.ram(0x7811,2) == [1,0], (first,delay)
+            assert b"MIRROR RESIDENCY" in screen and b"STARS 03/48" in screen
+            assert b"BEST 02.05S" in screen and screen[6*32+26:6*32+29] == b"(S)"
+    assert b"BEST" not in tap(r,BTN_RIGHT)
+    assert r.nes[0x7812] == 1
+    last = tap(r,BTN_LEFT)
+    assert r.nes[0x7812] == 84 and b"STARS 02/15" in last and b"BEST 04.08S" in last
+    assert last[10*32+26:10*32+29] == b"(A)"
+    assert b"LESSON 85  MIRROR" in tap(r,BTN_A)
+    assert tap(r,BTN_B) == last
+    tap(r,BTN_SEL)
+    assert b"LESSON 01  MIRROR" in tap(r,BTN_A)
+    tap(r,BTN_A)
+    wait_for_play(r)
+    r.step(0,10)
+    assert b"MIRROR" in nt(r,NT0)
+    tap(r,BTN_START)
+    assert b"MIRROR RESIDENCY" in tap(r,BTN_B)
+    tap(r,BTN_A)
+    # The BASE path still uses regular cards. B returns to Mirror.
+    path = tap(r,BTN_SEL)
+    assert b"COACH CARD" in path[64:96] and r.nes[0x7820] == 1, (path[64:96],r.nes[0x7820])
+    assert b"MIRROR RESIDENCY" in tap(r,BTN_B)
+    assert tap(r,BTN_RIGHT|BTN_SEL) == regular
+    r.step(BTN_RIGHT|BTN_SEL,btn2=BTN_A)
+    r.step(0,16)
+    assert b"LESSON 01  MIRROR" in nt(r,NT0)
+    tap(r,BTN_B)
+    tap(r,BTN_B)
+    r.step(0,16)
+    assert r.r("mode") == 1
+    r.press(BTN_START,gap=24)
+    assert nt(r,NT0) == regular
+    assert r.ram(0x6000,0x1800) == saved
+    print("PASS Mirror list grades, times, jumps, coach and pause return")
+
+
 def check_page_stars():
     from fellowship import old_profile
     from mmc1_sram import SLOT_A, write_sram, slot_crc_python
@@ -243,6 +307,7 @@ def check_page_stars():
 def main():
     check_fast_open()
     check_page_stars()
+    check_mirror_list()
     check_page_steps()
     check_redraw_taps()
     check_scrolling()
