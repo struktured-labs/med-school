@@ -80,8 +80,10 @@ the preview you had when you placed that capsule. LEFT returns
 to the score, SELECT retries and B returns to the list.
 
 In lessons 2–4, turn before tucking, read the reversed NEXT colors,
-and fit both halves into the gap. Lesson 9 teaches how to clear two
-uneven stacks in a single drop. These four drills keep their original
+and fit both halves into the gap. Lesson 6 asks you to pass up a blue
+clear and park the junk flat to support both red halves on the next
+drop. Lesson 9 teaches how to clear two uneven stacks in a single
+drop. These five drills keep their original
 numbers, stars and grades. Set a new time on each revised board before
 racing it. The older times stay in the save.
 
@@ -160,7 +162,7 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot. Revised drills 2, 3, 4 and 9 use $32A–$331. Mirror totals, grades and clocks use the same
+at $280–$329 in each slot. Revised drills 2, 3, 4, 9 and 6 use $32A–$333 in that order. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.

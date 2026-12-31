@@ -12,22 +12,23 @@ def best(r):
     return int.from_bytes(r.ram(active_slot_base(r)+0x280, 2), "little")
 
 
-def revised_drill():
+def revised_drill(idx, name, moves, clock):
     from mmc1_sram import SLOT_A, write_sram, slot_crc_python
     from training_mode import BTN_DOWN
     r = Rom(ROM, LAB)
     profile = old_profile(r)
-    # A fast one-wave neck clear cannot serve as a two-wave target.
+    # Keep the old clock intact without using it as a target on a new board.
+    original = 0x280+2*idx
     old = (88).to_bytes(2, "little")
-    write_sram(r,SLOT_A+0x290,old)
+    write_sram(r,SLOT_A+original,old)
     write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
     for visit in range(2):
         enter_picker(r)
-        for _ in range(8):
+        for _ in range(idx):
             r.press(BTN_DOWN,gap=9)
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
-        assert b"NECK RESCUE" in card and b"S 3/3" in card
+        assert name in card and b"S 3/3" in card
         if visit:
             assert b"LEFT: RACE" in card
             assert f"BEST {time/60:05.2f}S".encode() in card
@@ -35,20 +36,21 @@ def revised_drill():
         assert b"LEFT: RACE" not in card
         r.press(BTN_A,gap=9)
         wait_for_play(r)
-        attempt(r,[(2,0)],delay=16)
+        attempt(r,moves,delay=16)
         r.step(0,14)
         time = frames(r)
         assert time > 88 and b"NEW BEST" in nt(r,NT0)
         r.nes.reset()
     base = active_slot_base(r)
     verify_slot(r,base,8)
-    assert bytes(r.ram(base+0x290,2)) == old
-    assert bytes(r.ram(base+0x330,2)) == time.to_bytes(2,"little")
+    assert bytes(r.ram(base+original,2)) == old
+    assert bytes(r.ram(base+clock,2)) == time.to_bytes(2,"little")
     assert bytes(r.ram(base+0x80,64)) == profile[0x80:0xC0]
 
 
 def main():
-    revised_drill()
+    revised_drill(8, b"NECK RESCUE", [(2,0)], 0x330)
+    revised_drill(5, b"JUNK CAPSULE PARK", [(0,0),(0,0)], 0x332)
     r = Rom(ROM, LAB)
     old_profile(r)
     enter_picker(r)

@@ -53,14 +53,14 @@ OBJ_CLEAR_ALL 0 0 rr rr MONITR
 .  .  .  .  .  .  R  .
 
 06 JUNK CAPSULE PARK
-FIRST CAPSULE IS JUNK.
-PARK IT ON A SIDE WALL,
-NEVER ON THE VIRUS STACK.
-PARK JUNK, CLEAR
+SKIP THE BLUE CLEAR.
+PARK FLAT AT THE LEFT WALL
+TO LIFT BOTH REDS ONE ROW.
+BUILD A RED ROW
 OBJ_CLEAR_ALL 0 0 yb rr rr PETRI
-.  .  .  .  r  .  .  .
-.  .  .  .  r  .  .  .
-.  .  .  .  R  .  .  .
+.  .  .  .  b  .  b  .
+.  .  R  r  y  .  b  .
+.  .  y  b  b  .  b  .
 
 07 2X CHAIN REACTION
 CLEAR COL 2 RED TO UNLINK

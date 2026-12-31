@@ -7,8 +7,8 @@ Verifies:
   3. Lesson 4 (Horizontal Clear): flat capsule shaves both sides of the row;
      standing it up fails the drill
   4. Lesson 5 (Vertical Drill): upright capsule clears the column; a flat drop fails
-  5. Lesson 6 (Junk Capsule Park): junk parked on the virus stack fails; junk parked
-     on the side wall then the upright clear passes
+  5. Lesson 6 (Junk Capsule Park): the blue clear wastes a turn; parking flat
+     lifts the next pair to the target row
   6. Lesson 7 (2x Chain Reaction) genuine 2-wave cascade
   7. Lesson 8 (Build a 3x Combo): player stages the bridge and the overhang, then
      triggers a 3-wave cascade. Triggering before staging fails.
@@ -237,15 +237,22 @@ def main():
     back_to_picker(r)
     select_lesson(r, 5)
     assert r.r("P1::vcount") == 1
-    steer_and_drop(r, target_x=4, target_o=1)   # junk parked on the virus stack
-    assert r.r("mode") == 2, "drill should continue after parking junk"
-    steer_and_drop(r, target_x=4, target_o=1)
-    assert on_result(r) and r.nes[0x781E] == 2, f"junk on the virus stack should fail, res={r.nes[0x781E]}"
+    steer_and_drop(r, target_x=5, target_o=0)  # easy blue clear on the right
+    assert r.r("mode") == 2 and r.nes[0x781B] == 1
+    assert all(not r.nes[0x400+row*8+6] for row in range(13,16))
+    steer_and_drop(r, target_x=0, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
     retry_from_result(r)
-    steer_and_drop(r, target_x=0, target_o=0)   # junk parked on the left wall
-    steer_and_drop(r, target_x=4, target_o=1)   # upright R-R clears col 4
-    assert on_result(r) and r.nes[0x781E] == 1, f"side-wall park should pass Junk Capsule Park, res={r.nes[0x781E]}"
-    print("OK  Lesson 6 (Junk Capsule Park) side-wall park PASSED, stack park failed")
+    steer_and_drop(r, target_x=0, target_o=1)  # correct wall, wrong height
+    steer_and_drop(r, target_x=0, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 2
+    retry_from_result(r)
+    steer_and_drop(r, target_x=0, target_o=0)
+    assert r.ram(0x400+15*8,2) == [0x42,0x33]
+    steer_and_drop(r, target_x=0, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 1
+    assert not r.r("P1::vcount") and r.ram(0x400+14*8,4) == [0]*4
+    print("OK  Lesson 6 blue decoy and upright park failed, flat support passed")
 
     # Lesson 7 2x Chain (index 6)
     back_to_picker(r)

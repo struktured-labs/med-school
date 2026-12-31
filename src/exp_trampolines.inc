@@ -155,4 +155,4 @@ trn_time_address:
 :
   tay
   rts
-@ids: .byte 0,85,86,87,4,5,6,7,88
+@ids: .byte 0,85,86,87,4,89,6,7,88

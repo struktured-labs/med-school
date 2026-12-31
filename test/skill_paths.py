@@ -96,7 +96,7 @@ def main():
         tap(r,BTN_UP)
     assert b"JUNK CAPSULE PARK" in tap(r,BTN_A)
     card = tap(r,BTN_SEL)
-    moves = [[(2,0),(7,1)],[(2,0),(2,2)],[(3,2)],[(6,1)],[(0,0),(4,1)]]
+    moves = [[(2,0),(7,1)],[(2,0),(2,2)],[(3,2)],[(6,1)],[(0,0),(0,0)]]
     for step,(idx,route) in enumerate(zip([0,2,3,4,5],moves),1):
         assert r.ram(0x7811,2) == [2,idx]
         assert f"PATH {step}/5".encode() in card

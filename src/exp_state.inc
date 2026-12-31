@@ -145,7 +145,7 @@ TRN_LESSONS = 85
 ; a v1 slot means no recorded finish yet, including pre-clock profiles.
 SV_TRN_TIME = $280
 .assert SV_TRN_BASE + $100 + 64*4 <= SV_TRN_TIME, error, "grade and time tables overlap"
-.assert SV_TRN_TIME + 89*2 <= $380, error, "time and extended grades overlap"
+.assert SV_TRN_TIME + 90*2 <= $380, error, "time and extended grades overlap"
 trn_best     = $784E ; [2] time to beat when this attempt started
 trn_race     = $7850 ; voluntary strict time goal
 trn_faster   = $7851 ; 1 new best, $FF missed the race time
