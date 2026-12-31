@@ -118,6 +118,34 @@ def main():
                 break
         else:
             raise AssertionError(title)
+        # Rereading a miss must describe the side actually played.
+        # Check a flat slide, a column number, the left wall rotation,
+        # direction words in one line, and a vertical instruction.
+        examples = {
+            2: (b"NO TURNS FOR RED RIGHT.", b"DROP LEFT OF THE ROOF.", b"LET GO OF DOWN. TAP RIGHT."),
+            5: (b"FIND TWO REDS IN COL 2.",),
+            20: (b"TAP B. HUG THE LEFT WALL.", b"AT THE FLOOR ROTATE FLAT.", b"END WITH RED ON THE RIGHT."),
+            54: (b"YELLOW RIGHT AT LEFT WALL.",),
+            56: (b"COUNT FROM THE RIGHT.", b"USE 5 THEN 7. END IN 5.", b"TAP RIGHT AT THE FLOOR."),
+            67: (b"TURN YELLOW UPRIGHT.", b"SLIDE RIGHT TWO ROWS UP.", b"TUCK RED LEFT AT FLOOR."),
+        }
+        if i+1 in examples:
+            r.step(0,14)
+            saved = r.ram(0x6000,0x1800)
+            score = nt(r,NT0)
+            assert b"L:TIPS" in score
+            r.press(BTN_LEFT,gap=16)
+            tips = nt(r,NT0)
+            assert b"MIRROR" in tips[64:96] and b"LEFT: SCORE" in tips
+            for row,line in zip((11,13,15),examples[i+1]):
+                assert tips[row*32+3:row*32+29].rstrip() == line, (title,line,tips[row*32:row*32+32])
+            r.press(BTN_LEFT,gap=16)
+            assert nt(r,NT0) == score
+            r.press(BTN_LEFT,gap=16)
+            r.press(BTN_SEL,gap=14)
+            wait_for_play(r)
+            assert nt(r,NT0)[130:136] == b"MIRROR"
+            assert r.ram(0x400,128) == board and r.ram(0x6000,0x1800) == saved
         r.nes.load(start)
         for turn,(x,o,*entry) in enumerate(moves):
             if i == 19:

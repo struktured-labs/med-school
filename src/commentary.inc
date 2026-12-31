@@ -873,15 +873,9 @@ pc_compose:
   cpx #EXP_TRAINING
   bne @player
   ; The second bottle's four rows fit the lesson name and three tips.
-  ; The mirrored side must never offer directions for the original.
   ldx exp_lesson
   cmp #6
   bne @tip
-  lda trn_mirror
-  beq @name
-  jsr trn_show_obj
-  jmp pc_composed
-@name:
   jsr trn_show_name
   jmp @advance
 @tip:
@@ -1325,13 +1319,7 @@ pc_typewrite:
   bne @next
 @drill:
   cpx #EXP_TRAINING
-  bne @solo
-  cmp #7
-  bne @next
-  lda trn_mirror
   beq @next
-  bne @skip
-@solo:
   cmp #6
   bne @next
 @skip:

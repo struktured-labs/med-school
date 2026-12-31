@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pack bottom-aligned Training maps for the common case and drill loader."""
 from collections import Counter
+import re
 from pathlib import Path
 from gen_puzzles import LINK_DELTA, PILL_ID, is_board_clean, pack_cells, pack_queue
 
@@ -120,6 +121,18 @@ def coach_text(source):
     # Include the terminator in dictionary phrases. It can only appear at
     # the end of a phrase, so the decoder never needs to discard a suffix.
     assert all(32 <= min(line) and max(line) <= 95 for line in strings)
+    # Only the three coach lines change sides. Keep UI directions
+    # (including LEFT to exit) and words like UPRIGHT literal.
+    sides = (b"LEFT", b"RIGHT", b"TAP A TWICE", b"COL 7",
+             b"RIGHT", b"LEFT", b"NO TURNS", b"COL 2")
+    terms = re.compile(rb"\b(" + b"|".join(sides[:4]) + rb")\b")
+    for i in range(count):
+        if i % 5 in (1,2,3):
+            line = strings[i]
+            for side in (0,4):
+                shown = terms.sub(lambda m: sides[side+sides.index(m[0])], line)
+                assert len(shown) <= 26, shown
+            strings[i] = terms.sub(lambda m: bytes([7+sides.index(m[0])]), line)
     # The pause chart shares Bank 1 and the decoder. Substitutions
     # are literal bytes below the printable range, expanded at runtime.
     tokens = ("WHO", "COL", "A", "B", "P1", "P2")
@@ -158,6 +171,15 @@ def coach_text(source):
              f"TRN_LETTER_A = {code[ord('A')]}",
              f"TRN_LITERALS = {literals}"]
     lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
+    words = bytearray()
+    indices = []
+    for word in sides:
+        encoded = word[:-1] + bytes([word[-1] | 128])
+        if encoded not in words:
+            words.extend(encoded)
+        indices.append(words.index(encoded))
+    assert len(words) < 256
+    lines += ["trn_side_offsets:", data(indices), "trn_side_words:", data(words)]
     indexed = [f"trn_line_{i}" for i in range(0, count, 5)]
     for name in chart:
         lines.append(f"S_{name} = {len(indexed)}")

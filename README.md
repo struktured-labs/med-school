@@ -20,9 +20,9 @@ to leave the unfinished attempt and return to the list. This ends
 the current path or Daily Dose run. Earned grades, stars and the
 saved streak stay intact. SELECT switches between the chart and the
 paused board. Press START again to resume. The chart shows drops used
-against par. Pause a regular Training drill to reread the three coach
-tips below the virus meters. Mirror shows the goal there because the
-original tips may name specific columns. In Puzzle the same rows show
+against par. Pause a Training drill to reread the three coach tips below the virus
+meters. Mirror adjusts the directions, columns and turns for the side
+in play. In Puzzle the same rows show
 the case number, category, difficulty and progress on any extra rule.
 Random and Daily Dose show the category and difficulty of the current draw.
 In Hold Fire, the chart flags a color and column that would clear too
@@ -104,10 +104,11 @@ current step from 1/5 to 5/5.
 
 </details>
 
-After a missed drill on the original board, press LEFT to reread the three
+After a missed drill on either side, press LEFT to reread the three
 coach tips. LEFT returns to the score. RIGHT opens the board comparison.
-The retry grade and your place in a skill path stay the same. Mirror keeps
-the board comparison because the tips can name original columns.
+The retry grade and your place in a skill path stay the same. On a Mirror retry the
+tips stay on the reflected side, even when the original lesson and its
+mirror use different rotations.
 
 For ordinary germ clears in Training and Puzzle, the scorecard shows
 the lines and waves from the last drop. Two lines at once count as one

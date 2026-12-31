@@ -200,6 +200,33 @@ b1_puts:
   bne @emit
 @lookup:
   lda trn_alphabet-1,x
+  cmp #7
+  bcc @emit                ; chart substitutions
+  cmp #11
+  bcs @plain
+  ; Four coach phrases have alternate wording on the reflected board.
+  ; The chart and card emitters both preserve Y.
+  .assert TRN_MIRROR_PAGE = 4, error, "coach word stride"
+  adc trn_mirror
+  tax
+  tya
+  pha
+  ldy trn_side_offsets-7,x
+@word:
+  lda trn_side_words,y
+  bmi @last
+  jsr @emit
+  iny
+  bne @word
+@last:
+  and #$7F
+  jsr @emit
+  pla
+  tay
+  clc
+  rts
+@plain:
+  clc
 @emit:
   ldx paused
   beq trn_emit
@@ -831,8 +858,14 @@ trn_coach_draw:
   b1_text 2, 5, str_coach_hdr
   lda exp_lesson
   jsr trn_number
+  lda trn_mirror
+  beq :+
+  b1_text 2, 16, st_mirror
+  jmp :++
+:
   lda #(str_coach_hdr2-trn_grad)
   jsr trn_short_text
+:
 
   ; Instructor role line (row 7)
   ui_position 7, 4
@@ -2148,7 +2181,8 @@ trn_result_draw:
   beq :+
   b1_text 2, 23, st_mirror
 :
-  jsr trn_can_reread
+  lda exp_result
+  cmp #2
   bne :+
   b1_text 5, 5, st_tip_review
   jmp :++
@@ -2487,15 +2521,6 @@ trn_ratio:
   stx PPUDATA
   rts
 
-; Original-side tips can refer to specific columns and directions.
-trn_can_reread:
-  lda trn_mirror
-  bne :+
-  lda exp_result
-  cmp #2
-:
-  rts
-
 trn_result_tick:
   ; An action on either pad takes priority over browsing the review.
   jsr result_action
@@ -2534,7 +2559,8 @@ trn_result_tick:
   lda exp_arm
   cmp #3
   beq @leave
-  jsr trn_can_reread
+  lda exp_result
+  cmp #2
   bne @ret
   lda #3                   ; advice with result controls
   sta exp_arm

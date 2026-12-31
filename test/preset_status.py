@@ -202,7 +202,8 @@ def check_coach_chart():
         panel = nt(r, NT1)
         lines = [panel[y*32+2:y*32+30].rstrip() for y in range(16,20)]
         if mirror:
-            assert lines == [b"TUCK & CLEAR VIRUS", b"", b"", b""], lines
+            assert lines == [b"ROTATION & TUCKS", b"NO TURNS FOR RED RIGHT.",
+                             b"DROP LEFT OF THE ROOF.", b"LET GO OF DOWN. TAP RIGHT."], lines
         else:
             assert lines == [b"ROTATION & TUCKS", *tips], lines
         assert before == (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800))
