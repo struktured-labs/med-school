@@ -1,10 +1,12 @@
 """Play Fellowship lessons from a populated version 1 save, using the pad."""
+import sys
+sys.path.insert(0, "tools")
 from training_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_DOWN, BTN_RIGHT,
                            BTN_SEL, BTN_START, active_slot_base, enter_picker,
                            back_to_picker, select_lesson, retry_from_result, on_result,
                            wait_for_play)
 from pause_commentary import nt, NT0
-from puzzle_mode import steer_and_drop
+from puzzle_mode import steer_and_drop, play_route
 from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, write_sram, verify_slot, slot_crc_python
 
 
@@ -109,7 +111,7 @@ def main():
         ([(1,3),(6,3)], [(1,2),(5,0)], 0),
         ([(0,1),(7,1)], [(0,1),(7,1)], 125),
         ([(6,0)], ["kick"], 0),
-        ([(2,0,3),(4,0)], [(2,0,3),(4,0,3)], 0),
+        ([(3,3,4),(4,0)], [(3,3,4),(4,0,3,14)], 0),
         ([(1,3),(6,1)], [(1,2),(5,2)], 0),
         ([(3,0),(7,1),(0,1)], [(3,1),(7,1),(0,1)], 0),
         ([(0,1),(0,0),(7,1),(0,0)], [(0,1),(4,1),(7,1),(0,0)], 0),
@@ -122,6 +124,19 @@ def main():
         attempt(r, bad, delay)
         print("Miss", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
+        if idx == 20:
+            # Clearing both left rows cannot rescue a drop onto the right roof.
+            assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [2,0]
+            retry_from_result(r)
+            # Turn flat at the floor instead. It makes a real match but
+            # leaves the upper row behind, even after a good second tuck.
+            play_route(r, r.ram(0x400, 128), (3, 15, 2))
+            # The left roof is still up, so enter upright and rotate
+            # under the other lip instead of sliding in from the left.
+            play_route(r, r.ram(0x400, 128), (4, 14, 0))
+            attempt(r, [])
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+            assert r.ram(0x7860,2) == [1,1]
         if idx in (16, 17, 18, 21, 22):
             assert r.r("P1::vcount") == 0  # clearing germs alone is insufficient
         if idx in (18, 22):

@@ -17,9 +17,9 @@ def revised_drill(idx, name, moves, clock):
     from training_mode import BTN_DOWN, BTN_UP
     r = Rom(ROM, LAB)
     profile = old_profile(r)
-    if idx >= 32:
-        drops = {33:2, 45:1, 66:2, 80:1, 81:2, 82:4, 83:2}[idx]
-        grade = 0x200+4*(idx-32) if idx < 64 else 0x380+4*(idx-64)
+    if idx >= 16:
+        drops = {20:2, 33:2, 45:1, 66:2, 80:1, 81:2, 82:4, 83:2}[idx]
+        grade = 0x1C0+4*(idx-16) if idx < 64 else 0x380+4*(idx-64)
         mirror_time = 0x680+2*idx
         write_sram(r,SLOT_A+grade,bytes([1,5,drops,3]))
         write_sram(r,SLOT_A+0x15,bytes([17,51]))
@@ -38,7 +38,7 @@ def revised_drill(idx, name, moves, clock):
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
         assert name in card and b"S 3/3" in card
-        if idx >= 32:
+        if idx >= 16:
             r.press(BTN_UP,gap=14)
             study = nt(r,NT0)
             assert b"MIRROR GRADE A" in study and b"DOWN: RACE" not in study
@@ -57,7 +57,7 @@ def revised_drill(idx, name, moves, clock):
         r.nes.reset()
     base = active_slot_base(r)
     verify_slot(r,base,8)
-    if idx >= 32:
+    if idx >= 16:
         assert r.ram(base+grade,4) == [1,5,drops,3]
         assert r.ram(base+0x15,2) == [17,51]
         assert r.ram(base+mirror_time,2) == [47,0]
@@ -143,6 +143,7 @@ def study_race():
 def main():
     study_race()
     grade_only()
+    revised_drill(20, b"TWIN TUCKS", [(3,3,4),(4,0,3,14)], 0x34C)
     revised_drill(81, b"DOUBLE BRIDGE", [(1,3,2),(2,1)], 0x34A)
     revised_drill(83, b"DELAYED FALL", [(1,1),(0,1)], 0x346)
     revised_drill(45, b"LOW RELEASE", [(4,2,5)], 0x348)

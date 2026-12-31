@@ -139,7 +139,9 @@ A slower clear can still improve your grade. Replaying a lesson without
 improving the time, grade, stars or capsule count leaves both save slots intact.
 
 Fellowship (17–24) adds an empty-bottle challenge, consecutive attacks, timed
-clears, wall kicks, twin tucks and a four-wave final. Double Send counts separate
+clears, wall kicks, twin tucks and a four-wave final. Twin Tucks needs two
+different heights. Slide the upright pair left at the floor, then
+slide the flat pair right one row higher. Double Send counts separate
 locks that each clear at least two lines. Chain Relay requires two different
 capsules to start cascades. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
@@ -224,7 +226,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46 and 82 use $32A–$34B in that order. Earlier times remain in the
+81, 83, 67, 34, 84, 46, 82 and 21 use $32A–$34D in that order. Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.

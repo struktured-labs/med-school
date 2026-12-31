@@ -243,13 +243,14 @@ r  y  y  .  .  y> b< .
 b  r  b  R  r  r  .  .
 
 21 TWIN TUCKS
-DROP FLAT DOWN THE CENTER.
-WAIT FOR THE FLOOR BEFORE
-SLIDING UNDER EACH ROOF.
+STAND RED UNDER YELLOW.
+SLIDE LEFT AT THE FLOOR.
+TUCK BLUE RIGHT ONE HIGH.
 CLEAR BOTH SIDES
-OBJ_CLEAR_ALL 0 2 rr bb yb MONITR
-.  y> b< .  .  r> y< .
-R  r  .  .  .  .  b  B
+OBJ_CLEAR_ALL 0 2 yr bb yb MONITR
+. . r> y< . r> y< .
+Y y y  .  . .  b  B
+R r r  .  . y  r  y
 
 22 CHAIN RELAY
 ONE TOWER IN EACH PAIR
