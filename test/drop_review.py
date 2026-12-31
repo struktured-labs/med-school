@@ -272,7 +272,7 @@ if __name__ == "__main__":
     check_drill(63, ROUTES[-1], 1)
     check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2, missed=7)
     check_drill(56, ROUTES[0][::-1], 2, missed=1)
-    check_drill(48, [(0,1),(1,1),(2,1),(5,1),(7,1)], 2, missed=3)
+    check_drill(48, [(0,1),(1,1),(3,1),(5,1),(7,1)], 2, missed=3)
     start,_,tuck = DRILLS[-1]
     check_drill(55, start+[tuck], 1)
     check_case(180, True)

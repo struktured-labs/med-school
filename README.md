@@ -187,7 +187,9 @@ Press DOWN on the result card to jump to that drop. UP and DOWN step
 through the other placements. LEFT returns to the score. RIGHT on the
 result card still opens the full board comparison.
 
-Endurance (49–56) requires five to seven capsules. Alternate flat and
+Endurance (49–56) requires five to seven capsules. In Five Beats the
+first two clears leave blue and red on the short stacks. Keep them
+there for the final double while clearing the right side. Alternate flat and
 upright clears, keep a chain going on seven separate locks, or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
 attacks while three volleys refill the lanes you just cleared.
@@ -239,7 +241,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33 and 43 use $32A–$351 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43 and 49 use $32A–$353 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.

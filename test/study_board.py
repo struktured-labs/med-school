@@ -47,6 +47,21 @@ def check_par(title, objective, opening, study):
                 attacks[pose] = waves, lines, gp.count_viruses(after)
         assert attacks == {(6,12,0):(1,2,5), (3,14,2):(2,3,0)}, attacks
         assert not gp.is_straight_drop_reachable(board, 3, 14, 2)
+    if lesson == 49:
+        # Enumerate all five clearing locks. A quiet drop can never
+        # recover the missing credit. The fourth can land three ways.
+        paths = [(board, ())]
+        for pill in queue[:5]:
+            following = []
+            for before, path in paths:
+                for pose in gp.reachable_locks(before):
+                    after, waves, lines = gp.lock_capsule(before, pill, *pose)
+                    if waves and (len(path) == 4 or gp.count_viruses(after)):
+                        following.append((after, path + ((pose[0], pose[2], lines),)))
+            paths = following
+        wins = {path for after, path in paths if not gp.count_viruses(after)}
+        assert wins == {((0,1,1), (1,1,1), (5,0,1), fourth, (0,2,2))
+                        for fourth in ((6,0,1), (6,1,1), (5,2,1))}, wins
     if objective in ("OBJ_RUN", "OBJ_SEND", "OBJ_RELAY", "OBJ_PULSE"):
         # At most one credit per locked capsule, even for a long chain.
         assert target == par, title

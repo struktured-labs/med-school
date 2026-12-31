@@ -592,14 +592,16 @@ b  b  .  R  b  y  r  b
 Y  y  .  .  B  Y  R  B
 
 49 FIVE BEATS
-WORK FROM LEFT TO RIGHT.
-STAND EACH PAIR UPRIGHT.
-MATCH THE BOTTOM HALF.
+STAND RED THEN YELLOW.
+BLUE FLAT. STAND YELLOW.
+FLIP FOR THE LEFT DOUBLE.
 5 CLEARING DROPS
 OBJ_RUN 5 2 rb yr by yb rb rb PILL
-r  y  .  b  .  y  .  r
-r  y  .  b  .  y  .  r
-R  Y  .  B  .  Y  .  R
+r  y  .  .  .  .  .  .
+r  y  .  r  .  .  .  .
+R  Y  b  b  y  b  .  y
+b  r  y  y  r  b  y  r
+B  R  r  y  b  B  Y  r
 
 50 MIXED WARD
 FLIP OVER THE LEFT STACKS.
