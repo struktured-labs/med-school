@@ -2,7 +2,7 @@
 import json
 from drop_review import check_board, check_markers, check_preview, gp
 from pause_commentary import nt, NT0
-from puzzle_mode import (Rom, ROM, LAB, puzzle_records, solve_active, to_menu,
+from puzzle_mode import (Rom, ROM, LAB, direct_keys, puzzle_records, solve_active, to_menu,
                          BTN_A, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
 
 
@@ -11,7 +11,7 @@ def main():
     solutions = json.load(open("test/puzzle_solutions.json"))
     for pid,turn,wrong in ((6,0,(0,12,0)), (26,0,(2,11,0)),
                            (120,1,(2,2,0)), (216,1,(3,12,3)),
-                           (178,4,None)):
+                           (178,4,None), (79,1,None), (203,1,None)):
         r = Rom(ROM,LAB)
         to_menu(r)
         def tap(btn):
@@ -45,7 +45,13 @@ def main():
         result = nt(r,NT0)
         if pid == 178:
             assert rec["targets"][turn] & 128
-        assert b"RIGHT: COMPARE" in tap(BTN_RIGHT)
+        hint = tap(BTN_RIGHT)
+        assert b"RIGHT: COMPARE" in hint
+        if not rec["targets"][turn] & 128:
+            _, keys = direct_keys(pill, solutions[pid]["solution"][turn])
+            buttons = keys.encode().translate(bytes.maketrans(b"LR", bytes([0x83,0x82])))
+            expected = b"".join(bytes([key,32]) for key in buttons) + b"DROP"
+            assert hint[20*32+4:20*32+29].rstrip() == expected, pid
         compare = tap(BTN_RIGHT)
         assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
         check_markers(compare, wrong, solutions[pid]["solution"][turn])

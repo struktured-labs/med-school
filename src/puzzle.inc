@@ -1691,11 +1691,66 @@ puz_track_route:
   rts
 
 ; FROM denotes the landing row. C and R give an earlier tap position.
-puz_tuck_cue:
+puz_move_cue:
   lda #20
   ldx #4
   jsr ui_set_rc
   ldx hint_turn
+  lda hint_target,x
+  bmi @tuck
+  ; Turn at spawn, shift, then drop. A double needs no flat swap.
+  lda hint_turns
+  and #3
+  beq @shift
+  cmp #2
+  bcc @turn_b
+  bne @turn_a
+  ldy pills+1,x
+  lda pill_a,y
+  cmp pill_b,y
+  beq @shift
+  lda #'A'
+  jsr @key
+@turn_a:
+  lda #'A'
+  bne @turn
+@turn_b:
+  lda #'B'
+@turn:
+  jsr @key
+@shift:
+  lda hint_target,x
+  and #7
+  tax
+@move:
+  cpx #3
+  beq @drop
+  bcs @right
+  inx
+  lda #UI_LEFT_ARROW
+  bne @print
+@right:
+  dex
+  lda #UI_ARROW
+@print:
+  jsr @key
+  jmp @move
+@key:
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  rts
+@drop:
+  ldx #0
+:
+  lda @down,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne :-
+  rts
+@down: .byte "DROP"
+@tuck:
   lda hint_row,x
   bne @earlier
   lda #<str_entry
@@ -1810,8 +1865,8 @@ puz_miss_hint:
   bpl :+
   ldx #4
   jsr @word
-  jsr puz_tuck_cue
 :
+  jsr puz_move_cue
   lda #22
   ldx #4
   jsr ui_set_rc

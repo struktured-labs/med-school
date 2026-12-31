@@ -405,9 +405,19 @@ def verify_all_puzzles_offline(recs, sols):
     assert len(easy_layouts) == 42
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
-def play_route(r, board, target):
+def direct_keys(pill, move):
     import gen_puzzles as gp
-    taps = list(gp.controller_route(board, target))
+    x, y, rotation = move
+    if rotation == 2 and gp.PILL_A[pill] == gp.PILL_B[pill]:
+        rotation = 0
+    turns = ("", "B", "AA", "A")[rotation]
+    return (x,y,rotation), turns + ("L" if x < 3 else "R") * abs(x-3)
+
+
+def play_route(r, board, target, keys=None):
+    import gen_puzzles as gp
+    taps = (list(gp.controller_route(board, target)) if keys is None else
+            [(0, key) for key in keys])
     last_row = taps[-1][0] if taps else None
     landing = []
     buttons = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
@@ -488,7 +498,11 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
                 # reflected header encodes a half turn.
                 keys = "".join(k for _,k in gp.controller_route(board,target))
                 assert keys == ("LL" if pid == 51 else "R"), (pid,index,keys)
-        taps = play_route(r, board, target)
+        keys = None
+        if expect_pass and not rec["targets"][index] & 128:
+            # Execute exactly the straight cue, including every edge shift.
+            target, keys = direct_keys(pill, move)
+        taps = play_route(r, board, target, keys)
         if expect_pass and rec["targets"][index] & 128:
             # Compare each real pre-tap pose to the cue installed by
             # the loader, including records that borrow another route.

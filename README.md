@@ -379,6 +379,10 @@ digits below the bottles mark the corresponding columns. In ordinary
 review only the locked capsule has markers. UP and DOWN resume the usual drop review. LEFT returns to
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
+For straight drops, follow the buttons and arrows above the move number.
+Tap each button once at spawn, shift one column per arrow, then drop.
+DROP alone means the starting column and orientation are already right.
+
 Every TUCK hint shows the last group of taps needed to enter the gap.
 On doubles the coach accepts the same landing with either end leading.
 In case 66, keep the second pair flat and tap RIGHT at the floor.
