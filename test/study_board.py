@@ -39,6 +39,19 @@ def check_par(title, objective, opening, study):
     lesson = int(title[:2])
     expected = {28:1, 29:1, 30:1, 31:1, 37:2, 38:2, 39:2, 40:3, 56:3}.get(lesson, 0)
     assert len(batches) == expected, (title, batches)
+    if lesson == 11:
+        # Either yellow tower offers an immediate clear. Only the
+        # shorter cap opens a crossing for the second turn.
+        openings, wins = set(), set()
+        for first in gp.reachable_locks(board):
+            after, waves, _ = gp.lock_capsule(board, queue[0], *first)
+            if waves:
+                openings.add(first[0])
+            for last in gp.reachable_locks(after):
+                end, _, lines = gp.lock_capsule(after, queue[1], *last)
+                if not gp.count_viruses(end):
+                    wins.add((first[0], first[1], first[2] % 2, last, lines))
+        assert openings == {1,6} and wins == {(6,10,1,(6,12,1),2)}, (openings,wins)
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

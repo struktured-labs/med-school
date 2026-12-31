@@ -373,7 +373,7 @@ def main():
     # coordinate is the entry column. The fourth changes the slide height.
     drills = [
         ([(5,1),(1,1)], [(1,0),(5,1)]),  # waste red on the short stack
-        ([(5,0),(5,1)], [(5,1),(5,1)]),  # cap the buried red
+        ([(6,1),(2,1)], [(6,1),(6,1)]),  # close only the exposed row
         ([(2,0),(2,0)], [(2,2),(2,0)]),  # reverse the cleanup pair
         ([(3,0,4)], [(3,0,4,13)]),       # a floor slide misses the raised gap
         ([(3,0,2)], [(4,3,3)]),          # flat slide clears only yellow
@@ -389,6 +389,12 @@ def main():
             play(r, *move)
         r.step(0, 12)
         assert on_result(r) and r.nes[0x781E] == 2, (idx, r.r("mode"), r.nes[0x781E])
+        if idx == 10:
+            # The exposed end also completes the row, but the germ
+            # below the former yellow cap remains at the bottom.
+            assert r.ram(0x7860,2) == [1,1]
+            assert r.r("P1::vcount") == 1 and r.nes[0x47E] == 5
+            assert b"GERMS LEFT: 01" in nt(r,NT0)
         if idx == 13:
             assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 1
         assert r.nes[0x7817] == len(mistake), idx
@@ -408,7 +414,7 @@ def main():
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
         if idx in (9,10,11):
-            expected_lines = {9:[2,1], 10:[1,1], 11:[2,2]}
+            expected_lines = {9:[2,1], 10:[1,2], 11:[2,2]}
             assert r.ram(0x7860,2) == expected_lines[idx], idx
         print(f"OK  Lesson {idx+1} failed then passed")
     assert r.nes[0x781B] >= 3

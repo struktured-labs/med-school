@@ -145,6 +145,7 @@ def study_race():
 def main():
     study_race()
     grade_only()
+    revised_drill(10, b"BURIED RED", [(6,1),(6,1)], 0x356)
     revised_drill(49, b"MIXED WARD", [(0,1),(1,2),(3,2),(4,2),(3,1)], 0x354)
     revised_drill(48, b"FIVE BEATS", [(0,1),(1,1),(5,0),(6,1),(0,2)], 0x352)
     revised_drill(42, b"BUILD A BRIDGE", [(3,2),(0,1)], 0x350)

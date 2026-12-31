@@ -117,16 +117,16 @@ y  r  y  r  b  r  y  y
 b  R  Y  b  y  R  b  r
 
 11 BURIED RED
-STACK YELLOW ON YELLOW.
-FIND THE THREE REDS BELOW.
+CLEAR THE YELLOW PAIR.
+LOOK FOR RED UNDER IT.
 DROP RED UNDER BLUE.
 CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 yy rb yb MONITR
-.  .  .  .  .  y  .  .
-r  .  .  b  .  y  y  .
-b  y  .  r  .  r  b  .
-y  y  .  y  b  r  r  r
-r  b  r  b  y  R  b  y
+b  .  .  .  .  .  y  r
+r  y  .  R  r  r  y  y
+y  y  y  r  b  y  r  b
+b  y  r  y  r  y  r  r
+r  b  b  b  y  b  R  b
 
 12 VOLLEY CLEANUP
 TURN TWICE FOR RED LEFT.
