@@ -960,6 +960,12 @@ def deep_dig(diff, var):
             cols[1:6] = ['Rr', 'Bb', 'Y', 'y', 'y']
             queue, moves = ['bb', 'yr', 'rb'], [(2, 1), (1, 2), (1, 1)]
             obj, param = OBJ_CHAIN_2X, 2
+        elif var == 5:
+            # Split a link to fill the sideways gap. Cross the shaft
+            # and finish on the two adjacent stacks.
+            cols = ['', '', 'ybry', 'Rrrb', 'Bbb', 'YyyR', 'brbr', 'yby']
+            pair = (11, 3, 'br')
+            queue, moves = ['bb', 'rb', 'yb'], [(3, 1), (3, 1), (4, 2)]
         else:
             # Excavate two layers before joining the adjacent stack.
             cols[4:6] = ['Yyyrrbb', 'Bbb']
@@ -1867,6 +1873,13 @@ def main():
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
                     if diff and cat in (0,4):
                         if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var, diff == 2):
+                            continue
+                    if case == (5, 1, 5):
+                        after, waves, lines = lock_capsule(board, queue[0], *sol[0])
+                        if (waves, lines) != (1, 1) or after[idx(12, 3)] != 3:
+                            continue
+                        mid, waves, lines = lock_capsule(after, queue[1], *sol[1])
+                        if (waves, lines) != (1, 2) or lock_capsule(mid, queue[2], *sol[2])[1:] != (1, 2):
                             continue
                     if cat == 1 and diff == 2 and var == 3:
                         after, waves, lines = lock_capsule(board, queue[0], *sol[0])

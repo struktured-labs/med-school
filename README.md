@@ -357,7 +357,8 @@ keep the original case numbers and grades.
 
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
-three-wave chain after digging. In case 107, peel three layers from
+three-wave chain after digging. In case 102, split the link to set up a
+crossing or bridge the gap and set off a chain. In case 107, peel three layers from
 the shaft and slide under the link to finish both colors on the floor. In Easy cases 92, 94 and 96, watch for a
 clear that scores immediately but leaves the next capsule with no finish.
 

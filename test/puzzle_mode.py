@@ -236,6 +236,10 @@ def verify_all_puzzles_offline(recs, sols):
                         assert not gp.solve_puzzle(post, rec["queue"][step+1:],
                                                    rec["obj"], 4, 2-step), (step, other)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            if pid == 101:
+                assert (waves, lines, gp.count_viruses(current)) == [(1,1,5),(1,2,2),(1,2,0)][step]
+                if not step:
+                    assert current[12*8+3] == 3 and not current[11*8+3]
             if pid == 52:
                 assert (waves, lines) == [(1,1),(0,0),(4,4)][step]
             if pid in (29,31,33) and not step:
@@ -1017,6 +1021,18 @@ def replay_buckets(recs, sols):
                 tap(BTN_RIGHT)
                 assert r.nes[0x7811] == 5 and r.nes[0x784D] == 1
                 assert r.ram(0x6000, 0x1800) == before
+                tap(BTN_SEL)
+            if pid == 101:
+                # The last pair still scores upright but misses the red stack.
+                miss = [(4,10,1),(4,12,1),(3,12,3)]
+                solve_active(r, pid, recs[pid], {"solution":miss}, expect_pass=False)
+                assert r.r("P1::vcount") == 1 and r.nes[0x784D] == 2
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+                # Bridging first can turn the second drop into three waves.
+                alt = [(3,10,0),(4,9,3),(2,12,0)]
+                solve_active(r, pid, recs[pid], {"solution":alt}, matched=0)
+                assert r.nes[0x781B] == 3
                 tap(BTN_SEL)
             if pid == 52:
                 # Reversing the two setups puts yellow above the first red.
