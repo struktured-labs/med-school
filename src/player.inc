@@ -359,26 +359,21 @@ legal:
   asl a
   ora lx
   tay
+  lda board,y
+  bne @no
   lda lo_
-  and #1
-  bne @vert
+  lsr
+  bcs @vert
   lda lx
   cmp #7
   bcs @no
-  lda board,y
-  bne @no
   lda board+1,y
+  beq @yes
   bne @no
-  sec
-  rts
 @vert:
-  lda board,y
-  bne @no
-  lda ly
-  bne @v1
-  beq @yes                 ; row 0: the top half is off the field and clipped away, legal in
-                           ; every column (spec: tuck_enum _legal_table, vertical at y == 0)
-@v1:
+  ; The upper half is clipped at row zero, including at either wall.
+  cpy #8
+  bcc @yes
   lda board-8,y
   bne @no
 @yes:
@@ -386,15 +381,6 @@ legal:
   rts
 @no:
   clc
-  rts
-
-set_l_from_p:
-  lda px
-  sta lx
-  lda py
-  sta ly
-  lda po
-  sta lo_
   rts
 
 ; ------------------------------------------------------------- frame entry
@@ -554,83 +540,96 @@ init_capsule:
 .endif
 
 .if PNUM = 0
-; X is the speed setting, A is the number of speed-ups. A and X
-; return the fall threshold and its table index for both players.
+; Prediction and actual gravity use the same player offset in X.
+; Y is scratch. Both callers compare A with their own elapsed ticks.
 fall_threshold:
+  ldy speed,x
+  lda speedups,x
   clc
-  adc speed_base,x
+  adc speed_base,y
   cmp #81
   bcc :+
   lda #80
 :
-  tax
-  lda gravity_tab,x
+  tay
+  lda gravity_tab,y
   rts
 .endif
 
 st_fall:
+  ldx #PLAYER_OFFSET
+.if PNUM = 1
+  jmp ::P1::fall_tick
+.else
+fall_tick:
   ; A held DOWN remains eligible across throws. Only the frame parity
   ; and the current direction matter once the throw has ended.
   ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
   ; then rotation. A failed drop locks at once (the lock timer is the gravity
   ; timer), so nothing moves on the lock frame.
-  lda throw_t
+  lda throw_t,x
   beq @thr0
-  ; The landing frame (1 -> 0) is still in flight. Discard this
-  ; input and clear the history so held buttons get a fresh edge.
-  dec throw_t
+  ; The landing frame is still in flight. A held input must get
+  ; a fresh edge on the first active tick.
+  dec throw_t,x
   lda #0
-  sta btn
-  sta prev
-  sta new
-  sta dbg_inp
-  sta pdas
-  ldx cpu
-  beq @locked
-  ; CPU intent was not delivered. Reset the four press ages as well.
-  sta H_LAST
+  sta btn,x
+  sta prev,x
+  sta new,x
+  sta dbg_inp,x
+  sta pdas,x
+  ldy cpu,x
+  beq @done
+  ; CPU intent was not delivered. Reset all four press ages.
+  cpx #0
+  beq :+
+  ldx #8
+:
+  sta H_LAST,x
   lda #255
-  ldx #3
-@age:
-  sta H_ANY,x
-  dex
-  bpl @age
-@locked:
+  .repeat 4, age
+    sta H_ANY+age,x
+  .endrepeat
+@done:
   rts
 @thr0:
   lda gframe
-  and #1
-  beq @natural
-  lda btn
+  lsr
+  bcc @natural
+  lda btn,x
   and #$0F
   cmp #BTN_DOWN
-  bne @natural
-  jmp @try_drop
+  beq @try_drop
 @natural:
-  inc pcnt
-  ldx speed
-  lda speedups
-  jsr P1::fall_threshold
-  cmp pcnt
-  bcs @lat
+  inc pcnt,x
+  jsr fall_threshold
+  cmp pcnt,x
+  bcs fall_input
 @try_drop:
-  jsr set_l_from_p
-  inc ly
-  jsr legal
+  jsr drop_legal
   bcc @lock
-  inc py
+  inc py,x
   lda #0
-  sta pcnt
-@lat:
-  ldx #PLAYER_OFFSET
-  jmp ::P1::fall_input
+  sta pcnt,x
+  beq fall_input
 @lock:
-  .assert <board = 0, error, "lock needs page-aligned board"
-  lda #>board
-  ldx #PLAYER_OFFSET
-  jmp ::P1::lock_pill
+  .assert <board1 = 0 .and <board2 = 0, error, "page-aligned boards"
+  lda #>board1
+  cpx #0
+  beq :+
+  lda #>board2
+:
+  jmp lock_pill
 
-.if PNUM = 0
+drop_legal:
+  lda px,x
+  sta lx
+  lda py,x
+  sta ly
+  inc ly
+  lda po,x
+  sta lo_
+  ; fall through
 ; Gravity already ran. X selects the zero-page player block throughout
 ; the shift and turn. Both legal routines leave X and the pose intact.
 input_legal:
@@ -2689,16 +2688,13 @@ drive_core:
   ; will gravity move the pill down this frame?  (pcnt+1 > g and the cell below is free)
   lda py
   sta pl_yy
-  ldx speed
-  lda speedups
+  ldx #PLAYER_OFFSET
   jsr P1::fall_threshold      ; predict from the visible drop timer
   cmp H_VT                 ; drop the player saw (H_VT), not the hidden gravity counter
   beq @dn
   bcs @nodrop
 @dn:
-  jsr set_l_from_p
-  inc ly
-  jsr legal
+  jsr P1::drop_legal
   bcc @nodrop
   inc pl_yy
 @nodrop:

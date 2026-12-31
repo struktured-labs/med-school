@@ -334,6 +334,35 @@ def test_simultaneous_locks():
     print("PASS simultaneous locks, clipped halves, link order and speed ceilings")
 
 
+def test_held_drop():
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37,mode=2,level2=0,speed2=0,nocopro=True)
+    for _ in range(80):
+        if r.r("P1::state") == 1 and r.r("P1::throw_t") == 2:
+            break
+        r.step()
+    assert r.r("P1::throw_t") == r.r("P2::throw_t") == 2
+    start = r.nes.save()
+    for straight in (1,2):
+        r.nes.load(start)
+        # DOWN survives the throw. Face buttons don't interrupt it,
+        # but combining DOWN with a shift leaves gravity on its own.
+        pads = [BTN_D|BTN_L, BTN_D|BTN_L]
+        pads[straight-1] = BTN_D|BTN_A
+        row = counter = 0
+        for tick in range(10):
+            odd = r.r("gframe") & 1
+            r.step(pads[0],btn2=pads[1])
+            if tick >= 2:
+                row += odd
+                counter = 0 if odd else counter+1
+            for port in (1,2):
+                actual = tuple(r.r(f"P{port}::{key}") for key in ("py","pcnt","po"))
+                expected = (row,counter,3 if tick>=2 else 0) if port == straight else (0,max(0,tick-1),0)
+                assert actual == expected, (port,tick,actual,expected)
+    print("PASS held DOWN through both throws, turn and diagonal timing")
+
+
 def test_gravity_edges():
     # Two different periods on the same frame catch a shared timer,
     # swapped player state and an off-by-one at the speed-up ceiling.
@@ -361,6 +390,7 @@ def main():
     test_cpu_ages()
     test_shift_turn_order()
     test_gravity_edges()
+    test_held_drop()
     test_simultaneous_locks()
     test_bottle_sprites()
     test_arcs()
