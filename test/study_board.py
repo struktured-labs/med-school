@@ -226,6 +226,14 @@ def check_par(title, objective, opening, study):
     # removed the board must still require every advertised drop.
     if objective in ("OBJ_HOLD", "OBJ_TIME"):
         goal = gp.OBJ_CLEAR_ALL
+    if lesson in (41,42):
+        # Exclude the old flat clear in 41 and the right-side tuck in 42.
+        wins = []
+        for pose in gp.reachable_locks(board):
+            after, waves, lines = gp.lock_capsule(board,queue[0],*pose)
+            if waves >= 2 or not gp.count_viruses(after):
+                wins.append((pose,waves,lines,gp.count_viruses(after)))
+        assert wins == [((0,12 if lesson == 41 else 14,1),2,3,0)], wins
     if lesson == 43:
         # Both locks, including possible tucks. Only the flat bridge
         # followed by the left release should clear all four germs.

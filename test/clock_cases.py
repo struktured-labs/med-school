@@ -39,4 +39,6 @@ REVISED = {
     11: (b"VOLLEY CLEANUP", [(2,2),(2,0)], 0x366),
     15: (b"NIGHT SHIFT", [(0,1),(5,0),(1,0),(6,1)], 0x368),
     7: (b"BUILD A 3X COMBO", [(1,0),(5,0),(1,1)], 0x36A),
+    40: (b"BREAK THE LINK", [(0,1)], 0x36C),
+    41: (b"BRIDGE DROP", [(0,1)], 0x36E),
 }

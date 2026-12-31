@@ -522,23 +522,25 @@ OBJ_SEND 4 2 yb br by ry yb GRAD
 R  r  r  .  B  Y  B  R
 
 41 BREAK THE LINK
-RED HOLDS YELLOW UP.
-CUT RED FROM ABOVE.
-WATCH THE FREE HALF FALL.
+FIND RED HOLDING YELLOW.
+LAND UPRIGHT. RED BELOW.
+YELLOW AND BLUE DROP.
 CHAIN TWO WAVES
 OBJ_CHAIN_2X 2 1 rb rb PILL
-r> y< .  .  .  .  .  .
-r  .  .  .  .  .  .  .
-R  .  Y  y  y  .  .  .
+.  b  .  .  .  .  .  .
+r> y< .  .  .  .  b> r<
+r  .  b  b  b  .  .  r
+R  .  Y  y  y  .  .  r
 
 42 BRIDGE DROP
-CLEAR THE RED SUPPORT.
+SKIP THE TALL RED STACK.
+CUT RED FROM THE LEFT.
 BOTH HALVES FALL AS ONE.
-AIM FOR TWO ROWS AT ONCE.
 CHAIN TWO WAVES
 OBJ_CHAIN_2X 2 1 ry rb MONITR
-.  .  .  y> b< .  .  .
-.  r  r  R  .  .  .  .
+.  .  .  .  .  .  .  r
+.  .  .  y> b< y  .  r
+.  r  r  R  .  y  .  r
 Y  y  y  .  .  b  b  B
 
 43 BUILD A BRIDGE

@@ -74,6 +74,19 @@ def main():
         offset = 0x220+4*i
         select_lesson(r, 40+i)
         opening = r.ram(0x400,128)
+        if i < 2:
+            # The upright red on the opposite wall also scores, but
+            # releases the wrong half in 41 and misses the bridge in 42.
+            start = r.nes.save()
+            attempt(r, [(7,1)])
+            assert r.nes[0x781E] == 2 and r.ram(0x781B,2) == [1,1]
+            assert r.r("P1::vcount") == 2+i
+            assert not r.nes[active_slot_base(r)+offset]
+            if i == 0:
+                assert r.nes[126+0x400] == 3 and r.ram(0x400+104,2) == [0x41,0x32]
+            else:
+                assert r.ram(0x400+107,2) == [0x42,0x33]
+            r.nes.load(start)
         if i == 2:
             # The old two-upright shortcut used to skip the bridge.
             start = r.nes.save()
@@ -105,13 +118,15 @@ def main():
         attempt(r, good)
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
         assert r.nes[0x781B] == (2,2,3,3,2,3,2,2)[i]
+        if i < 2:
+            assert r.nes[0x781C] == 3 and frames(r) == (193,181)[i]
         if i == 4:
             assert r.nes[0x783E] == 2
         if i >= 5:
             assert not any(r.ram(0x400,128))
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
         first_time = frames(r)
-        clock = {2:0x350, 5:0x348}.get(i, 0x2D0+2*i)
+        clock = {0:0x36C, 1:0x36E, 2:0x350, 5:0x348}.get(i, 0x2D0+2*i)
         assert int.from_bytes(r.ram(active_slot_base(r)+clock,2), "little") == first_time
         back_to_picker(r)
         select_lesson(r, 40+i)

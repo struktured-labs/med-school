@@ -18,7 +18,7 @@ def revised_drill(idx, name, moves, clock):
     r = Rom(ROM, LAB)
     profile = old_profile(r)
     if idx >= 16:
-        drops = {16:2, 17:2, 18:2, 20:2, 21:2, 25:3, 26:3, 32:1, 33:2, 42:2, 45:1, 48:5, 49:5, 66:2, 80:1, 81:2, 82:4, 83:2}[idx]
+        drops = {16:2, 17:2, 18:2, 20:2, 21:2, 25:3, 26:3, 32:1, 33:2, 40:1, 41:1, 42:2, 45:1, 48:5, 49:5, 66:2, 80:1, 81:2, 82:4, 83:2}[idx]
         grade = 0x1C0+4*(idx-16) if idx < 64 else 0x380+4*(idx-64)
         mirror_time = 0x680+2*idx
         write_sram(r,SLOT_A+grade,bytes([1,5,drops,3]))
