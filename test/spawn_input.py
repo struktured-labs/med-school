@@ -117,7 +117,68 @@ def test_arcs():
     print("OK  All throw frames in solo, VS CPU and two-player play")
 
 
+def test_bottle_sprites():
+    # Distinct poses and colors make reads from the other port visible.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0, nocopro=True)
+    r.step(0, 40)
+    start = r.nes.save()
+    for turn in range(4):
+        for col in (2, 3, 4, 5):
+            for row in (0, 1):
+                r.nes.load(start)
+                expected = []
+                for side, origin in enumerate((32, 160)):
+                    x, y = (col, row) if not side else (7-col, 1-row)
+                    rot = (turn + side) % 4
+                    left, right = (1, 3) if not side else (2, 1)
+                    for field, value in (("px", x), ("py", y), ("po", rot),
+                                         ("cur_a", left), ("cur_b", right), ("pcnt", 0)):
+                        r.w(r.L[f"P{side+1}::{field}"], value)
+                    sx, sy = origin + 8*x, 79 + 8*y
+                    if rot >= 2:
+                        left, right = right, left
+                    if rot % 2:
+                        top = sy-8 if y or x in (3, 4) else 255
+                        expected += [sy, 0x90+left, 0, sx, top, 0x8C+right, 0, sx]
+                    else:
+                        expected += [sy, 0x84+left, 0, sx, sy, 0x88+right, 0, sx+8]
+                r.step()
+                assert r.ram(0x200, 16) == expected, (turn, col, row, r.ram(0x200, 16))
+
+    for side, address in enumerate((0x40B, 0x504)):
+        r.nes.load(start)
+        r.w(address, 5)
+        seen = set()
+        for _ in range(17):
+            r.step()
+            other = r.ram(0x220 + 8*(1-side), 8)
+            assert other[0] == other[4] == 255
+            pair = r.ram(0x220 + 8*side, 8)
+            seen.add(pair[0])
+            if pair[0] != 255:
+                x = 56 + 128*side
+                assert pair == [71, 0x72, 0, x, 71, 0x72, 0, x+8]
+        assert seen == {71, 255}
+
+    # A simultaneous loss alternates the actual blocked pairs with !!.
+    r.nes.load(start)
+    for side, pill in enumerate((2, 6), 1):
+        r.w(r.L[f"P{side}::state"], 6)
+        r.w(r.L[f"P{side}::nxt_id"], pill)
+    seen = set()
+    for _ in range(33):
+        r.step()
+        seen.add(tuple(r.ram(0x220, 16)))
+    assert seen == {
+        (71,0x72,0,56,71,0x72,0,64, 71,0x72,0,184,71,0x72,0,192),
+        (71,0x85,0,56,71,0x8B,0,64, 71,0x87,0,184,71,0x89,0,192),
+    }, seen
+    print("OK  Both shoulders, color order, independent warnings and blocked pairs")
+
+
 def main():
+    test_bottle_sprites()
     test_arcs()
     ok = test_throw_input() and test_das()
     print("PASS" if ok else "FAIL")

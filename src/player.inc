@@ -1269,55 +1269,66 @@ build_tiles:
 NECKOFF = 32 + PNUM*8
 NECK_Y  = (BOARD_Y - 1) * 8 - 1
 neck_warn:
-  lda #$FF
-  sta oam+NECKOFF
-  sta oam+NECKOFF+4
+  ldx #NECKOFF
   lda state
   cmp #ST_LOSE
-  beq @lose
+  bne :+
+  ldy nxt_id
+  jmp ::P1::neck_lose
+:
   lda board+3
   ora board+4
   ora board+11
   ora board+12
-  beq @r
+  jmp ::P1::neck_check
+
+.if PNUM = 0
+; X points at this bottle's two warning sprites. The loss animation
+; alternates between the blocked pair in Y and the warning marks.
+neck_lose:
+  lda nmi_count
+  and #16
+  beq neck_bang
+  lda pill_a,y
+  ora #$84
+  sta oam+1,x
+  lda pill_b,y
+  ora #$88
+  sta oam+5,x
+  jmp neck_place
+neck_check:
+  beq @hide
   lda nmi_count
   and #8
-  beq @r
-@bang:
-  lda #$72                 ; bold "!" tile
-  sta oam+NECKOFF+1
-  sta oam+NECKOFF+5
-@place:
+  bne neck_bang
+@hide:
+  lda #$FF
+  sta oam,x
+  sta oam+4,x
+  rts
+neck_bang:
+  lda #$72
+  sta oam+1,x
+  sta oam+5,x
+neck_place:
   lda #NECK_Y
-  sta oam+NECKOFF
-  sta oam+NECKOFF+4
+  sta oam,x
+  sta oam+4,x
   lda #0
-  sta oam+NECKOFF+2
-  sta oam+NECKOFF+6
+  sta oam+2,x
+  sta oam+6,x
   lda tmp0
   clc
   adc #3
-  asl a
-  asl a
-  asl a
-  sta oam+NECKOFF+3
+  asl
+  asl
+  asl
+  sta oam+3,x
   clc
   adc #8
-  sta oam+NECKOFF+7
-@r:
+  sta oam+7,x
   rts
-@lose:
-  lda nmi_count
-  and #16
-  beq @bang
-  ldy nxt_id
-  lda pill_a,y
-  ora #$84
-  sta oam+NECKOFF+1
-  lda pill_b,y
-  ora #$88
-  sta oam+NECKOFF+5
-  jmp @place
+.endif
 
 ; sprites: falling pill at OAM+OAMOFF; tmp0 = screen board x (tiles)
 ; The falling capsule is two sprites; once it locks it becomes BG tiles, but the NMI uploads the
@@ -1353,108 +1364,9 @@ build_sprites:
   sta oam+OAMOFF+4
   rts
 @pill:
-  ldy throw_t              ; in flight: follow the throw arc from the preview
-  beq @inb
-  dey
-  lda layout
-  bne @tv
-  lda thr_x_1p,y
-  sta tmp2
-  lda thr_y_1p,y
-  sta tmp1
-  jmp @pos
-@tv:
-  ; Both VS previews sit directly over the neck. throw_lock keeps
-  ; every capsule centered through the last frame of either arc.
-  lda #(56 + 128*PNUM)
-  sta tmp2
-  lda thr_y_vs,y
-  sta tmp1
-  jmp @pos
-@inb:
-  lda px
-  clc
-  adc tmp0
-  asl a
-  asl a
-  asl a
-  sta tmp2
-  lda py
-  clc
-  adc #BOARD_Y
-  asl a
-  asl a
-  asl a
-  sec
-  sbc #1
-  sta tmp1
-@pos:
-  ldx po
-  lda po
-  and #1
-  bne @vs
-  lda tmp1
-  sta oam+OAMOFF
-  sta oam+OAMOFF+4
-  lda tmp2
-  sta oam+OAMOFF+3
-  clc
-  adc #8
-  sta oam+OAMOFF+7
-  cpx #0
-  bne @hrev
-  lda cur_a
-  ldy cur_b
-  jmp @hset
-@hrev:
-  lda cur_b
-  ldy cur_a
-@hset:
-  ora #$84
-  sta oam+OAMOFF+1
-  tya
-  ora #$88
-  sta oam+OAMOFF+5
-  jmp @attr
-@vs:
-  lda tmp1
-  sta oam+OAMOFF
-  sec
-  sbc #8
-  sta oam+OAMOFF+4
-  lda tmp2
-  sta oam+OAMOFF+3
-  sta oam+OAMOFF+7
-  cpx #1
-  bne @vrev
-  lda cur_a
-  ldy cur_b
-  jmp @vset
-@vrev:
-  lda cur_b
-  ldy cur_a
-@vset:
-  ora #$90
-  sta oam+OAMOFF+1
-  tya
-  ora #$8C
-  sta oam+OAMOFF+5
-  lda throw_t
-  bne @vok                 ; in flight: the arc is above the bottle, show the whole capsule
-  lda py
-  bne @vok
-  lda px                   ; vertical in row 0: the top half is off the field (clipped). It is only
-  cmp #3                   ; visible in the neck opening (cols 3-4); elsewhere it would poke through
-  beq @vok                 ; the shoulder, so hide it
-  cmp #4
-  beq @vok
-  lda #$FF
-  sta oam+OAMOFF+4
-@vok:
-@attr:
-  lda #0
-  sta oam+OAMOFF+2
-  sta oam+OAMOFF+6
+  ldx #PLAYER_OFFSET
+  ldy #OAMOFF
+  jsr ::P1::draw_capsule
   lda throw_t
   bne @nh                  ; in flight: nothing to hold
   ldx #7
@@ -1475,6 +1387,120 @@ build_sprites:
   lda #0
   sta HOLDN
   rts
+
+.if PNUM = 0
+; X stays on the player throughout. Save the sprite offset while
+; Y indexes the throw tables, then use Y for all eight OAM bytes.
+draw_capsule:
+  sty tmp3
+  ldy throw_t,x              ; in flight: follow the throw arc from the preview
+  beq @inb
+  dey
+  lda layout
+  bne @tv
+  lda thr_x_1p,y
+  sta tmp2
+  lda thr_y_1p,y
+  sta tmp1
+  jmp @pos
+@tv:
+  ; Both VS previews sit directly over the neck. throw_lock keeps
+  ; every capsule centered through the last frame of either arc.
+  lda tmp0
+  clc
+  adc #3
+  asl
+  asl
+  asl
+  sta tmp2
+  lda thr_y_vs,y
+  sta tmp1
+  jmp @pos
+@inb:
+  lda px,x
+  clc
+  adc tmp0
+  asl a
+  asl a
+  asl a
+  sta tmp2
+  lda py,x
+  clc
+  adc #BOARD_Y
+  asl a
+  asl a
+  asl a
+  sec
+  sbc #1
+  sta tmp1
+@pos:
+  ldy tmp3
+  lda tmp1
+  sta oam,y
+  lda tmp2
+  sta oam+3,y
+  lda #0
+  sta oam+2,y
+  sta oam+6,y
+
+  ; Resolve color order once for both horizontal and vertical pairs.
+  lda po,x
+  cmp #2
+  bcs @reverse
+  lda cur_b,x
+  pha
+  lda cur_a,x
+  jmp @order
+@reverse:
+  lda cur_a,x
+  pha
+  lda cur_b,x
+@order:
+  sta tmp3
+  lda po,x
+  lsr
+  bcs @vertical
+  lda tmp3
+  ora #$84
+  sta oam+1,y
+  pla
+  ora #$88
+  sta oam+5,y
+  lda tmp1
+  sta oam+4,y
+  lda tmp2
+  adc #8                   ; carry clear from the orientation test
+  sta oam+7,y
+  rts
+@vertical:
+  lda tmp3
+  ora #$90
+  sta oam+1,y
+  pla
+  ora #$8C
+  sta oam+5,y
+  lda tmp2
+  sta oam+7,y
+  ; Draw the whole arc. Clip the upper half in row zero outside
+  ; the two neck columns so it cannot poke through either shoulder.
+  lda throw_t,x
+  ora py,x
+  bne @top
+  lda px,x
+  cmp #3
+  beq @top
+  cmp #4
+  beq @top
+  lda #$FF
+  bne @write
+@top:
+  lda tmp1
+  sec
+  sbc #8
+@write:
+  sta oam+4,y
+  rts
+.endif
 
 ; ------------------------------------------------------------- copro (mailbox WIN)
 ; Board -> WIN+$00..$7F (cart byte format: $FF empty, $Dc germ, $4c/$5c/$6c/$7c
