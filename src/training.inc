@@ -7,6 +7,11 @@
 ; -------------------------------------------------------------
 ;  Bank 1 Pattern Table 1 UI Helpers (compact, mirrors Bank 2)
 ; -------------------------------------------------------------
+.macro b1_text row, col, msg
+  jsr b1_at
+  label_entry row, col, msg
+.endmacro
+
 ; draw_nt leaves ptr just past the compressed stream. Only patch the
 ; solo playfield, never the menu, title or a versus board. These labels
 ; live in the static left panel and cost no additional vblank writes.
@@ -72,16 +77,20 @@ b1_preset_labels:
   tya
   jsr ui_fifths
 @par:
-  ui_position 16, 2
-  jsr trn_par_label
   lda exp_mode
   cmp #EXP_TRAINING
-  bne :+
+  bne @ordinary
   lda trn_race
-  beq :+
-  ui_position 18, 2
-  jmp trn_print_best
-:
+  beq @ordinary
+  b1_text 13, 2, st_elapsed
+  b1_text 16, 2, st_best
+  ui_position 17, 2
+  jsr trn_print_best
+  ui_position 19, 2
+  jmp trn_par_label
+@ordinary:
+  ui_position 16, 2
+  jsr trn_par_label
   lda exp_obj_type
   beq @done
   cmp #OBJ_CHAIN_2X
@@ -130,10 +139,6 @@ b1_preset_labels:
 @titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE"
 @goals:  .byte "X CHAIN","S LIMIT"
 
-.macro b1_text row, col, msg
-  jsr b1_at
-  label_entry row, col, msg
-.endmacro
 ; Instructor, goal stats, page titles and feedback use one 256-byte
 ; window. Keep X intact for the stat value after printing its label.
 trn_short_text:
@@ -2146,13 +2151,11 @@ trn_eval_lock:
   bne @germs
   ; Active frame counter resets on launch, freezes on pause.
   ldx exp_obj_param
-  lda gframe+1
-  cmp trn_limit_hi,x
-  bcc @germs
-  bne @expired
-  lda gframe
-  cmp trn_limit_lo,x
-  bcc @germs
+  lda trn_limit_lo-4,x
+  cmp gframe
+  lda trn_limit_hi-4,x
+  sbc gframe+1
+  bcs @germs
 @expired:
   jmp @failed
 @germs:
@@ -2414,15 +2417,8 @@ trn_feedback:
   cpx #OBJ_TIME
   bne @stat
   ldy exp_obj_param
-  ; The tables hold the first failing frame, not the last legal one.
-  lda trn_limit_lo,y
-  sec
-  sbc #1
-  pha
-  lda trn_limit_hi,y
-  sbc #0
-  tax
-  pla
+  lda trn_limit_lo-4,y
+  ldx trn_limit_hi-4,y
   jmp trn_margin
 @stat:
   lda trn_stat_offset,x
@@ -2512,53 +2508,17 @@ trn_margin:
   lda exp_tmp0
   jmp trn_print_frames
 
-; Divide active frames by 60, rounding to the nearest hundredth.
 trn_print_frames:
-  ldx #0
-@sec:
   ldy exp_tmp1
-  bne @sub
-  cmp #60
-  bcc @frac
-@sub:
-  sec
-  sbc #60
-  bcs :+
-  dec exp_tmp1
-:
-  inx
-  jmp @sec
-@frac:
-  sta exp_tmp0
-  txa
-  jsr trn_clock_digits
-  lda #'.'
+  jsr format_clock
+  ldy #1
+@tile:
+  lda digits,y
   jsr trn_emit
-  ; hundredths = frames + floor((2 * frames + 1) / 3)
-  lda exp_tmp0
-  asl
-  clc
-  adc #1
-  ldx exp_tmp0
-@third:
-  cmp #3
-  bcc @decimal
-  sbc #3
-  inx
-  jmp @third
-@decimal:
-  txa
-  jsr trn_clock_digits
-  lda #'S'
-  jmp trn_emit
-
-trn_clock_digits:
-  jsr two_digits
-  pha
-  txa
-  jsr trn_emit
-  pla
-  jmp trn_emit
+  iny
+  cpy #7
+  bne @tile
+  rts
 
 trn_picker_best:
   jsr trn_load_best
@@ -2685,15 +2645,9 @@ b1_trn_attr:
 b1_coach_attr:
   .byte $5A,$AA,$00,$00,$FF,$55,$AA,$AA
 
-; First frame past each whole-second limit (NTSC).
-trn_limit_lo:
-.repeat 7, secno
-  .byte <(60*secno+1)
-.endrepeat
-trn_limit_hi:
-.repeat 7, secno
-  .byte >(60*secno+1)
-.endrepeat
+; Last legal frame for the four, five and six second deadlines.
+trn_limit_lo: .byte <240, <300, <360
+trn_limit_hi: .byte >240, >300, >360
 ; The three low bits of trn_budgets select the instructor. Cards and player
 ; all use this single roster.
 trn_inst_offset:

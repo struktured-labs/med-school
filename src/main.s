@@ -2282,6 +2282,52 @@ preset_status:
 .segment "CODE"
 
 
+; Y:A = active frames. Share all six visible clock tiles with the
+; result and coach cards. The HUD also copies the two padding spaces.
+format_clock:
+  ldx #0
+@seconds:
+  cpy #0
+  bne @sub
+  cmp #60
+  bcc @fraction
+@sub:
+  sec
+  sbc #60
+  bcs :+
+  dey
+:
+  inx
+  bne @seconds
+@fraction:
+  ; Six frames make a tenth. The last digit rounds to the nearest
+  ; hundredth and never carries into the next tenth.
+  ldy #'0'
+@tenths:
+  cmp #6
+  bcc @ones
+  sbc #6
+  iny
+  bne @tenths
+@ones:
+  sty digits+4
+  tay
+  lda @rounded,y
+  sta digits+5
+  txa
+  jsr two_digits
+  stx digits+1
+  sta digits+2
+  lda #'.'
+  sta digits+3
+  lda #'S'
+  sta digits+6
+  lda #' '
+  sta digits
+  sta digits+7
+  rts
+@rounded: .byte "023578"
+
 ; Both result cards and the case review use one-digit drop budgets.
 preset_put_caps:
   lda exp_caps_par
@@ -2620,6 +2666,15 @@ tro_half: .byte 0, 2, 0, 2, 0, 2
 tro_slot: .byte 0, 0, 1, 1, 2, 2
 
 score_digits:
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @score
+  lda trn_race
+  beq @score
+  ldy gframe+1
+  lda gframe
+  jmp format_clock
+@score:
   ldx #2
 @copy:
   lda P1::score,x

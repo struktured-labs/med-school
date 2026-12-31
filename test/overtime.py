@@ -17,6 +17,35 @@ ROUTES = [
     [(4,1),(2,0,3),(6,0)],
 ]
 
+def check_deadlines():
+    # Above 255 frames the clock needs both bytes. Change only elapsed
+    # time after the final lock so the drop cadence stays identical.
+    for i,limit in ((4,300), (5,360)):
+        r = Rom(ROM, LAB)
+        enter_picker(r)
+        select_lesson(r,64+i)
+        for move in ROUTES[i][:-1]:
+            steer_and_drop(r,*move)
+        steer_and_drop(r,*ROUTES[i][-1],stop_at_lock=True)
+        assert r.r("mode") == 2 and r.r("P1::state") != 1
+        start = r.nes.save()
+        attempt(r,[])
+        baseline = frames(r)
+        for delta,text in ((-1,b"UNDER BY 00.02S"),(0,b"ON TIME"),(1,b"OVER BY 00.02S")):
+            r.nes.load(start)
+            clock = frames(r)+limit+delta-baseline
+            r.w(r.L["gframe"],clock & 255)
+            r.w(r.L["gframe"]+1,clock >> 8)
+            saved = r.ram(0x6000,0x1800)
+            attempt(r,[])
+            r.step(0,12)
+            assert frames(r) == limit+delta and not r.r("P1::vcount")
+            assert r.nes[0x781E] == (1 if delta <= 0 else 2)
+            assert text in nt(r,NT0)[21*32:22*32]
+            if delta > 0:
+                assert r.ram(0x6000,0x1800) == saved
+
+
 def check_late_cut():
     # Both openings clear the same germs. With half a second spent
     # at the neck, only the flat pair leaves enough time to slide.
@@ -41,6 +70,7 @@ def check_late_cut():
 
 
 def main():
+    check_deadlines()
     check_late_cut()
     r = Rom(ROM, LAB)
     profile = old_profile(r)

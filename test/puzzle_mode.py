@@ -27,7 +27,7 @@ def to_menu(r):
 def active_slot_base(r):
     return 0x6C00 if r.nes[0x7801] == 1 else 0x6000
 
-def steer_and_drop(r, target_x, target_o, tuck_entry_x=None, tuck_row=15, *, max_frames=900):
+def steer_and_drop(r, target_x, target_o, tuck_entry_x=None, tuck_row=15, *, max_frames=900, stop_at_lock=False):
     """Steer P1 capsule to (target_x, target_o). If tuck_entry_x is set, drop in tuck_entry_x
     until the requested row and then slide laterally into target_x."""
     for _ in range(120):
@@ -42,6 +42,8 @@ def steer_and_drop(r, target_x, target_o, tuck_entry_x=None, tuck_row=15, *, max
             return
         st = r.r("P1::state")
         if st != 1:
+            if stop_at_lock:
+                return
             r.step(0)
             if r.r("mode") != 2 or r.r("P1::state") == 0:
                 return

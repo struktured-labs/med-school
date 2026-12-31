@@ -188,7 +188,9 @@ Lessons 10–16 retain earlier grades and start fresh race clocks.
 
 Every successful drill records your fastest time. On a coach card with
 a saved best, press LEFT to race it. Finish the original goal in fewer
-active frames. A tie misses the target. Pausing stops the clock.
+active frames. In regular and Mirror races, TIME replaces the score
+with your elapsed time. BEST shows the time to beat. A tie misses the
+target. Pausing stops the clock.
 Timed drills show how far under or over the deadline you finished. Finishing
 exactly on time counts. In a race, once you meet the lesson goal, the result
 compares your time with your previous best to the nearest hundredth. A or

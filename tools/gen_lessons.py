@@ -267,6 +267,8 @@ def lessons(source):
                 assert 0 <= other < 128 and abs(i%8-other%8) <= 1, title
                 assert board[other] >> 4 == (0, 2, 1, 4, 3)[link], title
         assert is_board_clean(board), title
+        if objective == "OBJ_TIME":
+            assert 4 <= int(param) <= 6, (title, "deadline outside trn_limit")
         yield title, objective, int(param), int(speed), pills, board
 
 

@@ -8,6 +8,29 @@ from mmc1_sram import verify_slot
 MOVES = [(2,0), (7,1)]
 
 
+def check_live_clock(r, stamp):
+    state = r.nes.save()
+    # The last completed tick is on screen. Exercise every hundredth
+    # rounding case, the 255/256 carry and running past the target.
+    r.step(0, 12)
+    for _ in range(300):
+        before = frames(r)
+        r.step()
+        assert frames(r) == before+1
+        page = nt(r,NT0)
+        assert page[449:457] == f" {before/60:05.2f}S ".encode(), before
+    pause(r)
+    r.step(0, 60)
+    pause(r)
+    assert frames(r) == before+1
+    page = nt(r,NT0)
+    assert page[449:457] == f" {(before+1)/60:05.2f}S ".encode()
+    for row, text in ((13,b"TIME "), (16,b"BEST "), (17,stamp), (19,b"PAR 2")):
+        assert page[row*32+2:row*32+2+len(text)] == text
+    assert page[641:650] == b"LEFT    2"
+    r.nes.load(state)
+
+
 def best(r):
     return int.from_bytes(r.ram(active_slot_base(r)+0x280, 2), "little")
 
@@ -141,6 +164,7 @@ def study_race():
     r.press(BTN_LEFT,gap=9)
     wait_for_play(r)
     assert nt(r,NT0)[130:136] == b"M RACE" and stamp in nt(r,NT0)
+    check_live_clock(r,stamp)
     r.nes.load(study)
     r.press(BTN_DOWN, gap=9)
     wait_for_play(r)
@@ -191,6 +215,7 @@ def main():
     r.press(BTN_DOWN, gap=9)
     wait_for_play(r)
     assert nt(r,NT0)[130:136] == b"RACE  " and stamp in nt(r,NT0)
+    check_live_clock(r,stamp)
     r.nes.load(card)
     r.press(BTN_LEFT, gap=9)
     wait_for_play(r)
@@ -228,6 +253,7 @@ def main():
     r.press(BTN_A, gap=12)
     r.press(BTN_START, gap=9)
     wait_for_play(r)
+    assert nt(r,NT0)[418:423] == b"SCORE" and nt(r,NT0)[449:457] == b"00000000"
     attempt(r, MOVES, delay=80)
     r.step(0,12)
     assert frames(r) > t and best(r) == new and r.nes[0x781E] == 1
