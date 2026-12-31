@@ -88,9 +88,38 @@ def test_das():
         print(f"  px trace {px[:24]}")
     return ok_first and ok_das
 
+def test_arcs():
+    # Follow the actual sprite pairs from NEXT to the neck on both pads.
+    for mode in (0, 1, 2):
+        r = Rom(ROM, LAB)
+        r.start_game(3, 1, 31, 57, mode=mode, level2=3, nocopro=True)
+        trace = {}
+        for _ in range(300):
+            r.step(BTN_A | BTN_L, 1, BTN_B | BTN_R)
+            t = r.r("throw_t")
+            if not t:
+                continue
+            trace[t] = r.ram(0x200, 16)
+            for i in range(2 if mode else 1):
+                prefix = f"P{i+1}::"
+                assert r.r(prefix+"px") == 3 and r.r(prefix+"po") == 0
+                pair = trace[t][8*i:8*i+8]
+                assert pair[0] == pair[4] and pair[7] == pair[3]+8
+                if mode:
+                    assert pair[3] == 56+128*i, (mode, t, pair)
+            if t == 1:
+                break
+        assert sorted(trace) == list(range(1, 25)), (mode, sorted(trace))
+        if not mode:
+            xs = [trace[t][3] for t in range(1, 25)]
+            assert xs == sorted(xs) and (xs[0], xs[-1]) == (120, 192)
+        assert min(pair[0] for pair in trace.values()) == (53 if mode else 30)
+    print("OK  All throw frames in solo, VS CPU and two-player play")
+
+
 def main():
+    test_arcs()
     ok = test_throw_input() and test_das()
-    # second boot: throw rotate with B too, just to be sure the path is live
     print("PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)
 

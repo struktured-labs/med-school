@@ -1370,45 +1370,14 @@ build_sprites:
   sta tmp2
   lda thr_y_1p,y
   sta tmp1
-  jmp @thr_off
+  jmp @pos
 @tv:
-  lda thr_x_vs+PNUM*THROW_F,y
+  ; Both VS previews sit directly over the neck. throw_lock keeps
+  ; every capsule centered through the last frame of either arc.
+  lda #(56 + 128*PNUM)
   sta tmp2
   lda thr_y_vs,y
   sta tmp1
-@thr_off:                  ; the player may already move the capsule while it is thrown in: slide
-  lda px                   ; the arc by (px - 3) columns, ramped in over the throw (thr_w), so it
-  sec                      ; lands on its logical cell without a teleport at the hand-off
-  sbc #3
-  beq @pos
-  sta tmp3
-  bpl @tp
-  eor #$FF
-  clc
-  adc #1
-@tp:
-  sta tmp4                 ; |columns|
-  lda #0
-@tm:
-  clc
-  adc thr_w,y
-  dec tmp4
-  bne @tm
-  lsr a
-  lsr a                    ; |columns| * thr_w / 4 = pixels
-  sta tmp4
-  lda tmp3
-  bmi @tl
-  lda tmp2
-  clc
-  adc tmp4
-  jmp @tu
-@tl:
-  lda tmp2
-  sec
-  sbc tmp4
-@tu:
-  sta tmp2
   jmp @pos
 @inb:
   lda px

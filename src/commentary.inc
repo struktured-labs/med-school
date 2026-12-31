@@ -195,39 +195,6 @@ upload_full_1p_or_vs:
 @vs:
   jmp upload_full_vs
 
-; A = row -> PPU address of $2400, column 2
-pc_setaddr0:
-  sta pc_t7
-  lda #0
-  sta pc_t6
-  lda pc_t7
-  asl a
-  asl a
-  asl a
-  asl a
-  rol pc_t6
-  asl a
-  rol pc_t6
-  ora #2
-  pha
-  lda pc_t6
-  clc
-  adc #$24
-  sta PPUADDR
-  pla
-  sta PPUADDR
-  rts
-
-pc_rule:
-  jsr pc_setaddr0
-  ldx #PC_WIDTH
-  lda #'-'
-@l:
-  sta PPUDATA
-  dex
-  bne @l
-  rts
-
 pc_stop:
   lda #0
   sta PPUMASK              ; rendering off: the pause palette can be undone now,
@@ -1285,23 +1252,12 @@ pc_typewrite:
 @write:
   ldx pc_line
   lda pc_rows,x
-  ; compute address into hudbuf
-  ldy #0
-  sty pc_t6
-  asl a
-  asl a
-  asl a
-  asl a
-  rol pc_t6
-  asl a
-  rol pc_t6
+  ldy #2
+  jsr pc_location
   clc
-  adc #2
   adc pc_pos
   sta hudbuf+2
-  lda pc_t6
-  adc #$24
-  sta hudbuf+1
+  stx hudbuf+1
   ldx #0
   ldy pc_pos
 @l:
@@ -1617,29 +1573,32 @@ PT_VIR_Y = $5F
 PT_VIR_B = $60
 PT_PILL = $5C
 
-; A = row, Y = column -> PPU address in nametable $2400
+pc_setaddr0:
+  ldy #2
 pc_addr:
+  jsr pc_location
+  stx PPUADDR
+  sta PPUADDR
+  rts
+
+; A = row, Y = column -> X:A = address in nametable $2400.
+; Used for both the static frame and incremental NMI uploads.
+pc_location:
   sta pc_t7
-  lda #0
-  sta pc_t6
+  lsr a
+  lsr a
+  lsr a
+  ora #$24
+  tax
   lda pc_t7
   asl a
   asl a
   asl a
   asl a
-  rol pc_t6
   asl a
-  rol pc_t6
   sta pc_t7
   tya
-  clc
-  adc pc_t7
-  pha
-  lda pc_t6
-  adc #$24
-  sta PPUADDR
-  pla
-  sta PPUADDR
+  ora pc_t7
   rts
 
 ; A = row, Y = column, pc_ptr = zero-terminated tiles
@@ -1925,22 +1884,11 @@ pc_meter_row:
   asl a
   asl a
   sta pc_base
-  lda #0
-  sta pc_t6
   lda pc_row
-  asl a
-  asl a
-  asl a
-  asl a
-  rol pc_t6
-  asl a
-  rol pc_t6
-  clc
-  adc #10
+  ldy #10
+  jsr pc_location
   sta hudbuf+2
-  lda pc_t6
-  adc #$24
-  sta hudbuf+1
+  stx hudbuf+1
   ; scale: the largest colour count fills the meter
   ldx pc_base
   lda pc_rec+F_C,x
