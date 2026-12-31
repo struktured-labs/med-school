@@ -1378,20 +1378,28 @@ def pack_queue(queue):
 # Adjacent byte pairs learned from the 252 cases and 85 lessons.
 # Freeze the dictionary so the lesson build never needs the solver.
 CELL_PAIRS = bytes([
-    0, 0, 16, 16, 8, 8, 16, 8, 47, 193, 39, 194, 16, 0, 31, 192,
-    24, 192, 8, 0, 40, 193, 32, 194, 15, 0, 23, 0, 7, 8, 192, 0,
-    195, 0, 24, 0, 40, 16, 23, 201, 31, 0, 32, 8, 23, 8, 39, 8,
-    193, 16, 194, 8, 47, 16, 15, 194, 7, 192, 23, 193, 40, 40, 8, 16,
-    32, 32, 27, 35, 15, 16, 7, 16, 195, 195, 0, 8, 31, 7, 28, 192,
-    23, 47, 24, 24, 36, 194, 15, 8, 15, 200, 15, 202, 39, 40, 39, 15,
-    7, 203, 23, 200, 0, 16, 7, 0, 9, 8, 35, 43, 15, 198, 7, 208,
-    7, 198, 199, 196, 206, 198, 29, 233, 15, 15, 215, 32, 1, 16, 144, 9,
+    0, 0, 16, 16, 8, 8, 16, 8, 47, 129, 39, 130, 16, 0, 31, 128,
+    24, 128, 23, 8, 40, 129, 32, 130, 0, 8, 15, 0, 7, 8, 23, 0,
+    24, 0, 128, 0, 40, 16, 32, 8, 31, 0, 131, 0, 39, 8, 129, 16,
+    130, 8, 137, 0, 47, 16, 15, 16, 7, 128, 15, 130, 40, 40, 23, 129,
+    32, 32, 31, 7, 7, 16, 28, 128, 0, 16, 15, 8, 24, 24, 23, 47,
+    131, 131, 36, 130, 39, 40, 15, 136, 15, 138, 9, 8, 39, 15, 7, 139,
+    23, 136, 15, 134, 7, 0, 23, 140, 142, 134, 7, 149, 15, 140, 135, 132,
+    29, 166, 15, 15, 47, 24, 150, 32, 1, 16, 8, 16, 7, 134, 96, 9,
+    135, 133, 40, 146, 131, 140, 137, 140, 37, 160, 31, 38, 39, 0, 141, 16,
+    1, 8, 141, 149, 8, 0, 135, 138, 131, 16, 7, 138, 45, 158, 30, 96,
+    132, 133, 40, 35, 209, 27, 17, 0, 116, 1, 142, 16, 135, 16, 31, 144,
+    31, 32, 133, 145, 9, 0, 144, 24, 147, 32, 36, 8, 39, 32, 32, 147,
+    54, 81, 24, 144, 146, 40, 145, 132, 27, 43, 43, 35, 161, 7, 38, 80,
+    148, 24, 16, 108, 72, 0, 47, 0, 47, 146, 44, 129, 154, 40, 1, 0,
+    28, 0, 7, 129, 30, 32, 141, 131, 132, 136, 135, 139, 25, 128, 32, 228,
+    24, 229, 92, 9, 116, 17, 84, 9, 47, 40, 143, 16, 96, 17, 16, 15,
 ])
 
 
 def cell_phrases():
-    words = [bytes([n]) for n in range(192)]
-    depth = [0]*192
+    words = [bytes([n]) for n in range(128)]
+    depth = [0]*128
     options = [[] for _ in words]
     for a, b in zip(CELL_PAIRS[::2], CELL_PAIRS[1::2]):
         word = words[a] + words[b]
@@ -1427,7 +1435,14 @@ def pack_cells(cells):
         # Prefer a consistent floor tag even when a short skip fits.
         floor = (cursor+15) & ~15
         code = {0: 7, 1: 5, 16: 4}.get(j-floor, gap if gap < 4 else 6)
-        data.append(tag << 3 | code)
+        if link:
+            # Four frequent positions cover most links. The absolute
+            # escape still reaches every cell with a seven-bit index.
+            if code not in (0, 1, 7):
+                code = 6
+            data.append(48 + (tag-6)*4 + (code & 3))
+        else:
+            data.append(tag << 3 | code)
         if code == 6:
             data.append(j)
         cursor = j+1
@@ -1673,7 +1688,7 @@ def main():
         "puz_shared:",
         "  .byte " + ", ".join(map(str, share)),
         "puz_pairs:",
-        *["  .byte " + ", ".join(map(str,CELL_PAIRS[i:i+16])) for i in range(0,128,16)],
+        *["  .byte " + ", ".join(map(str,CELL_PAIRS[i:i+16])) for i in range(0,len(CELL_PAIRS),16)],
         "puz_ptr_lo:",
     ]
     for p in puzzles:

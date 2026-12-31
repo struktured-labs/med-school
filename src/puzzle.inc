@@ -965,16 +965,16 @@ puz_reflect_route:
   ldy exp_tmp4
   rts
 
-; Codes $C0..$FF expand to pairs of earlier symbols (bounded at build time).
+; Codes $80..$FF expand to pairs of earlier symbols (bounded at build time).
 puz_expand:
-  cmp #$C0
+  cmp #$80
   bcc @literal
   asl
   sty exp_tmp3
   tay
-  lda puz_pairs-$80+1,y
+  lda puz_pairs+1,y
   pha
-  lda puz_pairs-$80,y
+  lda puz_pairs,y
   ldy exp_tmp3
   jsr puz_expand
   pla
@@ -1209,6 +1209,23 @@ apply_preset_b2:
 @cl:
   lda mask2,y
   iny
+  cmp #48
+  bcc @single_tag
+  ; Links have four positions. Recover the original type index 6..23
+  ; and map the two high position codes to absolute and floor.
+  pha
+  lsr
+  lsr
+  sec
+  sbc #6
+  tax
+  pla
+  and #3
+  cmp #2
+  bcc @near
+  ora #4
+  bne @far
+@single_tag:
   pha
   lsr
   lsr
@@ -1218,6 +1235,7 @@ apply_preset_b2:
   and #7
   cmp #4
   bcc @near
+@far:
   cmp #6
   beq @absolute
   ; The next floor, one cell above it, or one column farther.
@@ -1276,7 +1294,9 @@ apply_preset_b2:
 :
   inc exp_tmp1
   cpy exp_tmp0
-  bne @cl
+  beq :+
+  jmp @cl
+:
   ; Solo presets leave P2's match mask idle. Keep the opening
   ; position there for the side-by-side review after a miss.
   ldx #127

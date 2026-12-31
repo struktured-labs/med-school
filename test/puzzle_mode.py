@@ -81,8 +81,8 @@ def puzzle_records():
     shared = table("puz_shared")
     pairs = source.split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
-    assert len(numbers) == 128
-    symbols = [bytes([i]) for i in range(192)]
+    assert len(numbers) == 256
+    symbols = [bytes([i]) for i in range(128)]
     for a,b in zip(numbers[::2],numbers[1::2]):
         symbols.append(symbols[a]+symbols[b])
     recs = {}
@@ -136,7 +136,12 @@ def puzzle_records():
         stream = iter(expanded)
         cursor = 0
         for token in stream:
-            code, gap = divmod(token, 8)
+            if token < 48:
+                code, gap = divmod(token, 8)
+            else:
+                assert token < 120
+                pair, position = divmod(token-48, 4)
+                code, gap = pair+6, (0, 1, 6, 7)[position]
             if gap in (4, 5, 7):
                 index = ((cursor+15)//16)*16 + {4: 16, 5: 1, 7: 0}[gap]
             else:

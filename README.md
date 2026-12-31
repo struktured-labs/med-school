@@ -319,10 +319,10 @@ The difference between consecutive record addresses gives the
 length, including the last record thanks to an end marker. Each record
 starts with two rotation bits per move, low bits first. Five-drop hints
 use a second byte. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
-per move with a high bit for obstructed drops. Board records use byte-pair compression. Codes $C0–$FF expand into pairs
-of earlier symbols. Each expanded tag uses the high five bits for the
-cell type and colors and the low three for a gap from the previous tag’s
-starting cell plus one. The scan goes up each column from the floor,
+per move with a high bit for obstructed drops. Board records use byte-pair compression. Codes $80–$FF expand into pairs
+of earlier symbols. Values 0–47 encode single cells with three gap bits.
+Values 48–119 encode linked pairs with two position bits selecting gaps
+0, 1, 6 or 7. Each gap starts one cell past the previous tag’s anchor. The scan goes up each column from the floor,
 starting on the left. Gaps zero through three are literal skips. Seven
 rounds the cursor up to a column floor, five goes one cell above that
 floor and four goes one column farther. Six introduces an absolute
