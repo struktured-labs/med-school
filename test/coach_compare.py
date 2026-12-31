@@ -71,14 +71,14 @@ def main():
         assert hint[22*32+4:22*32+29].rstrip() == label, (pid,label,hint[704:736])
         compare = tap(BTN_RIGHT)
         assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
-        check_markers(compare, wrong, solutions[pid]["solution"][turn])
+        check_markers(r, compare, wrong, solutions[pid]["solution"][turn])
         check_board(compare,4,locked)
         check_board(compare,20,target)
         check_preview(compare,rec["queue"][turn+1])
         assert b"R:SWAP" in compare
         after = tap(BTN_RIGHT)
         assert b"R:SWAP" in after and b"LOCKED          AFTER" in after
-        check_markers(after,wrong)
+        check_markers(r, after,wrong)
         check_board(after,4,locked)
         check_board(after,20,gp.settle_board(locked)[0])
         assert tap(BTN_RIGHT) == compare
@@ -87,7 +87,7 @@ def main():
         assert b"R:SWAP" not in tap(BTN_DOWN)
         actual = tap(BTN_UP)
         assert actual == after
-        check_markers(actual, wrong)
+        check_markers(r, actual, wrong)
         check_board(actual,4,locked)
         check_board(actual,20,gp.settle_board(locked)[0])
         assert tap(BTN_LEFT) == result

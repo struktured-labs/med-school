@@ -115,7 +115,8 @@ wave. Press UP to see how that drop landed.
 
 After a drill, press RIGHT to compare the opening bottle with your final
 board. DOWN steps from the first drop forward. UP steps back from the
-last drop. LOCKED shows the capsule before any clears. The arrow marks
+last drop. LOCKED shows the capsule before any clears. White brackets outline the
+placed halves. Compare shows the same marks around the coach’s move. The arrow marks
 the row of its left or bottom half. AFTER shows the board once the
 matches and gravity finish, before any following junk arrives. The middle
 column lists the drop, waves, lines and landing coordinates. When a drill

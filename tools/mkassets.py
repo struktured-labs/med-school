@@ -157,6 +157,15 @@ for n, (name, rows) in enumerate(AVATARS):
     for q, (oy, ox) in enumerate(((0, 0), (0, 8), (8, 0), (8, 8))):
         art(0xE0 + n * 4 + q, [rows[oy + y][ox:ox + 8] for y in range(8)])
 
+# Review brackets sit in the empty border around each locked half.
+# Flip the open end for the opposite half. A neck clip leaves one cell.
+art(0x7C, ["333     ", "3       ", "3       ", "        ",
+           "        ", "3       ", "3       ", "333     "])
+art(0x7D, ["        ", "        ", "        ", "        ",
+           "        ", "3      3", "3      3", "333  333"])
+art(0x7E, ["333  333", "3      3", "3      3", "        ",
+           "        ", "3      3", "3      3", "333  333"])
+
 # RANDOM character placeholder on the setup menu: a question mark in avatar slot 5.
 # Tiles $78-$7B (sprite pattern table 0; unused by gameplay BG and sprites). $F4-$FF belong to the
 # Training/Puzzle professor tutor, so the preview cannot use avatar slot 5's natural $F4-$F7.

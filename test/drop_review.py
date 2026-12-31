@@ -18,9 +18,25 @@ def check_board(screen, x, board):
         assert screen[index] == base + (cell & 3), (x,i,cell,screen[index])
 
 
-def check_markers(screen, player=None, coach=None):
+def check_markers(r, screen, player=None, coach=None):
     # Coordinates are zero-based left or lower halves, as in the solver.
     for origin, edge, arrow, lock in ((4,2,0x82,player), (20,29,0x83,coach)):
+        # The rendered outer corners must be white even on a yellow
+        # pair. Check the actual pixels so missing CHR also fails.
+        sprites = r.ram(0x200 if origin == 4 else 0x208, 8)
+        if not lock:
+            assert sprites[0] == sprites[4] == 255
+        else:
+            x, y = origin+lock[0], 6+lock[1]
+            tile = screen[32*y+x] & 0xFC
+            assert tile in (0xE0,0xE4,0xF0)
+            right = x + (tile == 0xE4)
+            top = y - (tile == 0xF0)
+            for px in (8*x, 8*right+7):
+                for py in (8*top, 8*y+7):
+                    assert min(r.frame[py,px]) > 200, (origin, lock, px, py, r.frame[py,px])
+            if tile == 0xE0:
+                assert sprites[4] == 255
         digits = bytearray(b"12345678")
         if lock:
             digits[lock[0]] |= 0x80
@@ -130,13 +146,13 @@ def check_drill(idx, route, result, missed=None):
         assert screen[6*32+13:6*32+19] == f"DROP{missed:2d}".encode()
         check_board(screen,4,before)
         check_board(screen,20,after)
-        check_markers(screen,(x-1,y-1))
+        check_markers(r, screen,(x-1,y-1))
         check_preview(screen,preview)
         assert press(BTN_LEFT) == score
     else:
         assert b"MISSED DROP" not in score and press(BTN_DOWN) == score
     overview = press(BTN_RIGHT)
-    check_markers(overview)
+    check_markers(r, overview)
     check_board(overview,4,opening)
     check_board(overview,20,history[-1][1])
     for direction in (BTN_DOWN,BTN_UP):
@@ -149,7 +165,7 @@ def check_drill(idx, route, result, missed=None):
             check_preview(screen,preview)
             check_board(screen,4,before)
             check_board(screen,20,after)
-            check_markers(screen, (x-1,y-1))
+            check_markers(r, screen, (x-1,y-1))
             for i,(label,value) in enumerate(zip(("DROP","WAVE","LINE","COL ","ROW "),(turn,waves,lines,x,y))):
                 start = (6+i*3)*32+13
                 assert screen[start:start+6] == f"{label}{value:2d}".encode(), (turn,label,value,screen[start:start+6])
@@ -208,7 +224,7 @@ def check_case(pid, miss):
     check_board(overview,20,r.ram(0x400,128))
     for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):
         screen = tap(BTN_DOWN)
-        check_markers(screen, move)
+        check_markers(r, screen, move)
         check_preview(screen,rec["queue"][turn])
         locked = gp.place_capsule(board,pill,*move)
         check_board(screen,4,locked)
@@ -248,6 +264,16 @@ def check_blocked_spawn():
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)
         assert not any(opening[3:5])
+        if drill:
+            # Put yellow below red at the ceiling. Only the bottom
+            # half enters the bottle, so there is no second bracket.
+            state = r.nes.save()
+            steer_and_drop(r,3,3)
+            r.step(0,40)
+            assert r.nes[0x403] == 2 and on_result(r)
+            r.press(BTN_UP,gap=18)
+            check_markers(r, nt(r,NT0), (3,0))
+            r.nes.load(state)
         steer_and_drop(r,2 if drill else 3,0)
         r.step(0,35)
         card = nt(r,NT0)

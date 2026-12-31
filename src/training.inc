@@ -1636,16 +1636,20 @@ trn_study:
   sta exp_ui_ptr+1
   lda #0
   sta exp_ui_ptr
-  ldx #3
-  jsr @bottle
-  lda exp_arm
-  cmp #4
-  bne :+
-  lda #>mask1
-  sta exp_ui_ptr+1
-:
+  jsr @player_lock
   lda #128
   sta exp_ui_ptr
+  lda exp_arm
+  cmp #4
+  bne @right
+  lda #>mask1
+  sta exp_ui_ptr+1
+  ldy hint_turn
+  lda hint_target,y
+  and #$7F
+  ldx #8
+  jsr @bracket
+@right:
   ldx #19
   jmp @bottle
 @last_drop:
@@ -1653,10 +1657,80 @@ trn_study:
   sta exp_ui_ptr
   lda #>TRN_LAST
   sta exp_ui_ptr+1
-  ldx #3
-  jsr @bottle
+  jsr @player_lock
   ldx #19
   jmp @live
+
+@player_lock:
+  ldy trn_step
+  lda trn_row-1,y
+  asl
+  asl
+  asl
+  clc
+  adc trn_col-1,y
+  sec
+  sbc #9                   ; one-based row and column to board offset
+  ldx #0
+  jsr @bracket
+  ldx #3
+  jmp @bottle
+
+; The lock snapshot already records which half is linked. A is the
+; left or bottom cell. X selects the player or coach sprite pair.
+@bracket:
+  tay
+  and #$78
+  clc
+  adc #47
+  sta oam,x
+  sta oam+4,x
+  tya
+  and #7
+  asl
+  asl
+  asl
+  adc #32
+  cpx #8
+  bcc :+
+  ora #128
+:
+  sta oam+3,x
+  sta oam+7,x
+  lda #$20                 ; behind the artwork, visible in the border
+  sta oam+2,x
+  lda (exp_ui_ptr),y
+  and #$50
+  beq @single
+  cmp #$40
+  bcc @vertical
+  lda oam+3,x
+  clc
+  adc #8
+  sta oam+7,x
+  lda #$60
+  ldy #$7C
+  bne @pair
+@vertical:
+  lda oam,x
+  sec
+  sbc #8
+  sta oam+4,x
+  lda #$A0
+  ldy #$7D
+@pair:
+  sta oam+6,x
+  tya
+  sta oam+1,x
+  sta oam+5,x
+  rts
+@single:
+  lda #$FF
+  sta oam+4,x
+  lda #$7E
+  sta oam+1,x
+  rts
+
 @four:
   ldy #4
 @label:
