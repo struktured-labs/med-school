@@ -203,6 +203,7 @@ pc_toggle:
   jsr wait_present
   lda #0
   sta PPUMASK
+  jsr read_pads            ; sample SELECT release during the blank frame
   lda pc_view
   cmp #1
   bne @to_chart
@@ -234,13 +235,12 @@ pc_toggle:
   sta PPUCTRL
   lda #%00011110           ; background + sprites
   sta PPUMASK
-  jmp read_pads
+  rts
 @to_chart:
   ; Switch paused game board ($2000) -> commentary chart ($2400)
   lda #1
   sta pc_view
-  jsr pc_present_chart
-  jmp read_pads
+  jmp pc_present_chart
 
 pc_tick:
   lda padnew

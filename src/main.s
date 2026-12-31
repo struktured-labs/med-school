@@ -327,7 +327,22 @@ paused_controls:
   sta cfg_mode
   jmp call_exp_enter_mode
 @chart:
+  lda padnew
+  and #BTN_SELECT
+  bne :+
   jmp call_pc_tick
+:
+  jsr call_pc_tick
+pause_poll:
+  ; Chart entry and toggles span extra frames. Handle the first edge
+  ; after rendering resumes before the main loop waits for another NMI.
+  jsr read_pads
+  lda padnew
+  and #(BTN_START|BTN_SELECT|BTN_B)
+  beq :+
+  jmp game_tick
+:
+  rts
 
 preset_solo:
   lda #0
@@ -1483,13 +1498,7 @@ game_tick:
   sta paused
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
   jsr call_pc_start
-  ; Drawing can span an extra frame with the PPU off. Catch a fresh
-  ; edge after the chart comes on, before main_loop waits for NMI.
-  jsr read_pads
-  lda padnew
-  and #(BTN_START|BTN_SELECT)
-  bne @play
-  rts
+  jmp pause_poll
 @unp:
   jmp call_pc_stop
 @np:

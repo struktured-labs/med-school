@@ -18,6 +18,43 @@ def start(idx):
     return r
 
 
+def check_pause_edges(r, screen, port):
+    from training_mode import BTN_B
+
+    # One blank frame between the first press and the first visible
+    # frame. A tap on that frame used to be sampled and thrown away.
+    active = r.nes.save()
+    saved = r.ram(0x6000,0x1800)
+    for view in (0,1,3):
+        r.nes.load(active)
+        if view:
+            r.press(BTN_START,gap=12)
+        if view == 3:
+            r.press(BTN_SEL,gap=12)
+        assert r.r("pc_view") == view
+        state = r.nes.save()
+        for action in (BTN_B, BTN_START, BTN_SEL):
+            r.nes.load(state)
+            r.step(BTN_SEL if view else BTN_START)
+            r.step(0)
+            if port == 1:
+                r.step(action)
+            else:
+                r.step(0,btn2=action)
+            r.step(0,14)
+            if action == BTN_B and view != 1:
+                assert r.r("mode") == 3 and r.nes[0x7811] == screen
+                assert not r.r("paused") and not r.r("pc_view")
+            elif action == BTN_START:
+                assert r.r("mode") == 2 and not r.r("paused")
+            else:
+                # B still belongs to rotation on the frozen board.
+                want = 1 if action == BTN_SEL and view == 1 else 3
+                assert r.r("paused") and r.r("pc_view") == want, (screen,view,action)
+            assert r.ram(0x6000,0x1800) == saved
+    r.nes.load(active)
+
+
 def check_exit():
     from training_mode import BTN_B
     from puzzle_draws import launch
@@ -32,6 +69,7 @@ def check_exit():
     assert regular.r("paused") and regular.r("pc_view") == 1
 
     for screen,r in ((1,start(21)), (4,launch(17,15,3))):
+        check_pause_edges(r, screen, 1 if screen == 1 else 2)
         saved = r.ram(0x6000,0x1800)
         r.press(BTN_START,gap=12)
         assert b"START:PLAY SEL:BOARD B:LIST" in nt(r,NT1)[832:864]
