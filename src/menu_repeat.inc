@@ -11,15 +11,6 @@ MSR_WRAP  = 2*MSR_FAST     ; alternate fast steps are silent
 .assert MSR_SLOW = 8, error, "slow repeat mask"
 
 .segment "CODE"
-call_msr_tick:
-  lda mmc1_bank
-  pha
-  lda #2
-  jsr mmc1_set_bank
-  jsr msr_tick
-  pla
-  jmp mmc1_set_bank
-
 puz_refresh_resume:
   lda #0
   jsr mmc1_set_bank

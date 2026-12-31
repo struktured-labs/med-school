@@ -73,24 +73,6 @@ exp_dispatch:
   .word puz_picker_tick, puz_result_tick, exp_records_tick
   .word trn_picker_enter, puz_picker_enter, exp_records_enter
 
-; Both board study (Bank 1) and round setup (Bank 0) return to
-; the calling bank after decoding the same preset.
-call_exp_apply_preset:
-  lda mmc1_bank
-  pha
-  lda #2
-  jsr mmc1_set_bank
-  jsr apply_preset_b2
-  pla
-  jmp mmc1_set_bank
-
-call_case_review:
-  lda #1
-  jsr mmc1_set_bank
-  jsr trn_study
-  lda #2
-  jmp mmc1_set_bank
-
 call_exp_eval_lock:
   lda #1
   jsr mmc1_set_bank
@@ -109,22 +91,6 @@ call_exp_eval_lock:
   jsr mmc1_set_bank
   jsr puz_eval_lock
   lda #0
-  jmp mmc1_set_bank
-
-call_save_training_b2:
-  lda #2
-  jsr mmc1_set_bank
-  jsr exp_save_training_b2
-  lda #1
-  jmp mmc1_set_bank
-
-call_record_1p_score:
-  lda mmc1_bank
-  pha
-  lda #2
-  jsr mmc1_set_bank
-  jsr exp_record_1p_score
-  pla
   jmp mmc1_set_bank
 
 call_start_round_b0:

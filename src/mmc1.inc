@@ -75,31 +75,50 @@ mmc1_set_bank:
 @done:
   rts
 
-; ------------------------------------------------------------- Bank 1 trampolines (Pause Commentary & Phase 1 Training/Story)
-call_pc_start:
-  lda mmc1_bank
-  pha
-  lda #1
-  jsr mmc1_set_bank
-  jsr pc_start
-  pla
-  jmp mmc1_set_bank
-
-call_pc_tick:
-  lda mmc1_bank
-  pha
-  lda #1
-  jsr mmc1_set_bank
-  jsr pc_tick
-  pla
-  jmp mmc1_set_bank
-
+; These entries take no register arguments. Save the caller's bank
+; on the stack so a Training study can call the preset decoder in turn.
 call_pc_stop:
+  ldx #0
+  jsr bank_call
+  jmp build_frame          ; Bank 0 restored before build_frame runs
+call_pc_start:
+  ldx #2
+  bne bank_call
+call_pc_tick:
+  ldx #4
+  bne bank_call
+call_case_review:
+  ldx #6
+  bne bank_call
+call_exp_apply_preset:
+  ldx #8
+  bne bank_call
+call_save_training_b2:
+  ldx #10
+  bne bank_call
+call_record_1p_score:
+  ldx #12
+  bne bank_call
+call_msr_tick:
+  ldx #14
+bank_call:
   lda mmc1_bank
   pha
+  cpx #8
   lda #1
+  adc #0
   jsr mmc1_set_bank
-  jsr pc_stop
+  jsr @invoke
   pla
-  jsr mmc1_set_bank
-  jmp build_frame          ; Bank 0 restored before build_frame runs
+  jmp mmc1_set_bank
+@invoke:
+  ; RTS adds one to the popped address. Leave the real return
+  ; address underneath it, without borrowing any UI scratch bytes.
+  lda @targets+1,x
+  pha
+  lda @targets,x
+  pha
+  rts
+@targets:
+  .word pc_stop-1, pc_start-1, pc_tick-1, trn_study-1
+  .word apply_preset_b2-1, exp_save_training_b2-1, exp_record_1p_score-1, msr_tick-1

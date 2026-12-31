@@ -213,6 +213,30 @@ pc_start:
 pc_tick:
 pc_stop:
   rts
+trn_study:
+  jsr call_exp_apply_preset
+  lda mmc1_bank
+  cmp #1
+  bne @bad
+  inc tmp1
+@bad:
+  rts
+.segment "BANK2"
+msr_tick:
+exp_save_training_b2:
+  rts
+apply_preset_b2:
+  lda #$50
+  sta tmp1
+  rts
+exp_record_1p_score:
+  jsr call_case_review
+  lda mmc1_bank
+  cmp #2
+  bne @bad
+  inc tmp1
+@bad:
+  rts
 .segment "CODE"
 build_frame:
   rts
@@ -331,6 +355,17 @@ reset:
   bne @err2
   cpy #'Z'
   bne @err2
+  ; Periodically exercise the actual nested trampoline path under NMI.
+  ; Each resumed caller contributes one to the decoder signature.
+  lda switches_lo
+  and #15
+  bne @restored
+  sta tmp1
+  jsr call_record_1p_score
+  lda tmp1
+  cmp #$52
+  bne @err3
+@restored:
   ; Verify Bank 0 was restored cleanly
   lda mmc1_bank
   bne @err3
