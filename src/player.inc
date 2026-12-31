@@ -1915,7 +1915,6 @@ EVB     = $7B00 + PNUM * $40
 ev_s0    = EVB+8
 ev_blo   = EVB+20
 ev_bhi   = EVB+21
-ev_tmp   = EVB+23
 
 ev_copy:
   ldx #127
@@ -1991,15 +1990,12 @@ ev_run_score:                  ; A = run length
 
 ; horizontal run through ev_pc
 ev_hrun:
-  lda ev_pc
-  and #7
-  sta ev_tmp                   ; column
   ldy ev_pc
 @l:
-  lda ev_tmp
+  tya
+  and #7
   beq @r
   dey
-  dec ev_tmp
   lda AI_SCR,y
   and #3
   cmp ev_s0
@@ -2011,16 +2007,13 @@ ev_hrun:
   inc ev_vir
   jmp @l
 @r:
-  lda ev_pc
-  and #7
-  sta ev_tmp
   ldy ev_pc
 @r2:
-  lda ev_tmp
+  tya
+  and #7
   cmp #7
   bcs @d
   iny
-  inc ev_tmp
   lda AI_SCR,y
   and #3
   cmp ev_s0
@@ -2035,20 +2028,13 @@ ev_hrun:
   rts
 
 ev_vrun:
-  lda ev_pc
-  lsr a
-  lsr a
-  lsr a
-  sta ev_tmp                   ; row
   ldy ev_pc
 @u:
-  lda ev_tmp
-  beq @dn
   tya
   sec
   sbc #8
+  bcc @dn                   ; above the first row
   tay
-  dec ev_tmp
   lda AI_SCR,y
   and #3
   cmp ev_s0
@@ -2060,21 +2046,13 @@ ev_vrun:
   inc ev_vir
   jmp @u
 @dn:
-  lda ev_pc
-  lsr a
-  lsr a
-  lsr a
-  sta ev_tmp
   ldy ev_pc
 @d2:
-  lda ev_tmp
-  cmp #15
-  bcs @e
   tya
   clc
   adc #8
+  bmi @e                    ; at or below offset 128
   tay
-  inc ev_tmp
   lda AI_SCR,y
   and #3
   cmp ev_s0

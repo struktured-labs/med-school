@@ -76,6 +76,43 @@ def check_blocked_candidate():
     print("PASS both CPUs ignore stale clears when column one is blocked")
 
 
+def check_edge_scores():
+    # Isolate the run bonus. Three germs plus one capsule half score
+    # 20 base + 3*48 + 12. Only the floor run has a horizontal neighbour.
+    sides = ("P1::","P2::")
+    for cells,row,bonus in (({120,121,122,119},15,4), ({104,112,120},12,0),
+                            ({8,16,24},0,0)):
+        r = Rom(ROM, LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+        for i in range(2):
+            # Opposite edges on the two boards. Offset 119 abuts
+            # 120 in memory but belongs to a different row.
+            for j in range(128):
+                r.w(0x400+256*i+(j^(7*i)),6 if j in cells else 0)
+            # A stray step past row 15 or above 0 would count another
+            # germ in the unused half of the CPU scratch page.
+            for j in (*range(128,136), *range(248,256)):
+                r.w(0x7D00+256*i+j,6)
+        for _ in range(80):
+            r.step(0)
+            if all(r.r(p+"state") == 1 for p in sides):
+                break
+        for p in sides:
+            for key in ("k_wr","k_wm","k_wg","k_wc","k_tp","k_nz"):
+                r.w(r.L[p+key],0)
+            for key,value in (("cur_a",2),("cur_b",1),("pflags",3)):
+                r.w(r.L[p+key],value)
+        for _ in range(80):
+            r.step(0)
+            if all(r.r(p+"ai_have") == 2 for p in sides):
+                break
+        for i,p in enumerate(sides):
+            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ty") == row
+            score = r.nes[0x3AD+10*i]
+            assert score == 20 + 3*48 + 12 + bonus, (p,cells,score)
+
+
+check_edge_scores()
 check_row_masks()
 check_blocked_candidate()
 out = []
