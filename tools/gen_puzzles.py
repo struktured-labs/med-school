@@ -731,6 +731,11 @@ def medium_setup(cat, var):
             # detaches the red end one row above its target.
             cols[2:7] = ['Bb','y','bR','yr','br']
             queue, moves = ['br','yb'], [(2,0),(2,3)]
+        elif var == 2:
+            # Release both spare halves. One falls to the floor and
+            # the other stops on the shelf, completing two rows at once.
+            cols[:6] = ['B','Rr','b','bY','ry','by']
+            queue, moves = ['yr','br'], [(1,2),(1,3)]
         elif k == 1:
             cols[1:5] = ['Rr','','Y','y']
             cols[5] = 'y'
@@ -1974,6 +1979,9 @@ def main():
                         after, waves, _ = lock_capsule(board, queue[0], *sol[0])
                         if cat in (1,2) and (waves or solve_puzzle(board, queue, OBJ_CLEAR_ALL, 0, 1)):
                             continue
+                        if case == (1,1,2):
+                            if lock_capsule(after,queue[1],*sol[1])[1:] != (2,3):
+                                continue
                         if case == (1,1,5):
                             # Keep the lesson on releasing the bridge. The side row
                             # starts a third wave, with no tuck needed on either drop.
@@ -2040,6 +2048,22 @@ def main():
                     budget = 6
                 if case == (4,2,2):
                     budget = 9  # reverse, cross to the wall and stand upright
+                if case == (1,1,2):
+                    # Both flat finishes hit the line goal but strand
+                    # the yellow germ. Check every legal pair of locks.
+                    wins = []
+                    for first in reachable_locks(board):
+                        mid, w, l = lock_capsule(board,queue[0],*first)
+                        for last in reachable_locks(mid):
+                            end, depth, lines = lock_capsule(mid,queue[1],*last)
+                            if check_objective(end,max(w,depth),max(l,lines),obj_type,obj_param):
+                                wins.append([first,last])
+                    assert wins == [sol], wins
+                    for flat in ((0,12,0), (1,12,2)):
+                        controller_route(after,flat)
+                        end, depth, lines = lock_capsule(after,queue[1],*flat)
+                        assert (depth,lines,count_viruses(end)) == (2,2,1)
+                        assert end[idx(15,0)] == germ(2)
                 if case == (1,1,0):
                     budget = 5
                     for pose in reachable_locks(board):

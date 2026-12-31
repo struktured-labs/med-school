@@ -162,7 +162,8 @@ def main():
     check_repeat_taps(ROM, LAB)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
-    for pid,turn,wrong in ((6,0,(0,12,0)), (36,0,(6,12,0)), (26,0,(2,11,0)),
+    for pid,turn,wrong in ((6,0,(0,12,0)), (36,0,(6,12,0)), (26,0,(2,8,0)),
+                           (26,1,(0,12,0)),
                            (120,1,(2,2,0)), (216,1,(3,12,3)),
                            (178,4,None), (79,1,None), (203,1,None)):
         r = Rom(ROM,LAB)
@@ -187,7 +188,7 @@ def main():
                          if gp.count_viruses(gp.lock_capsule(board,pill,*m)[0]))
         locked = gp.place_capsule(board,pill,*wrong)
         route[turn] = wrong
-        if pid == 26:
+        if pid == 26 and turn == 0:
             route[-1] = (0,13,0)
         if pid == 120:
             route[0] = (3,8,3)

@@ -433,6 +433,10 @@ so far. You must also clear every germ. The result shows any germs left.
 If you clear them but miss the extra goal, the card says GERMS CLEARED
 below your result for that goal.
 
+In Medium 2-Move Combo case 27, a flat finish earns the double but
+misses the corner germ. Stand the final pair over blue so the two
+loose ends land a row apart and finish both rows together.
+
 Hard 1-Move Clear requires three waves from one capsule. Look for a
 loose half that can finish the next line as its support falls away.
 In Hard 2-Move Combo case 32, a cross can leave two germs. Flip the

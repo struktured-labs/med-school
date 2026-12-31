@@ -709,6 +709,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.nes[0x784D] == expected, (pid, "wrong number of coach moves matched")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
+    if expect_pass and pid == 26:
+        assert r.ram(0x7858,2) == [0,2] and r.ram(0x7860,2) == [0,3]
     if expect_pass and pid == 204:
         assert not any(board) and r.ram(0x7858,3) == [2,2,2]
         assert r.ram(0x7860,3) == [4,3,3]
@@ -807,7 +809,7 @@ def replay_buckets(recs, sols):
         88: ([(2,2,0),(5,14,1),(6,13,1)], 5),
         78: ([(2,2,0),(2,5,0)], 3),
         29: ([(4,14,3),(5,14,3)], 2),
-        26: ([(2,11,0),(0,13,0)], 2),
+        26: ([(1,13,2),(0,12,0)], 1),
         42: ([(2,14,2),(0,9,0)], 2),
         64: ([(3,12,0),(0,11,0)], 3),
         90: ([(6,12,0),(2,13,1)], 1),
@@ -1048,11 +1050,18 @@ def replay_buckets(recs, sols):
                 if pid == 26:
                     assert b"2L ONCE" in nt(r,NT0)
                     assert bytes(r.ram(0x06A8+42,9)) == b"LINES 0/2"
+                    # Both formerly winning flat finishes leave the
+                    # same yellow germ despite earning a double.
+                    moves = [(1,13,2),(1,12,2)]
+                    solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
+                    assert r.ram(0x781B,2) == [2,2] and r.nes[0x478] == 6
+                    assert r.r("P1::vcount") == 1 and r.nes[0x784D] == 1
+                    tap(BTN_SEL)
                 moves, left = traps[pid]
                 solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
                 assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
-                assert r.nes[0x784D] == (1 if pid == 31 else 0)
+                assert r.nes[0x784D] == (1 if pid in (26,31) else 0)
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
                 if pid == 36:
