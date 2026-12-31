@@ -4,7 +4,7 @@ RECORDS screen rendering, AND 6-panel Phase 1 Showcase PNG capture!
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom, setup_combo
+from emu import KEY_START, Rom, setup_combo
 from mmc1_sram import verify_slot
 import numpy as np
 from PIL import Image, ImageDraw
@@ -176,7 +176,7 @@ def check_result(r, grade, rank, cleared=False):
     assert page[513:522] == (f" GRADE {grade} ".encode() if grade else b" "*9)
     assert page[577:586] == (f" RANK  {rank} ".encode() if grade else b" "*9)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
-    assert page[705:714] == b"  START  "
+    assert page[705:714] == KEY_START + (b"NEXT" if cleared else b"MENU")
     assert r.ram(0x6000,0x1800) == saved
 
 
@@ -241,7 +241,7 @@ def check_puzzle_counters():
     from pause_commentary import nt, NT0
     # Variable-width totals share a row. At full width the last digit
     # sits directly beside the border, on both screens.
-    for page,rows in ((5,(19,21)), (6,(24,25))):
+    for page,rows in ((5,(20,21)), (6,(24,25))):
         for totals in ((99,9,100,0), (100,99,199,2), (252,200,255,5)):
             r = Rom(ROM, LAB)
             to_menu(r)

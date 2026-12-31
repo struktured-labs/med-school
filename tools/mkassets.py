@@ -541,7 +541,31 @@ def chr_bytes():
     # menu-only highlight, heading and frame tiles), then adds the pause
     # frames, meters, icons and two extra fonts in slots the menu leaves alone.
     from pause_chr import pause_chr, tile_bytes
+    # Invert button glyphs on the live HUD without changing nearby
+    # bottle palettes. These spare slots belong only to table zero.
+    for slot, key in zip((0xbc, 0xbd, 0xbe, 0xbf, 0x75, 0x76, 0x77, 0xdd), "BSTARELC"):
+        pos = 16 * slot
+        assert not any(out[pos:pos+16]), hex(slot)
+        # Six ink rows leave a light border above and below the glyph.
+        glyph = tiles[ord(key)]
+        cap = [[1]*8] + [[int(not pixel) for pixel in glyph[y]]
+                         for y in (0, 1, 3, 4, 5, 6)] + [[3]*8]
+        out[pos:pos+16] = tile_bytes([cap])
     menu = pause_chr(menu_chr())
+    # The same controller instructions appear in both background tables.
+    # Slots $9C..$9F follow the final pop frame and are unused by setup.
+    for i, key in enumerate("LRAB", 0x9c):
+        assert not any(map(any, tiles[i])) and all(p == 2 for row in menu[i] for p in row)
+        if key in "LR":
+            arrow = (0, 8, 24, 56, 120, 56, 24, 8)
+            cap = [[int(not (row & (128 >> x))) for x in range(8)] for row in arrow]
+            if key == "R":
+                cap = [row[::-1] for row in cap]
+        else:
+            cap = [[1]*8] + [[int(not p) for p in tiles[ord(key)][y]]
+                             for y in (0, 1, 3, 4, 5, 6)] + [[1]*8]
+        menu[i] = cap
+        out[16*i:16*(i+1)] = tile_bytes([cap])
     # The menu highlights uppercase text only. Use the spare lower-case
     # highlight slots for the Training study board (table 0 + $60).
     assert not any(0x60 <= ord(c) < 0x78 for c in FONT)
@@ -725,7 +749,9 @@ for i, x in enumerate(range(7, 25, 3)):
     title.tile(x, 15, 0x94 + (i % 3) + 1, 0)
 title.region(6, 6, 25, 15, 0)
 title.region(2, 18, 29, 29, 1)
-title.text(10, 19, "PRESS START")
+title.text(10, 19, "PRESS")
+for x, glyph in enumerate((0xbd, 0xbe, 0xbf, 0x75, 0xbe), 16):
+    title.tile(x, 19, glyph)
 # Small hand-drawn rules frame the single title action; the title has no row cursor.
 for x in (7, 8, 23, 24):
     title.tile(x, 19, 0x70, 1)
@@ -741,7 +767,7 @@ def menu_heading(x, y, text):
     for i, ch in enumerate(text):
         menu.tile(x + i, y, 0x20 if ch == " " else MENU_HEAD_CHARS.index(ch))
 
-menu.region(2, 1, 29, 3, 3)
+menu.region(2, 1, 29, 3, 1)
 menu_heading(11, 2, "MED SCHOOL")
 menu.text(10, 3, "STAGE SELECT")
 menu.tile(8, 2, MENU_DIAMOND)
@@ -772,7 +798,7 @@ menu.text(7, 14, "LEVEL")
 menu.text(7, 15, "SPEED")
 menu.text(7, 16, "CHAR")
 
-menu_section(18, 25, 3, "OPTIONS")
+menu_section(18, 25, 1, "OPTIONS")
 menu.text(7, 20, "BOARDS")
 menu.text(7, 21, "RNG")
 menu.text(7, 22, "SEED")
@@ -781,10 +807,13 @@ menu.text(7, 24, "CODE")
 
 # Footer divider sits in the otherwise blank row 25.
 for x in range(4, 28):
-    menu.tile(x, 25, MENU_RULE, 3)
+    menu.tile(x, 25, MENU_RULE, 1)
 menu.region(3, 26, 28, 27, 1)
-menu.text(4, 26, "UP/DOWN MOVE  L/R SET")
-menu.text(4, 27, "A/B DIGIT     START BEGIN")
+# The same gold key columns serve both lines of the control panel.
+menu.region(4, 26, 11, 27, 3)
+menu.region(18, 26, 23, 27, 3)
+menu.text(4, 26, "UP/DOWN MOVE  L/R   SET")
+menu.text(4, 27, "A/B     DIGIT START BEGIN")
 wallpaper(menu)
 open(f"{OUT}/nt_menu.bin", "wb").write(lzss_nt(menu.bytes()))
 
@@ -802,6 +831,7 @@ for slot in range(3):
         y = 1 + slot * 2
         vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
 vs.region(10, 28, 21, 29, 1)
+box(vs, 10, 27, 21, 29)
 vs.text(11, 28, "MED SCHOOL")
 quilt(vs)
 open(f"{OUT}/nt_vs.bin", "wb").write(lzss_nt(vs.bytes()))

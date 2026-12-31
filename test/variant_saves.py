@@ -45,7 +45,7 @@ def check_palette_changes():
     assert palette()[1:4] == bytes((0x31, 0x28, 0x21))
     for key in [BTN_RIGHT]*4 + [BTN_START, BTN_A]:
         r.press(key, gap=18)
-    assert palette()[1:4] == bytes((0x30, 0x28, 0x30))
+    assert palette()[1:4] == bytes((0x30, 0x28, 0x2C))
     r.press(BTN_RIGHT, gap=18)
     assert palette()[1:4] == pastel
     r.press(BTN_A, gap=21)
@@ -146,7 +146,7 @@ def main():
     # The picker must use the same colors and pair order as live play.
     from pause_commentary import nt, NT0
     screen = nt(r,NT0)
-    assert screen[0x3EA:0x3EE] == bytes((0xD5,0xF5,0xF5,0xF5))
+    assert screen[0x3EA:0x3EE] == bytes((0xDA,0xFA,0xFA,0xFA))
     assert bytes(r.nes.save())[13558:13561] == bytes((0x25,0x38,0x31))
     r.press(BTN_A, hold=2, gap=12)
     check_next_box(r)

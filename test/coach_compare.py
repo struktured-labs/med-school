@@ -2,6 +2,7 @@
 import json
 from drop_review import check_board, check_markers, check_preview, gp
 from pause_commentary import nt, NT0
+from puzzle_mode import CUE_BUTTONS
 from puzzle_mode import (Rom, ROM, LAB, direct_keys, puzzle_records, solve_active, to_menu,
                          BTN_A, BTN_B, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
 
@@ -93,7 +94,7 @@ def check_list_edges(rom, lab):
                     assert b"MIRROR" in nt(r,NT0)
                 elif key == BTN_START and screen == 4:
                     assert r.r("mode") == 3 and r.nes[0x7811] == screen
-                    assert b"FALL NORMAL >STILL" in nt(r,NT0)
+                    assert b"START:FALL  NORMAL >STILL" in nt(r,NT0)
                     r.press(BTN_A, gap=20)
                     assert r.r("mode") == 2 and r.nes[0x7815] == 0
                     r.step(0, 100)
@@ -220,7 +221,7 @@ def main():
         r.nes.load(state)
         if not rec["targets"][turn] & 128:
             _, keys = direct_keys(pill, solutions[pid]["solution"][turn])
-            buttons = keys.encode().translate(bytes.maketrans(b"LR", bytes([0x83,0x82])))
+            buttons = keys.encode().translate(CUE_BUTTONS)
             expected = b"".join(bytes([key,32]) for key in buttons) + b"DROP"
             assert hint[20*32+4:20*32+29].rstrip() == expected, pid
         # Read the two new cells in screen order, including flipped pairs.

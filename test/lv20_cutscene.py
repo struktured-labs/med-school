@@ -110,6 +110,11 @@ def run_level20(speed, preview=False):
         assert screen[start:start+len(text)] == text.encode(), (speed, row, screen[row*32:row*32+32])
     assert (b"DEANS LIST!" in screen[11*32:12*32]) == (speed == 2)
     assert b"PRESS START FOR LV 21" in screen[26*32:27*32], screen[26*32:27*32]
+    # Row 26 shares attributes with the line below the prompt.
+    # The shared card renderer expands one byte per four-row band.
+    for x in range(5, 26):
+        palette = (screen[1008+x//4] >> (4+(x & 2))) & 3
+        assert palette == int(10 <= x < 16), (x, palette)
     print(f"OK  {SPEED[speed]} graduation labels, {HONOR[speed]} and advance prompt")
     r.press(BTN_START, hold=2, gap=6)
     r.step(0, 20)

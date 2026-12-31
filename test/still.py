@@ -48,7 +48,7 @@ def check_hud(r, pid, paused=False):
     board = nt(r, NT0)
     assert board[129:138].strip() == b"STILL"
     assert board[162:165] == f"{pid+1:02}".rjust(3).encode(), (pid, board[161:170])
-    assert board[225:234].strip() == b"SELECT"
+    assert board[225:234].strip() == bytes((0xbd, 0x76, 0x77, 0x76, 0xdd, 0xbe))
     assert board[257:266].strip() == (b"RETRY" if paused else b"DROP")
 
 
@@ -151,6 +151,52 @@ def check_edges():
     print("PASS 70 taps across the throw boundary and held retry/resume on both ports")
 
 
+def check_picker_ink():
+    # Check the actual rendered colors. Correct attributes alone would
+    # miss a palette alias or a blank font in one of the variants.
+    for variant in ("medschool", "medschool_pastel"):
+        r = Rom(f"build/{variant}.nes", f"build/{variant}.labels")
+        to_menu(r)
+        for key in [BTN_RIGHT]*5 + [BTN_START]:
+            r.press(key, gap=14)
+
+        def ink(y, word):
+            line = nt(r, NT0)[32*y:32*y+32]
+            x = line.index(word)
+            colors = {tuple(px) for row in r.frame[y*8:y*8+8, x*8:(x+len(word))*8]
+                      for px in row if any(px)}
+            assert len(colors) == 1, (variant, word, colors)
+            return colors.pop()
+
+        gold, white = ink(4, b"START"), ink(4, b"FALL")
+        # A raw '+' in nametable memory used to draw a border tee.
+        # Check the inset cross and its color on both chord labels.
+        for y in (25, 27):
+            line = nt(r, NT0)[y*32:(y+1)*32]
+            x = line.index(b"+")
+            glyph = r.frame[8*y:8*y+8, 8*x:8*x+8]
+            assert glyph.any(axis=2).sum(axis=1).tolist() == [0,1,1,5,1,1,0,0]
+            assert ink(y, b"+") == gold
+        assert gold != white
+        assert ink(6, b"GOAL") == ink(25, b"A") == ink(27, b"SEL") == gold
+        assert ink(6, b"CLEAR") == ink(25, b"PLAY") == ink(27, b"NEW") == white
+        r.press(BTN_START, gap=16)
+        assert ink(18, b"DOWN") == ink(18, b"A/B") == ink(18, b"SEL") == gold
+        assert ink(18, b"STEP") == ink(18, b"TURN") == ink(18, b"DROP") == white
+        r.press(BTN_A, gap=24)
+        wait_pair(r)
+        r.press(BTN_START, gap=12)
+        assert r.r("paused") and not r.r("pc_view")
+        # Inverted B and SELECT must have a continuous light top edge
+        # and dark letter strokes, unlike the regular action text.
+        for y, x, width in ((22, 2, 1), (7, 2, 6)):
+            cap = r.frame[y*8:y*8+7, x*8:(x+width)*8]
+            assert cap[0].min() > 190, (variant, y)
+            for i in range(width):
+                assert cap[1:, i*8:i*8+8].min() == 0, (variant, y, i)
+        assert b":LIST" in nt(r, NT0)[22*32:23*32]
+
+
 def check_selector():
     for port in (1, 2):
         r = picker()
@@ -165,7 +211,7 @@ def check_selector():
             assert r.r("mode") == 3 and r.nes[0x7811] == 4
             assert r.ram(0x7813, 4) == selection
             page = nt(r, NT0)
-            label = b"START: FALL NORMAL >STILL" if stationary else b"START: FALL>NORMAL  STILL"
+            label = b"START:FALL  NORMAL >STILL" if stationary else b"START:FALL >NORMAL  STILL"
             assert page[132:157] == label, page[128:160]
             # Each two-column group uses the selected gold or inactive cyan.
             def color(x):
@@ -187,13 +233,13 @@ def check_controls():
     r = picker()
     cases = puzzle_records()
     sols = json.loads(Path("test/puzzle_solutions.json").read_text())
-    assert b"START: FALL>NORMAL  STILL" in nt(r, NT0)
+    assert b"START:FALL >NORMAL  STILL" in nt(r, NT0)
     r.press(BTN_START, gap=20)
-    assert b"START: FALL NORMAL >STILL" in nt(r, NT0)
+    assert b"START:FALL  NORMAL >STILL" in nt(r, NT0)
     assert b"DOWN:STEP A/B:TURN SEL:DROP" in nt(r, NT0)
     # A cold boot carries only the two CRC slots, never the input latch.
     r = picker(r.ram(0x6000, 0x1800))
-    assert b"START: FALL NORMAL >STILL" in nt(r, NT0)
+    assert b"START:FALL  NORMAL >STILL" in nt(r, NT0)
     r.press(BTN_A, gap=20)
     wait_pair(r)
     check_landing(r)
@@ -228,7 +274,7 @@ def check_controls():
     r = picker(r.ram(0x6000, 0x1800))
     assert b"#01 (S)" in nt(r, NT0)
     r.press(BTN_START, gap=20)
-    assert b"#01 (-)" in nt(r, NT0) and b"START: FALL>NORMAL  STILL" in nt(r, NT0)
+    assert b"#01 (-)" in nt(r, NT0) and b"START:FALL >NORMAL  STILL" in nt(r, NT0)
     r.press(BTN_A, gap=18)
     wait_pair(r)
     r.step(0, 85)
@@ -244,7 +290,7 @@ def check_controls():
     verify_slot(r, base)
     assert r.nes[base+0xC0] == 0x84 and r.nes[base+0x9C0] == 0x85
     assert r.ram(base+0x11, 3) == r.ram(base+0x911, 3) == [1, 1, 1]
-    assert b"START: FALL>NORMAL  STILL" in nt(picker(r.ram(0x6000, 0x1800)), NT0)
+    assert b"START:FALL >NORMAL  STILL" in nt(picker(r.ram(0x6000, 0x1800)), NT0)
     r.nes.load(ready)
     r.press(BTN_SEL, gap=8)
     assert b"CASE MISSED" in result(r)
@@ -352,7 +398,7 @@ def check_records():
     check(False, True)
     for btn in (BTN_B, BTN_LEFT, BTN_START):
         r.press(btn, gap=20)
-    assert b"START: FALL NORMAL >STILL" in nt(r, NT0) and r.nes[0x7815] == pid
+    assert b"START:FALL  NORMAL >STILL" in nt(r, NT0) and r.nes[0x7815] == pid
     assert r.ram(0x6000, 0x1800) == saved
     print("PASS Records compares fall settings independently of Training without changing the next case")
 
@@ -381,6 +427,7 @@ def sweep():
 
 
 if __name__ == "__main__":
+    check_picker_ink()
     check_edges()
     check_selector()
     check_controls()

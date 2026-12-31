@@ -8,7 +8,7 @@ shelf pixels show exactly those cups. The frame of the poke is frame 0.
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom, setup_combo
+from emu import KEY_START, Rom, setup_combo
 from pause_commentary import nt, NT0, pause
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 import numpy as np
@@ -99,7 +99,7 @@ def check_headers():
             page = nt(game, NT0)
             footer = b"MED SCHOOL"
             if phase == "result":
-                footer = b"START:MENU" if mode == 3 else b"START:NEXT"
+                footer = KEY_START + b":MENU" if mode == 3 else KEY_START + b":NEXT"
             assert page[907:917] == footer, (phase, mode, page[907:917])
             for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
                 assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
@@ -143,7 +143,7 @@ def check_banners():
                 lost = n != side
                 assert game.nes[slot+1] == pose + 4*lost
                 assert game.nes[slot+2] & 3 == int(lost)
-            cue = b"START:MENU" if wins else b"START:NEXT"
+            cue = KEY_START + b":MENU" if wins else KEY_START + b":NEXT"
             assert nt(game, NT0)[907:917] == cue
             game.step(0x10 if side == 1 else 0, 1, 0x10 if side == 2 else 0)
             game.step(0, 45)
@@ -219,7 +219,7 @@ def check_decider():
                 assert nt(game, NT0)[907:917] == cue
             game.w(game.L[f"P{winner}::state"], 5)
             game.step(0, 10)
-            assert nt(game, NT0)[907:917] == (b"START:MENU" if i == 4 else b"START:NEXT")
+            assert nt(game, NT0)[907:917] == (KEY_START + b":MENU" if i == 4 else KEY_START + b":NEXT")
             game.press(0x10)
             game.step(0, 45)
         assert game.r("mode") == 1
@@ -246,7 +246,7 @@ def check_exhibition_exit():
             assert game.nes[0x305] == 3  # cfg_mode
             assert game.ram(0x6000, 0x1800) == battery
         game.nes.load(result)
-        assert nt(game, NT0)[907:917] == b"START:MENU"
+        assert nt(game, NT0)[907:917] == KEY_START + b":MENU"
         game.step(0, 160)
         assert game.r("mstate") == (2 if prior else 1)
         game.step(0, 65)

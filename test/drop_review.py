@@ -47,9 +47,21 @@ def check_markers(r, screen, player=None, coach=None):
             assert screen[(5+row)*32+edge] == marker, (row,edge,lock)
         rows = [row for row in range(16) if screen[(6+row)*32+edge] == arrow]
         assert rows == ([lock[1]] if lock else []), (origin, lock, rows)
-    keys = (b"A/SELECT: RETRY   B: LIST" if r.nes[0x781E] == 2 else
-            b"A:NEXT  SEL:RETRY  B:LIST")
+    keys = (b"A/SEL RETRY  B LIST" if r.nes[0x781E] == 2 else
+            b" A:NEXT SEL:RETRY  B:LIST")
     assert screen[26*32+3:26*32+29] == keys.ljust(26)
+    # Both lines share these two-column attribute groups. Verify that
+    # the labels stay gold and every action stays cyan in either layout.
+    for row in (26, 27):
+        line = screen[32*row:32*row+32]
+        for word in (b"RETRY", b"LIST", b"STEP", b"SCORE", b"NEXT", b"SWAP"):
+            x = line.find(word)
+            if x < 0:
+                continue
+            for col in range(x, x+len(word)):
+                assert (screen[1008+col//4] >> (4+(col & 2))) & 3 == 2, line
+            button = len(line[:x].rstrip(b": ")) - 1
+            assert (screen[1008+button//4] >> (4+(button & 2))) & 3 == 1, line
 
 
 def check_credit(screen, objective, turn, waves, lines, history):
@@ -82,7 +94,7 @@ def check_actions(r, puzzle):
     assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]
     # Enter review and use its displayed action on the second pad.
     r.press(BTN_UP, gap=14)
-    keys = b"A:NEXT" if passed else b"A/SELECT: RETRY"
+    keys = b"A:NEXT" if passed else b"A/SEL RETRY"
     assert keys in nt(r,NT0)[26*32:27*32]
     r.step(0,2,BTN_A)
     r.step(0,26)

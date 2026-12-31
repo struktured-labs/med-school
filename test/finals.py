@@ -113,7 +113,7 @@ def main():
         assert b"A/START: " + action in footer, footer
         print("OK final clear",i+81)
     r.press(BTN_UP,gap=16)
-    assert b"A:LIST  SEL:RETRY  B:LIST" in nt(r,NT0)[26*32:27*32]
+    assert b"A:LIST SEL:RETRY  B:LIST" in nt(r,NT0)[26*32:27*32]
     r.press(BTN_START,gap=12)
     assert r.ram(0x7811,2) == [1,0]
     r.nes.reset()

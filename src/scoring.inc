@@ -653,12 +653,14 @@ records_totals:
 
   lda puz_page
   beq @normal
-  b2_text 26, 6, str_rec_still
+  b2_text 26, 4, str_rec_still
   jmp @footer
 @normal:
-  b2_text 26, 6, str_rec_normal
+  b2_text 26, 4, str_rec_normal
 @footer:
   b2_text 27, 4, str_rec_foot
+  jsr ui_strip
+  .byte $F0, $2A,$5A,$0A,$0A,$0A,$4A,$0A,$8A
 
   jmp screen_on
 

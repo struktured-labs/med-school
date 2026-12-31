@@ -657,6 +657,21 @@ def play_route(r, board, target, keys=None):
     raise AssertionError("lock never resolved")
 
 
+CUE_BUTTONS = bytes.maketrans(b"LRAB", bytes((0x9C, 0x9D, 0x9E, 0x9F)))
+
+
+def cue_tiles(text):
+    """Map button tokens only. Keep the R in R13 and A in TAP intact."""
+    def token(word):
+        if b":" in word:
+            row, keys = word.split(b":")
+            return row + b":" + keys.translate(CUE_BUTTONS)
+        if word in (b"L", b"R", b"A", b"B", b"LEFT", b"RIGHT"):
+            return word[:1].translate(CUE_BUTTONS)
+        return word
+    return b" ".join(map(token, text.split()))
+
+
 def cue_line(taps, target):
     """Describe the actual pose just before the last group of taps."""
     (x,y,o),_ = taps[0]
@@ -935,7 +950,7 @@ def replay_buckets(recs, sols):
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 for row in (20,25):
                     tap(BTN_RIGHT)
-                    assert nt(r,NT0)[row*32+4:row*32+29] == b"FROM 4 FLAT TAP LEFT LEFT"
+                    assert nt(r,NT0)[row*32+4:row*32+29] == cue_tiles(b"FROM 4 FLAT TAP LEFT LEFT").ljust(25)
                 tap(BTN_SEL)
             if pid == 86:
                 miss = [(3,2,2),(5,6,0),(7,6,1)]
@@ -1147,7 +1162,7 @@ def replay_buckets(recs, sols):
                     tap(BTN_RIGHT)
                     hint = nt(r,NT0)
                     assert b"MOVE 2 COL 3 ROW 13 TUCK" in hint
-                    assert b"FROM 3 A TAP A" in hint and b"BLUE LEFT OF RED" in hint
+                    assert cue_tiles(b"FROM 3 A TAP A") in hint and b"BLUE LEFT OF RED" in hint
                 tap(BTN_SEL)
             if pid == 92:
                 # A different double opens the same floor slide.
@@ -1211,7 +1226,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 assert r.r("P1::vcount") == 9 and r.nes[0x784D] == 1
                 tap(BTN_RIGHT)
-                assert b"FROM 4 A TAP RIGHT" in nt(r,NT0)
+                assert cue_tiles(b"FROM 4 A TAP RIGHT") in nt(r,NT0)
                 assert b"MOVE 2 COL 5 ROW 15 TUCK" in nt(r,NT0)
                 tap(BTN_SEL)
             if pid == 216:

@@ -442,7 +442,7 @@ def main():
         assert r.ram(0x7810, 3) == [0, 2, idx]
         # Compare all 425 on-screen strings with their uncompressed source.
         screen = nt(r, NT0)
-        controls = b"PLAY  A/B:TURN DOWN:DROP" if idx < 16 else b"PLAY START:PAUSE SEL:RETRY"
+        controls = b"PLAY A/B:TURN  DOWN:DROP" if idx < 16 else b"PLAY START:PAUSE SEL:RETRY"
         assert screen[17*32+3:17*32+30] == controls.ljust(27), title
         for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
             start = row*32+x

@@ -63,7 +63,17 @@ b1_preset_labels:
   beq @level
   ; STILL has no speed. Draw the number once, freeing both small
   ; live fields for one SELECT action that changes during pause.
-  b1_text 7, 2, st_still_select
+  ui_position 7, 2
+  ldx #0
+@button:
+  lda @select,x
+  sta PPUDATA
+  inx
+  cpx #6
+  bne @button
+  beq @number
+@select: .byte $BD,$76,$77,$76,$DD,$BE
+@number:
   lda exp_puz_idx
   cmp #99
   bcc :+
@@ -432,6 +442,8 @@ trn_picker_draw:
 
   b1_text 26, 3, str_trn_f2
   b1_text 27, 3, str_trn_side
+  jsr ui_strip
+  .byte $F0, $66,$55,$00,$45,$05,$00,$10,$88
   jmp trn_page_poll
 
 ; Within a page, only two arrows, coach, objective and pace change.
@@ -992,6 +1004,8 @@ trn_coach_draw:
   cmp #ESCR_TRN_RES
   bne :+
   b1_text 17, 3, str_trn_rf1
+  jsr ui_strip
+  .byte $E0, $26,$05,$01,$00,$00,$00,$00,$88
   jmp @line
 :
   lda trn_best
@@ -1001,15 +1015,22 @@ trn_coach_draw:
   cmp #TRN_FIRST_PAGE
   bcs @practice
   b1_text 17, 3, st_controls
+  jsr ui_strip
+  .byte $E0, $22,$00,$05,$00,$05,$01,$00,$88
   jmp @line
 @practice:
   b1_text 17, 3, st_practice
+  jsr ui_strip
+  .byte $E0, $22,$00,$05,$01,$00,$05,$00,$88
   jmp @line
 @clock:
   b1_text 17, 3, st_best
   jsr trn_print_best
   lda #(st_race-trn_grad)
   jsr trn_short_text
+  jsr ui_strip
+  .byte $E0, $22,$00,$00,$00,$05,$01,$00,$88
+
 @line:
   ; Divider row 18
   lda #18
@@ -1032,6 +1053,8 @@ trn_coach_draw:
   jsr ui_divider
   b1_text 25, 3, st_tip_back
   b1_text 26, 3, str_trn_rp2
+  jsr ui_strip
+  .byte $F0, $66,$55,$10,$00,$45,$11,$00,$88
   jmp @tutor
 @brief:
   ; Paths use the regular profile even on a Mirror list.
@@ -1043,6 +1066,8 @@ trn_coach_draw:
   b1_text 23, 3, st_path
 @preview:
   jsr trn_path_preview
+  jsr ui_strip
+  .byte $F0, $66,$05,$40,$10,$05,$40,$00,$88
   b1_text 25, 3, str_study
   lda trn_path_step
   beq @offer
@@ -1068,6 +1093,8 @@ trn_coach_draw:
   b1_text 25, 16, str_offer
 :
   ; DOWN steps through the preview without committing to a full path.
+  jsr ui_strip
+  .byte $D0, $26,$05,$00,$00,$00,$00,$00,$88
   b1_text 8, 3, st_browse
   jsr trn_path_next
   jsr trn_destination
@@ -1080,6 +1107,8 @@ trn_coach_draw:
   lda trn_mirror
   beq :+
   b1_text 26, 3, st_flip_back
+  jsr ui_strip
+  .byte $F0, $66,$05,$40,$10,$05,$10,$00,$88
   jmp @tutor
 :
   b1_text 26, 3, str_coach_foot
@@ -1659,10 +1688,11 @@ trn_study:
   cmp #1
   beq @won
   b1_text 26, 3, st_review_miss
-  b1_text 26, 5, str_trn_rp2
+  jsr ui_strip
+  .byte $F0, $6E,$5F,$AF,$AF,$9F,$AF,$9F,$AB
   jmp @controls_row
 @won:
-  ui_position 26, 3
+  ui_position 26, 4
   lda #(st_review_pass-trn_grad)
   ldx review_final
   beq :+
@@ -1670,6 +1700,10 @@ trn_study:
 :
   jsr trn_short_text
   b1_text 26, 11, st_review_keys
+  b1_text 27, 2, st_win_back
+  jsr ui_strip
+  .byte $F0, $6E,$9F,$6F,$9F,$AF,$6F,$AF,$AB
+  jmp @present
 @controls_row:
   ui_position 27, 3
   ldx #(st_board_controls-st_board_flipped)
@@ -1690,6 +1724,7 @@ trn_study:
 :
   txa
   jsr trn_board_text
+@present:
   jsr prepare_card
   ; Gameplay colors in palette zero, including the Pastel variant.
   jsr b1_palette_start
@@ -2121,13 +2156,13 @@ trn_study:
 @turn_label: .byte st_board_first-st_board_flipped, st_board_next-st_board_flipped
 @speed: .byte st_board_low-st_board_flipped, st_board_med-st_board_flipped, st_board_hi_sp-st_board_flipped
 @attr:
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
   .byte $AA,$0A,$0A,$AA,$AA,$AA,$0A,$8A
   .byte $AA,$00,$00,$AA,$AA,$AA,$0A,$8A
   .byte $AA,$00,$00,$A6,$55,$55,$59,$AA
   .byte $AA,$00,$00,$AA,$22,$00,$88,$AA
   .byte $AA,$A0,$A0,$AA,$A2,$A0,$A8,$AA
-  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+  .byte $6E,$AF,$6F,$AF,$6F,$6F,$AF,$AB
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
 trn_launch_play:
@@ -2381,9 +2416,13 @@ trn_result_draw:
   cmp #2
   bne :+
   b1_text 5, 5, st_tip_review
+  jsr ui_strip
+  .byte $C8, $A2,$A1,$A0,$A1,$A0,$A1,$A0,$A8
   jmp :++
 :
   b1_text 5, 5, str_review
+  jsr ui_strip
+  .byte $C8, $A2,$A5,$A1,$A0,$A4,$A0,$A0,$A8
 :
   jsr trn_clock_result
   ; Lesson name (row 7)
@@ -2473,6 +2512,8 @@ trn_result_grade:
   b1_text 25, 4, str_trn_rf1
 @retry_line:
   b1_text 26, 4, str_trn_rp2
+  jsr ui_strip
+  .byte $F0, $26,$55,$15,$00,$00,$10,$00,$88
 
   ldx exp_lesson
   jsr trn_grade

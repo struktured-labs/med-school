@@ -34,7 +34,7 @@ def nt(r, base=NT1):
 # Styled pause screen: frames, banner, bold labels, icons and meters use
 # dedicated tiles in BG pattern table 1. Map them back so the content checks
 # still compare the commentary text itself.
-FRAME = {0x22, 0xDB, 0x24, 0x25, 0x2C, 0x27, 0x2A, 0x2B}
+FRAME = {0x22, 0xDB, 0x24, 0x25, 0x2C, 0x27, 0x2A, 0xDC}
 DECOR = {0x12, 0x3B, 0x3C, 0x3D, 0x3F, 0x5C, 0x5D, 0x5F, 0x60}
 INV = {0x77: "A", 0x78: "D", 0x79: "E", 0x7A: "N", 0x7B: "O", 0x7C: "P",
        0x7D: "R", 0x7E: "S", 0x7F: "U", 0x72: "W", 0x74: "-"}
@@ -354,7 +354,7 @@ def run_scenario(name, mode, b1, b2, expected):
     for row in range(2, 28):
         ends = (raw[row*32+1], raw[row*32+30])
         if row in (8, 20, 25):
-            assert ends == (0x2A, 0x2B) and raw[row*32+2:row*32+30] == bytes([0x2C])*28
+            assert ends == (0x2A, 0xDC) and raw[row*32+2:row*32+30] == bytes([0x2C])*28
         else:
             assert ends == (0x27, 0x27), (name, row, ends)
     # colour-coded virus meters: one small virus icon per colour on the meter rows
@@ -389,7 +389,8 @@ def run_scenario(name, mode, b1, b2, expected):
     bands = [bytes.fromhex("d5 f5 f5 f5 f5 f5 f5 75"),
              bytes(want), plain,
              bytes.fromhex("55 55 05 05 05 05 05 45"), plain,
-             bytes.fromhex("99 aa aa aa aa aa aa 66"), plain, plain]
+             bytes.fromhex("99 aa aa aa aa aa aa 66"),
+             bytes.fromhex("55 d5 f5 55 55 f5 55 55"), plain]
     assert attr == b"".join(bands), (name, attr.hex())
     assert 2 in seen and 3 in seen and 4 in seen and 6 in seen
     d = diff(before, protected(r))
@@ -640,8 +641,8 @@ def test_chart_entry_edges():
 
 def test_quit():
     a, b, select = 0x80, 0x40, 0x20
-    hint = b"     B:QUIT TO MENU     "
-    confirm = b"A:END GAME      B:CANCEL"
+    hint = b"     B: LEAVE           "
+    confirm = b"    A:  QUIT    B:  BACK"
     for mode in range(4):
         for port in (0,1):
             r = boot(mode)

@@ -3,6 +3,8 @@ import re, numpy as np
 from cynes.emulator import NES
 from cynes import *  # noqa
 
+KEY_START = bytes((0xbd, 0xbe, 0xbf, 0x75, 0xbe))
+
 def labels(path):
     """name -> address; per-player zero-page names map to P1 (lower) and 'P2::name' (higher)."""
     multi = {}

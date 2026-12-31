@@ -378,6 +378,45 @@ def check_transitions():
     print("OK clean transitions through Training, Study, Puzzle, play and Records")
 
 
+def check_delayed_launch():
+    # A previous live match can leave either generator selected. Rapid
+    # launches alone miss the extra frame after idling on CASE FILES.
+    for variant in ("medschool", "medschool_pastel", "medschool_silent"):
+        r = Rom(f"build/{variant}.nes", f"build/{variant}.labels")
+        to_menu(r)
+        r.step(0, 1)
+        for _ in range(5):
+            r.press(1, gap=10)
+        r.press(16, hold=1, gap=8)
+        fresh = r.nes.save()
+        for generator, draws in enumerate((128, 120)):
+            for gap in (0, 1, 5, 8, 16, 30, 46, 97):
+                r.nes.load(fresh)
+                r.w(r.L["rng_mode"], generator)
+                r.w(r.L["s0"], 0xAB)
+                r.w(r.L["s1"], 0xCD)
+                if gap:
+                    r.step(0, gap)
+                r.step(128)
+                dark = False
+                for _ in range(8):
+                    frame = r.step()
+                    if not frame.any():
+                        dark = True
+                    elif dark:
+                        assert np.count_nonzero(np.any(frame, axis=2)) > 3000
+                        break
+                else:
+                    raise AssertionError(("delayed launch", variant, generator, gap))
+                assert r.r("mode") == 2
+                seed = 0xABCD
+                for _ in range(draws):
+                    feedback = ((seed >> 9) ^ (seed >> 1)) & 1
+                    seed = (seed >> 1) | (feedback << 15)
+                assert (r.r("s0"), r.r("s1")) == divmod(seed, 256), (generator, gap)
+    print("OK delayed puzzle launches and generator state after both queue modes")
+
+
 def check_launch_budget():
     # Isolate record decoding and the bookmark write from navigation.
     # Restore a fresh picker each time so every launch changes its slot.
@@ -411,6 +450,7 @@ def check_launch_budget():
 
 
 def main():
+    check_delayed_launch()
     check_launch_budget()
     check_transitions()
     check_training_launch()

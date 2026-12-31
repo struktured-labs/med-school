@@ -10,10 +10,10 @@
 .segment "RODATA"
 ui_palette:
   ; BG palettes 0..3 (PT1 ASCII uses color 1, frames use color 3)
-  .byte $0F, $30, $28, $30   ; pal 0: crisp bright white text & frames
-  .byte $0F, $28, $30, $28   ; pal 1: bright gold banner & highlights
+  .byte $0F, $30, $28, $2C   ; pal 0: white text, cyan rules
+  .byte $0F, $28, $30, $2C   ; pal 1: bright gold banner & highlights
   .byte $0F, $2C, $30, $2C   ; pal 2: bright cyan frame & section headers
-  .byte $0F, $2A, $30, $2A   ; pal 3: bright green card / solved / stars
+  .byte $0F, $2A, $30, $2C   ; pal 3: bright green card / solved / stars
   ; Sprite palettes 0..3 (for mascot portraits)
   .byte $0F, $16, $28, $30
   .byte $0F, $12, $2C, $30
@@ -37,6 +37,34 @@ ui_space:
   lda #' '
   sta PPUDATA
   rts
+
+; One attribute row covers four lines of text. The low address byte
+; and eight packed palette bytes follow JSR. Each pair of columns
+; shares a palette for two lines, with button names in gold.
+ui_strip:
+  pla
+  sta tmp0
+  pla
+  sta tmp1
+  lda #$23
+  sta PPUADDR
+  ldy #1
+  lda (tmp0),y
+  sta PPUADDR
+@copy:
+  iny
+  lda (tmp0),y
+  sta PPUDATA
+  cpy #9
+  bne @copy
+  clc
+  lda tmp0
+  adc #10
+  sta tmp0
+  bcc :+
+  inc tmp1
+:
+  jmp (tmp0)
 
 ; X/Y point to eight row attributes in the active UI bank.
 ui_card:

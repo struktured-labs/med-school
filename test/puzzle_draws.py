@@ -293,7 +293,7 @@ def check_picker_improvement():
 
     for btn in [BTN_RIGHT]*5 + [BTN_START]:
         tap(btn)
-    assert b"SEL:NEW   DOWN+SEL:IMPROVE" in nt(r,NT0)[26*32:27*32]
+    assert b"SEL:NEW   DOWN+SEL:IMPROVE" in nt(r,NT0)[27*32:28*32]
     base = active_slot_base(r)+0xC0
     for i in range(252):
         r.w(base+i,0 if i%2 else 0x85)

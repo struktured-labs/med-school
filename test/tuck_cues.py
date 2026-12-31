@@ -3,10 +3,19 @@ import json
 import sys
 
 from pause_commentary import nt, NT0
-from puzzle_mode import (Rom, ROM, LAB, puzzle_records, play_route, cue_line, to_menu,
+from puzzle_mode import (Rom, ROM, LAB, puzzle_records, play_route, cue_line, cue_tiles, to_menu,
                          BTN_A, BTN_B, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN)
 
 sys.path.insert(0, "tools")
+
+
+def check_direction_icons(r, row):
+    # Case 58 asks for Right on row 13 and Left on row 15. Check
+    # the arrowheads themselves in both background pattern tables.
+    for x, tip, back in ((8, 6, 1), (14, 1, 6)):
+        tile = r.frame[row*8:row*8+8, x*8:x*8+8]
+        assert not tile[4, tip].any() and tile[4, back].any()
+        assert tile[0].max(axis=1).min() > 120
 
 
 def check_approaches(cases, solutions):
@@ -50,14 +59,17 @@ def check_approaches(cases, solutions):
             route = gp.controller_route(board,target)
             groups = groupby(route[:-len(taps)],key=lambda step: step[0])
             text = " ".join(f"R{row+1:02}:" + "".join(k for _,k in group) for row,group in groups)
-            assert screen[19*32+4:19*32+29].rstrip() == text.encode(), (number,index,screen[608:640],text)
+            assert screen[19*32+4:19*32+29].rstrip() == cue_tiles(text.encode()), (number,index,screen[608:640],text)
             if number == 58:
+                check_direction_icons(r, 19)
                 assert b"DAILY SCORE:  0/5" in screen[17*32:18*32]
                 assert b"RIGHT: COMPARE" in screen[18*32:19*32]
-                assert text == "R13:R R15:L" and b"FROM 4 FLAT TAP B" in screen
+                assert text == "R13:R R15:L" and cue_tiles(b"FROM 4 FLAT TAP B") in screen
             r.press(BTN_RIGHT,hold=2,gap=16)
             compare = nt(r,NT0)
-            assert compare[2*32+4:2*32+29].rstrip() == text.encode()
+            if number == 58:
+                check_direction_icons(r, 2)
+            assert compare[2*32+4:2*32+29].rstrip() == cue_tiles(text.encode())
             assert compare[25*32+4:25*32+29] == screen[20*32+4:20*32+29]
             assert compare[4*32+14:4*32+18].rstrip() == f"#{number:02}".encode()
             checked += 1
@@ -104,7 +116,7 @@ def main():
                 line = nt(r,NT0)[20*32:21*32]
                 r.nes.load(state)
             if pid == 65 and index == 1:
-                assert line[4:29].rstrip() == b"FROM 4 FLAT TAP RIGHT"
+                assert line[4:29].rstrip() == cue_tiles(b"FROM 4 FLAT TAP RIGHT")
                 move = (4,15,0)
             taps = play_route(r,board,tuple(move))
             if rec["targets"][index] & 128:
@@ -114,7 +126,7 @@ def main():
                 keys = " ".join(names[key] for _,key in taps)
                 cue = f"FROM {x+1} {turn} TAP {keys}".encode()
                 assert y == move[1] and len(cue) <= 25
-                assert line[4:29].rstrip() == cue, (pid,index,line,cue)
+                assert line[4:29].rstrip() == cue_tiles(cue), (pid,index,line,cue)
                 checked += 1
         r.step(0,15)
         assert r.nes[0x781E] == 1
@@ -132,7 +144,8 @@ def main():
     r.nes.load(start)
     target = tuple(solutions[17]["solution"][0])
     taps = play_route(r,r.ram(0x400,128),target)
-    assert line == cue_line(taps,target) == b"FROM 5 FLAT TAP R B R", line
+    assert cue_line(taps,target) == b"FROM 5 FLAT TAP R B R"
+    assert line == cue_tiles(cue_line(taps,target)), line
 
     # Case 49 turns five rows before landing. Check both the earlier
     # controller instruction and the final destination on the same card.
@@ -156,7 +169,7 @@ def main():
     r.nes.load(state)
     taps = play_route(r,r.ram(0x400,128),tuple(turn))
     assert taps[0][0][1] == 6
-    assert hint[20*32+4:20*32+29].rstrip() == cue_line(taps,turn)
+    assert hint[20*32+4:20*32+29].rstrip() == cue_tiles(cue_line(taps,turn))
     play_route(r,r.ram(0x400,128),tuple(finish))
     r.step(0,15)
     assert r.nes[0x781E] == 1

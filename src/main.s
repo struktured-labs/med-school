@@ -8,6 +8,8 @@
 PASTEL = 0
 .endif
 
+; Inverse button tiles in pattern table zero (mkassets.py).
+.define KEY_START $BD,$BE,$BF,$75,$BE
 PPUCTRL   = $2000
 PPUMASK   = $2001
 PPUSTATUS = $2002
@@ -897,6 +899,20 @@ mod_a:
 @d: rts
 
 gen_pills:
+  ; The preset loader replaces the entire playable queue and NEXT.
+  ; Preserve the stream for later rounds without shuffling unused bags.
+  lda exp_mode
+  beq @live
+  ldy #128                  ; CLASSIC takes one sample per entry
+  lda rng_mode
+  beq @advance
+  ldy #120                  ; FAIR shuffles 15 bags with 8 samples each
+@advance:
+  jsr rng_step
+  dey
+  bne @advance
+  rts
+@live:
   lda rng_mode
   beq @classic
   jmp gen_fair
@@ -1512,6 +1528,24 @@ draw_vs_headers:
   rts
 .popseg
 
+; As on the pause chart, use the NMI signal instead of polling
+; PPUSTATUS at the edge of VBlank. No audio, OAM or scroll work
+; can interrupt this handoff. Disable NMI again before bulk writes.
+preset_wait_blank:
+  lda #NMI_BLANK
+  sta nmi_ready
+  lda visible_ctrl
+  ora #$80
+  sta PPUCTRL
+  lda #NMI_BLANK
+:
+  cmp nmi_ready
+  beq :-
+  lda #0
+  sta PPUCTRL
+  bit PPUSTATUS
+  rts
+
 start_match:
   lda #0
   sta P1::wins
@@ -1544,7 +1578,15 @@ start_match:
   ; fall through
 start_round:
   jsr msr_reset
+  lda exp_mode
+  beq @regular
+  jsr preset_wait_blank
+  sta PPUMASK
+  sta nmi_ready
+  beq @blank
+@regular:
   jsr screen_off
+@blank:
   lda ctp_lo               ; cell->tile pointer must be valid before new_round
   sta ctp                  ; builds the playfield. Leaving it unset uploaded
   lda ctp_hi               ; garbage tiles, which then "scanned in" over the
@@ -1625,7 +1667,20 @@ start_round:
   jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
 :
+  lda exp_mode
+  beq @live
+  ; Preserve the first HUD upload. Discard a stale VBlank flag
+  ; from the nametable copy before re-enabling interrupts.
+  lda nmi_ready
+  pha
+  bit PPUSTATUS
+  jsr preset_wait_blank
+  pla
+  sta nmi_ready
+  jmp @show
+@live:
   jsr wait_present
+@show:
   jsr restore_play_palette
   jmp present_frame
 
@@ -1673,7 +1728,7 @@ puzzle_pause:
   lda #2
   sta nmi_ready
   rts
-@label: .byte "  PAUSE  "," B:LIST  "
+@label: .byte "  PAUSE  "," ",$BC,":LIST  "
 
 ; ------------------------------------------------------------- per frame
 game_tick:
@@ -3039,8 +3094,8 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   bne @cue
   rts
 @prompt:
-  .byte 10, >($2000+28*32+11), <($2000+28*32+11), "START:NEXT", 0
-  .byte 10, >($2000+28*32+11), <($2000+28*32+11), "START:MENU", 0
+  .byte 10, >($2000+28*32+11), <($2000+28*32+11), KEY_START,":NEXT", 0
+  .byte 10, >($2000+28*32+11), <($2000+28*32+11), KEY_START,":MENU", 0
 @tchg:
   lda P1::wins
   sta TRO_W1
@@ -3958,10 +4013,10 @@ palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$01,$11,$21, $0F,$30,$27,$38
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$30,$10,$21
 .endif
-; stage-select menu: 0 1P (cyan), 1 2P / help (white), 2 wallpaper, 3 title+options
+; stage-select menu: 0 1P (cyan), 1 2P / help (white), 2 wallpaper, 3 footer buttons
 ; colour 2 = gold headings and selected row; colour 3 = uniform blue frame
 menu_palette:
-  .byte $0F,$31,$28,$21, $0F,$30,$28,$21, $0F,$01,$11,$21, $0F,$30,$28,$21
+  .byte $0F,$31,$28,$21, $0F,$30,$28,$21, $0F,$01,$11,$21, $0F,$28,$28,$21
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$17,$27,$38
 .include "ui_shell.inc"
 .assert menu_palette-palette = 32 .and ui_palette-palette = 64, error, "palette stride"
@@ -4001,8 +4056,8 @@ hard_eval:
 .popseg
 messages:
   .byte "         ", "         "
-  .byte "  CLEAR! ", "  START  "
-  .byte "GAME OVER", "  START  "
+  .byte "  CLEAR! ", KEY_START,"NEXT"
+  .byte "GAME OVER", KEY_START,"MENU"
 vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 speed_up_text: .byte "SPEED UP"

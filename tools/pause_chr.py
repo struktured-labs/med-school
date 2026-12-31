@@ -4,7 +4,7 @@
 # Use the unused highlight slot for [ so ASCII # can label case numbers.
 PT_TL, PT_TR, PT_BL, PT_BR = 0x22, 0xDB, 0x24, 0x25
 PT_H, PT_V = 0x2C, 0x27
-PT_ML, PT_MR = 0x2A, 0x2B          # left / right tee (divider joins outer frame)
+PT_ML, PT_MR = 0x2A, 0xDC          # left / right tee (divider joins outer frame)
 PT_BAR = [0x3B, 0x3C, 0x3D]        # meter cell in colour 1, 2, 3
 PT_EMPTY, PT_HALF = 0x3F, 0x40
 PT_CROSS, PT_PILL = 0x5B, 0x5C
@@ -32,6 +32,11 @@ def pause_chr(tiles):
     put(PT_H,   ["........","........","33333333","33333333","........","........","........","........"])
     put(PT_V,   ["..33...."]*8)
     put(PT_ML,  ["..33....","..33....","..333333","..333333","..33....","..33....","..33....","..33...."])
+    # Reserve ASCII + for goals and simultaneous controls. Like
+    # the top-right corner, the tee takes an unused highlight slot.
+    assert all(v == 2 for row in pt[PT_MR] for v in row)
+    put(ord("+"), ["........", "...1....", "...1....", ".11111..",
+                   "...1....", "...1....", "........", "........"])
     put(PT_MR,  ["..33....","..33....","3333....","3333....","..33....","..33....","..33....","..33...."])
     # Training and Case Files both print ASCII & in this pattern table.
     # Move the rule to the former dotted leader and keep $26 printable.

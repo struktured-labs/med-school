@@ -1,6 +1,7 @@
 """Watch real HUD updates across locks, incoming junk, pause and retry."""
 from training_mode import (Rom, ROM, LAB, BTN_SEL, BTN_START, BTN_A, BTN_LEFT, BTN_DOWN, enter_picker,
                            select_lesson, wait_for_play, on_result)
+from emu import KEY_START
 from puzzle_mode import steer_and_drop
 from fellowship import frames
 from pause_commentary import nt, NT0, NT1, wait_done
@@ -117,7 +118,8 @@ def check_exit():
         saved = r.ram(0x6000,0x1800)
         r.press(BTN_START,gap=12)
         if screen == 1:
-            assert b"START:PLAY SEL:BOARD B:LIST" in nt(r,NT1)[832:864]
+            assert b"START:RESUME  SEL:BOARD" in nt(r,NT1)[832:864]
+            assert b"B: LIST" in nt(r,NT1)[864:896]
             r.press(BTN_SEL,gap=12)
             frozen = frames(r)
             r.press(BTN_B,gap=8)
@@ -496,7 +498,7 @@ def check_solo_clears():
         expected = [empty, (b"  COMBO! ", b" 3 LINES " if chain else b" 2 LINES ")]
         if chain:
             expected.append((b" 2X CHAIN", b" 4 LINES "))
-        expected.append((b"  CLEAR! ", b"  START  ") if finish else empty)
+        expected.append((b"  CLEAR! ", KEY_START + b"NEXT") if finish else empty)
         assert changes == expected, changes
         assert r.r("P1::vcount") == int(not finish)
         if finish:

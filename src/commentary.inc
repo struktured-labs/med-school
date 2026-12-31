@@ -1640,7 +1640,7 @@ PT_BR = $25
 PT_H  = UI_H
 PT_V  = $27
 PT_ML = $2A
-PT_MR = $2B
+PT_MR = UI_MR
 PT_SOLID = $12
 PT_BAR_R = $3B
 PT_BAR_Y = $3C
@@ -1807,6 +1807,8 @@ pc_chart_entry:
   cpx exp_caps_par
   bcc @pair
 @controls:
+  ldy #@regular-@items
+  jsr @label
   ldy #@preset-@items
 @label:
   jsr @position
@@ -1873,7 +1875,7 @@ pc_chart_entry:
 @plan:
   chart_item 15, 3, pc_plan-pc_title
 @preset:
-  chart_item 26, 2, pc_list-pc_title
+  chart_item 27, 9, pc_list-pc_title
 
 ; pause palette (rendering off)
 b1_palette_start:
@@ -2026,11 +2028,11 @@ pc_lbl_p2:     .byte $1D,"2",0
 pc_lbl_cpu:    .byte $15,$1D,$62,0
 pc_lbl_rx:     .byte $1E,$64,0
 pc_footer:    .byte PT_PILL,"  START:RESUME  SEL:BOARD",0
-pc_menu_hint: .byte "     B:QUIT TO MENU     ",0
-pc_confirm:   .byte "A:END GAME      B:CANCEL",0
+pc_menu_hint: .byte "     B: LEAVE           ",0
+pc_confirm:   .byte "    A:  QUIT    B:  BACK",0
 .assert pc_confirm-pc_menu_hint = 25 .and *-pc_confirm = 25, error, "quit row width"
 pc_plan:      .byte "PLAN ",0
-pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
+pc_list:      .byte "B: LIST",0
 pc_analyzing: .byte "READING THE CHART...",0
 .assert * - pc_title <= 256, error, "chart label offset overflow"
 ; pause BG palettes: 0 virus colours (meters), 1 white text + cyan frames,
@@ -2042,6 +2044,8 @@ pc_attr:
   .byte 1,$D5, 6,$F5, 1,$75
   ; Columns 8-29 include the first red icon and its first bar.
   .byte 18,$55, 5,$05, 1,$45
-  .byte 8,$55, 1,$99, 6,$AA, 1,$66, 16,$55
+  .byte 8,$55, 1,$99, 6,$AA, 1,$66
+  ; The two footer lines align their buttons under START and SEL.
+  .byte 1,$55, 1,$D5, 1,$F5, 2,$55, 1,$F5, 10,$55
 pc_attr_end:
 .segment "BANK1"

@@ -334,7 +334,8 @@ local function main()
   end
   local function rule(goal)
     if goal==6 or goal==8 then checkPlan(nil) else checkPlan(PLANS[rd(0x7815)+1]) end
-    local line=rowtext(6)
+    check(rowtext(6):sub(1,6)=="GOAL: ",rowtext(6))
+    local line=rowtext(6):sub(7)
     check(line:match("^%s*(.-)%s*$")==rules[1+goal],line.." goal "..goal)
   end
   rule(OBJECTIVES[rd(0x7815)+1])
@@ -517,7 +518,7 @@ local function main()
   check(rowtext(26):find("L:IMPROVE  R:NEW",1,true),rowtext(26))
   -- Fast in-page moves must clear the prior arrow, notice and longer role.
   tap("down"); tap("down")
-  check(rd(0x7812)==2 and rowtext(24)=="01/10    UP AND SEL: PREV  ",rowtext(24))
+  check(rd(0x7812)==2 and rowtext(24)=="01/10    UP+SEL: PREV      ",rowtext(24))
   check(rowtext(22)==" COACH: PILL   - TRIAGE    ",rowtext(22))
   for i=0,15 do
     check(ppu(0x2003+32*(6+i))==(i==2 and 0x82 or 32),"stale arrow at "..i)
@@ -565,7 +566,7 @@ local function main()
   wr(base+0x1C4+1,4)
   run(100,"right"); idle(8)
   check(rd(0x7812)==32 and rowtext(6):find("33. CROSS CUT",1,true),rowtext(6))
-  check(rowtext(24)=="04/10    UP AND SEL: PREV  ",rowtext(24))
+  check(rowtext(24)=="04/10    UP+SEL: PREV      ",rowtext(24))
   tap("right"); idle(8)
   check(rd(0x7812)==63 and rowtext(13):find("64. FINAL PULSE",1,true),rowtext(13))
   tap("right"); idle(8)

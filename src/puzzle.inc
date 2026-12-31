@@ -466,15 +466,20 @@ puz_picker_draw:
 
   ; Banner (row 2)
   b2_text 2, 5, str_puz_title
+  b2_text 6, 3, str_goal_tag
   lda puz_page
   bne @still
   b2_text 4, 4, str_fall_normal
   b2_text 18, 4, str_fall_help
+  jsr ui_strip
+  .byte $E0, $2A,$5A,$1A,$0A,$0A,$0A,$0A,$8A
   ldy #0
   beq @highlight
 @still:
   b2_text 4, 4, str_fall_still
   b2_text 18, 3, str_fall_keys
+  jsr ui_strip
+  .byte $E0, $6A,$5A,$0A,$5A,$0A,$4A,$1A,$8A
   ldy #8
 @highlight:
   ; Highlight START and the selected fall choice. Keep the goal
@@ -489,8 +494,8 @@ puz_picker_draw:
   bne @colors
   beq @ready
 @attributes:
-  .byte $AA,$05,$01,$04,$05,$05,$0A,$8A
-  .byte $AA,$05,$01,$00,$0A,$06,$05,$85
+  .byte $6A,$55,$01,$04,$05,$05,$0A,$8A
+  .byte $6A,$55,$01,$00,$0A,$06,$05,$85
 @ready:
 
   lda #0
@@ -615,7 +620,7 @@ puz_picker_selectors:
 @info_card:
   ; Rows 6 and 16 are always fully replaced. Index by the actual
   ; objective, since a change of case alone can change the rule.
-  ui_position 6, 7
+  ui_position 6, 9
   ldx #PUZ_RULE_POS
   ldy #5
   jsr puz_upload_tail
@@ -643,20 +648,28 @@ puz_picker_selectors:
   lda #17
   jsr ui_divider
 
-  ; Stats (rows 19..21)
-  b2_text 19, 3, str_rec_solv
+  ; Separate the controls from the two progress rows.
+  b2_text 20, 3, str_rec_solv
   jsr b2_solved_streak
 
   b2_text 21, 3, str_rec_best
   jsr b2_best_daily
 
-  ; Divider row 24 + Footer rows 25..26
+  ; Divider row 24 + Footer rows 25 and 27
   lda #24
   jsr ui_divider
 
   b2_text 25, 3, str_puz_f1
 
-  b2_text 26, 3, str_puz_f2
+  b2_text 27, 3, str_puz_f2
+  ; Keys occupy their own two-column blocks in the footer.
+  jsr ui_strip
+  .byte $F0, $66,$10,$04,$50,$55,$15,$00,$88
+  jsr ui_strip
+  .byte $D0, $AA,$AA,$AA,$22,$00,$00,$00,$88
+  jsr ui_strip
+  .byte $D8, $A2,$A0,$A0,$20,$00,$00,$00,$88
+
 
   ; professor tutor on the puzzle picker, beside the fixed-width category name
   lda #$F4
@@ -664,20 +677,8 @@ puz_picker_selectors:
   ldy #56
   jsr call_card_tutor
   ; Reserve background palette 3 for the queue icons on this card.
-  ui_position 31, 0
-  lda #$5A
-  ldx #8
-@grades:
-  sta PPUDATA
-  dex
-  bne @grades
-  ui_position 31, 10
-  lda #$D5
-  sta PPUDATA
-  lda #$F5
-  sta PPUDATA
-  sta PPUDATA
-  sta PPUDATA
+  jsr ui_strip
+  .byte $E8, $AA,$5A,$DA,$FA,$FA,$FA,$AA,$AA
   jsr prepare_card
   lda #$3F
   sta PPUADDR
@@ -1815,6 +1816,8 @@ puz_result_grade:
   lda exp_arm
   cmp #2
   bne :+
+  jsr ui_strip
+  .byte $E0, $2E,$5F,$1F,$0F,$0F,$0F,$0F,$8B
   b2_text 18, 5, str_side
 :
   jsr puz_hint
@@ -1866,6 +1869,10 @@ puz_result_grade:
   jsr ui_one_based
 @footer:
   b2_text 26, 4, str_puz_rp2
+  jsr ui_strip
+  .byte $F0, $22,$55,$15,$00,$00,$10,$00,$88
+  jsr ui_strip
+  .byte $C8, $A2,$A5,$A1,$A0,$A5,$A0,$A0,$A8
 
   lda exp_puz_idx
   jsr puz_get_solved_byte
@@ -1913,6 +1920,10 @@ puz_track_route:
 ; A few tucks need a second instruction to reach the entry itself.
 ; The index includes the $A0 cue bias. Each tap packs a one-based
 ; row and a two-bit button. The last tap has its sign bit set.
+CUE_LEFT  = $9C
+CUE_RIGHT = $9D
+CUE_A     = $9E
+CUE_B     = $9F
 puz_approach:
   ldx hint_turn
   ldy hint_prep,x
@@ -1951,7 +1962,7 @@ puz_approach:
   bpl @tap
   clc
   rts
-@keys: .byte "LRAB"
+@keys: .byte CUE_LEFT,CUE_RIGHT,CUE_A,CUE_B
 
 ; FROM denotes the landing row. C and R give an earlier tap position.
 ; On the comparison screen, keep the case ID between the board
@@ -1983,13 +1994,13 @@ puz_move_cue:
   lda pill_a,y
   cmp pill_b,y
   beq @shift
-  lda #'A'
+  lda #CUE_A
   jsr @key
 @turn_a:
-  lda #'A'
+  lda #CUE_A
   bne @turn
 @turn_b:
-  lda #'B'
+  lda #CUE_B
 @turn:
   jsr @key
 @shift:
@@ -2001,11 +2012,11 @@ puz_move_cue:
   beq @drop
   bcs @right
   inx
-  lda #UI_LEFT_ARROW
+  lda #CUE_LEFT
   bne @print
 @right:
   dex
-  lda #UI_ARROW
+  lda #CUE_RIGHT
 @print:
   jsr @key
   jmp @move
@@ -2056,10 +2067,45 @@ puz_move_cue:
   lda #>puz_words
   adc #0
   sta exp_ui_ptr+1
+  ; Each literal begins with a space. Preserve FLAT and TAP. The
+  ; first token in all other literals is a turn or direction.
+  ldy #1
+  lda (exp_ui_ptr),y
+  cmp #'F'
+  beq @flat
+  cmp #'L'
+  beq @left
+  cmp #'R'
+  beq @rightkey
+  clc
+  adc #(CUE_A-'A')
+  jsr @button
+@rest:
+  iny
+  lda (exp_ui_ptr),y
+  beq @next
+  sta PPUDATA
+  jmp @rest
+@flat:
   jsr b2_puts
+  jmp @next
+@left:
+  lda #CUE_LEFT
+  bne @direction
+@rightkey:
+  lda #CUE_RIGHT
+@direction:
+  jsr @button
+@next:
   inx
   lda puz_steps-1,x
   bpl @word
+  rts
+@button:
+  pha
+  jsr ui_space
+  pla
+  sta PPUDATA
   rts
 @column:
   ldx hint_turn
@@ -2081,6 +2127,8 @@ puz_hint:
   inx
   txa
   pha
+  jsr ui_strip
+  .byte $E0, $2E,$5F,$1F,$0F,$0F,$0F,$0F,$8B
   b2_text 19, 5, str_improve_case
   pla
   jsr ui_put_count
@@ -2092,10 +2140,18 @@ puz_hint:
   inx
   txa
   pha
+  jsr ui_strip
+  .byte $E8, $22,$05,$01,$00,$00,$00,$00,$88
   b2_text 21, 5, str_next_open
   pla
   jmp ui_put_count
 puz_miss_hint:
+  lda exp_arm
+  cmp #2
+  beq :+
+  jsr ui_strip
+  .byte $E8, $22,$05,$01,$00,$00,$00,$00,$88
+:
   ui_position 21, 4
   lda exp_arm
   cmp #2

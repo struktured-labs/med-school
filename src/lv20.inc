@@ -133,6 +133,10 @@ lv20_enter:
   sta PPUDATA
   dex
   bne @fl
+  jsr ui_strip
+  .byte $F0, $22,$00,$40,$50,$00,$00,$00,$88
+  lda #24
+  jsr ui_divider
   lda #10
   jsr audio_song            ; SWING RX: upbeat celebration
   jsr lv20_build_sprites
@@ -515,18 +519,8 @@ lv20_spr_pal:
   .byte $0F, $16, $28, $30
 
 lv20_attr:
-  ; rows 0..3: top pal0, bottom (banner row 2) pal1 gold -> $50
-  .byte $50,$50,$50,$50,$50,$50,$50,$50
-  ; rows 4..11: pal1 gold honours text
-  .byte $55,$55,$55,$55,$55,$55,$55,$55
-  .byte $55,$55,$55,$55,$55,$55,$55,$55
-  ; rows 12..23: pal2 cyan stars / stage
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  ; rows 24..31: pal0 white prompt / frame
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
+  ; ui_card expands each byte across one four-row band.
+  .byte $50,$55,$55,$AA,$AA,$AA,$00,$00
 
 ; star positions as PPU addresses (hi, lo), rows 12..20
 lv20_star_pos:

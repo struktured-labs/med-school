@@ -388,23 +388,29 @@ sram_commit_tag: .byte "OK!", $00
 ; call so prior contents of the volatile work page never matter.
 sram_crc_lo = SRAM_WORK+$100
 sram_expand_crc:
-  ldx #0
-@byte:
-  stx tmp0
-  txa
-  .repeat 4
-    lsr
-  .endrepeat
-  eor tmp0
-  sta tmp0
-  .repeat 5
-    asl
-  .endrepeat
-  eor tmp0
+  ; Expand all 16 rows for one low nibble at a time. Moving to
+  ; the next row changes only the high nibble of the index, so
+  ; every column uses the same precomputed XOR. This keeps the
+  ; launch bookmark short even with the setup music running.
+  ldx #15
+sram_crc_column:
+  lda sram_crc_first,x
   sta sram_crc_lo,x
-  inx
-  bne @byte
+  .repeat 15, row
+    .scope
+      delta = row ^ (row + 1)
+      folded = (delta << 4) ^ delta
+      eor #.lobyte(folded ^ (folded << 5))
+      sta sram_crc_lo + 16 * (row + 1),x
+    .endscope
+  .endrepeat
+  dex
+  bpl sram_crc_column
   rts
+sram_crc_first:
+  .repeat 16, col
+    .byte .lobyte(col ^ (col << 5))
+  .endrepeat
 sram_crc_hi:
   .byte $00, $10, $20, $30, $40, $50, $60, $70, $81, $91, $A1, $B1, $C1, $D1, $E1, $F1
   .byte $12, $02, $32, $22, $52, $42, $72, $62, $93, $83, $B3, $A3, $D3, $C3, $F3, $E3

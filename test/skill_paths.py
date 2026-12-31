@@ -148,7 +148,7 @@ def check_page_steps():
     def check(page,offset=0):
         screen = nt(r,NT0)
         assert r.nes[0x7812] == starts[page]+offset, (page,r.nes[0x7812])
-        assert screen[771:798] == f"{page+1:02}/10    UP AND SEL: PREV  ".encode()
+        assert screen[771:798] == f"{page+1:02}/10    UP+SEL: PREV      ".encode()
         assert screen[(6+offset)*32+3] == 0x82
 
     # Confirmation during a blank page must bind to that selection.
@@ -230,7 +230,7 @@ def check_mirror_list():
     regular = tap(r,0)
     initial = r.nes.save()
     saved = r.ram(0x6000,0x1800)
-    assert b"STARS 48/48" in regular and b"RIGHT AND SEL: SWAP LIST" in regular
+    assert b"STARS 48/48" in regular and b"R+SEL:FLIP" in regular
     # Either first key alone would advance a whole page on this save.
     for first,second in ((BTN_SEL,BTN_RIGHT),(BTN_RIGHT,BTN_SEL)):
         for delay in (0,1,4):
