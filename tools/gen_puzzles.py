@@ -794,7 +794,6 @@ def triple_wave(var):
 def pressure_neck(var):
     # Open both columns on row two. Then use the exposed blue stacks
     # to set up a side double, a buried red or a slide under the roof.
-    shape = var // 2
     cols = [''] * 8
     pair = None
     if var == 1:
@@ -811,9 +810,12 @@ def pressure_neck(var):
         # The second double exposes the buried red on the outside.
         cols[2:5] = ['byryRrrBbb', 'rybryryBbbRrr', 'rbyrbyryybYyy']
         queue, moves = ['ry', 'bb', 'ry'], [(3, 0), (2, 2), (2, 1)]
-    elif shape == 1:
-        cols[2:5] = ['rybryryBbb', 'byryRrrBbbRrr', 'rbyrbyryybYyy']
-        queue, moves = ['yr', 'bb', 'ry'], [(3, 2), (2, 0), (3, 1)]
+    elif var == 2:
+        # Three blue caps compete for two halves. Take the outside
+        # pair so the final upright can cut through both buried colors.
+        cols[3:5] = ['byryrbybybRrr', 'rbyrbyryybYyy']
+        cols[5:] = ['rybyrybbb', 'ybryryBbb', 'YyyRrrBbb']
+        queue, moves = ['yr', 'bb', 'ry'], [(3, 2), (6, 0), (7, 1)]
     else:
         cols[:5] = ['byrby', 'Rrr', 'yryBbb', 'byrbyrybrbRrr', 'rbyrbyrbybYyy']
         pair = (10, 0, 'by')
@@ -2024,6 +2026,8 @@ def main():
                         mid,_,_ = lock_capsule(mid,pill,*move)
                 if case == (4,2,1):
                     budget = 6
+                if case == (4,2,2):
+                    budget = 9  # reverse, cross to the wall and stand upright
                 if case == (1,1,0):
                     budget = 5
                     for pose in reachable_locks(board):

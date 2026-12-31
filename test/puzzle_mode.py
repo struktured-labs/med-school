@@ -356,6 +356,17 @@ def verify_all_puzzles_offline(recs, sols):
                 elif 0 < left < gp.count_viruses(board):
                     bait = True
             assert bait, pid
+            if pid == 86:
+                # Compare the adjacent two-stack clears. Only the smaller
+                # score leaves a winning finish, even allowing tucks.
+                post, _, _ = gp.lock_capsule(board, rec["queue"][0], *sol[0])
+                for x in (5,6):
+                    move = (x,6,0)
+                    assert move in gp.reachable_locks(post)
+                    end, _, lines = gp.lock_capsule(post, rec["queue"][1], *move)
+                    assert lines == (3 if x == 5 else 2)
+                    win = gp.solve_puzzle(end, rec["queue"][2:], gp.OBJ_NECK_CLR, 0, 1)
+                    assert win == (None if x == 5 else [(7,9,1)])
             if pid in (88, 89):
                 assert rec["targets"][2] & 128
                 assert not gp.solve_puzzle(board, rec["queue"], rec["obj"], 0, 3,
@@ -708,6 +719,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     if expect_pass and matched is None and pid in (84,85):
         assert r.ram(0x7860,3) == ([2,1,2] if pid == 84 else [2,2,2])
         assert r.ram(0x7858,3) == ([1,1,1] if pid == 84 else [1,1,2])
+    if expect_pass and pid == 86:
+        assert r.ram(0x7858,3) == [1,1,2] and r.ram(0x781B,2) == [2,2]
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (8,9,11):
@@ -864,6 +877,12 @@ def replay_buckets(recs, sols):
                     assert r.ram(0x781B,2) == [2,2]
                     assert r.r("P1::vcount") == 1 and r.nes[0x470] == 5
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
+                tap(BTN_SEL)
+            if pid == 86:
+                miss = [(3,2,2),(5,6,0),(7,6,1)]
+                solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
+                assert r.r("P1::vcount") == 3 and r.ram(0x781B,2) == [1,3]
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid in (84,85):
                 # The tempting center clear still lets the last pair score
