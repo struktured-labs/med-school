@@ -262,7 +262,9 @@ to 4 at the floor. In Mirror, count from the right and slide right.
 Pulse Lab (57–64) asks for exactly one wave on odd drops and exactly two
 on even drops. Two lines together count as one wave. Clear a support and
 let a second match fall into place for two. The HUD shows the next wave
-target and how many drops hit it. Finish with two floor slides in Two
+target and how many drops hit it. In Turn the Beat, use the red half to
+clear a row and a column while blue clears the other column. Starting
+upright can keep the beat but strand the blue germ. Finish with two floor slides in Two
 Pockets and a seven-drop sequence in Final Pulse.
 
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.

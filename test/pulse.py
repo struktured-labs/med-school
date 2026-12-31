@@ -40,6 +40,23 @@ def main():
         miss = route[:-1]+[(3,0)] if route[-1] != (3,0) else route[:-1]+[(3,2)]
         if idx == 56:
             miss = route[::-1]
+        if idx == 57:
+            # Standing the opener scores twice and keeps the beat,
+            # but misses the blue germ. Reversing the waves kills
+            # every germ while missing both beats.
+            opening = r.nes.save()
+            saved = r.ram(0x6000,0x1800)
+            for wrong, waves, lines, left, hits in (
+                ([(4,3),(0,3)], [1,2], [2,2], 1, 2),
+                ([(0,1),(3,2)], [2,1], [2,3], 0, 0),
+            ):
+                play(r,idx,wrong)
+                r.step(0,12)
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == left
+                assert r.ram(0x7858,2) == waves and r.ram(0x7860,2) == lines
+                assert r.nes[0x783E] == hits
+                assert r.ram(0x6000,0x1800) == saved
+                r.nes.load(opening)
         play(r,idx,miss)
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)
@@ -53,6 +70,8 @@ def main():
         play(r,idx,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
         assert r.nes[0x783E] == len(route)
+        if idx == 57:
+            assert r.ram(0x7860,2) == [3,2] and r.ram(0x7858,2) == [1,2]
         r.step(0,12)
         assert b"MISSED DROP" not in nt(r,NT0)
         assert f"ON BEAT: {len(route):02d}/{len(route):02d}".encode() in nt(r,NT0)

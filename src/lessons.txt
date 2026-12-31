@@ -748,17 +748,17 @@ r  y  .  .  .  .  R  y
 R  Y  .  .  .  .  b  Y
 
 58 TURN THE BEAT
-OPEN WITH A FLAT PAIR.
+FLAT FOR ALL THREE LINES.
 STAND THE NEXT ONE UP.
 BLUE GOES UNDER RED.
 WAVES 1-2
 OBJ_PULSE 2 1 br rb rb MONITR
 b  .  .  .  .  .  .  .
 b  .  .  .  .  .  .  .
-B  .  .  .  .  .  .  .
-r  .  .  b  r  .  .  .
-r  .  .  b  r  .  .  .
-R  .  .  B  R  .  .  .
+B  b  .  .  .  r  r  R
+r  b  r  b  r  r  b  y
+r  b  r  b  r  r  b  y
+R  y  r  B  R  y  b  r
 
 59 OFF BEAT
 SLIDE UNDER THE LINK.
