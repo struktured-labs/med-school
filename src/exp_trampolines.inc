@@ -126,6 +126,29 @@ call_enter_menu:
   jmp enter_menu_game
 
 
+; A = active or pending slot page, X = lesson. Keep X intact while
+; locating the four-byte record across the puzzle and clock gaps.
+trn_record_address:
+  cpx #TRN_FIRST_PAGE
+  adc trn_mirror             ; carry skips the puzzle page
+  sta exp_ui_ptr+1
+  lda #0                     ; both slots are page aligned
+  sta exp_ui_ptr
+  txa
+  asl
+  asl
+  bcc :+
+  inc exp_ui_ptr+1           ; wrap at lesson index 64
+  inc exp_ui_ptr+1           ; skip the clock page
+  clc
+:
+  adc #SV_TRN_BASE
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  tay
+  rts
+
 ; A = slot high byte including the Mirror offset. Return the clock
 ; address in (exp_ui_ptr),Y. Both the coach and score writer use this.
 ; Keep earlier clocks intact when a revised board changes the race.

@@ -218,7 +218,15 @@ b1_puts:
   pla
   jmp @expand
 @literal:
+  ; Uppercase letters form a contiguous run. Only other glyphs
+  ; and substitutions need a lookup. Both paths leave carry clear.
+  cmp #TRN_LETTER_A
+  bcc @lookup
+  adc #('A'-TRN_LETTER_A-1)
+  bne @emit
+@lookup:
   lda trn_alphabet-1,x
+@emit:
   ldx paused
   beq trn_emit
   jsr pc_token
@@ -557,30 +565,9 @@ trn_grade:
   lda #0
   rts
 :
-  lda sram_slot_ptr
-  sta exp_ui_ptr
   lda sram_slot_ptr+1
-  clc
-  adc trn_mirror
-  sta exp_ui_ptr+1
-  ; Grade pages skip puzzle flags at 16 and personal clocks at 64.
-  txa
-  cmp #TRN_FIRST_PAGE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  asl a
-  asl a
-  bcc :+
-  inc exp_ui_ptr+1
-  inc exp_ui_ptr+1
-  clc
-:
-  adc #(SV_TRN_BASE+1)
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
+  jsr trn_record_address
+  iny                       ; grade follows the completion byte
   lda (exp_ui_ptr),y
   rts
 

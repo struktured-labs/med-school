@@ -59,7 +59,45 @@ def check_palette_changes():
     assert palette() == play
 
 
+def check_grade_pages():
+    from fellowship import old_profile
+    from mmc1_sram import slot_crc_python
+    from pause_commentary import nt, NT0
+    from training_mode import BTN_UP, BTN_B
+    from study_board import lessons
+
+    # Use different grades next door and across the two sides. An
+    # all-S save would conceal a wrong page or an off-by-one index.
+    r = boot("", None)
+    profile = old_profile(r)
+    maps = list(lessons(Path("src/lessons.txt").read_text()))
+    for side in (0, 1):
+        total = 0
+        page = side * 0x400
+        for i, (_, _, _, _, queue, _) in enumerate(maps):
+            offset = (0x80 if i < 16 else 0x180 if i < 64 else 0x280) + 4*i
+            grade = 3 + (i+side)%3
+            total += grade-2
+            profile[page+offset:page+offset+4] = bytes((1,grade,len(queue)-1,grade-2))
+        profile[page+0x15:page+0x17] = bytes((85,total))
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2,"little"))
+    enter_picker(r)
+    saved = read_sram(r, SLOT_A, 2*SLOT_SIZE)
+    for i in range(85):
+        if i:
+            r.press(BTN_DOWN, gap=10)
+        r.press(BTN_A, gap=12)
+        assert r.nes[0x7812] == i
+        assert nt(r,NT0)[22*32+23:22*32+28] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
+        r.press(BTN_UP, gap=14)
+        assert b"MIRROR GRADE " + (b"A", b"S", b"B")[i%3] in nt(r,NT0), i
+        r.press(BTN_B, gap=13)
+    assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == saved
+
+
 def main():
+    check_grade_pages()
     check_palette_changes()
     stock = Path("build/medschool.nes").read_bytes()
     assert len(stock) == 16 + 65536 + 8192

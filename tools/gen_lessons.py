@@ -124,7 +124,10 @@ def coach_text(source):
     def data(values):
         return "  .byte " + ", ".join(f"${v:02X}" for v in values)
 
-    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet),
+    letters = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    assert alphabet.endswith(letters)
+    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet[:-len(letters)]),
+             f"TRN_LETTER_A = {code[ord('A')]}",
              f"TRN_LITERALS = {literals}"]
     lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
     indexed = [f"trn_line_{i}" for i in range(0, count, 5)]

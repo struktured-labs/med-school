@@ -328,29 +328,6 @@ b2_begin_save:
   sta exp_ui_ptr+1
   rts
 
-; A = active or pending slot page, X = lesson. Keep X intact while
-; locating the four-byte record across the puzzle and clock gaps.
-b2_lesson:
-  cpx #TRN_FIRST_PAGE
-  adc trn_mirror             ; carry skips the puzzle page
-  sta exp_ui_ptr+1
-  lda #0                     ; both slots are page aligned
-  sta exp_ui_ptr
-  txa
-  asl
-  asl
-  bcc :+
-  inc exp_ui_ptr+1           ; wrap at lesson index 64
-  inc exp_ui_ptr+1           ; skip the clock page
-  clc
-:
-  adc #SV_TRN_BASE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
-  rts
-
 ; Record Training lesson completion into SRAM.
 ; Inputs: exp_lesson (0..84), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
@@ -373,7 +350,7 @@ exp_save_training_b2:
 @grades:
   ldx exp_lesson
   lda sram_target_ptr+1
-  jsr b2_lesson
+  jsr trn_record_address
   ; +0: completed = 1
   lda #1
   sta (exp_ui_ptr),y
@@ -408,7 +385,7 @@ exp_save_training_b2:
   ldx #0
 @sum:
   lda sram_target_ptr+1
-  jsr b2_lesson
+  jsr trn_record_address
   lda (exp_ui_ptr),y
   beq @sn
   inc exp_tmp0
@@ -712,7 +689,7 @@ records_totals:
 @rl_row:
   ldx exp_tmp6
   lda sram_slot_ptr+1
-  jsr b2_lesson
+  jsr trn_record_address
   iny
   lda (exp_ui_ptr),y
   jsr ui_put_grade
