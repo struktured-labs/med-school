@@ -77,6 +77,28 @@ def check_cancelled_reset(rom, lab):
         press(0xf0, 1, 0x80)
         assert r.r("P1::po") == 3
         press(0)
+        # The chart samples both pads during its redraw, before the
+        # next normal game tick. Releasing a chord in stages across
+        # that boundary must not resume play or ask to quit.
+        playing = r.nes.save()
+        for delay in range(1,5):
+            for key in (0x10, 0x40, 0x20):
+                r.nes.load(playing)
+                press(0x10)
+                if delay > 1:
+                    press(0,delay-1)
+                press(0xf0)
+                press(key,12)
+                assert r.r("paused") and r.r("pc_view") == 1, (pad,delay,key)
+                press(0)
+                press(0x80)
+                press(0,10)
+                assert r.r("mode") == 2 and r.r("paused"), (pad,delay,key)
+                press(0)
+                press(0x10)
+                press(0,12)
+                assert not r.r("paused")
+        r.nes.load(playing)
         press(0x10)
         press(0, 14)
         assert r.r("paused")
@@ -115,6 +137,8 @@ def check_soft_reset(rom, lab, pad):
     hold(0xf0, 0xff, 60)
     assert not r.frame.any()
     waiting = r.nes.save()
+    hold(0x10, 0xff, 60)  # releasing only part of the chord must keep waiting
+    assert not r.frame.any()
     # A real button on the other pad still keeps the reset screen blank.
     hold(0, 0x40, 60)
     assert not r.frame.any()

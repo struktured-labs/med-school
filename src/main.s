@@ -573,8 +573,6 @@ soft_reset:
   sta PPUCTRL              ; no NMI: the audio engine is not entered again
   sta PPUMASK
   sta $4015                ; all APU channels off
-  sta sr_hold
-  sta sr_hold+1
   lda #$30
   sta $4000
   sta $4004
@@ -585,6 +583,11 @@ soft_reset:
   bit PPUSTATUS
 @vb: bit PPUSTATUS
   bpl @vb
+  ; Require a full release even if the previous sample was a
+  ; chord. Do not mask the remaining buttons in this wait loop.
+  lda #0
+  sta sr_hold
+  sta sr_hold+1
   ; Use the same pad filtering as the title and game. A floating
   ; port can read $FF forever, including during the release wait.
   jsr read_pads
@@ -713,7 +716,15 @@ read_pads:
   sta sr_hold,x              ; fully released, accept the next fresh press
 :
   cmp #SR_COMBO
-  beq @eat
+  bne @partial
+  ; A card or chart redraw may sample a chord between game ticks.
+  ; Reserve its buttons immediately, without counting an extra tick.
+  lda sr_hold,x
+  bne @eat
+  lda #(SR_GRACE * 32)       ; suppressed, zero held ticks
+  sta sr_hold,x
+  bne @eat
+@partial:
   lda sr_hold,x
   beq @next
 @eat:
