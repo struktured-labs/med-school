@@ -417,15 +417,42 @@ def check_delayed_launch():
     print("OK delayed puzzle launches and generator state after both queue modes")
 
 
+def check_opening_bottle(frame, page, cells, colors, case):
+    # The frame and wallpaper alone can satisfy the full-screen pixel
+    # threshold. Match the very first visible bottle against the record,
+    # independently of the live board RAM and its tile buffers.
+    board = frame[80:208, 96:160].reshape(16, 8, 8, 8, 3)
+    lit = board.any(axis=(1, 3, 4)).ravel()
+    occupied = np.zeros(128, dtype=bool)
+    for pos, cell in cells:
+        occupied[pos] = True
+        y, x = divmod(pos, 8)
+        tile = page[(10+y)*32+12+x]
+        color = cell & 3
+        assert (tile & 3) == color, (case, pos, tile, cell)
+        if cell & 4:
+            assert (tile & 0xFC) in (0x94, 0x60, 0x64), (case, pos, tile)
+        else:
+            shape = (0x80, 0x90, 0x8C, 0x88, 0x84)[cell >> 4]
+            assert (tile & 0xFC) == shape, (case, pos, tile, cell)
+        # A correct tile number can still point to blank CHR or be
+        # rendered through the wrong palette on a partial redraw.
+        rgb = tuple(board[y, :, x].max(axis=(0, 1)))
+        assert colors.setdefault(color, rgb) == rgb, (case, pos, color, rgb)
+    assert np.array_equal(lit, occupied), (case, np.flatnonzero(lit != occupied))
+
+
 def check_launch_budget():
     # Isolate record decoding and the bookmark write from navigation.
     # Restore a fresh picker each time so every launch changes its slot.
-    from still import picker, BTN_LEFT, BTN_SEL, BTN_A
+    from still import picker, BTN_LEFT, BTN_SEL, BTN_A, puzzle_records, nt, NT0
+    records = puzzle_records()
     r = picker()
     for stationary in (False, True):
         if stationary:
             r.press(BTN_LEFT | BTN_SEL, gap=20)
         state = r.nes.save()
+        colors = {}
         for pid in range(252):
             r.nes.load(state)
             for offset, value in enumerate((pid//18, pid//6 % 3, pid, pid % 6)):
@@ -445,6 +472,9 @@ def check_launch_budget():
                 raise AssertionError(("late launch", stationary, pid+1, dark))
             assert r.r("mode") == 2 and r.nes[0x7815] == pid
             assert bool(r.nes[0x786F]) == stationary
+            check_opening_bottle(frame, nt(r, NT0), records[pid]["cells"],
+                                 colors, (stationary, pid+1))
+        assert len(set(colors.values())) == 3, colors
         r.nes.load(state)
     print("OK all 504 NORMAL and STILL launches reach a full bottle within eight frames")
 
