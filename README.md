@@ -553,18 +553,28 @@ straight-only clears for tuck cases and finds a timed route for each placement.
 After rebuilding, `python test/puzzle_mode.py` plays all 252 cases with controller
 input and checks the board after every lock. Six cases share one goal and one byte for
 target, speed and capsule budget. Mixed groups point to six individual
-entries. The loader counts page crossings in the low-byte address table.
-The difference between consecutive record addresses gives the
-length, including the last record thanks to an end marker. Each record
-starts with two rotation bits per move, low bits first. Five-drop hints
-use a second byte. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
+entries. The index stores the combined byte length of each pair of
+cases and a four-bit adjustment to its midpoint. The high bit of the
+length marks a second case that shares the first route. The loader
+reflects that route, cycles the queue colors and reads separate cues
+and boards for each case.
+
+Each independent route stores two rotation bits per move, low bits
+first. Five-drop hints use a second byte. The queue packs two capsule
+IDs per byte, low nibble first. Two-drop cases fit the rotations above
+the last queue entry. The queue is followed by one position byte
 per move with a high bit for obstructed drops. Each flagged move has
 one cue byte after the positions, with a three-bit starting column and
 a five-bit index into the tap instructions. A prefix in $F0–$FE gives
-the earlier row for taps above the landing. Board records use byte-pair compression. Codes $80–$FF expand into pairs
+the earlier row for taps above the landing. When the starting pose
+itself is obstructed, a table keyed by case and move stores the rows
+and button presses needed to reach it.
+
+Board records use byte-pair compression. Codes $80–$FF expand into pairs
 of earlier symbols. Values 0–47 encode single cells with three gap bits.
 Values 48–119 encode linked pairs with two position bits selecting gaps
-0, 1, 6 or 7. Values 120–125 place one of the six single cell types
+0, 1, 6 or a fourth option that depends on orientation. Horizontal pairs
+use gap 2 and vertical pairs use gap 7. Values 120–125 place one of the six single cell types
 two columns beyond the next floor. These values still denote positions
 when read after an absolute skip. Each gap starts one cell past the previous tag’s anchor. The scan goes up each column from the floor,
 starting on the left. Gaps zero through three are literal skips. Seven

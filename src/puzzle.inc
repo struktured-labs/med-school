@@ -1309,8 +1309,9 @@ apply_preset_b2:
   lda #6
   bne @floor
 :
-  ; Links have four positions. Recover the original type index 6..23
-  ; and map the two high position codes to absolute and floor.
+  ; Both links use 0/1 for short skips and 2 for absolute.
+  ; Code 3 skips two cells horizontally or seeks the next floor
+  ; for an upright link. X holds the type index 6..23.
   pha
   lsr
   lsr
@@ -1321,8 +1322,14 @@ apply_preset_b2:
   and #3
   cmp #2
   bcc @near
-  ora #4
-  bne @far
+  beq @absolute
+  cpx #15
+  bcs :+
+  lda #2
+  bcc @near
+:
+  lda #7
+  bne @floor
 @single_tag:
   pha
   lsr
@@ -1333,7 +1340,6 @@ apply_preset_b2:
   and #7
   cmp #4
   bcc @near
-@far:
   cmp #6
   beq @absolute
 @floor:

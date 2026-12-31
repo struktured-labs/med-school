@@ -171,7 +171,7 @@ def puzzle_records():
                 code, gap = token-120, 8
             else:
                 pair, position = divmod(token-48, 4)
-                code, gap = pair+6, (0, 1, 6, 7)[position]
+                code, gap = pair+6, (0, 1, 6, 2 if pair < 9 else 7)[position]
             if gap in (4, 5, 7, 8):
                 index = ((cursor+15)//16)*16 + {4: 16, 5: 1, 7: 0, 8: 32}[gap]
             else:
@@ -201,6 +201,10 @@ def verify_all_puzzles_offline(recs, sols):
     # their four position codes have no floor-plus-one abbreviation.
     assert gp.pack_cells([(112, 0x41), (113, 0x31)]) == (1, [49])
     assert gp.pack_cells([(112, 0x11), (104, 0x21)]) == (1, [85])
+    # The last link code differs by axis. For a horizontal red pair
+    # it skips two cells, while a vertical pair starts a fresh column.
+    assert gp.pack_cells([(104,0x41),(105,0x31)]) == (1,[51])
+    assert gp.pack_cells([(120,1),(121,0x11),(113,0x21)])[1] == [7,87]
     # The first anchor may skip two empty columns. A later skip
     # starts from the next floor, not the previous occupied column.
     for tag, value in enumerate((1,2,3,5,6,7)):
