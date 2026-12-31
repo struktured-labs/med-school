@@ -1089,6 +1089,23 @@ trn_prepare_budget:
   jsr trn_budget
   sta exp_caps_par
   sty P1::speed
+  ; Every goal starts with its rule. A negative tag uses the
+  ; capsule budget as its target. Keep X for the instructor.
+  ldy trn_obj_offset,x
+  lda trn_goals,y
+  and #15
+  sta exp_obj_type
+  lda trn_goals,y
+  bmi @each
+  lsr
+  lsr
+  lsr
+  lsr
+  bpl @set
+@each:
+  lda exp_caps_par
+@set:
+  sta exp_obj_param
   rts
 
 ; X = lesson, A = par, Y = speed. Check the index before the bank
@@ -2507,9 +2524,9 @@ trn_show_name:
 trn_show_obj:
   lda trn_obj_offset,x
   clc
-  adc #<trn_goals
+  adc #<(trn_goals+1)
   sta exp_ui_ptr
-  lda #>trn_goals
+  lda #>(trn_goals+1)
   adc #0
   sta exp_ui_ptr+1
   jmp b1_puts

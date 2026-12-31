@@ -1211,18 +1211,8 @@ apply_preset_b2:
 @header:
   ldy #0
   sty exp_tmp4             ; no shared route
-  ; Bank 1 supplied par and speed on study or launch. SELECT
-  ; during live play keeps both fields and reloads this same record.
-  lda (exp_ui_ptr),y
-  and #15
-  sta exp_obj_type
-  lda (exp_ui_ptr),y
-  lsr
-  lsr
-  lsr
-  lsr
-  sta exp_obj_param
-  iny
+  ; Bank 1 already set the rule and budget. SELECT during play
+  ; reloads the same board and keeps those fields.
 @queue:
   ; Clear board1 & mask1
   ldx #0

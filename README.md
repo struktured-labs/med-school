@@ -715,9 +715,10 @@ and graduation labels in `src/case_labels.txt`. Strings needed during
 the selector refresh stay uncompressed for timing. Repeated endings include the end marker, so a single
 byte can print the last few letters and finish a line. The maps compile during the build with the same
 packing as puzzle boards. Each arrow points to the linked partner.
-Bank 2 holds every lesson record alongside the loader. Consecutive
-low-byte addresses give the record length, including a final sentinel.
-Even lesson indices use the low nibble of each objective byte.
+Bank 2 holds each lesson’s queue and board beside the loader. A length
+table locates the records. In Bank 1 each shared goal starts with a rule
+byte. Its low nibble selects the objective. Its high nibble gives the
+target, with 15 meaning one success per capsule through par.
 
 Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
 Run `python test/preset_status.py` to check live counters, timing and retries.

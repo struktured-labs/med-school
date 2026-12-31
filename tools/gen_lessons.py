@@ -231,14 +231,24 @@ def coach_text(source):
     lines.append("trn_goals:")
     offsets = {}
     size = 0
-    for record in packed[4:count:5]:
-        if record not in offsets:
-            offsets[record] = size
+    indices = []
+    for record, (_, _, header, _) in zip(packed[4:count:5], cards(source)):
+        obj, param, _, *queue, instructor = header.split()
+        target = int(param)
+        assert 0 <= target <= 7, header
+        if obj in ("OBJ_SEND", "OBJ_RELAY", "OBJ_RUN", "OBJ_PULSE"):
+            assert target == len(queue)-1, header
+            target = 15  # use par for every-drop goals
+        rule = (record, obj, target)
+        if rule not in offsets:
+            offsets[rule] = size
+            lines.append(f'  .assert {obj} < 16, error, "lesson objective overflow"')
+            lines.append(f"  .byte {obj} | ({target} << 4)")
             lines.append(data(record))
-            size += len(record)
-    assert max(offsets.values()) < 256, "goal outside its lookup window"
-    lines.append("trn_obj_offset:")
-    lines.append(data(offsets[record] for record in packed[4:count:5]))
+            size += 1 + len(record)
+        indices.append(offsets[rule])
+    assert max(indices) < 256, "goal outside its lookup window"
+    lines += ["trn_obj_offset:", data(indices)]
     return lines + [".popseg"]
 
 
@@ -293,9 +303,9 @@ def assemble(source):
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
         count, data = pack_cells(cells)
-        assert 1 + len(pack_queue(queue)) + count < 256, title
+        assert len(pack_queue(queue)) + count < 256, title
         lines += [f"; {title}",
-                  f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}",
+                  f"trn_rec_{idx}:",
                   "  .byte " + ", ".join(map(str, pack_queue(queue)))]
         for start in range(0, len(data), 12):
             lines.append("  .byte " + ", ".join(f"${v:02X}" for v in data[start:start+12]))
