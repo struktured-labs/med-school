@@ -4,21 +4,9 @@
 ; =====================================================================
 .segment "BANK2"
 
-; Each static label needs just its PPU address and string pointer.
-.pushseg
-.segment "TEXT2"
-b2_labels:
-.popseg
-b2_offset .set 0
 .macro b2_text row, col, msg
-  .assert b2_offset < 256, error, "label offset exceeds one byte"
-  ldx #b2_offset
   jsr b2_at
-  .pushseg
-  .segment "TEXT2"
   label_entry row, col, msg
-  .popseg
-  b2_offset .set b2_offset + 3
 .endmacro
 ; Variable-position record, coaching and result labels all start
 ; within 256 bytes of the blank leaderboard entry.
@@ -34,7 +22,7 @@ b2_short_pointer:
   sta exp_ui_ptr+1
   rts
 b2_at:
-  label_address b2_labels
+  jsr ui_inline_label
 ; Compressed labels outside the picker refresh. Bit 7 selects a
 ; two-symbol phrase. A zero terminator can only be its final child.
 b2_puts:
@@ -67,18 +55,6 @@ b2_puts:
   sta PPUDATA
   clc
 @end:
-  rts
-
-; Keep the NMI selector path at one byte per glyph.
-b2_ascii:
-  ldy #0
-@l:
-  lda (exp_ui_ptr),y
-  beq @d
-  sta PPUDATA
-  iny
-  bne @l
-@d:
   rts
 
 ; The picker and Records place these counters on different rows.

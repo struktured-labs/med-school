@@ -159,25 +159,10 @@ b1_preset_labels:
 @titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE"
 @goals:  .byte "X CHAIN","S LIMIT"
 
-; Each static label needs just its PPU address and string pointer.
-.pushseg
-.segment "TEXT1"
-b1_labels:
-.popseg
-b1_offset .set 0
 .macro b1_text row, col, msg
-  .assert b1_offset < 256, error, "label offset exceeds one byte"
-  ldx #b1_offset
   jsr b1_at
-  .pushseg
-  .segment "TEXT1"
   label_entry row, col, msg
-  .popseg
-  b1_offset .set b1_offset + 3
 .endmacro
-b1_at:
-  label_address b1_labels
-  bne b1_puts              ; pointer high byte includes $80
 ; Instructor, goal stats, page titles and feedback use one 256-byte
 ; window. Keep X intact for the stat value after printing its label.
 trn_short_text:
@@ -187,6 +172,9 @@ trn_short_text:
   lda #>trn_grad
   adc #0
   sta exp_ui_ptr+1
+  bne b1_puts             ; string pointer points into bank 1
+b1_at:
+  jsr ui_inline_label
 b1_puts:
   txa
   pha

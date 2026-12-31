@@ -6,18 +6,39 @@
   .byte <(32*row + col), ((>msg & $3F) << 2) | (row >> 3), <msg
 .endmacro
 
-.macro label_address table
-  lda table+1,x
+; A label call is JSR b1_at or b2_at followed by the three bytes
+; above. Both bank-local routines call this helper before printing.
+; The outer JSR's saved PC is at SP+3 and SP+4. Advance it past the
+; arguments, retaining the original PC for indexed reads across pages.
+.pushseg
+.segment "CODE"
+ui_inline_label:
+  tsx
+  lda $0103,x
+  sta exp_ui_ptr
+  clc
+  adc #3
+  sta $0103,x
+  lda $0104,x
+  sta exp_ui_ptr+1
+  adc #0
+  sta $0104,x
+  ldy #2
+  lda (exp_ui_ptr),y
+  pha
   and #3
   ora #$20
   sta PPUADDR
-  lda table,x
+  dey
+  lda (exp_ui_ptr),y
   sta PPUADDR
-  lda table+2,x
+  ldy #3
+  lda (exp_ui_ptr),y
   sta exp_ui_ptr
-  lda table+1,x
+  pla
   lsr
   lsr
   ora #$80
   sta exp_ui_ptr+1
-.endmacro
+  rts
+.popseg
