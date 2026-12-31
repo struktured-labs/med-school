@@ -106,7 +106,9 @@ def main():
         r.press(BTN_LEFT,gap=14)
         advice = nt(r,NT0)
         assert b"MIRROR" in advice[64:96] and b"UP:BASE" in advice, title
-        assert advice[23*32:24*32] == path, title
+        assert b"PATH:" in path
+        assert advice[23*32:24*32] == path.replace(b"PATH:",b"BASE:"), title
+        assert b"RIGHT:STUDY  SEL:BASE PATH" in advice, title
         if i % 2:
             r.press(BTN_RIGHT,gap=14)
             assert nt(r,NT0) == study, title

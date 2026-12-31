@@ -71,6 +71,11 @@ def check_grade_pages():
     r = boot("", None)
     profile = old_profile(r)
     maps = list(lessons(Path("src/lessons.txt").read_text()))
+    groups = {}
+    for row in Path("src/lesson_paths.txt").read_text().splitlines():
+        group = [int(n)-1 for n in row.split("#")[0].split()]
+        for n in group:
+            groups[n] = group
     for side in (0, 1):
         total = 0
         page = side * 0x400
@@ -90,13 +95,17 @@ def check_grade_pages():
         r.press(BTN_A, gap=12)
         assert r.nes[0x7812] == i
         assert nt(r,NT0)[22*32+23:22*32+28] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
-        path = nt(r,NT0)[23*32:24*32]
+        # Both cards preview regular path grades, even when the
+        # mirrored coach's personal grade above the path differs.
+        strip = b"".join((b"\x82" if n == i else b" ") +
+                         f"{n+1:02}{'BAS'[n%3]}".encode() for n in groups[i])
+        assert nt(r,NT0)[23*32+3:23*32+28] == b"PATH:" + strip, i
         r.press(BTN_UP, gap=14)
         assert b"MIRROR GRADE " + (b"A", b"S", b"B")[i%3] in nt(r,NT0), i
         r.press(BTN_LEFT, gap=14)
         advice = nt(r,NT0)
         assert advice[22*32+23:22*32+28] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
-        assert advice[23*32:24*32] == path, i
+        assert advice[23*32+3:23*32+28] == b"BASE:" + strip, i
         r.press(BTN_B, gap=13)
     assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == saved
 

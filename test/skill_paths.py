@@ -270,8 +270,18 @@ def main():
     # ordinary coach must no longer advance along this path.
     tap(r,BTN_UP)
     assert b"SEL: 5 DRILLS" in tap(r,BTN_A)
+    tap(r,BTN_UP)
+    mirrored = tap(r,BTN_LEFT)
+    assert b"SEL:BASE PATH" in mirrored and b"PLAY START:PAUSE SEL:RETRY" in mirrored
     card = tap(r,BTN_SEL)
     assert b"PATH 1/5" in card and b"LEVEL FIRST" in card
+    assert b"COACH CARD" in card and b"BASE:" not in card
+    tap(r,BTN_UP)
+    in_path = tap(r,BTN_LEFT)
+    assert b"BASE:" in in_path and b"PATH 1/5" in in_path and b"SEL:BASE PATH" not in in_path
+    assert tap(r,BTN_SEL) == in_path
+    tap(r,BTN_UP)
+    assert tap(r,BTN_LEFT) == card
     assert card[8*32+3:8*32+29] == b"NEXT: 82 DOUBLE BRIDGE".ljust(26)
     assert tap(r,BTN_DOWN) == card
     tap(r,BTN_RIGHT)

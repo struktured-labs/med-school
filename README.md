@@ -74,6 +74,8 @@ a saved best, press DOWN to race the time shown. SELECT retries that
 side during play. The panel above the drill number reads MIRROR in
 practice and M RACE when racing your mirrored best. Each new lesson
 starts on its ordinary coach card. The PATH row always previews regular grades.
+On Mirror cards it reads BASE. SEL:BASE PATH starts the regular path
+at its first lesson. The PLAY reminders apply during a drill.
 
 Mirror has its own grades, best times and 255 stars. Press SELECT in
 Records to switch between regular and mirrored progress.

@@ -979,9 +979,12 @@ trn_coach_draw:
   ; A new drill starts on its ordinary side. Keep the separate path
   ; preview on that profile while the current card can show either.
   lda trn_mirror
-  pha
-  lda #0
-  sta trn_mirror
+  beq :+
+  b1_text 23, 3, st_base_path
+  jmp @preview
+:
+  b1_text 23, 3, st_path
+@preview:
   jsr trn_path_preview
   b1_text 25, 3, str_study
   lda trn_path_step
@@ -1000,7 +1003,13 @@ trn_coach_draw:
   jsr trn_destination
   jmp @footer
 @offer:
+  lda trn_mirror
+  beq :+
+  b1_text 25, 16, st_base_offer
+  jmp :++
+:
   b1_text 25, 16, str_offer
+:
   ; DOWN steps through the preview without committing to a full path.
   b1_text 8, 3, st_browse
   jsr trn_path_next
@@ -1011,8 +1020,7 @@ trn_coach_draw:
   lda #24
   jsr ui_divider
 
-  pla
-  sta trn_mirror
+  lda trn_mirror
   beq :+
   b1_text 26, 3, st_flip_back
   jmp @tutor
@@ -1067,7 +1075,10 @@ trn_draw_par:
 ; Five columns on every coach card. Mark this lesson even if SELECT
 ; would start earlier in its path. Grades use the ordinary profile.
 trn_path_preview:
-  b1_text 23, 3, st_path
+  lda trn_mirror
+  pha
+  lda #0
+  sta trn_mirror
   jsr trn_find_path
 @next:
   sta exp_tmp6
@@ -1094,6 +1105,8 @@ trn_path_preview:
   adc #PATH_COUNT
   cmp #TRN_LESSONS
   bcc @next
+  pla
+  sta trn_mirror
   rts
 
 ; Display a lesson without advancing the selection or the path.
