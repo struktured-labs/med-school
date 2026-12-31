@@ -174,7 +174,12 @@ def main():
         label = joiner.join(words[target[i]&3] for i in cells)
         assert hint[22*32+4:22*32+29].rstrip() == label, (pid,label,hint[704:736])
         compare = tap(BTN_RIGHT)
-        assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
+        assert r.nes[0x7857] == turn+1
+        assert compare[4*32+5:4*32+26] == f"YOURS    #{pid+1:02}".ljust(16).encode()+b"COACH"
+        approach = hint[19*32+4:19*32+29]
+        heading = approach if approach.strip() else hint[21*32+4:21*32+29]
+        assert compare[2*32+4:2*32+29] == heading
+        assert compare[25*32+4:25*32+29] == hint[20*32+4:20*32+29]
         check_markers(r, compare, wrong, solutions[pid]["solution"][turn])
         # The two anchors can differ on both axes. Tucked routes use
         # the actual row, with no extra 16 from the blocked-drop bit.

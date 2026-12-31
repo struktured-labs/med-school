@@ -1755,7 +1755,6 @@ puz_approach:
   bcc @find
   rts
 @show:
-  ui_position 19, 4
   lda puz_prep+2,y
   sta exp_tmp3
   iny
@@ -1778,12 +1777,25 @@ puz_approach:
   iny
   cpy exp_tmp3
   bcc @token
+  clc                      ; carry set on lookup miss, clear if drawn
   rts
 
 ; FROM denotes the landing row. C and R give an earlier tap position.
-puz_move_cue:
+; On the comparison screen, keep the case ID between the board
+; titles and the controls below the bottles. Give any setup taps
+; the top line. The middle column already gives both coordinates.
+puz_compare_cue:
+  ui_position 4, 14
+  lda #'#'
+  sta PPUDATA
+  jsr ui_case_number
+  ui_position 2, 4
   jsr puz_approach
-  ui_position 20, 4
+  bcc :+
+  jsr puz_hint_location
+:
+  ui_position 25, 4
+puz_move_cue:
   ldx hint_turn
   lda hint_target,x
   bmi @tuck
@@ -1916,19 +1928,42 @@ puz_miss_hint:
   cmp #2
   beq @show
   ldx #0
-  jmp @word
+  jmp puz_hint_word
 @show:
+  jsr puz_hint_location
+  ui_position 19, 4
+  jsr puz_approach
+  ui_position 20, 4
+  jsr puz_move_cue
+  ui_position 22, 4
+  jsr puz_hint_colors
+  sta exp_tmp3
+  jsr @color
+  lda hint_turns
+  and #1
+  clc
+  adc #5
+  tax
+  jsr puz_hint_word
+  ldx exp_tmp3
+@color:
+  txa
+  clc
+  adc #6
+  tax
+  jmp puz_hint_word
+puz_hint_location:
   ldx #1
-  jsr @word
+  jsr puz_hint_word
   lda hint_turn
   jsr puz_one_based
   ldx #2
-  jsr @word
+  jsr puz_hint_word
   ldy hint_turn
   lda hint_target,y
   jsr puz_column_digit
   ldx #3
-  jsr @word
+  jsr puz_hint_word
   ldy hint_turn
   lda hint_target,y
   and #$7F
@@ -1940,28 +1975,11 @@ puz_miss_hint:
   jsr ui_put2d
   ldy hint_turn
   lda hint_target,y
-  bpl :+
-  ldx #4
-  jsr @word
+  bmi :+
+  rts
 :
-  jsr puz_move_cue
-  ui_position 22, 4
-  jsr puz_hint_colors
-  sta exp_tmp3
-  jsr @color
-  lda hint_turns
-  and #1
-  clc
-  adc #5
-  tax
-  jsr @word
-  ldx exp_tmp3
-@color:
-  txa
-  clc
-  adc #6
-  tax
-@word:
+  ldx #4
+puz_hint_word:
   lda @words,x
   jmp b2_short_text
 @words:

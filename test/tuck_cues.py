@@ -55,6 +55,11 @@ def check_approaches(cases, solutions):
                 assert b"DAILY SCORE:  0/5" in screen[17*32:18*32]
                 assert b"RIGHT: COMPARE" in screen[18*32:19*32]
                 assert text == "R13:R R15:L" and b"FROM 4 FLAT TAP B" in screen
+            r.press(BTN_RIGHT,hold=2,gap=16)
+            compare = nt(r,NT0)
+            assert compare[2*32+4:2*32+29].rstrip() == text.encode()
+            assert compare[25*32+4:25*32+29] == screen[20*32+4:20*32+29]
+            assert compare[4*32+14:4*32+18].rstrip() == f"#{number:02}".encode()
             checked += 1
             r.nes.load(after)
         r.step(0,15)

@@ -1310,6 +1310,7 @@ trn_study:
   and #127
   sta trn_step
   inc exp_arm
+  bne @boards              ; comparison supplies its own heading below
 :
   lda #(st_board_case-st_board_flipped)
   jsr trn_board_text
@@ -1508,6 +1509,13 @@ trn_study:
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @drill
+  lda exp_arm
+  cmp #4
+  bne :+
+  ldx #CASE_CUE_VECTOR
+  jsr bank_call
+  jmp @review_actions
+:
   lda #(st_board_caps-st_board_flipped)
   jsr trn_board_text
   jsr preset_put_caps

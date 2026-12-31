@@ -522,7 +522,9 @@ coordinates refer to the left half of a flat capsule or the bottom half
 of an upright one. TUCK means the straight drop is blocked. A different
 winning route earns the same grade. Press RIGHT again to put your lock
 beside the coach’s suggestion on the board as it stood just before
-that move. COL and ROW show your coordinates on the left of each
+that move. The case number sits between the two titles. The controls
+appear below the bottles, with any earlier taps above them in place of
+the move coordinates. COL and ROW show your coordinates on the left of each
 arrow and the coach’s on the right. The outside arrows point to each landing row and the highlighted
 digits below the bottles mark the corresponding columns. An arrow
 replaces the row number if they coincide. In ordinary

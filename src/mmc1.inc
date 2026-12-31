@@ -124,3 +124,5 @@ bank_targets:
   .word apply_preset_b2-1, exp_save_training_b2-1, exp_record_1p_score-1, msr_tick-1
 CASE_CHART_VECTOR = * - bank_targets
   .word puz_chart_line-1
+CASE_CUE_VECTOR = * - bank_targets
+  .word puz_compare_cue-1

@@ -230,6 +230,14 @@ pc_stop:
 pc_tick:
   ldx #CASE_CHART_VECTOR
   jsr bank_call
+  lda tmp1
+  cmp #$60
+  bne @bad
+  lda mmc1_bank
+  cmp #1
+  bne @bad
+  ldx #CASE_CUE_VECTOR
+  jsr bank_call
   lda mmc1_bank
   cmp #1
   bne @bad
@@ -245,6 +253,14 @@ trn_study:
 @bad:
   rts
 .segment "BANK2"
+puz_compare_cue:
+  lda mmc1_bank
+  cmp #2
+  bne @bad
+  lda #$70
+  sta tmp1
+@bad:
+  rts
 puz_chart_line:
   lda mmc1_bank
   cmp #2
@@ -396,10 +412,10 @@ reset:
   lda tmp1
   cmp #$52
   bne @err3
-  ; Chart composition calls Bank 2 from Bank 1, then resumes Bank 0.
+  ; Chart and comparison calls both resume Bank 1, then return to Bank 0.
   jsr call_pc_tick
   lda tmp1
-  cmp #$61
+  cmp #$71
   bne @err3
 @restored:
   ; Verify Bank 0 was restored cleanly
