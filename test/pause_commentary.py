@@ -1,6 +1,7 @@
 """Headless pause commentary tests: native analysis, progressive display,
 cancellation at every stage, and deterministic resumption."""
 import os, sys
+from pathlib import Path
 sys.path[:0] = ["test", "ref"]
 from emu import Rom
 import numpy as np
@@ -33,7 +34,7 @@ def nt(r, base=NT1):
 # Styled pause screen: frames, banner, bold labels, icons and meters use
 # dedicated tiles in BG pattern table 1. Map them back so the content checks
 # still compare the commentary text itself.
-FRAME = {0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2A, 0x2B}
+FRAME = {0x22, 0x23, 0x24, 0x25, 0x2C, 0x27, 0x2A, 0x2B}
 DECOR = {0x12, 0x3B, 0x3C, 0x3D, 0x3F, 0x5C, 0x5D, 0x5F, 0x60}
 INV = {0x77: "A", 0x78: "D", 0x79: "E", 0x7A: "N", 0x7B: "O", 0x7C: "P",
        0x7D: "R", 0x7E: "S", 0x7F: "U", 0x72: "W", 0x74: "-"}
@@ -229,6 +230,10 @@ def run_scenario(name, mode, b1, b2, expected):
     assert "PAUSE - WARD ROUNDS" in initial, (name, initial)
     assert raw[2*32 + 6] == 0x7C and raw[2*32 + 2] == 0x12, f"{name}: banner title not in the inverted font"
     assert raw[1*32 + 1] == 0x22 and raw[28*32 + 30] == 0x25, f"{name}: outer frame missing"
+    # The relocated horizontal rule still needs a solid two-pixel stroke.
+    tiles = Path(ROM).read_bytes()[-4096:]
+    rule = raw[32+2]
+    assert tiles[16*rule:16*rule+16] == bytes([0,0,255,255,0,0,0,0])*2
     assert raw[4*32 + 3] == 0x63, f"{name}: VITALS label not in the bold font"
     seen = wait_done(r)
     lines = text(r)

@@ -217,7 +217,16 @@ def main():
     for _ in range(4):
         tap(r,BTN_DOWN)
     assert b"HIDDEN WINGS" in tap(r,BTN_A)
-    assert b"ROTATION & TUCKS" in tap(r,BTN_SEL)
+    card = tap(r,BTN_SEL)
+    assert b"ROTATION & TUCKS" in card
+    # The right ASCII code used to display a frame rule. Verify the
+    # visible letter in the title and the goal, independent of palette.
+    r.step(0,2)
+    for label in (b"ROTATION & TUCKS", b"TUCK & CLEAR VIRUS"):
+        row, col = divmod(card.index(label) + label.index(b"&"), 32)
+        glyph = r.frame[row*8:row*8+8,col*8:col*8+8]
+        ink = (glyph != glyph[0,0]).any(axis=2)
+        assert ink.sum(axis=1).tolist() == [2,2,2,2,3,2,3,0], label
     tap(r,BTN_A)
     wait_for_play(r)
     attempt(r,[(3,2,4)])

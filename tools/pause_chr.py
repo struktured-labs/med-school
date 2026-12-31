@@ -2,9 +2,8 @@
 # Slots avoid tiles that grok/menu-polish redefines or shows on its setup
 # screen, so the two pattern-table-1 uses can be merged later.
 PT_TL, PT_TR, PT_BL, PT_BR = 0x22, 0x23, 0x24, 0x25
-PT_H, PT_V = 0x26, 0x27
+PT_H, PT_V = 0x2C, 0x27
 PT_ML, PT_MR = 0x2A, 0x2B          # left / right tee (divider joins outer frame)
-PT_DOT = 0x2C                     # dotted leader
 PT_BAR = [0x3B, 0x3C, 0x3D]        # meter cell in colour 1, 2, 3
 PT_EMPTY, PT_HALF = 0x3F, 0x40
 PT_CROSS, PT_PILL = 0x5B, 0x5C
@@ -33,7 +32,18 @@ def pause_chr(tiles):
     put(PT_V,   ["..33...."]*8)
     put(PT_ML,  ["..33....","..33....","..333333","..333333","..33....","..33....","..33....","..33...."])
     put(PT_MR,  ["..33....","..33....","3333....","3333....","..33....","..33....","..33....","..33...."])
-    put(PT_DOT, ["........","........","........","........","........","........","..33..33","........"])
+    # Training and Case Files both print ASCII & in this pattern table.
+    # Move the rule to the former dotted leader and keep $26 printable.
+    put(ord("&"), [
+        "..11....",
+        ".1..1...",
+        ".1..1...",
+        "..11....",
+        ".1.1.1..",
+        ".1..1...",
+        "..11.1..",
+        "........"])
+
     for c, t in zip("123", PT_BAR):
         put(t, ["........", "........"] + ["." + c*6 + "."]*4 + ["........", "........"])
     put(PT_EMPTY, ["........", "........", ".333333.", ".3....3.", ".3....3.", ".3....3.", ".333333.", "........"])
