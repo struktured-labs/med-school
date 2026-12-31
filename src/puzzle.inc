@@ -269,7 +269,7 @@ puz_attempt_page:
   lda #SV_TRIED_PAGE
   rts
 
-puz_picker_enter:
+puz_load_fall:
   ldy #SV_FALL
   jsr b2_profile_byte
   cmp #STILL_PAGE
@@ -277,6 +277,10 @@ puz_picker_enter:
   lda #0
 :
   sta puz_page
+  rts
+
+puz_picker_enter:
+  jsr puz_load_fall
   lda exp_mode
   bne :+
   jsr puz_last

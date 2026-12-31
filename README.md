@@ -400,8 +400,9 @@ slide or turn underneath, then lock. UP cannot lift the capsule.
 After locking, the same clears, cascades, goals and par apply.
 
 The picker shows grades and totals for the selected setting. Results
-and the live panel identify STILL. The Records screen keeps the NORMAL
-totals. The last case number is shared. Each setting keeps its own
+and the live panel identify STILL. Records opens on the saved fall setting. Press
+LEFT or RIGHT there to compare the two sets of Puzzle totals without
+changing how the next case plays. SELECT still flips the Training grades. The last case number is shared. Each setting keeps its own
 attempts, grades, solved count, streak and Daily best. In each CRC slot,
 $1A stores FALL, $911–$918 hold the STILL counters, $9C0–$ABB hold
 grades and $B00–$BFB mark attempts. Zero in the setting byte preserves

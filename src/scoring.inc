@@ -475,6 +475,7 @@ exp_records_enter:
   ldx #ESCR_RECORDS
   jsr ui_enter_card
   sta trn_mirror
+  jsr puz_load_fall
 
 exp_records_draw:
   ldx #<b2_rec_attr
@@ -615,9 +616,6 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Records reports the original NORMAL scores.
-  lda #0
-  sta puz_page
   ; Row 24: SOLVED: XXX/252 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
@@ -630,6 +628,13 @@ records_totals:
   lda #26
   jsr ui_divider
 
+  lda puz_page
+  beq @normal
+  b2_text 26, 6, str_rec_still
+  jmp @footer
+@normal:
+  b2_text 26, 6, str_rec_normal
+@footer:
   b2_text 27, 4, str_rec_foot
 
   jmp screen_on
@@ -667,9 +672,20 @@ exp_records_tick:
 @stay:
   lda padnew
   and #BTN_SELECT
-  bne :+
+  bne @training
+  ; Compare Puzzle records without touching the saved FALL setting.
+  lda padnew
+  and #(BTN_LEFT|BTN_RIGHT)
+  beq @done
+  cmp #(BTN_LEFT|BTN_RIGHT)
+  beq @done
+  lda puz_page
+  eor #STILL_PAGE
+  sta puz_page
+  jmp exp_records_draw
+@done:
   rts
-:
+@training:
   lda trn_mirror
   eor #TRN_MIRROR_PAGE
   sta trn_mirror

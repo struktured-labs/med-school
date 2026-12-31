@@ -281,6 +281,50 @@ def check_daily():
     print("PASS STILL Daily, pause deduction, review and cold-boot history")
 
 
+def check_records():
+    # Save a STILL Daily win, leave for setup, then visit Records.
+    # Switching to NORMAL must show zeroes and never update the profile.
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=20)
+    r.press(BTN_LEFT, gap=12)
+    r.press(BTN_A, gap=16)
+    pid = r.nes[0x7815]
+    moves = json.loads(Path("test/puzzle_solutions.json").read_text())[pid]["solution"]
+    play(r, pid, puzzle_records()[pid], moves)
+    saved = r.ram(0x6000, 0x1800)
+    for btn in (BTN_B, BTN_B, BTN_RIGHT, BTN_START):
+        r.press(btn, gap=20)
+
+    def check(stationary, mirror):
+        panel = nt(r, NT0)
+        assert r.nes[0x7811] == 6
+        assert (b"MIRROR " if mirror else b"CLEAR: ") in panel[384:416]
+        assert (b"PUZZLE STILL" if stationary else b"PUZZLE NORMAL") in panel[832:864]
+        n = int(stationary)
+        assert f"SOLVED: {n:02}/252 STREAK: {n:02}".encode() in panel[768:800]
+        assert f"BEST: {n:02}    DAILY: {n}/5".encode() in panel[800:832]
+        assert r.ram(0x6000, 0x1800) == saved
+
+    check(True, False)
+    r.step(BTN_LEFT, btn2=BTN_RIGHT)
+    r.step(0, 20)
+    check(True, False)
+    r.step(0, 32, btn2=BTN_LEFT)
+    r.step(0, 8)
+    check(False, False)
+    r.press(BTN_SEL, gap=20)
+    check(False, True)
+    r.press(BTN_RIGHT, gap=20)
+    check(True, True)
+    r.press(BTN_LEFT, gap=20)
+    check(False, True)
+    for btn in (BTN_B, BTN_LEFT, BTN_START):
+        r.press(btn, gap=20)
+    assert b"FALL: STILL" in nt(r, NT0) and r.nes[0x7815] == pid
+    assert r.ram(0x6000, 0x1800) == saved
+    print("PASS Records compares fall settings independently of Training without changing the next case")
+
+
 def sweep():
     cases = puzzle_records()
     sols = json.loads(Path("test/puzzle_solutions.json").read_text())
@@ -308,4 +352,5 @@ if __name__ == "__main__":
     check_edges()
     check_controls()
     check_daily()
+    check_records()
     sweep()
