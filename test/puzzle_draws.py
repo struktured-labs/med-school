@@ -207,6 +207,21 @@ def check_shorter_rows():
         for row, value in ((11, diff), (14, case)):
             assert screen[row*32+15:row*32+30] == value.ljust(15), (key,row,screen[row*32:row*32+32])
 
+    # Both new suffixes end beside the border. Check the whole field
+    # on arrival and departure, scrolling in both directions.
+    field = 11*32 + 15
+    border = screen[field+15]
+    expected = {3: b"EASY PAR 1", 4: b"EASY PAR 1 NECK", 5: b"EASY PAR 2",
+                10: b"EASY PAR 2 1-2", 11: b"EASY PAR 2 0PCS", 12: b"EASY PAR 2 3L"}
+    for key, sequence in ((BTN_RIGHT, range(1,13)), (BTN_LEFT, range(11,2,-1))):
+        for cat in sequence:
+            r.press(key, gap=8)
+            screen = nt(r, NT0)
+            if cat in expected:
+                actual = screen[field:field+15]
+                assert actual == expected[cat].ljust(15), (cat, actual)
+                assert screen[field+15] == border
+
 
 def check_tutor_clearance():
     from pause_commentary import nt, NT0

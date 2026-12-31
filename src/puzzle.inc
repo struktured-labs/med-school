@@ -348,11 +348,9 @@ puz_picker_selectors:
   tya
   jmp @name
 @mixed:
-  lda #<str_puz_all
-  sta exp_ui_ptr
-  lda #>str_puz_all
-  sta exp_ui_ptr+1
-  jsr b2_ascii
+  ldx #str_puz_all-puz_values
+  ldy #5
+  jsr puz_write_value
   jmp @row_case
 @show_diff:
   lda exp_puz_diff
@@ -360,70 +358,42 @@ puz_picker_selectors:
   jsr puz_show_difficulty
   lda exp_puz_cat
   cmp #PUZ_RANDOM
-  bcc :+
-  jmp @row_case
-:
+  bcs @row_case
+  ldx #puz_par_label-puz_values
+  ldy #5
+  jsr puz_write_value
+  lda exp_puz_cat
   jsr puz_bucket
   ldy exp_puz_sub
   jsr puz_rules
-  ldy #0
-@par_text:
-  lda puz_par_label,y
-  sta PPUDATA
-  iny
-  cpy #5
-  bne @par_text
   lda puz_flags,x
   and #7
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda puz_goals,x
-  ldy puz_flags,x
-  ldx #20
-  cmp #OBJ_HOLD
-  beq @send
-  cmp #OBJ_COMBO_2L
-  bne :+
-  ldx #12
-  cpy #96
-  bcc @send
-  ldx #16
-  bne @send
-:
-  ldx #8
-  cmp #OBJ_PULSE
-  beq @send
-  ldx #4
-  cmp #OBJ_RELAY
-  beq @send
-  cmp #OBJ_SEND
-  bne :+
-  ldx #0
-@send:
-  lda @send_text,x
-  sta PPUDATA
-  inx
-  txa
-  and #3
-  bne @send
-  beq @row_case
-@send_text: .byte " 2L+"," 2X+", " 1-2"," 2L "," 3L "," END"
-:
-  cmp #OBJ_CHAIN_2X
-  bne @row_case
-  lda #' '
-  sta PPUDATA
-  tya
-  lsr
-  lsr
-  lsr
-  lsr
-  lsr
   ora #'0'
   sta PPUDATA
-  lda #'X'
+  ldy puz_goals,x
+  beq @row_case            ; plain germ clear
+  cpy #OBJ_NECK_CLR
+  bcs @fixed
+  ; Chains and combos both display their actual target.
+  lda #' '
   sta PPUDATA
+  lda puz_flags,x
+  .repeat 5
+    lsr
+  .endrepeat
+  ora #'0'
+  sta PPUDATA
+  lda @unit-1,y
+  sta PPUDATA
+  jmp @row_case
+@fixed:
+  ldx @tag-OBJ_NECK_CLR,y
+  ldy #5
+  jsr puz_write_value
+  beq @row_case            ; Y exhausted
+@unit: .byte "XL"
+; Indexed by objective 3..10. Timed and per-drop goals are Training only.
+@tag: .byte 0,5,10,0,15,0,20,25
 
 @row_case:
   ; Row 14: CASE # selector + solved/grade badge
@@ -464,26 +434,18 @@ puz_picker_selectors:
   sta PPUDATA
   jmp @info_card
 @case_rnd:
+  ldx #str_filtered-puz_values
+  ldy #11
   lda puz_filter
-  beq :+
-  lda #<str_filtered
-  sta exp_ui_ptr
-  lda #>str_filtered
-  jmp @random
-:
-  lda #<str_puz_rnd_desc
-  sta exp_ui_ptr
-  lda #>str_puz_rnd_desc
-@random:
-  sta exp_ui_ptr+1
-  jsr b2_ascii
-  jmp @info_card
+  bne @draw_value
+  ldx #str_puz_rnd_desc-puz_values
+  iny
+  bne @draw_value
 @case_day:
-  lda #<str_puz_day_desc
-  sta exp_ui_ptr
-  lda #>str_puz_day_desc
-  sta exp_ui_ptr+1
-  jsr b2_ascii
+  ldx #str_puz_day_desc-puz_values
+  ldy #15
+@draw_value:
+  jsr puz_write_value
 
 @info_card:
   lda #16
@@ -531,6 +493,14 @@ puz_picker_selectors:
   ldy #56
   jsr call_card_tutor
   jmp screen_on
+
+puz_write_value:
+  lda puz_values,x
+  sta PPUDATA
+  inx
+  dey
+  bne puz_write_value
+  rts
 
 ; All three selectors start at column 3 on the same nametable page.
 puz_selector_label:
@@ -2072,7 +2042,6 @@ puz_partner:
   .repeat 9, pid
     .byte $21 + pid .mod 3
   .endrepeat
-puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 puz_cat_names:
   .byte "1-MOVE CLEAR"
   .byte "2-MOVE COMBO"
@@ -2091,7 +2060,6 @@ puz_cat_names:
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
-puz_par_label: .byte " PAR "
 puz_diff_names:
   .byte "EASY"
   .byte "MED "
@@ -2100,7 +2068,10 @@ puz_fields:
   .byte " CATEGORY: "," DIFF:     "," CASE:     "
   .assert *-puz_cat_names <= 256, error, "selector text exceeds one-byte offsets"
 
-str_puz_all:      .byte "MIXED",0
-str_filtered:     .byte "RANDOM / 84",0
-str_puz_rnd_desc: .byte "RANDOM / 252",0
-str_puz_day_desc: .byte "5-CASE GAUNTLET",0
+puz_values:
+  .byte " NECK"," 0PCS"," 2L+ "," 2X+ "," 1-2 "," END "
+puz_par_label:    .byte " PAR "
+str_puz_all:      .byte "MIXED"
+str_filtered:     .byte "RANDOM / 84"
+str_puz_rnd_desc: .byte "RANDOM / 252"
+str_puz_day_desc: .byte "5-CASE GAUNTLET"

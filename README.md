@@ -257,7 +257,9 @@ holding a direction when the next automatic step falls due. B returns
 to setup. Release and press LEFT or RIGHT again to scroll after a jump.
 The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
-chain length. A chain counts successive waves from one lock.
+chain length. A chain counts successive waves from one lock. NECK means
+the top four rows of the two center columns must also be clear. With
+0PCS you must remove every capsule half along with the germs.
 
 The result shows the category and difficulty of the case you played,
 including Random Case and Daily Dose draws. After case 6 in a regular
