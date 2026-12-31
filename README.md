@@ -160,8 +160,9 @@ clears, wall kicks, twin tucks and a four-wave final. Twin Tucks needs two
 different heights. Slide the upright pair left at the floor, then
 slide the flat pair right one row higher. Double Send counts separate
 locks that each clear at least two lines. You can make both attacks with
-simultaneous clears or let a hanging half fall for a second wave each time. Chain Relay requires two different
-capsules to start cascades. Timed drills count active frames at 60 per second,
+simultaneous clears or let a hanging half fall for a second wave each time. Chain Relay offers a cascade on either side.
+Choose the one that opens the blue stack, then start another cascade.
+Two lines cleared at once count as a single wave. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
 show your count alongside the target for chains, attacks, pulses and
 clearing drops. Check GERMS LEFT if you beat the deadline or hit the

@@ -79,6 +79,21 @@ def check_par(title, objective, opening, study):
                     wins.add((first, last, depth, waves))
         assert wins == {((4,9,0),(5,9,0),2,2), ((5,9,2),(4,12,2),1,1),
                         ((5,9,2),(4,12,3),1,2)}, wins
+    if lesson == 22:
+        # Both sides cascade, but only a crossing clear uncaps blue.
+        starts, finishes = set(), set()
+        for first in gp.reachable_locks(board):
+            after, waves, lines = gp.lock_capsule(board, queue[0], *first)
+            assert gp.count_viruses(after)
+            if waves >= 2:
+                starts.add((first, lines, after[9*8+5]))
+            for last in gp.reachable_locks(after):
+                end, depth, hits = gp.lock_capsule(after, queue[1], *last)
+                if not gp.count_viruses(end):
+                    assert first == (1,8,2)
+                    finishes.add((last, depth, hits))
+        assert starts == {((1,8,2),3,0), ((6,10,1),2,2)}, starts
+        assert finishes == {((4,9,0),1,1), ((5,9,3),1,1), ((5,9,2),2,2)}, finishes
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

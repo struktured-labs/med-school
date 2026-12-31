@@ -112,7 +112,7 @@ def main():
         ([(0,1),(7,1)], [(0,1),(7,1)], 125),
         ([(6,0)], ["kick"], 0),
         ([(3,3,4),(4,0)], [(3,3,4),(4,0,3,14)], 0),
-        ([(1,3),(6,1)], [(1,2),(5,2)], 0),
+        ([(1,2),(5,3)], [(1,2),(5,2)], 0),
         ([(3,0),(7,1),(0,1)], [(3,1),(7,1),(0,1)], 0),
         ([(0,1),(0,0),(7,1),(0,0)], [(0,1),(4,1),(7,1),(0,0)], 0),
     ]
@@ -133,6 +133,19 @@ def main():
         if idx == 17:
             assert r.ram(0x7860,2) == [2,1] and r.ram(0x7877,2) == [1,255]
             assert r.nes[0x783E] == 1
+        if idx == 21:
+            # The upright blue finish clears the last germ in one wave.
+            assert r.r("P1::vcount") == 0
+            assert r.ram(0x7858,2) == [2,1] and r.nes[0x783E] == 1
+            retry_from_result(r)
+            # On the right, an immediate cascade scores a relay point
+            # but leaves both germs and the yellow cap over blue.
+            steer_and_drop(r,6,1)
+            r.step(0,8)
+            assert r.nes[0x783E] == 1 and r.r("P1::vcount") == 2
+            assert r.nes[0x400+9*8+5] == 2
+            attempt(r,[(5,2)])
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount")
         if idx == 20:
             # Clearing both left rows cannot rescue a drop onto the right roof.
             assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [2,0]
@@ -146,7 +159,7 @@ def main():
             attempt(r, [])
             assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
             assert r.ram(0x7860,2) == [1,1]
-        if idx in (16, 17, 18, 21, 22):
+        if idx in (16, 17, 18, 22):
             assert r.r("P1::vcount") == 0  # clearing germs alone is insufficient
         if idx in (18, 22):
             limit = 240 if idx == 18 else 360
@@ -167,6 +180,8 @@ def main():
             assert not any(r.ram(0x400, 128))
         if idx == 17:
             assert r.ram(0x7858,2) == r.ram(0x7860,2) == [2,2]
+        if idx == 21:
+            assert r.ram(0x7858,2) == [2,2] and r.ram(0x7860,2) == [3,2]
         if idx in (17, 21):
             assert r.nes[0x783E] == 2
         if idx == 23:
