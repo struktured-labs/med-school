@@ -5,6 +5,9 @@
 .segment "BANK2"
 
 ; Volatile per-case hint state, outside the graduation cutscene work area.
+; Puzzles stop at five drops. The seventh Training snapshot is idle.
+hint_entry  = TRN_LAST
+hint_row    = TRN_LAST+5
 hint_high   = $7848     ; orientation of the fifth lock
 hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
@@ -1185,6 +1188,28 @@ apply_preset_b2:
   beq :+
   jsr puz_reflect_route
 :
+  ; Even a shared route has its own entry instructions. A prefix
+  ; $F0..$FE identifies an earlier turn, before the actual landing.
+  ldx #0
+@cue:
+  lda hint_target,x
+  bpl @advance
+  lda #0
+  sta hint_row,x
+  lda (exp_ui_ptr),y
+  iny
+  cmp #$F0
+  bcc :+
+  sbc #$EF
+  sta hint_row,x
+  lda (exp_ui_ptr),y
+  iny
+:
+  sta hint_entry,x
+@advance:
+  inx
+  cpx exp_caps_par
+  bcc @cue
   ; Adjacent records are less than 256 bytes apart, including
   ; the final record and its sentinel. Low-byte subtraction suffices.
   ldx exp_puz_idx
@@ -1749,42 +1774,63 @@ puz_track_route:
 @ret:
   rts
 
-; The Tuck & Slide tier has 1, 2 or 3 capsules per case. Only
-; obstructed locks have an entry cue, including in random and daily.
+; FROM denotes the landing row. C and R give an earlier tap position.
 puz_tuck_cue:
-  lda exp_puz_idx
-  sec
-  sbc #54
-  cmp #18
-  bcc :+
+  lda #20
+  ldx #4
+  jsr b2_set_rc
+  ldx hint_turn
+  lda hint_row,x
+  bne @earlier
+  lda #<str_entry
+  sta exp_ui_ptr
+  lda #>str_entry
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  jsr @column
+  jmp @suffix
+@earlier:
+  lda #'C'
+  sta PPUDATA
+  jsr @column
+  lda #' '
+  sta PPUDATA
+  lda #'R'
+  sta PPUDATA
+  ldx hint_turn
+  lda hint_row,x
+  jsr b2_put2d
+@suffix:
+  ldx hint_turn
+  lda hint_entry,x
+  lsr
+  lsr
+  lsr
+  tax
+  lda puz_ends,x
+  tax
+@word:
+  lda puz_steps,x
+  and #$7F
+  clc
+  adc #<puz_words
+  sta exp_ui_ptr
+  lda #>puz_words
+  adc #0
+  sta exp_ui_ptr+1
+  jsr b2_puts
+  inx
+  lda puz_steps-1,x
+  bpl @word
   rts
-:
-  tax
-  lda puz_entry_starts,x
-  adc hint_turn
-  tax
-  lda puz_entries,x
-  pha
-  b2_text 20, 4, str_entry
-  pla
-  pha
-  lsr
-  lsr
-  lsr
-  lsr
+@column:
+  ldx hint_turn
+  lda hint_entry,x
+  and #7
   clc
   adc #'1'
   sta PPUDATA
-  pla
-  and #15
-  asl
-  tax
-  lda puz_ends,x
-  sta exp_ui_ptr
-  lda puz_ends+1,x
-  sta exp_ui_ptr+1
-  jmp b2_puts
-puz_entry_starts: .byte 0,1,2,3,4,5,6,8,10,12,14,16,18,21,24,27,30,33
+  rts
 str_entry: .byte "FROM ",0
 
 puz_hint:

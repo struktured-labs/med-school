@@ -301,12 +301,16 @@ beside the coach’s suggestion on the board as it stood just before
 that move. UP and DOWN resume the usual drop review. LEFT returns to
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
-In Tuck & Slide, the TUCK hint also shows how to enter the gap.
+Every TUCK hint shows the last group of taps needed to enter the gap.
 For `FROM 5 FLAT TAP LEFT`, line up in column 5 in the starting
 orientation. Release DOWN as you reach the indicated row and tap LEFT.
 For `FROM 3 A TAP RIGHT A`, rotate once with A on the way down,
 reach the row in column 3, then tap RIGHT and A in order. Press each
-button separately. Run `python test/tuck_cues.py` to replay these
+button separately. On long sequences L and R stand for LEFT and RIGHT.
+If the turn happens above the landing, the cue starts with the column
+and row for those taps. For example, C4 R07 means start the taps in
+column 4 on row 7, then drop to the destination on the MOVE line.
+Run `python test/tuck_cues.py` to replay these
 instructions against the capsule positions in the emulator.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
@@ -320,7 +324,10 @@ The difference between consecutive record addresses gives the
 length, including the last record thanks to an end marker. Each record
 starts with two rotation bits per move, low bits first. Five-drop hints
 use a second byte. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
-per move with a high bit for obstructed drops. Board records use byte-pair compression. Codes $80–$FF expand into pairs
+per move with a high bit for obstructed drops. Each flagged move has
+one cue byte after the positions, with a three-bit starting column and
+a five-bit index into the tap instructions. A prefix in $F0–$FE gives
+the earlier row for taps above the landing. Board records use byte-pair compression. Codes $80–$FF expand into pairs
 of earlier symbols. Values 0–47 encode single cells with three gap bits.
 Values 48–119 encode linked pairs with two position bits selecting gaps
 0, 1, 6 or 7. Each gap starts one cell past the previous tag’s anchor. The scan goes up each column from the floor,

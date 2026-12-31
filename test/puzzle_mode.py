@@ -79,6 +79,16 @@ def puzzle_records():
     flags, goals = table("puz_flags"), table("puz_goals")
     assert len(flags) == len(goals)
     shared = table("puz_shared")
+    words = bytes(table("puz_words"))
+    steps = table("puz_steps")
+    endings = []
+    for start in table("puz_ends"):
+        text = b""
+        for token in steps[start:]:
+            text += words[token & 127:].split(b"\0",1)[0]
+            if token & 128:
+                break
+        endings.append(text)
     pairs = source.split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
     assert len(numbers) == 256
@@ -96,6 +106,7 @@ def puzzle_records():
         if cur is not None and line.strip().startswith(".byte"):
             recs[cur]["bytes"] += [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{2})", line)]
     for pid, rec in recs.items():
+        rec["endings"] = endings
         bs = rec["bytes"]
         group, sub = divmod(pid, 6)
         assert divmod(group,3) == (rec["cat"],rec["diff"])
@@ -127,6 +138,15 @@ def puzzle_records():
             rec["targets"] = bs[start:start+n]
             vals = bs[start+n:]
         assert all(pill < 9 for pill in rec["queue"])
+        # Each blocked target consumes one instruction, with an optional
+        # pre-landing row. Adjacent shared records carry independent cues.
+        for target in rec["targets"]:
+            if target & 128:
+                if vals[0] >= 240:
+                    assert vals[0]-240 < (target & 127)//8
+                    vals = vals[1:]
+                assert vals[0] < 240
+                vals = vals[1:]
         # Decode in column order and convert back to row-major RAM.
         cells = {}
         assert vals and len(bs) < 256
@@ -354,6 +374,7 @@ def verify_all_puzzles_offline(recs, sols):
 def play_route(r, board, target):
     import gen_puzzles as gp
     taps = list(gp.controller_route(board, target))
+    last_row = taps[-1][0] if taps else None
     landing = []
     buttons = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
     for _ in range(240):
@@ -369,7 +390,7 @@ def play_route(r, board, target):
         if taps and pos[1] >= taps[0][0]:
             y, key = taps.pop(0)
             assert pos[1] == y, (target, pos, key)
-            if y == target[1]:
+            if y == last_row:
                 landing.append((pos, key))
             r.press(buttons[key], hold=1, gap=1)
         else:
@@ -382,6 +403,19 @@ def play_route(r, board, target):
             return landing
         r.step(0)
     raise AssertionError("lock never resolved")
+
+
+def cue_line(taps, target):
+    """Describe the actual pose just before the last group of taps."""
+    (x,y,o),_ = taps[0]
+    start = f"FROM {x+1}" if y == target[1] else f"C{x+1} R{y+1:02}"
+    turn = ("FLAT", "B", "A A", "A")[o]
+    keys = [key for _,key in taps]
+    words = " ".join({"L":"LEFT","R":"RIGHT"}.get(key,key) for key in keys)
+    prefix = f"{start} {turn} TAP "
+    if len(prefix + words) > 25:
+        words = " ".join(keys)
+    return (prefix + words).encode()
 
 
 def solve_active(r, pid, rec, solution, *, expect_pass=True):
@@ -403,9 +437,17 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     assert rotation_bits & ((1 << (2*par))-1) == rec["turns"], pid
     assert r.r("P1::speed") == rec["speed"]
     assert r.ram(0x7818, 3) == [rec["par"], rec["obj"], rec["obj_param"]]
-    for pill, move in zip(rec["queue"], solution["solution"]):
+    for index, (pill, move) in enumerate(zip(rec["queue"], solution["solution"])):
         assert r.ram(0x0400, 128) == board, (pid, move)
-        play_route(r, board, tuple(move))
+        taps = play_route(r, board, tuple(move))
+        if expect_pass and rec["targets"][index] & 128:
+            # Compare each real pre-tap pose to the cue installed by
+            # the loader, including records that borrow another route.
+            (x, y, _), _ = taps[0]
+            entry = r.nes[0x7880+index]
+            assert entry % 8 == x, (pid,index,taps)
+            assert r.nes[0x7885+index] == (0 if y == move[1] else y+1), (pid,index)
+            assert cue_line(taps,move)[6:] == rec["endings"][entry//8], (pid,index,taps)
         board, _, _ = gp.lock_capsule(board, pill, *move)
     # Mode and screen are separate stores. A frame can end between
     # them, or while the result is still committing its SRAM slot.

@@ -6,20 +6,12 @@ PUZ_PER_BUCKET = 6
 
 .segment "BANK2_RO"
 
-puz_entries:
-  .byte 64, 49, 80, 66, 49, 64, 82, 67, 36, 37, 0, 51, 52, 70, 0, 48, 0, 55, 0, 64, 64, 0, 17, 17, 88, 89, 64, 0, 54, 33, 67, 67, 64, 35, 38, 38
 puz_ends:
-  .word puz_end_0, puz_end_1, puz_end_2, puz_end_3, puz_end_4, puz_end_5, puz_end_6, puz_end_7, puz_end_8, puz_end_9
-puz_end_0: .byte " FLAT TAP LEFT",0
-puz_end_1: .byte " FLAT TAP RIGHT",0
-puz_end_2: .byte " FLAT TAP LEFT B",0
-puz_end_3: .byte " A TAP B",0
-puz_end_4: .byte " B TAP RIGHT",0
-puz_end_5: .byte " A TAP RIGHT A",0
-puz_end_6: .byte " A TAP A",0
-puz_end_7: .byte " FLAT TAP RIGHT A A",0
-puz_end_8: .byte " FLAT TAP LEFT A A",0
-puz_end_9: .byte " A TAP A LEFT",0
+  .byte 0, 3, 5, 7, 9, 11, 15, 18, 20, 22, 25, 27, 30, 32, 35, 39, 43, 46, 49, 52, 55, 57
+puz_steps:
+  .byte 0, 7, 135, 0, 141, 0, 148, 0, 151, 26, 135, 33, 43, 20, 171, 33, 43, 171, 33, 135, 33, 148, 0, 23, 135, 33, 141, 33, 7, 148, 26, 141, 0, 13, 151, 33, 13, 23, 151, 33, 7, 23, 151, 33, 7, 135, 33, 20, 141, 26, 13, 141, 33, 7, 151, 0, 135, 26, 7, 135
+puz_words:
+  .byte 32, 65, 32, 84, 65, 80, 0, 32, 76, 69, 70, 84, 0, 32, 82, 73, 71, 72, 84, 0, 32, 66, 0, 32, 65, 0, 32, 66, 32, 84, 65, 80, 0, 32, 70, 76, 65, 84, 32, 84, 65, 80, 0, 32, 82, 0
 puz_flags:
   .byte 1, 9, 17, 2, 74, 82, 65, 74, 115, 1, 10, 19, 1, 10, 19, 2, 0, 0, 98, 139, 180, 66, 107, 148, 66, 75, 84, 66, 107, 181, 66, 107, 181, 2, 11, 21, 98, 107, 116, 34, 43, 52, 11, 11, 75, 75, 11, 11, 20, 20, 116, 116, 84, 84
 puz_goals:
@@ -334,13 +326,13 @@ puz_rec_8: ; cat=0 diff=1 par=1 cells=24 (17B)
   .byte $7B, $87, $1F, $6C, $8E, $2C, $64, $17, $31, $74, $49, $17, $10, $9C, $08
 puz_rec_9: ; cat=0 diff=1 par=1 cells=24 (15B)
   .byte $9D, $07, $6C, $8E, $54, $01, $74, $1F, $60, $0C, $38, $00, $27, $27, $6C
-puz_rec_10: ; cat=0 diff=1 par=1 cells=24 (19B)
+puz_rec_10: ; cat=0 diff=1 par=1 cells=24 (20B)
   .byte $03
   .byte $37
-  .byte $FB, $AA, $00, $B1, $0F, $28, $34, $10, $4A, $33, $6C, $3E, $44, $4C, $04, $9F
-  .byte $08
-puz_rec_11: ; cat=0 diff=1 par=1 cells=24 (14B)
-  .byte $9C, $63, $09, $17, $4E, $42, $A4, $8F, $D3, $17, $90, $68, $2F, $88
+  .byte $FB, $05, $AA, $00, $B1, $0F, $28, $34, $10, $4A, $33, $6C, $3E, $44, $4C, $04
+  .byte $9F, $08
+puz_rec_11: ; cat=0 diff=1 par=1 cells=24 (15B)
+  .byte $0B, $9C, $63, $09, $17, $4E, $42, $A4, $8F, $D3, $17, $90, $68, $2F, $88
 puz_rec_12: ; cat=0 diff=2 par=1 cells=53 (31B)
   .byte $03
   .byte $23
@@ -350,23 +342,24 @@ puz_rec_13: ; cat=0 diff=2 par=1 cells=52 (34B)
   .byte $9F, $3C, $08, $07, $64, $66, $14, $07, $38, $64, $09, $54, $1F, $11, $68, $2F
   .byte $A4, $A4, $30, $70, $01, $80, $2F, $08, $68, $09, $6D, $61, $09, $10, $2F, $58
   .byte $27, $93
-puz_rec_14: ; cat=0 diff=2 par=1 cells=52 (31B)
+puz_rec_14: ; cat=0 diff=2 par=1 cells=52 (32B)
   .byte $00
   .byte $72
-  .byte $E6, $96, $83, $BD, $50, $4C, $44, $58, $27, $86, $48, $4C, $00, $03, $C7, $46
-  .byte $25, $00, $D5, $82, $09, $40, $D6, $68, $B2, $70, $31, $2C, $9E
-puz_rec_15: ; cat=0 diff=2 par=1 cells=53 (32B)
-  .byte $D7, $4A, $14, $3C, $E9, $27, $68, $3D, $3A, $26, $10, $27, $CA, $3D, $9B, $40
-  .byte $10, $09, $5C, $59, $52, $4B, $08, $EB, $61, $55, $61, $D3, $11, $89, $84, $08
-puz_rec_16: ; cat=0 diff=2 par=1 cells=53 (35B)
+  .byte $E6, $17, $96, $83, $BD, $50, $4C, $44, $58, $27, $86, $48, $4C, $00, $03, $C7
+  .byte $46, $25, $00, $D5, $82, $09, $40, $D6, $68, $B2, $70, $31, $2C, $9E
+puz_rec_15: ; cat=0 diff=2 par=1 cells=53 (33B)
+  .byte $18, $D7, $4A, $14, $3C, $E9, $27, $68, $3D, $3A, $26, $10, $27, $CA, $3D, $9B
+  .byte $40, $10, $09, $5C, $59, $52, $4B, $08, $EB, $61, $55, $61, $D3, $11, $89, $84
+  .byte $08
+puz_rec_16: ; cat=0 diff=2 par=1 cells=53 (36B)
   .byte $01
   .byte $35
-  .byte $E1, $B5, $10, $38, $82, $42, $0A, $70, $85, $46, $16, $10, $3D, $11, $50, $2F
-  .byte $6C, $72, $27, $12, $44, $9A, $80, $8F, $CA, $54, $65, $1F, $44, $1F, $65, $1F
-  .byte $81
-puz_rec_17: ; cat=0 diff=2 par=1 cells=52 (29B)
-  .byte $27, $64, $0F, $F9, $50, $70, $61, $27, $58, $39, $C8, $5C, $61, $75, $1F, $BD
-  .byte $11, $07, $8C, $1F, $8C, $EC, $36, $65, $00, $64, $C9, $09, $81
+  .byte $E1, $22, $B5, $10, $38, $82, $42, $0A, $70, $85, $46, $16, $10, $3D, $11, $50
+  .byte $2F, $6C, $72, $27, $12, $44, $9A, $80, $8F, $CA, $54, $65, $1F, $44, $1F, $65
+  .byte $1F, $81
+puz_rec_17: ; cat=0 diff=2 par=1 cells=52 (30B)
+  .byte $2C, $27, $64, $0F, $F9, $50, $70, $61, $27, $58, $39, $C8, $5C, $61, $75, $1F
+  .byte $BD, $11, $07, $8C, $1F, $8C, $EC, $36, $65, $00, $64, $C9, $09, $81
 puz_rec_18: ; cat=1 diff=0 par=2 cells=6 (8B)
   .byte $52, $01
   .byte $60, $63, $87, $26, $30, $82
@@ -396,10 +389,10 @@ puz_rec_26: ; cat=1 diff=1 par=2 cells=25 (18B)
   .byte $69, $61, $2C, $28, $1C, $FA, $07, $97, $07, $6C, $A5, $35, $08, $4D, $9C, $75
 puz_rec_27: ; cat=1 diff=1 par=2 cells=25 (16B)
   .byte $9D, $07, $50, $54, $0F, $11, $CA, $8D, $54, $3D, $27, $60, $5E, $45, $1C, $18
-puz_rec_28: ; cat=1 diff=1 par=2 cells=24 (19B)
+puz_rec_28: ; cat=1 diff=1 par=2 cells=24 (20B)
   .byte $75, $D3
-  .byte $FB, $7C, $6F, $55, $0F, $54, $6D, $65, $AA, $3C, $0E, $50, $28, $0F, $64, $9F
-  .byte $08
+  .byte $FB, $7C, $24, $6F, $55, $0F, $54, $6D, $65, $AA, $3C, $0E, $50, $28, $0F, $64
+  .byte $9F, $08
 puz_rec_29: ; cat=1 diff=1 par=2 cells=24 (20B)
   .byte $26, $D7
   .byte $7C, $7B, $9C, $73, $09, $2F, $88, $2E, $50, $00, $3A, $55, $58, $5D, $3A, $62
@@ -453,13 +446,14 @@ puz_rec_42: ; cat=2 diff=1 par=2 cells=24 (19B)
   .byte $21, $42
   .byte $69, $61, $9D, $D4, $1F, $18, $24, $8D, $FF, $30, $08, $50, $0E, $62, $11, $07
   .byte $BF
-puz_rec_43: ; cat=2 diff=1 par=2 cells=25 (21B)
+puz_rec_43: ; cat=2 diff=1 par=2 cells=25 (23B)
   .byte $35, $63
-  .byte $ED, $E6, $67, $45, $52, $11, $11, $17, $A7, $5C, $39, $0E, $54, $3C, $31, $DE
-  .byte $16, $66, $9F
-puz_rec_44: ; cat=2 diff=1 par=2 cells=25 (18B)
+  .byte $ED, $E6, $1E, $27, $67, $45, $52, $11, $11, $17, $A7, $5C, $39, $0E, $54, $3C
+  .byte $31, $DE, $16, $66, $9F
+puz_rec_44: ; cat=2 diff=1 par=2 cells=25 (19B)
   .byte $82, $67
-  .byte $F2, $6A, $9C, $A2, $2F, $4A, $33, $1F, $86, $1F, $68, $45, $A2, $63, $AD, $FE
+  .byte $F2, $6A, $1A, $9C, $A2, $2F, $4A, $33, $1F, $86, $1F, $68, $45, $A2, $63, $AD
+  .byte $FE
 puz_rec_45: ; cat=2 diff=1 par=2 cells=24 (20B)
   .byte $03, $42
   .byte $74, $6D, $17, $80, $0F, $96, $4C, $4A, $27, $96, $75, $71, $62, $38, $1C, $0C
@@ -471,117 +465,120 @@ puz_rec_47: ; cat=2 diff=1 par=2 cells=24 (20B)
   .byte $52, $C7
   .byte $6C, $65, $17, $6C, $09, $07, $60, $01, $1F, $1F, $58, $2C, $FF, $68, $01, $9C
   .byte $6C, $09
-puz_rec_48: ; cat=2 diff=2 par=3 cells=52 (41B)
+puz_rec_48: ; cat=2 diff=2 par=3 cells=52 (45B)
   .byte $12
   .byte $83, $20
-  .byte $E9, $DD, $E1, $B2, $D4, $40, $00, $1F, $18, $16, $16, $64, $24, $6C, $01, $86
-  .byte $27, $60, $6D, $11, $6C, $01, $27, $91, $3A, $5B, $00, $84, $32, $6A, $A5, $70
-  .byte $01, $68, $11, $58, $12, $00
-puz_rec_49: ; cat=2 diff=2 par=3 cells=53 (38B)
+  .byte $E9, $DD, $E1, $1A, $F6, $33, $22, $B2, $D4, $40, $00, $1F, $18, $16, $16, $64
+  .byte $24, $6C, $01, $86, $27, $60, $6D, $11, $6C, $01, $27, $91, $3A, $5B, $00, $84
+  .byte $32, $6A, $A5, $70, $01, $68, $11, $58, $12, $00
+puz_rec_49: ; cat=2 diff=2 par=3 cells=53 (41B)
   .byte $18
   .byte $07, $34
-  .byte $ED, $D9, $66, $6B, $65, $75, $09, $64, $E8, $17, $98, $3E, $27, $58, $2F, $74
-  .byte $AD, $83, $42, $3B, $4C, $2F, $6C, $DA, $30, $00, $60, $45, $00, $16, $56, $64
-  .byte $DE, $A5, $6C
-puz_rec_50: ; cat=2 diff=2 par=3 cells=53 (39B)
+  .byte $ED, $D9, $66, $FB, $3E, $19, $6B, $65, $75, $09, $64, $E8, $17, $98, $3E, $27
+  .byte $58, $2F, $74, $AD, $83, $42, $3B, $4C, $2F, $6C, $DA, $30, $00, $60, $45, $00
+  .byte $16, $56, $64, $DE, $A5, $6C
+puz_rec_50: ; cat=2 diff=2 par=3 cells=53 (42B)
   .byte $18
   .byte $24, $78
-  .byte $D5, $E9, $E1, $6B, $11, $BD, $54, $49, $46, $0A, $68, $FC, $0E, $18, $10, $1C
-  .byte $F9, $10, $48, $1F, $A4, $70, $3E, $46, $00, $60, $8E, $97, $02, $17, $DF, $9B
-  .byte $58, $11, $8C, $74
-puz_rec_51: ; cat=2 diff=2 par=3 cells=53 (36B)
-  .byte $67, $59, $09, $10, $50, $3C, $39, $07, $28, $9E, $06, $18, $49, $9B, $91, $62
-  .byte $2B, $0F, $80, $EA, $27, $83, $49, $00, $06, $55, $6C, $11, $34, $1F, $18, $62
-  .byte $6A, $17, $60, $EF
-puz_rec_52: ; cat=2 diff=2 par=3 cells=53 (33B)
+  .byte $D5, $E9, $E1, $16, $1A, $41, $6B, $11, $BD, $54, $49, $46, $0A, $68, $FC, $0E
+  .byte $18, $10, $1C, $F9, $10, $48, $1F, $A4, $70, $3E, $46, $00, $60, $8E, $97, $02
+  .byte $17, $DF, $9B, $58, $11, $8C, $74
+puz_rec_51: ; cat=2 diff=2 par=3 cells=53 (40B)
+  .byte $4B, $16, $FA, $27, $67, $59, $09, $10, $50, $3C, $39, $07, $28, $9E, $06, $18
+  .byte $49, $9B, $91, $62, $2B, $0F, $80, $EA, $27, $83, $49, $00, $06, $55, $6C, $11
+  .byte $34, $1F, $18, $62, $6A, $17, $60, $EF
+puz_rec_52: ; cat=2 diff=2 par=3 cells=53 (35B)
   .byte $12
   .byte $07, $34
-  .byte $E9, $CD, $61, $5F, $01, $6C, $65, $DE, $42, $C6, $86, $EB, $BF, $38, $3C, $55
-  .byte $84, $80, $02, $10, $60, $4D, $2F, $80, $98, $A5, $88, $0F, $FB, $58
-puz_rec_53: ; cat=2 diff=2 par=3 cells=53 (37B)
+  .byte $E9, $CD, $61, $19, $3E, $5F, $01, $6C, $65, $DE, $42, $C6, $86, $EB, $BF, $38
+  .byte $3C, $55, $84, $80, $02, $10, $60, $4D, $2F, $80, $98, $A5, $88, $0F, $FB, $58
+puz_rec_53: ; cat=2 diff=2 par=3 cells=53 (39B)
   .byte $18
   .byte $42, $78
-  .byte $ED, $49, $E6, $A2, $5C, $55, $AD, $17, $10, $DF, $1F, $82, $97, $9C, $74, $3E
-  .byte $37, $30, $10, $1F, $74, $45, $70, $49, $12, $64, $06, $54, $50, $09, $6C, $11
-  .byte $FC, $9C
-puz_rec_54: ; cat=3 diff=0 par=1 cells=6 (6B)
+  .byte $ED, $49, $E6, $16, $27, $A2, $5C, $55, $AD, $17, $10, $DF, $1F, $82, $97, $9C
+  .byte $74, $3E, $37, $30, $10, $1F, $74, $45, $70, $49, $12, $64, $06, $54, $50, $09
+  .byte $6C, $11, $FC, $9C
+puz_rec_54: ; cat=3 diff=0 par=1 cells=6 (7B)
   .byte $00
   .byte $81
-  .byte $FB, $A1, $A2, $4C
-puz_rec_55: ; cat=3 diff=0 par=1 cells=5 (7B)
+  .byte $FB, $3C, $A1, $A2, $4C
+puz_rec_55: ; cat=3 diff=0 par=1 cells=5 (8B)
   .byte $00
   .byte $04
-  .byte $FC, $07, $4A, $51, $AE
-puz_rec_56: ; cat=3 diff=0 par=1 cells=12 (10B)
+  .byte $FC, $53, $07, $4A, $51, $AE
+puz_rec_56: ; cat=3 diff=0 par=1 cells=12 (11B)
   .byte $00
   .byte $47
-  .byte $F4, $B6, $07, $28, $9B, $A2, $3C, $0C
-puz_rec_57: ; cat=3 diff=0 par=1 cells=8 (7B)
+  .byte $F4, $3D, $B6, $07, $28, $9B, $A2, $3C, $0C
+puz_rec_57: ; cat=3 diff=0 par=1 cells=8 (8B)
   .byte $01
   .byte $81
-  .byte $FB, $D8, $8E, $8E, $48
-puz_rec_58: ; cat=3 diff=0 par=1 cells=10 (9B)
+  .byte $FB, $5C, $D8, $8E, $8E, $48
+puz_rec_58: ; cat=3 diff=0 par=1 cells=10 (10B)
   .byte $00
   .byte $07
-  .byte $E4, $06, $20, $E7, $82, $39, $B4
-puz_rec_59: ; cat=3 diff=0 par=1 cells=9 (11B)
+  .byte $E4, $53, $06, $20, $E7, $82, $39, $B4
+puz_rec_59: ; cat=3 diff=0 par=1 cells=9 (12B)
   .byte $00
   .byte $46
-  .byte $E3, $2B, $2E, $13, $2E, $23, $08, $3C, $87
-puz_rec_60: ; cat=3 diff=1 par=2 cells=25 (22B)
+  .byte $E3, $3C, $2B, $2E, $13, $2E, $23, $08, $3C, $87
+puz_rec_60: ; cat=3 diff=1 par=2 cells=25 (24B)
   .byte $28, $12
-  .byte $EC, $FB, $A1, $31, $5C, $51, $1F, $4C, $09, $5A, $26, $01, $72, $32, $09, $3C
-  .byte $9A, $07, $14, $00
-puz_rec_61: ; cat=3 diff=1 par=2 cells=24 (16B)
-  .byte $8D, $A5, $F0, $52, $34, $4A, $41, $58, $0F, $19, $10, $C6, $54, $69, $27, $A4
-puz_rec_62: ; cat=3 diff=1 par=2 cells=24 (18B)
+  .byte $EC, $FB, $5D, $14, $A1, $31, $5C, $51, $1F, $4C, $09, $5A, $26, $01, $72, $32
+  .byte $09, $3C, $9A, $07, $14, $00
+puz_rec_61: ; cat=3 diff=1 par=2 cells=24 (18B)
+  .byte $62, $6A, $8D, $A5, $F0, $52, $34, $4A, $41, $58, $0F, $19, $10, $C6, $54, $69
+  .byte $27, $A4
+puz_rec_62: ; cat=3 diff=1 par=2 cells=24 (19B)
   .byte $84, $17
-  .byte $6B, $FA, $9A, $31, $17, $3C, $10, $16, $22, $DE, $F1, $6F, $AD, $17, $68, $F1
-puz_rec_63: ; cat=3 diff=1 par=2 cells=25 (23B)
+  .byte $6B, $FA, $13, $9A, $31, $17, $3C, $10, $16, $22, $DE, $F1, $6F, $AD, $17, $68
+  .byte $F1
+puz_rec_63: ; cat=3 diff=1 par=2 cells=25 (25B)
   .byte $08, $92
-  .byte $EC, $FC, $0F, $73, $3B, $5C, $11, $0D, $FC, $42, $45, $46, $51, $3D, $00, $07
-  .byte $39, $11, $1F, $12, $10
-puz_rec_64: ; cat=3 diff=1 par=2 cells=25 (18B)
+  .byte $EC, $FC, $63, $1C, $0F, $73, $3B, $5C, $11, $0D, $FC, $42, $45, $46, $51, $3D
+  .byte $00, $07, $39, $11, $1F, $12, $10
+puz_rec_64: ; cat=3 diff=1 par=2 cells=25 (19B)
   .byte $42, $03
-  .byte $63, $FA, $27, $31, $10, $27, $38, $45, $16, $22, $59, $B7, $0C, $70, $A5, $74
-puz_rec_65: ; cat=3 diff=1 par=2 cells=25 (13B)
-  .byte $3B, $08, $74, $0D, $07, $C0, $E0, $82, $58, $2F, $2F, $80, $83
-puz_rec_66: ; cat=3 diff=2 par=3 cells=52 (36B)
+  .byte $63, $FA, $3B, $27, $31, $10, $27, $38, $45, $16, $22, $59, $B7, $0C, $70, $A5
+  .byte $74
+puz_rec_65: ; cat=3 diff=1 par=2 cells=25 (14B)
+  .byte $73, $3B, $08, $74, $0D, $07, $C0, $E0, $82, $58, $2F, $2F, $80, $83
+puz_rec_66: ; cat=3 diff=2 par=3 cells=52 (38B)
   .byte $01
   .byte $28, $25
-  .byte $6D, $FB, $F3, $1F, $8B, $A4, $58, $65, $01, $58, $1F, $93, $58, $DA, $D8, $EA
-  .byte $74, $AD, $41, $56, $33, $65, $DA, $2C, $28, $37, $81, $44, $74, $EF, $0E, $74
-  .byte $81
-puz_rec_67: ; cat=3 diff=2 par=3 cells=52 (37B)
+  .byte $6D, $FB, $F3, $3C, $3C, $1F, $8B, $A4, $58, $65, $01, $58, $1F, $93, $58, $DA
+  .byte $D8, $EA, $74, $AD, $41, $56, $33, $65, $DA, $2C, $28, $37, $81, $44, $74, $EF
+  .byte $0E, $74, $81
+puz_rec_67: ; cat=3 diff=2 par=3 cells=52 (39B)
   .byte $01
   .byte $14, $32
-  .byte $69, $FA, $F2, $67, $09, $DE, $46, $32, $00, $30, $10, $8C, $AA, $01, $6D, $75
-  .byte $11, $3C, $83, $AA, $58, $71, $01, $50, $56, $5B, $AA, $CA, $CA, $4C, $5B, $55
-  .byte $BC, $61
-puz_rec_68: ; cat=3 diff=2 par=3 cells=52 (36B)
+  .byte $69, $FA, $F2, $51, $51, $67, $09, $DE, $46, $32, $00, $30, $10, $8C, $AA, $01
+  .byte $6D, $75, $11, $3C, $83, $AA, $58, $71, $01, $50, $56, $5B, $AA, $CA, $CA, $4C
+  .byte $5B, $55, $BC, $61
+puz_rec_68: ; cat=3 diff=2 par=3 cells=52 (39B)
   .byte $0A
   .byte $57, $71
-  .byte $E4, $FB, $F3, $BA, $E9, $6D, $6D, $01, $3C, $BA, $83, $5A, $1B, $BA, $3C, $6C
-  .byte $01, $3C, $64, $31, $16, $33, $8C, $39, $08, $6D, $BB, $16, $48, $84, $FD, $57
-  .byte $11
-puz_rec_69: ; cat=3 diff=2 par=3 cells=53 (42B)
+  .byte $E4, $FB, $F3, $7D, $4D, $3C, $BA, $E9, $6D, $6D, $01, $3C, $BA, $83, $5A, $1B
+  .byte $BA, $3C, $6C, $01, $3C, $64, $31, $16, $33, $8C, $39, $08, $6D, $BB, $16, $48
+  .byte $84, $FD, $57, $11
+puz_rec_69: ; cat=3 diff=2 par=3 cells=53 (44B)
   .byte $0A
   .byte $27, $27
-  .byte $59, $F3, $EB, $04, $DF, $0F, $C1, $17, $0F, $4A, $43, $98, $58, $8F, $20, $11
-  .byte $80, $34, $68, $39, $5C, $0F, $18, $20, $38, $00, $40, $08, $06, $6B, $08, $17
-  .byte $18, $20, $09, $55, $09, $82, $8C
-puz_rec_70: ; cat=3 diff=2 par=3 cells=53 (41B)
+  .byte $59, $F3, $EB, $1B, $52, $04, $DF, $0F, $C1, $17, $0F, $4A, $43, $98, $58, $8F
+  .byte $20, $11, $80, $34, $68, $39, $5C, $0F, $18, $20, $38, $00, $40, $08, $06, $6B
+  .byte $08, $17, $18, $20, $09, $55, $09, $82, $8C
+puz_rec_70: ; cat=3 diff=2 par=3 cells=53 (44B)
   .byte $00
   .byte $63, $33
-  .byte $FB, $F3, $EB, $AA, $20, $8C, $AA, $20, $6C, $61, $75, $01, $70, $11, $AA, $20
-  .byte $34, $CA, $42, $28, $46, $34, $E9, $4A, $39, $56, $45, $0F, $34, $33, $32, $63
-  .byte $08, $95, $5A, $71, $02, $BF
-puz_rec_71: ; cat=3 diff=2 par=3 cells=53 (40B)
+  .byte $FB, $F3, $EB, $14, $14, $3C, $AA, $20, $8C, $AA, $20, $6C, $61, $75, $01, $70
+  .byte $11, $AA, $20, $34, $CA, $42, $28, $46, $34, $E9, $4A, $39, $56, $45, $0F, $34
+  .byte $33, $32, $63, $08, $95, $5A, $71, $02, $BF
+puz_rec_71: ; cat=3 diff=2 par=3 cells=53 (43B)
   .byte $28
   .byte $25, $75
-  .byte $EA, $E2, $DA, $07, $68, $8D, $54, $6D, $8F, $9B, $3E, $35, $64, $49, $6C, $6D
-  .byte $8D, $28, $18, $20, $8F, $28, $18, $20, $BD, $8E, $28, $18, $20, $CA, $50, $60
-  .byte $75, $6F, $09, $5E, $78
+  .byte $EA, $E2, $DA, $12, $1A, $1A, $07, $68, $8D, $54, $6D, $8F, $9B, $3E, $35, $64
+  .byte $49, $6C, $6D, $8D, $28, $18, $20, $8F, $28, $18, $20, $BD, $8E, $28, $18, $20
+  .byte $CA, $50, $60, $75, $6F, $09, $5E, $78
 puz_rec_72: ; cat=4 diff=0 par=1 cells=7 (10B)
   .byte $00
   .byte $53
@@ -644,24 +641,24 @@ puz_rec_86: ; cat=4 diff=2 par=3 cells=52 (29B)
 puz_rec_87: ; cat=4 diff=2 par=3 cells=52 (23B)
   .byte $0F, $54, $59, $45, $6B, $59, $01, $17, $B5, $C2, $BD, $8B, $C3, $88, $28, $9E
   .byte $88, $B4, $08, $8C, $E2, $0F, $34
-puz_rec_88: ; cat=4 diff=2 par=3 cells=52 (30B)
+puz_rec_88: ; cat=4 diff=2 par=3 cells=52 (31B)
   .byte $16
   .byte $07, $35
-  .byte $13, $4A, $E1, $B5, $10, $38, $85, $76, $16, $09, $17, $BD, $E1, $B5, $83, $86
-  .byte $CA, $DC, $C9, $95, $86, $E2, $0F, $17, $48, $07, $71
-puz_rec_89: ; cat=4 diff=2 par=3 cells=52 (21B)
-  .byte $8F, $50, $40, $6F, $07, $99, $95, $C2, $DB, $C9, $10, $8C, $83, $E2, $BE, $8B
-  .byte $EE, $36, $65, $C9, $01
+  .byte $13, $4A, $E1, $22, $B5, $10, $38, $85, $76, $16, $09, $17, $BD, $E1, $B5, $83
+  .byte $86, $CA, $DC, $C9, $95, $86, $E2, $0F, $17, $48, $07, $71
+puz_rec_89: ; cat=4 diff=2 par=3 cells=52 (22B)
+  .byte $65, $8F, $50, $40, $6F, $07, $99, $95, $C2, $DB, $C9, $10, $8C, $83, $E2, $BE
+  .byte $8B, $EE, $36, $65, $C9, $01
 puz_rec_90: ; cat=5 diff=0 par=2 cells=5 (7B)
   .byte $24, $52
   .byte $52, $62, $F2, $80, $82
 puz_rec_91: ; cat=5 diff=0 par=2 cells=5 (3B)
   .byte $E7, $82, $81
-puz_rec_92: ; cat=5 diff=0 par=2 cells=7 (9B)
+puz_rec_92: ; cat=5 diff=0 par=2 cells=7 (10B)
   .byte $64, $17
-  .byte $6C, $FB, $2F, $17, $17, $3C, $DD
-puz_rec_93: ; cat=5 diff=0 par=2 cells=7 (8B)
-  .byte $2E, $30, $10, $46, $41, $07, $07, $1F
+  .byte $6C, $FB, $3C, $2F, $17, $17, $3C, $DD
+puz_rec_93: ; cat=5 diff=0 par=2 cells=7 (9B)
+  .byte $1B, $2E, $30, $10, $46, $41, $07, $07, $1F
 puz_rec_94: ; cat=5 diff=0 par=2 cells=8 (9B)
   .byte $64, $93
   .byte $54, $64, $1E, $40, $80, $82, $84
@@ -687,25 +684,26 @@ puz_rec_100: ; cat=5 diff=1 par=3 cells=22 (18B)
   .byte $44, $54, $64, $17, $3B, $08, $64, $32, $21, $17, $EC, $82, $80, $87, $B1
 puz_rec_101: ; cat=5 diff=1 par=3 cells=22 (12B)
   .byte $73, $09, $10, $A9, $D6, $28, $82, $17, $73, $0F, $68, $5F
-puz_rec_102: ; cat=5 diff=2 par=4 cells=52 (42B)
+puz_rec_102: ; cat=5 diff=2 par=4 cells=52 (43B)
   .byte $45
   .byte $84, $42, $02
-  .byte $5C, $6C, $FB, $6F, $1F, $08, $70, $52, $05, $74, $09, $07, $64, $D3, $AD, $68
-  .byte $11, $08, $07, $4C, $3C, $00, $58, $61, $11, $06, $33, $00, $FC, $A0, $33, $48
-  .byte $70, $5D, $61, $11, $44, $DD
-puz_rec_103: ; cat=5 diff=2 par=4 cells=53 (33B)
-  .byte $9A, $6F, $01, $4E, $15, $73, $09, $74, $94, $9E, $4A, $41, $8C, $FF, $01, $F9
-  .byte $54, $61, $09, $50, $27, $38, $08, $68, $11, $31, $BD, $27, $01, $86, $A4, $6D
-  .byte $09
-puz_rec_104: ; cat=5 diff=2 par=4 cells=52 (42B)
+  .byte $5C, $6C, $FB, $6F, $14, $1F, $08, $70, $52, $05, $74, $09, $07, $64, $D3, $AD
+  .byte $68, $11, $08, $07, $4C, $3C, $00, $58, $61, $11, $06, $33, $00, $FC, $A0, $33
+  .byte $48, $70, $5D, $61, $11, $44, $DD
+puz_rec_103: ; cat=5 diff=2 par=4 cells=53 (34B)
+  .byte $1B, $9A, $6F, $01, $4E, $15, $73, $09, $74, $94, $9E, $4A, $41, $8C, $FF, $01
+  .byte $F9, $54, $61, $09, $50, $27, $38, $08, $68, $11, $31, $BD, $27, $01, $86, $A4
+  .byte $6D, $09
+puz_rec_104: ; cat=5 diff=2 par=4 cells=52 (45B)
   .byte $49
   .byte $24, $74, $07
-  .byte $59, $E9, $DD, $61, $07, $9A, $A0, $4A, $26, $08, $4C, $58, $1F, $08, $CA, $8C
-  .byte $01, $07, $70, $71, $C8, $07, $97, $32, $5C, $BB, $4A, $68, $08, $5C, $0F, $68
-  .byte $61, $5D, $01, $11, $6C, $09
-puz_rec_105: ; cat=5 diff=2 par=4 cells=53 (31B)
-  .byte $A2, $86, $84, $4E, $99, $68, $0F, $91, $4D, $08, $09, $54, $11, $27, $6C, $BC
-  .byte $5D, $49, $42, $3B, $C6, $BF, $10, $40, $5A, $49, $3A, $4C, $F0, $9E, $A5
+  .byte $59, $E9, $DD, $61, $19, $F8, $54, $07, $9A, $A0, $4A, $26, $08, $4C, $58, $1F
+  .byte $08, $CA, $8C, $01, $07, $70, $71, $C8, $07, $97, $32, $5C, $BB, $4A, $68, $08
+  .byte $5C, $0F, $68, $61, $5D, $01, $11, $6C, $09
+puz_rec_105: ; cat=5 diff=2 par=4 cells=53 (33B)
+  .byte $3E, $68, $A2, $86, $84, $4E, $99, $68, $0F, $91, $4D, $08, $09, $54, $11, $27
+  .byte $6C, $BC, $5D, $49, $42, $3B, $C6, $BF, $10, $40, $5A, $49, $3A, $4C, $F0, $9E
+  .byte $A5
 puz_rec_106: ; cat=5 diff=2 par=4 cells=52 (37B)
   .byte $96
   .byte $46, $78, $03
@@ -743,11 +741,11 @@ puz_rec_116: ; cat=6 diff=1 par=3 cells=45 (28B)
   .byte $14, $76
   .byte $29, $38, $43, $8F, $BD, $88, $28, $8D, $86, $20, $CC, $93, $B5, $93, $A4, $CD
   .byte $08, $86, $37, $48, $68, $5A, $60, $3D, $5B
-puz_rec_117: ; cat=6 diff=1 par=3 cells=46 (28B)
+puz_rec_117: ; cat=6 diff=1 par=3 cells=46 (29B)
   .byte $15
   .byte $58, $21
-  .byte $2E, $3F, $C4, $07, $8D, $0F, $81, $8E, $AB, $10, $8C, $3A, $4B, $8D, $CC, $C2
-  .byte $70, $C3, $28, $00, $86, $9E, $B4, $8B, $18
+  .byte $2E, $3F, $C4, $63, $07, $8D, $0F, $81, $8E, $AB, $10, $8C, $3A, $4B, $8D, $CC
+  .byte $C2, $70, $C3, $28, $00, $86, $9E, $B4, $8B, $18
 puz_rec_118: ; cat=6 diff=1 par=3 cells=35 (26B)
   .byte $11
   .byte $05, $35
@@ -761,12 +759,12 @@ puz_rec_120: ; cat=6 diff=2 par=4 cells=52 (36B)
   .byte $40, $16, $02
   .byte $43, $66, $53, $40, $89, $83, $E1, $F3, $20, $83, $70, $4E, $1C, $0F, $C2, $FA
   .byte $A4, $80, $07, $9E, $83, $80, $17, $18, $51, $48, $C7, $27, $18, $08, $0F, $60
-puz_rec_121: ; cat=6 diff=2 par=4 cells=52 (39B)
+puz_rec_121: ; cat=6 diff=2 par=4 cells=52 (42B)
   .byte $55
   .byte $84, $51, $03
-  .byte $C4, $61, $D4, $47, $A7, $BD, $17, $82, $38, $51, $07, $20, $00, $01, $AB, $28
-  .byte $08, $20, $36, $49, $00, $EA, $8F, $83, $28, $68, $75, $0A, $01, $89, $A4, $92
-  .byte $A2, $A4, $8B
+  .byte $C4, $61, $D4, $47, $63, $F9, $63, $A7, $BD, $17, $82, $38, $51, $07, $20, $00
+  .byte $01, $AB, $28, $08, $20, $36, $49, $00, $EA, $8F, $83, $28, $68, $75, $0A, $01
+  .byte $89, $A4, $92, $A2, $A4, $8B
 puz_rec_122: ; cat=6 diff=2 par=4 cells=53 (38B)
   .byte $55
   .byte $44, $61, $07
@@ -776,18 +774,18 @@ puz_rec_122: ; cat=6 diff=2 par=4 cells=53 (38B)
 puz_rec_123: ; cat=6 diff=2 par=4 cells=52 (27B)
   .byte $4A, $04, $99, $40, $39, $07, $20, $10, $11, $17, $20, $A4, $AB, $28, $8C, $8D
   .byte $CC, $95, $C3, $28, $00, $86, $9E, $B4, $8B, $18, $81
-puz_rec_124: ; cat=6 diff=2 par=4 cells=52 (38B)
+puz_rec_124: ; cat=6 diff=2 par=4 cells=52 (40B)
   .byte $45
   .byte $50, $50, $03
-  .byte $39, $DD, $5A, $49, $04, $86, $8B, $80, $99, $28, $0F, $83, $28, $2F, $08, $BD
-  .byte $91, $BD, $85, $18, $4E, $5B, $2F, $80, $82, $3C, $83, $39, $30, $2F, $82, $81
-  .byte $61, $09
-puz_rec_125: ; cat=6 diff=2 par=4 cells=52 (39B)
+  .byte $39, $DD, $5A, $49, $F6, $2B, $04, $86, $8B, $80, $99, $28, $0F, $83, $28, $2F
+  .byte $08, $BD, $91, $BD, $85, $18, $4E, $5B, $2F, $80, $82, $3C, $83, $39, $30, $2F
+  .byte $82, $81, $61, $09
+puz_rec_125: ; cat=6 diff=2 par=4 cells=52 (42B)
   .byte $65
   .byte $64, $64, $07
-  .byte $3E, $DA, $DC, $4E, $1F, $10, $83, $44, $08, $36, $08, $1F, $08, $BD, $5D, $09
-  .byte $55, $45, $84, $20, $1F, $81, $8C, $48, $8C, $8F, $86, $07, $83, $18, $B6, $8A
-  .byte $08, $20, $C7
+  .byte $3E, $DA, $DC, $4E, $F7, $5B, $1D, $1F, $10, $83, $44, $08, $36, $08, $1F, $08
+  .byte $BD, $5D, $09, $55, $45, $84, $20, $1F, $81, $8C, $48, $8C, $8F, $86, $07, $83
+  .byte $18, $B6, $8A, $08, $20, $C7
 puz_rec_126: ; cat=7 diff=0 par=2 cells=12 (10B)
   .byte $63, $22
   .byte $61, $65, $A3, $85, $2E, $50, $81, $9C
@@ -798,11 +796,11 @@ puz_rec_128: ; cat=7 diff=0 par=2 cells=14 (10B)
   .byte $58, $5E, $CD, $9D, $16, $60, $81, $AB
 puz_rec_129: ; cat=7 diff=0 par=2 cells=14 (7B)
   .byte $17, $8B, $9C, $16, $60, $81, $AB
-puz_rec_130: ; cat=7 diff=0 par=2 cells=12 (8B)
+puz_rec_130: ; cat=7 diff=0 par=2 cells=12 (9B)
   .byte $32, $03
-  .byte $64, $FB, $27, $B9, $C4, $B7
-puz_rec_131: ; cat=7 diff=0 par=2 cells=12 (6B)
-  .byte $F2, $80, $85, $CE, $17, $A7
+  .byte $64, $FB, $3C, $27, $B9, $C4, $B7
+puz_rec_131: ; cat=7 diff=0 par=2 cells=12 (7B)
+  .byte $1B, $F2, $80, $85, $CE, $17, $A7
 puz_rec_132: ; cat=7 diff=1 par=3 cells=26 (18B)
   .byte $08
   .byte $36, $26
@@ -815,44 +813,47 @@ puz_rec_134: ; cat=7 diff=1 par=3 cells=25 (15B)
   .byte $58, $5B, $5E, $CD, $9D, $A5, $17, $8B, $9C, $B2, $84, $AB
 puz_rec_135: ; cat=7 diff=1 par=3 cells=23 (9B)
   .byte $17, $8B, $9C, $0C, $93, $CD, $B2, $9F, $AB
-puz_rec_136: ; cat=7 diff=1 par=3 cells=31 (22B)
+puz_rec_136: ; cat=7 diff=1 par=3 cells=31 (23B)
   .byte $02
   .byte $25, $33
-  .byte $5E, $64, $FB, $27, $FF, $44, $00, $70, $0F, $32, $24, $C4, $11, $58, $01, $B7
-  .byte $CD, $0F, $93
-puz_rec_137: ; cat=7 diff=1 par=3 cells=31 (21B)
+  .byte $5E, $64, $FB, $3C, $27, $FF, $44, $00, $70, $0F, $32, $24, $C4, $11, $58, $01
+  .byte $B7, $CD, $0F, $93
+puz_rec_137: ; cat=7 diff=1 par=3 cells=31 (23B)
   .byte $28
   .byte $36, $77
-  .byte $58, $E2, $FB, $9F, $AB, $D7, $85, $31, $CE, $17, $48, $4C, $00, $17, $12, $2F
-  .byte $8C, $60
-puz_rec_138: ; cat=7 diff=2 par=4 cells=53 (33B)
+  .byte $58, $E2, $FB, $1A, $6A, $9F, $AB, $D7, $85, $31, $CE, $17, $48, $4C, $00, $17
+  .byte $12, $2F, $8C, $60
+puz_rec_138: ; cat=7 diff=2 par=4 cells=53 (37B)
   .byte $28
   .byte $76, $63, $02
-  .byte $C9, $CD, $E1, $E5, $17, $54, $6D, $11, $54, $CB, $D9, $4A, $28, $FF, $74, $09
-  .byte $FB, $48, $09, $0F, $CA, $16, $48, $3C, $84, $98, $9C, $C1, $63
-puz_rec_139: ; cat=7 diff=2 par=4 cells=53 (34B)
+  .byte $C9, $CD, $E1, $E5, $11, $7E, $19, $3E, $17, $54, $6D, $11, $54, $CB, $D9, $4A
+  .byte $28, $FF, $74, $09, $FB, $48, $09, $0F, $CA, $16, $48, $3C, $84, $98, $9C, $C1
+  .byte $63
+puz_rec_139: ; cat=7 diff=2 par=4 cells=53 (36B)
   .byte $82
   .byte $21, $17, $03
-  .byte $4D, $C9, $65, $E1, $0F, $6C, $71, $AD, $74, $35, $9D, $00, $90, $D6, $28, $FF
-  .byte $6C, $BC, $68, $01, $64, $17, $60, $DA, $84, $08, $93, $D9, $6B, $09
-puz_rec_140: ; cat=7 diff=2 par=4 cells=52 (34B)
+  .byte $4D, $C9, $65, $E1, $12, $1A, $0F, $6C, $71, $AD, $74, $35, $9D, $00, $90, $D6
+  .byte $28, $FF, $6C, $BC, $68, $01, $64, $17, $60, $DA, $84, $08, $93, $D9, $6B, $09
+puz_rec_140: ; cat=7 diff=2 par=4 cells=52 (37B)
   .byte $A0
   .byte $72, $21, $07
-  .byte $C3, $D8, $DB, $5E, $CD, $9D, $4A, $16, $81, $58, $01, $07, $5C, $11, $54, $12
-  .byte $44, $74, $17, $DC, $91, $87, $97, $17, $74, $69, $EF, $17, $92, $AB
-puz_rec_141: ; cat=7 diff=2 par=4 cells=52 (34B)
+  .byte $C3, $D8, $DB, $5E, $3C, $10, $1C, $CD, $9D, $4A, $16, $81, $58, $01, $07, $5C
+  .byte $11, $54, $12, $44, $74, $17, $DC, $91, $87, $97, $17, $74, $69, $EF, $17, $92
+  .byte $AB
+puz_rec_141: ; cat=7 diff=2 par=4 cells=52 (38B)
   .byte $0A
   .byte $23, $35, $02
-  .byte $C3, $5E, $DB, $D8, $17, $DC, $9C, $46, $15, $00, $70, $11, $5B, $61, $09, $EF
-  .byte $60, $61, $51, $0F, $93, $91, $CD, $98, $5B, $AD, $86, $17, $92, $AB
-puz_rec_142: ; cat=7 diff=2 par=4 cells=52 (35B)
+  .byte $C3, $5E, $DB, $D8, $7C, $F9, $3C, $10, $17, $DC, $9C, $46, $15, $00, $70, $11
+  .byte $5B, $61, $09, $EF, $60, $61, $51, $0F, $93, $91, $CD, $98, $5B, $AD, $86, $17
+  .byte $92, $AB
+puz_rec_142: ; cat=7 diff=2 par=4 cells=52 (36B)
   .byte $0A
   .byte $52, $32, $03
-  .byte $4C, $5E, $64, $FB, $27, $64, $BC, $34, $58, $36, $0B, $0F, $5C, $11, $10, $4A
-  .byte $19, $FF, $97, $5C, $11, $54, $C4, $58, $E8, $8A, $84, $91, $07, $E2, $9D
-puz_rec_143: ; cat=7 diff=2 par=4 cells=52 (25B)
-  .byte $9F, $AB, $87, $98, $BB, $00, $A6, $CE, $00, $49, $68, $9F, $3C, $5C, $17, $68
-  .byte $66, $64, $59, $41, $CA, $2F, $86, $81, $83
+  .byte $4C, $5E, $64, $FB, $3C, $27, $64, $BC, $34, $58, $36, $0B, $0F, $5C, $11, $10
+  .byte $4A, $19, $FF, $97, $5C, $11, $54, $C4, $58, $E8, $8A, $84, $91, $07, $E2, $9D
+puz_rec_143: ; cat=7 diff=2 par=4 cells=52 (26B)
+  .byte $1B, $9F, $AB, $87, $98, $BB, $00, $A6, $CE, $00, $49, $68, $9F, $3C, $5C, $17
+  .byte $68, $66, $64, $59, $41, $CA, $2F, $86, $81, $83
 puz_rec_144: ; cat=8 diff=0 par=2 cells=10 (9B)
   .byte $26, $52
   .byte $66, $60, $94, $34, $24, $B9, $ED
@@ -863,11 +864,11 @@ puz_rec_146: ; cat=8 diff=0 par=2 cells=14 (13B)
   .byte $5F, $70, $1F, $A2, $A2, $2D, $34, $0C, $0F, $27, $88
 puz_rec_147: ; cat=8 diff=0 par=2 cells=14 (10B)
   .byte $2F, $8B, $17, $17, $4E, $32, $1D, $8D, $8D, $27
-puz_rec_148: ; cat=8 diff=0 par=2 cells=13 (10B)
+puz_rec_148: ; cat=8 diff=0 par=2 cells=13 (11B)
   .byte $52, $03
-  .byte $64, $FB, $2F, $17, $52, $24, $C4, $B7
-puz_rec_149: ; cat=8 diff=0 par=2 cells=13 (7B)
-  .byte $F2, $80, $85, $CE, $30, $04, $1F
+  .byte $64, $FB, $3C, $2F, $17, $52, $24, $C4, $B7
+puz_rec_149: ; cat=8 diff=0 par=2 cells=13 (8B)
+  .byte $1B, $F2, $80, $85, $CE, $30, $04, $1F
 puz_rec_150: ; cat=8 diff=1 par=3 cells=24 (20B)
   .byte $15
   .byte $68, $22
@@ -883,20 +884,20 @@ puz_rec_152: ; cat=8 diff=1 par=3 cells=28 (25B)
 puz_rec_153: ; cat=8 diff=1 par=3 cells=28 (19B)
   .byte $2F, $8B, $17, $17, $5C, $C8, $4E, $32, $68, $41, $1D, $11, $12, $8D, $48, $8D
   .byte $27, $10, $28
-puz_rec_154: ; cat=8 diff=1 par=3 cells=31 (23B)
+puz_rec_154: ; cat=8 diff=1 par=3 cells=31 (24B)
   .byte $02
   .byte $21, $35
-  .byte $66, $64, $FB, $2F, $8C, $17, $52, $24, $38, $10, $3A, $29, $00, $C4, $02, $BD
-  .byte $01, $87, $D0, $D7
-puz_rec_155: ; cat=8 diff=1 par=3 cells=32 (18B)
-  .byte $85, $84, $D7, $85, $CE, $30, $10, $41, $4D, $4A, $55, $00, $11, $07, $6A, $66
-  .byte $45, $1F
-puz_rec_156: ; cat=8 diff=2 par=4 cells=52 (42B)
+  .byte $66, $64, $FB, $3C, $2F, $8C, $17, $52, $24, $38, $10, $3A, $29, $00, $C4, $02
+  .byte $BD, $01, $87, $D0, $D7
+puz_rec_155: ; cat=8 diff=1 par=3 cells=32 (19B)
+  .byte $1B, $85, $84, $D7, $85, $CE, $30, $10, $41, $4D, $4A, $55, $00, $11, $07, $6A
+  .byte $66, $45, $1F
+puz_rec_156: ; cat=8 diff=2 par=4 cells=52 (44B)
   .byte $55
   .byte $84, $26, $02
-  .byte $CE, $50, $E6, $60, $94, $34, $81, $16, $13, $80, $27, $81, $58, $0F, $74, $09
-  .byte $32, $39, $27, $54, $11, $40, $44, $5C, $01, $01, $6F, $D3, $0A, $10, $50, $EE
-  .byte $DF, $5A, $69, $01, $77, $11
+  .byte $CE, $50, $E6, $60, $27, $27, $94, $34, $81, $16, $13, $80, $27, $81, $58, $0F
+  .byte $74, $09, $32, $39, $27, $54, $11, $40, $44, $5C, $01, $01, $6F, $D3, $0A, $10
+  .byte $50, $EE, $DF, $5A, $69, $01, $77, $11
 puz_rec_157: ; cat=8 diff=2 par=4 cells=53 (41B)
   .byte $55
   .byte $08, $31, $03
@@ -909,23 +910,23 @@ puz_rec_158: ; cat=8 diff=2 par=4 cells=53 (44B)
   .byte $65, $60, $5F, $70, $1F, $82, $1F, $86, $46, $19, $70, $07, $83, $4C, $40, $10
   .byte $68, $11, $31, $6C, $2D, $34, $52, $35, $68, $11, $08, $01, $40, $0E, $43, $0A
   .byte $FB, $27, $10, $28, $9B, $A4, $27, $88
-puz_rec_159: ; cat=8 diff=2 par=4 cells=52 (42B)
+puz_rec_159: ; cat=8 diff=2 par=4 cells=52 (44B)
   .byte $55
   .byte $80, $23, $02
-  .byte $E2, $67, $58, $77, $2F, $8B, $8F, $70, $8F, $18, $3E, $28, $4E, $32, $86, $4C
-  .byte $74, $1D, $11, $08, $11, $40, $50, $00, $27, $80, $A4, $48, $10, $0A, $34, $08
-  .byte $48, $0F, $90, $86, $27, $81
-puz_rec_160: ; cat=8 diff=2 par=4 cells=52 (34B)
+  .byte $E2, $67, $58, $77, $FB, $61, $2F, $8B, $8F, $70, $8F, $18, $3E, $28, $4E, $32
+  .byte $86, $4C, $74, $1D, $11, $08, $11, $40, $50, $00, $27, $80, $A4, $48, $10, $0A
+  .byte $34, $08, $48, $0F, $90, $86, $27, $81
+puz_rec_160: ; cat=8 diff=2 par=4 cells=52 (35B)
   .byte $0A
   .byte $15, $52, $03
-  .byte $4C, $66, $64, $FB, $2F, $74, $5D, $3D, $10, $9F, $08, $02, $34, $4E, $1C, $52
-  .byte $A9, $46, $29, $44, $50, $C4, $61, $AD, $E8, $97, $84, $DC, $85, $87
-puz_rec_161: ; cat=8 diff=2 par=4 cells=52 (38B)
+  .byte $4C, $66, $64, $FB, $3C, $2F, $74, $5D, $3D, $10, $9F, $08, $02, $34, $4E, $1C
+  .byte $52, $A9, $46, $29, $44, $50, $C4, $61, $AD, $E8, $97, $84, $DC, $85, $87
+puz_rec_161: ; cat=8 diff=2 par=4 cells=52 (41B)
   .byte $A0
   .byte $56, $63, $07
-  .byte $CA, $60, $E2, $FB, $27, $93, $84, $CB, $85, $80, $18, $4A, $39, $60, $01, $CE
-  .byte $30, $42, $48, $01, $6E, $55, $01, $11, $58, $07, $6C, $AD, $30, $45, $1F, $08
-  .byte $CC, $01
+  .byte $CA, $60, $E2, $FB, $51, $1A, $6A, $27, $93, $84, $CB, $85, $80, $18, $4A, $39
+  .byte $60, $01, $CE, $30, $42, $48, $01, $6E, $55, $01, $11, $58, $07, $6C, $AD, $30
+  .byte $45, $1F, $08, $CC, $01
 puz_rec_162: ; cat=9 diff=0 par=2 cells=14 (9B)
   .byte $27, $22
   .byte $58, $5E, $AF, $84, $CF, $80, $AC
@@ -936,16 +937,16 @@ puz_rec_164: ; cat=9 diff=0 par=2 cells=14 (11B)
   .byte $5E, $60, $9A, $48, $1C, $07, $07, $A9, $B0
 puz_rec_165: ; cat=9 diff=0 par=2 cells=14 (8B)
   .byte $AF, $84, $0C, $0F, $27, $3E, $62, $94
-puz_rec_166: ; cat=9 diff=0 par=2 cells=13 (12B)
+puz_rec_166: ; cat=9 diff=0 par=2 cells=13 (13B)
   .byte $56, $23
-  .byte $5C, $FB, $2F, $17, $52, $24, $C4, $1D, $80, $84
-puz_rec_167: ; cat=9 diff=0 par=2 cells=13 (8B)
-  .byte $F2, $80, $25, $82, $CE, $30, $04, $1F
-puz_rec_168: ; cat=9 diff=1 par=3 cells=33 (21B)
+  .byte $5C, $FB, $3C, $2F, $17, $52, $24, $C4, $1D, $80, $84
+puz_rec_167: ; cat=9 diff=0 par=2 cells=13 (9B)
+  .byte $1B, $F2, $80, $25, $82, $CE, $30, $04, $1F
+puz_rec_168: ; cat=9 diff=1 par=3 cells=33 (22B)
   .byte $02
   .byte $17, $22
-  .byte $58, $DB, $5E, $AF, $84, $57, $09, $17, $E1, $85, $46, $47, $63, $61, $59, $01
-  .byte $87, $AC
+  .byte $58, $DB, $5E, $52, $AF, $84, $57, $09, $17, $E1, $85, $46, $47, $63, $61, $59
+  .byte $01, $87, $AC
 puz_rec_169: ; cat=9 diff=1 par=3 cells=23 (14B)
   .byte $28
   .byte $52, $33
@@ -957,44 +958,45 @@ puz_rec_170: ; cat=9 diff=1 par=3 cells=33 (25B)
   .byte $4C, $DD, $20, $97, $B0, $98
 puz_rec_171: ; cat=9 diff=1 par=3 cells=32 (15B)
   .byte $AF, $8A, $84, $91, $9C, $3C, $B9, $C6, $68, $51, $3E, $62, $62, $65, $94
-puz_rec_172: ; cat=9 diff=1 par=3 cells=32 (23B)
+puz_rec_172: ; cat=9 diff=1 par=3 cells=32 (24B)
   .byte $0A
   .byte $62, $35
-  .byte $5E, $5C, $FB, $2F, $31, $08, $8F, $DA, $52, $24, $38, $54, $C4, $5A, $36, $1D
-  .byte $80, $EC, $AC, $87
-puz_rec_173: ; cat=9 diff=1 par=3 cells=29 (17B)
-  .byte $85, $B0, $87, $25, $08, $20, $CE, $30, $42, $48, $58, $0E, $55, $68, $07, $1F
-  .byte $8C
-puz_rec_174: ; cat=9 diff=2 par=5 cells=52 (34B)
+  .byte $5E, $5C, $FB, $3C, $2F, $31, $08, $8F, $DA, $52, $24, $38, $54, $C4, $5A, $36
+  .byte $1D, $80, $EC, $AC, $87
+puz_rec_173: ; cat=9 diff=1 par=3 cells=29 (18B)
+  .byte $1B, $85, $B0, $87, $25, $08, $20, $CE, $30, $42, $48, $58, $0E, $55, $68, $07
+  .byte $1F, $8C
+puz_rec_174: ; cat=9 diff=2 par=5 cells=52 (36B)
   .byte $22, $00
   .byte $61, $17, $22
-  .byte $46, $C0, $D8, $5B, $5E, $AF, $81, $28, $84, $91, $4E, $1A, $10, $73, $C8, $6C
-  .byte $11, $58, $11, $17, $DB, $85, $63, $01, $BF, $D7, $98, $AC, $91
-puz_rec_175: ; cat=9 diff=2 par=5 cells=52 (30B)
+  .byte $46, $C0, $D8, $5B, $5E, $10, $18, $AF, $81, $28, $84, $91, $4E, $1A, $10, $73
+  .byte $C8, $6C, $11, $58, $11, $17, $DB, $85, $63, $01, $BF, $D7, $98, $AC, $91
+puz_rec_175: ; cat=9 diff=2 par=5 cells=52 (32B)
   .byte $88, $02
   .byte $15, $52, $33
-  .byte $C0, $46, $5E, $5B, $D8, $B0, $98, $BB, $97, $36, $1B, $9F, $68, $BC, $64, $6D
-  .byte $0A, $84, $AF, $B4, $10, $E8, $8B, $AC, $91
+  .byte $C0, $46, $5E, $5B, $D8, $10, $18, $B0, $98, $BB, $97, $36, $1B, $9F, $68, $BC
+  .byte $64, $6D, $0A, $84, $AF, $B4, $10, $E8, $8B, $AC, $91
 puz_rec_176: ; cat=9 diff=2 par=5 cells=53 (38B)
   .byte $A0, $01
   .byte $26, $15, $77
   .byte $53, $2E, $46, $5E, $60, $FC, $48, $5A, $13, $32, $1A, $80, $1F, $CA, $6C, $75
   .byte $09, $58, $12, $10, $F1, $28, $8E, $18, $A6, $17, $64, $85, $97, $91, $B0, $98
   .byte $8A
-puz_rec_177: ; cat=9 diff=2 par=5 cells=52 (37B)
+puz_rec_177: ; cat=9 diff=2 par=5 cells=52 (38B)
   .byte $0A, $01
   .byte $31, $56, $22
-  .byte $D3, $28, $40, $58, $67, $AF, $97, $80, $18, $F4, $8B, $8F, $9B, $20, $A0, $0F
-  .byte $91, $3E, $4B, $27, $10, $BF, $46, $57, $40, $80, $09, $3E, $62, $60, $75, $94
-puz_rec_178: ; cat=9 diff=2 par=5 cells=52 (38B)
+  .byte $D3, $28, $40, $58, $67, $1B, $AF, $97, $80, $18, $F4, $8B, $8F, $9B, $20, $A0
+  .byte $0F, $91, $3E, $4B, $27, $10, $BF, $46, $57, $40, $80, $09, $3E, $62, $60, $75
+  .byte $94
+puz_rec_178: ; cat=9 diff=2 par=5 cells=52 (39B)
   .byte $A2, $00
   .byte $11, $62, $35
-  .byte $44, $46, $5E, $5C, $FB, $2F, $60, $41, $08, $34, $68, $46, $AD, $17, $74, $4A
-  .byte $8F, $52, $24, $A4, $11, $C4, $1D, $90, $98, $84, $00, $90, $AC, $00, $90, $87
-  .byte $98
-puz_rec_179: ; cat=9 diff=2 par=5 cells=52 (29B)
-  .byte $85, $81, $28, $17, $DB, $98, $87, $98, $25, $08, $20, $97, $CE, $30, $10, $34
-  .byte $06, $55, $DA, $07, $5C, $11, $58, $55, $11, $1F, $58, $09, $FE
+  .byte $44, $46, $5E, $5C, $FB, $3C, $2F, $60, $41, $08, $34, $68, $46, $AD, $17, $74
+  .byte $4A, $8F, $52, $24, $A4, $11, $C4, $1D, $90, $98, $84, $00, $90, $AC, $00, $90
+  .byte $87, $98
+puz_rec_179: ; cat=9 diff=2 par=5 cells=52 (30B)
+  .byte $1B, $85, $81, $28, $17, $DB, $98, $87, $98, $25, $08, $20, $97, $CE, $30, $10
+  .byte $34, $06, $55, $DA, $07, $5C, $11, $58, $55, $11, $1F, $58, $09, $FE
 puz_rec_180: ; cat=10 diff=0 par=2 cells=13 (10B)
   .byte $55, $02
   .byte $60, $5E, $85, $84, $06, $60, $8B, $84
@@ -1005,61 +1007,64 @@ puz_rec_182: ; cat=10 diff=0 par=2 cells=12 (9B)
   .byte $65, $49, $ED, $88, $E7, $82, $84
 puz_rec_183: ; cat=10 diff=0 par=2 cells=12 (5B)
   .byte $A3, $84, $CF, $80, $8B
-puz_rec_184: ; cat=10 diff=0 par=2 cells=10 (10B)
+puz_rec_184: ; cat=10 diff=0 par=2 cells=10 (11B)
   .byte $24, $43
-  .byte $FA, $4E, $AE, $38, $2E, $60, $81, $88
-puz_rec_185: ; cat=10 diff=0 par=2 cells=10 (4B)
-  .byte $A3, $8B, $E0, $A7
-puz_rec_186: ; cat=10 diff=1 par=3 cells=31 (19B)
+  .byte $FA, $4E, $3B, $AE, $38, $2E, $60, $81, $88
+puz_rec_185: ; cat=10 diff=0 par=2 cells=10 (5B)
+  .byte $73, $A3, $8B, $E0, $A7
+puz_rec_186: ; cat=10 diff=1 par=3 cells=31 (21B)
   .byte $20
   .byte $55, $23
-  .byte $E0, $5E, $E3, $BB, $84, $4D, $00, $57, $5D, $66, $25, $49, $C0, $07, $AF, $84
-puz_rec_187: ; cat=10 diff=1 par=3 cells=29 (17B)
+  .byte $E0, $5E, $E3, $10, $7C, $BB, $84, $4D, $00, $57, $5D, $66, $25, $49, $C0, $07
+  .byte $AF, $84
+puz_rec_187: ; cat=10 diff=1 par=3 cells=29 (18B)
   .byte $0A
   .byte $66, $37
-  .byte $66, $58, $E3, $87, $AC, $67, $11, $08, $30, $D0, $57, $AD, $87, $EE
+  .byte $66, $58, $E3, $14, $87, $AC, $67, $11, $08, $30, $D0, $57, $AD, $87, $EE
 puz_rec_188: ; cat=10 diff=1 par=3 cells=26 (17B)
   .byte $1E
   .byte $67, $70
   .byte $65, $49, $6B, $6F, $01, $F4, $17, $94, $5F, $01, $85, $EC, $B6, $81
-puz_rec_189: ; cat=10 diff=1 par=3 cells=26 (18B)
+puz_rec_189: ; cat=10 diff=1 par=3 cells=26 (19B)
   .byte $1C
   .byte $12, $24
-  .byte $E1, $4E, $6C, $0F, $64, $75, $09, $3C, $87, $EC, $17, $96, $5F, $09, $F5
-puz_rec_190: ; cat=10 diff=1 par=3 cells=29 (21B)
+  .byte $E1, $4E, $6C, $83, $0F, $64, $75, $09, $3C, $87, $EC, $17, $96, $5F, $09, $F5
+puz_rec_190: ; cat=10 diff=1 par=3 cells=29 (22B)
   .byte $06
   .byte $23, $34
-  .byte $64, $4E, $FA, $AE, $38, $60, $BC, $16, $22, $48, $58, $06, $34, $C0, $84, $DB
-  .byte $0F, $58
-puz_rec_191: ; cat=10 diff=1 par=3 cells=29 (16B)
-  .byte $8E, $F5, $84, $27, $93, $3E, $42, $68, $E0, $46, $54, $64, $17, $65, $2F, $08
-puz_rec_192: ; cat=10 diff=2 par=5 cells=52 (31B)
+  .byte $64, $4E, $FA, $84, $AE, $38, $60, $BC, $16, $22, $48, $58, $06, $34, $C0, $84
+  .byte $DB, $0F, $58
+puz_rec_191: ; cat=10 diff=1 par=3 cells=29 (17B)
+  .byte $6B, $8E, $F5, $84, $27, $93, $3E, $42, $68, $E0, $46, $54, $64, $17, $65, $2F
+  .byte $08
+puz_rec_192: ; cat=10 diff=2 par=5 cells=52 (32B)
   .byte $08, $02
   .byte $21, $55, $23
-  .byte $48, $46, $60, $5E, $E3, $BB, $E3, $82, $20, $8E, $6C, $39, $3C, $50, $4C, $C0
-  .byte $5B, $AD, $5C, $01, $68, $07, $DF, $97, $84, $91
-puz_rec_193: ; cat=10 diff=2 par=5 cells=53 (24B)
-  .byte $D7, $8B, $AC, $91, $77, $01, $84, $36, $E0, $85, $3D, $20, $51, $4D, $08, $0F
-  .byte $70, $09, $65, $12, $D6, $92, $84, $98
-puz_rec_194: ; cat=10 diff=2 par=5 cells=53 (34B)
+  .byte $48, $46, $60, $5E, $E3, $1C, $BB, $E3, $82, $20, $8E, $6C, $39, $3C, $50, $4C
+  .byte $C0, $5B, $AD, $5C, $01, $68, $07, $DF, $97, $84, $91
+puz_rec_193: ; cat=10 diff=2 par=5 cells=53 (25B)
+  .byte $31, $D7, $8B, $AC, $91, $77, $01, $84, $36, $E0, $85, $3D, $20, $51, $4D, $08
+  .byte $0F, $70, $09, $65, $12, $D6, $92, $84, $98
+puz_rec_194: ; cat=10 diff=2 par=5 cells=53 (36B)
   .byte $E6, $01
   .byte $73, $67, $70
-  .byte $4D, $19, $65, $49, $EB, $6B, $11, $10, $BF, $A4, $F4, $98, $97, $9B, $70, $94
-  .byte $41, $32, $36, $63, $11, $D3, $11, $27, $A0, $E3, $8B, $9B, $70
-puz_rec_195: ; cat=10 diff=2 par=5 cells=52 (38B)
+  .byte $4D, $19, $65, $49, $EB, $FC, $62, $6B, $11, $10, $BF, $A4, $F4, $98, $97, $9B
+  .byte $70, $94, $41, $32, $36, $63, $11, $D3, $11, $27, $A0, $E3, $8B, $9B, $70
+puz_rec_195: ; cat=10 diff=2 par=5 cells=52 (42B)
   .byte $C4, $01
   .byte $27, $12, $24
-  .byte $C9, $1E, $E1, $4E, $EC, $6F, $C8, $87, $81, $28, $84, $98, $42, $2C, $5B, $11
-  .byte $68, $65, $55, $49, $A4, $96, $16, $4A, $17, $D7, $8B, $81, $86, $90, $07, $8C
-  .byte $CA
-puz_rec_196: ; cat=10 diff=2 par=5 cells=52 (37B)
+  .byte $C9, $1E, $E1, $4E, $EC, $50, $FB, $50, $5D, $6F, $C8, $87, $81, $28, $84, $98
+  .byte $42, $2C, $5B, $11, $68, $65, $55, $49, $A4, $96, $16, $4A, $17, $D7, $8B, $81
+  .byte $86, $90, $07, $8C, $CA
+puz_rec_196: ; cat=10 diff=2 par=5 cells=52 (38B)
   .byte $6C, $00
   .byte $76, $23, $34
-  .byte $4C, $1E, $64, $4E, $FA, $27, $10, $3A, $09, $0F, $38, $3C, $58, $DA, $A4, $16
-  .byte $23, $3C, $48, $6C, $06, $36, $CB, $D9, $EC, $88, $81, $28, $98, $07, $64, $D3
-puz_rec_197: ; cat=10 diff=2 par=5 cells=52 (23B)
-  .byte $67, $DA, $54, $11, $F5, $91, $97, $EC, $8B, $D9, $E0, $38, $34, $08, $2F, $4E
-  .byte $66, $6C, $35, $EB, $64, $C8, $01
+  .byte $4C, $1E, $64, $4E, $FA, $84, $27, $10, $3A, $09, $0F, $38, $3C, $58, $DA, $A4
+  .byte $16, $23, $3C, $48, $6C, $06, $36, $CB, $D9, $EC, $88, $81, $28, $98, $07, $64
+  .byte $D3
+puz_rec_197: ; cat=10 diff=2 par=5 cells=52 (24B)
+  .byte $73, $67, $DA, $54, $11, $F5, $91, $97, $EC, $8B, $D9, $E0, $38, $34, $08, $2F
+  .byte $4E, $66, $6C, $35, $EB, $64, $C8, $01
 puz_rec_198: ; cat=11 diff=0 par=2 cells=12 (10B)
   .byte $17, $D2
   .byte $48, $4F, $85, $8A, $1E, $70, $80, $8B
@@ -1070,11 +1075,11 @@ puz_rec_200: ; cat=11 diff=0 par=2 cells=12 (9B)
   .byte $60, $66, $B7, $0E, $60, $82, $87
 puz_rec_201: ; cat=11 diff=0 par=2 cells=12 (5B)
   .byte $85, $9F, $CF, $80, $85
-puz_rec_202: ; cat=11 diff=0 par=2 cells=5 (8B)
+puz_rec_202: ; cat=11 diff=0 par=2 cells=5 (9B)
   .byte $84, $03
-  .byte $FA, $7B, $AE, $50, $2E, $50
-puz_rec_203: ; cat=11 diff=0 par=2 cells=5 (4B)
-  .byte $F2, $32, $51, $A7
+  .byte $FA, $7B, $3B, $AE, $50, $2E, $50
+puz_rec_203: ; cat=11 diff=0 par=2 cells=5 (5B)
+  .byte $73, $F2, $32, $51, $A7
 puz_rec_204: ; cat=11 diff=1 par=3 cells=18 (16B)
   .byte $36
   .byte $72, $21
@@ -1087,13 +1092,13 @@ puz_rec_206: ; cat=11 diff=1 par=3 cells=18 (12B)
   .byte $63, $60, $66, $B7, $A9, $84, $0C, $82, $87
 puz_rec_207: ; cat=11 diff=1 par=3 cells=18 (6B)
   .byte $85, $9F, $A3, $84, $A3, $85
-puz_rec_208: ; cat=11 diff=1 par=3 cells=17 (21B)
+puz_rec_208: ; cat=11 diff=1 par=3 cells=17 (22B)
   .byte $00
   .byte $46, $38
-  .byte $63, $FA, $7B, $27, $2A, $0F, $50, $29, $2E, $23, $84, $87, $2F, $1A, $1E, $63
-  .byte $1E, $73
-puz_rec_209: ; cat=11 diff=1 par=3 cells=17 (14B)
-  .byte $23, $26, $13, $1F, $22, $85, $87, $32, $51, $19, $17, $1A, $2F, $1A
+  .byte $63, $FA, $7B, $3B, $27, $2A, $0F, $50, $29, $2E, $23, $84, $87, $2F, $1A, $1E
+  .byte $63, $1E, $73
+puz_rec_209: ; cat=11 diff=1 par=3 cells=17 (15B)
+  .byte $73, $23, $26, $13, $1F, $22, $85, $87, $32, $51, $19, $17, $1A, $2F, $1A
 puz_rec_210: ; cat=11 diff=2 par=5 cells=54 (47B)
   .byte $48, $03
   .byte $63, $77, $21
@@ -1140,11 +1145,11 @@ puz_rec_218: ; cat=12 diff=0 par=2 cells=13 (13B)
   .byte $6F, $5B, $A1, $3A, $23, $07, $92, $AF, $1E, $70, $00
 puz_rec_219: ; cat=12 diff=0 par=2 cells=13 (9B)
   .byte $96, $0E, $30, $8A, $0F, $90, $34, $0C, $27
-puz_rec_220: ; cat=12 diff=0 par=2 cells=11 (11B)
+puz_rec_220: ; cat=12 diff=0 par=2 cells=11 (12B)
   .byte $50, $53
-  .byte $6C, $FB, $AA, $9B, $9B, $2E, $32, $9E, $94
-puz_rec_221: ; cat=12 diff=0 par=2 cells=11 (9B)
-  .byte $26, $30, $08, $1E, $42, $A6, $8F, $8F, $BA
+  .byte $6C, $FB, $5C, $AA, $9B, $9B, $2E, $32, $9E, $94
+puz_rec_221: ; cat=12 diff=0 par=2 cells=11 (10B)
+  .byte $63, $26, $30, $08, $1E, $42, $A6, $8F, $8F, $BA
 puz_rec_222: ; cat=12 diff=1 par=3 cells=29 (22B)
   .byte $24
   .byte $86, $23
@@ -1157,30 +1162,31 @@ puz_rec_224: ; cat=12 diff=1 par=3 cells=32 (20B)
   .byte $37, $77
   .byte $4E, $66, $5B, $1F, $10, $F1, $35, $6C, $3A, $23, $EF, $1F, $92, $AF, $A9, $8A
   .byte $F5
-puz_rec_225: ; cat=12 diff=1 par=3 cells=35 (24B)
+puz_rec_225: ; cat=12 diff=1 par=3 cells=35 (25B)
   .byte $2A
   .byte $72, $22
-  .byte $48, $60, $DB, $27, $93, $8A, $F4, $9F, $00, $AC, $0F, $90, $34, $4E, $47, $0E
-  .byte $54, $81, $A5, $60, $27
-puz_rec_226: ; cat=12 diff=1 par=3 cells=30 (25B)
+  .byte $48, $60, $DB, $1B, $27, $93, $8A, $F4, $9F, $00, $AC, $0F, $90, $34, $4E, $47
+  .byte $0E, $54, $81, $A5, $60, $27
+puz_rec_226: ; cat=12 diff=1 par=3 cells=30 (27B)
   .byte $16
   .byte $07, $35
-  .byte $66, $EC, $FB, $AA, $00, $0F, $97, $9B, $3E, $25, $30, $2E, $32, $9E, $52, $37
-  .byte $94, $76, $48, $57, $BB, $84
-puz_rec_227: ; cat=12 diff=1 par=3 cells=29 (16B)
-  .byte $B7, $5F, $96, $36, $35, $1E, $42, $A6, $11, $8F, $64, $EB, $86, $BA, $08, $81
+  .byte $66, $EC, $FB, $5D, $24, $AA, $00, $0F, $97, $9B, $3E, $25, $30, $2E, $32, $9E
+  .byte $52, $37, $94, $76, $48, $57, $BB, $84
+puz_rec_227: ; cat=12 diff=1 par=3 cells=29 (18B)
+  .byte $62, $63, $B7, $5F, $96, $36, $35, $1E, $42, $A6, $11, $8F, $64, $EB, $86, $BA
+  .byte $08, $81
 puz_rec_228: ; cat=12 diff=2 par=4 cells=52 (40B)
   .byte $91
   .byte $64, $38, $02
   .byte $57, $4B, $6F, $63, $53, $4C, $08, $18, $08, $54, $6D, $C8, $4A, $12, $18, $83
   .byte $68, $45, $70, $3D, $17, $10, $19, $00, $0E, $29, $02, $E8, $8A, $85, $88, $17
   .byte $8E, $9A, $20, $A0
-puz_rec_229: ; cat=12 diff=2 par=4 cells=52 (38B)
+puz_rec_229: ; cat=12 diff=2 par=4 cells=52 (41B)
   .byte $19
   .byte $18, $70, $03
-  .byte $50, $CB, $68, $E3, $94, $8A, $0F, $FE, $3C, $00, $17, $68, $EE, $DF, $85, $DB
-  .byte $52, $4A, $89, $21, $08, $5C, $61, $11, $A5, $21, $E9, $51, $58, $26, $73, $6A
-  .byte $78, $09
+  .byte $50, $CB, $68, $E3, $1B, $FA, $52, $94, $8A, $0F, $FE, $3C, $00, $17, $68, $EE
+  .byte $DF, $85, $DB, $52, $4A, $89, $21, $08, $5C, $61, $11, $A5, $21, $E9, $51, $58
+  .byte $26, $73, $6A, $78, $09
 puz_rec_230: ; cat=12 diff=2 par=4 cells=52 (33B)
   .byte $02
   .byte $76, $73, $07
@@ -1189,17 +1195,18 @@ puz_rec_230: ; cat=12 diff=2 par=4 cells=52 (33B)
 puz_rec_231: ; cat=12 diff=2 par=4 cells=53 (27B)
   .byte $85, $E2, $DB, $F4, $DC, $B6, $68, $AC, $0F, $90, $34, $3E, $54, $00, $48, $35
   .byte $A5, $39, $09, $09, $09, $38, $27, $64, $02, $16, $7B
-puz_rec_232: ; cat=12 diff=2 par=4 cells=52 (36B)
+puz_rec_232: ; cat=12 diff=2 par=4 cells=52 (37B)
   .byte $59
   .byte $74, $50, $03
-  .byte $54, $66, $6C, $FB, $AA, $00, $FB, $48, $64, $0F, $28, $66, $17, $09, $FA, $AA
-  .byte $70, $71, $2E, $32, $9E, $CA, $6C, $09, $94, $8B, $8F, $E9, $61, $69, $85, $84
-puz_rec_233: ; cat=12 diff=2 par=4 cells=53 (38B)
+  .byte $54, $66, $6C, $FB, $24, $AA, $00, $FB, $48, $64, $0F, $28, $66, $17, $09, $FA
+  .byte $AA, $70, $71, $2E, $32, $9E, $CA, $6C, $09, $94, $8B, $8F, $E9, $61, $69, $85
+  .byte $84
+puz_rec_233: ; cat=12 diff=2 par=4 cells=53 (40B)
   .byte $51
   .byte $28, $64, $07
-  .byte $53, $E0, $6B, $FC, $B7, $4A, $15, $5F, $09, $81, $09, $5C, $DE, $E2, $1E, $42
-  .byte $A6, $08, $58, $11, $5C, $17, $18, $D4, $74, $71, $8F, $6C, $41, $10, $BA, $6C
-  .byte $12, $86
+  .byte $53, $E0, $6B, $FC, $10, $63, $B7, $4A, $15, $5F, $09, $81, $09, $5C, $DE, $E2
+  .byte $1E, $42, $A6, $08, $58, $11, $5C, $17, $18, $D4, $74, $71, $8F, $6C, $41, $10
+  .byte $BA, $6C, $12, $86
 puz_rec_234: ; cat=13 diff=0 par=2 cells=7 (10B)
   .byte $01, $42
   .byte $70, $68, $1F, $24, $B9, $0E, $70, $82
@@ -1210,11 +1217,11 @@ puz_rec_236: ; cat=13 diff=0 par=2 cells=7 (11B)
   .byte $79, $7A, $BA, $2E, $30, $18, $06, $70, $80
 puz_rec_237: ; cat=13 diff=0 par=2 cells=7 (7B)
   .byte $9D, $1E, $40, $20, $1E, $70, $20
-puz_rec_238: ; cat=13 diff=0 par=2 cells=9 (12B)
+puz_rec_238: ; cat=13 diff=0 par=2 cells=9 (13B)
   .byte $73, $D3
-  .byte $FA, $7B, $27, $8D, $48, $26, $40, $06, $70, $80
-puz_rec_239: ; cat=13 diff=0 par=2 cells=9 (7B)
-  .byte $9D, $2E, $30, $3E, $52, $89, $2F
+  .byte $FA, $7B, $42, $27, $8D, $48, $26, $40, $06, $70, $80
+puz_rec_239: ; cat=13 diff=0 par=2 cells=9 (8B)
+  .byte $8C, $9D, $2E, $30, $3E, $52, $89, $2F
 puz_rec_240: ; cat=13 diff=1 par=3 cells=19 (18B)
   .byte $11
   .byte $17, $20
@@ -1225,49 +1232,50 @@ puz_rec_242: ; cat=13 diff=1 par=3 cells=20 (19B)
   .byte $1D
   .byte $26, $76
   .byte $79, $7A, $7B, $2F, $90, $74, $2E, $40, $90, $6F, $36, $63, $81, $9C, $01, $64
-puz_rec_243: ; cat=13 diff=1 par=3 cells=19 (19B)
+puz_rec_243: ; cat=13 diff=1 par=3 cells=19 (21B)
   .byte $1D
   .byte $31, $21
-  .byte $FE, $FD, $7C, $9D, $FF, $17, $D8, $10, $52, $53, $08, $4A, $62, $11, $D8, $5D
-puz_rec_244: ; cat=13 diff=1 par=3 cells=22 (20B)
+  .byte $FE, $FD, $7C, $94, $0C, $9D, $FF, $17, $D8, $10, $52, $53, $08, $4A, $62, $11
+  .byte $D8, $5D
+puz_rec_244: ; cat=13 diff=1 par=3 cells=22 (21B)
   .byte $3D
   .byte $73, $31
-  .byte $FA, $7C, $7B, $27, $70, $C6, $48, $E7, $74, $4E, $54, $52, $63, $6D, $9C, $11
-  .byte $64
-puz_rec_245: ; cat=13 diff=1 par=3 cells=21 (15B)
-  .byte $9D, $5C, $2C, $10, $3E, $52, $A4, $2F, $08, $32, $64, $2F, $58, $09, $71
-puz_rec_246: ; cat=13 diff=2 par=4 cells=52 (39B)
+  .byte $FA, $7C, $7B, $5B, $27, $70, $C6, $48, $E7, $74, $4E, $54, $52, $63, $6D, $9C
+  .byte $11, $64
+puz_rec_245: ; cat=13 diff=1 par=3 cells=21 (16B)
+  .byte $2B, $9D, $5C, $2C, $10, $3E, $52, $A4, $2F, $08, $32, $64, $2F, $58, $09, $71
+puz_rec_246: ; cat=13 diff=2 par=4 cells=52 (42B)
   .byte $45
   .byte $75, $01, $02
-  .byte $7B, $F4, $F0, $68, $1F, $32, $14, $F9, $A4, $C6, $64, $02, $00, $CC, $24, $4E
-  .byte $45, $68, $2F, $FE, $08, $39, $FE, $08, $2F, $FB, $3C, $4C, $5D, $01, $2F, $BF
-  .byte $02, $60, $01
-puz_rec_247: ; cat=13 diff=2 par=4 cells=52 (40B)
+  .byte $7B, $F4, $F0, $68, $FD, $63, $10, $1F, $32, $14, $F9, $A4, $C6, $64, $02, $00
+  .byte $CC, $24, $4E, $45, $68, $2F, $FE, $08, $39, $FE, $08, $2F, $FB, $3C, $4C, $5D
+  .byte $01, $2F, $BF, $02, $60, $01
+puz_rec_247: ; cat=13 diff=2 par=4 cells=52 (41B)
   .byte $65
   .byte $26, $45, $03
-  .byte $7C, $73, $F6, $6F, $94, $30, $40, $10, $50, $64, $69, $94, $02, $51, $00, $31
-  .byte $1F, $D4, $83, $11, $10, $75, $2F, $2C, $6C, $35, $58, $55, $39, $6A, $64, $55
-  .byte $02, $70, $11, $27
-puz_rec_248: ; cat=13 diff=2 par=4 cells=52 (43B)
+  .byte $7C, $73, $F6, $6F, $1F, $94, $30, $40, $10, $50, $64, $69, $94, $02, $51, $00
+  .byte $31, $1F, $D4, $83, $11, $10, $75, $2F, $2C, $6C, $35, $58, $55, $39, $6A, $64
+  .byte $55, $02, $70, $11, $27
+puz_rec_248: ; cat=13 diff=2 par=4 cells=52 (47B)
   .byte $DD
   .byte $26, $26, $07
-  .byte $F9, $7A, $FC, $FB, $BA, $58, $31, $E9, $09, $0E, $15, $74, $09, $3A, $38, $4A
-  .byte $47, $11, $BA, $10, $38, $00, $40, $08, $41, $F9, $17, $86, $62, $66, $6A, $69
-  .byte $4D, $9C, $81, $54, $59, $06, $7C
-puz_rec_249: ; cat=13 diff=2 par=4 cells=53 (40B)
+  .byte $F9, $7A, $FC, $FB, $22, $63, $FD, $0A, $BA, $58, $31, $E9, $09, $0E, $15, $74
+  .byte $09, $3A, $38, $4A, $47, $11, $BA, $10, $38, $00, $40, $08, $41, $F9, $17, $86
+  .byte $62, $66, $6A, $69, $4D, $9C, $81, $54, $59, $06, $7C
+puz_rec_249: ; cat=13 diff=2 par=4 cells=53 (46B)
   .byte $DD
   .byte $31, $31, $02
-  .byte $FE, $FD, $FB, $FC, $9D, $10, $83, $9B, $82, $D8, $38, $D4, $60, $39, $08, $30
-  .byte $4C, $5E, $33, $4D, $08, $12, $6A, $46, $EF, $64, $49, $52, $63, $5C, $4D, $60
-  .byte $D8, $00, $01, $12
-puz_rec_250: ; cat=13 diff=2 par=4 cells=53 (42B)
+  .byte $FE, $FD, $FB, $FC, $65, $F6, $9E, $24, $FD, $A5, $9D, $10, $83, $9B, $82, $D8
+  .byte $38, $D4, $60, $39, $08, $30, $4C, $5E, $33, $4D, $08, $12, $6A, $46, $EF, $64
+  .byte $49, $52, $63, $5C, $4D, $60, $D8, $00, $01, $12
+puz_rec_250: ; cat=13 diff=2 par=4 cells=53 (47B)
   .byte $7D
   .byte $73, $51, $03
-  .byte $FA, $7C, $FD, $FB, $96, $58, $65, $11, $4C, $C6, $48, $6C, $65, $02, $BD, $16
-  .byte $23, $10, $4C, $54, $69, $0E, $36, $36, $54, $08, $FA, $68, $11, $27, $83, $44
-  .byte $01, $70, $6D, $01, $9C, $01
-puz_rec_251: ; cat=13 diff=2 par=4 cells=52 (34B)
-  .byte $9D, $80, $40, $64, $2F, $6C, $D3, $11, $86, $3C, $0E, $2A, $3E, $44, $FA, $34
-  .byte $00, $38, $3E, $52, $40, $65, $11, $51, $2F, $08, $56, $64, $01, $44, $10, $2F
-  .byte $74, $55
+  .byte $FA, $7C, $FD, $FB, $AC, $FD, $0C, $FD, $24, $96, $58, $65, $11, $4C, $C6, $48
+  .byte $6C, $65, $02, $BD, $16, $23, $10, $4C, $54, $69, $0E, $36, $36, $54, $08, $FA
+  .byte $68, $11, $27, $83, $44, $01, $70, $6D, $01, $9C, $01
+puz_rec_251: ; cat=13 diff=2 par=4 cells=52 (39B)
+  .byte $93, $FD, $A3, $FD, $63, $9D, $80, $40, $64, $2F, $6C, $D3, $11, $86, $3C, $0E
+  .byte $2A, $3E, $44, $FA, $34, $00, $38, $3E, $52, $40, $65, $11, $51, $2F, $08, $56
+  .byte $64, $01, $44, $10, $2F, $74, $55
 puz_records_end:

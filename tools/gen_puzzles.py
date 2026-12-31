@@ -1478,11 +1478,12 @@ def shared_route(previous, current, solutions):
 
 
 def tuck_cue(board, target):
-    """Starting column, turn from spawn, and taps on the final row."""
-    row = target[1]
+    """Pose and taps on the last row that needs controller input."""
+    route = controller_route(board, target)
+    row = route[-1][0]
     x, o = 3, 0
     finish = []
-    for y, key in controller_route(board, target):
+    for y, key in route:
         if y == row:
             finish.append(dict(L="LEFT", R="RIGHT", A="A", B="B")[key])
         elif key in ("L", "R"):
@@ -1496,8 +1497,10 @@ def tuck_cue(board, target):
     assert finish
     turn = ("FLAT", "B", "A A", "A")[o]
     suffix = " " + turn + " TAP " + " ".join(finish)
+    if len("FROM 8" + suffix) > 25:
+        suffix = " " + turn + " TAP " + " ".join(key[0] for key in finish)
     assert len("FROM 8" + suffix) <= 25
-    return x, suffix
+    return x, row, suffix
 
 
 def wins_without_steering(board, queue, par, obj, param):
@@ -1522,7 +1525,7 @@ def main():
     seen_boards = set()
     easy_layouts = set()
     sweep_layouts = set()
-    cues, endings = [], []
+    endings = []
     for cat in range(14):
         for diff in range(3):
             for var in range(6):
@@ -1612,7 +1615,7 @@ def main():
                 # use one byte. The fifth gets a second byte. Each move adds its anchor cell
                 # (left or bottom half) and a flag for an obstructed drop.
                 assert par <= 5, case
-                targets = []
+                targets, cues = [], []
                 current = board
                 for pill, target in zip(queue, sol):
                     controller_route(current, target)
@@ -1620,15 +1623,14 @@ def main():
                     assert y or not orientation & 1, "coach needs both halves visible"
                     blocked = not is_straight_drop_reachable(current, *target)
                     targets.append(idx(y, x) | (0x80 if blocked else 0))
-                    if cat == 3:
-                        assert par == diff + 1
-                        code = 0
-                        if blocked:
-                            entry, suffix = tuck_cue(current, target)
-                            if suffix not in endings:
-                                endings.append(suffix)
-                            code = entry*16 + endings.index(suffix)
-                        cues.append(code)
+                    if blocked:
+                        entry, row, suffix = tuck_cue(current, target)
+                        if suffix not in endings:
+                            endings.append(suffix)
+                        if row != y:
+                            assert row < y
+                            cues.append(0xF0 + row)
+                        cues.append(8*endings.index(suffix) + entry)
                     if cat == 8 and len(targets) == par:
                         verify_release(current, pill, target, var)
                     current, _, _ = lock_capsule(current, pill, *target)
@@ -1637,7 +1639,7 @@ def main():
                 seen_boards.add(sig)
                 cells = [(i, v) for i, v in enumerate(board) if v != 0]
                 pid_idx = len(puzzles)
-                puzzles.append({"id": pid_idx, "cat": cat, "diff": diff, "var": var, "par": par, "obj_type": obj_type, "obj_param": obj_param, "speed": speed, "queue": queue, "cells": cells, "targets": targets})
+                puzzles.append({"id": pid_idx, "cat": cat, "diff": diff, "var": var, "par": par, "obj_type": obj_type, "obj_param": obj_param, "speed": speed, "queue": queue, "cells": cells, "targets": targets, "cues": cues})
                 solutions.append({"id": pid_idx, "cat": cat, "diff": diff, "par": par, "obj_type": obj_type, "queue": queue, "solution": sol})
     os.makedirs("src", exist_ok=True)
     os.makedirs("test", exist_ok=True)
@@ -1660,8 +1662,21 @@ def main():
             extra.extend(bucket)
     headers = groups + extra
     assert len(headers) <= 128
-    assert len(cues) == 36 and len(endings) <= 16
-    cue_bytes = len(cues) + len(endings)*2 + sum(len(s)+1 for s in endings)
+    assert len(endings) <= 30
+    # Each instruction is a pose and up to three button names. Share
+    # words across combinations, marking the final offset with bit 7.
+    starts, tokens, words = [], [], bytearray()
+    for ending in endings:
+        starts.append(len(tokens))
+        pose, keys = ending.split(" TAP ")
+        for word in [pose+" TAP"] + [" "+key for key in keys.split()]:
+            raw = word.encode("ascii") + b"\0"
+            if raw not in words:
+                words.extend(raw)
+            tokens.append(words.index(raw))
+        tokens[-1] |= 128
+    assert len(tokens) <= 256 and len(words) <= 128
+    cue_bytes = len(starts) + len(tokens) + len(words)
     share = bytearray((len(puzzles)+15)//16)
     for i in range(1, len(puzzles), 2):
         if shared_route(puzzles[i-1], puzzles[i], solutions):
@@ -1676,11 +1691,12 @@ def main():
         "",
         '.segment "BANK2_RO"',
         "",
-        "puz_entries:",
-        "  .byte " + ", ".join(map(str, cues)),
         "puz_ends:",
-        "  .word " + ", ".join(f"puz_end_{i}" for i in range(len(endings))),
-        *[f'puz_end_{i}: .byte "{s}",0' for i,s in enumerate(endings)],
+        "  .byte " + ", ".join(map(str, starts)),
+        "puz_steps:",
+        "  .byte " + ", ".join(map(str, tokens)),
+        "puz_words:",
+        "  .byte " + ", ".join(map(str, words)),
         "puz_flags:",
         "  .byte " + ", ".join(str(flags) for flags,_ in headers),
         "puz_goals:",
@@ -1701,6 +1717,7 @@ def main():
         rotations = sum(o << (2*i) for i, (_, _, o) in enumerate(route))
         q_bytes = pack_queue(p["queue"])
         _, tags = pack_cells(p["cells"])
+        tags = p["cues"] + tags
         hdr = list(rotations.to_bytes(2 if p["par"] == 5 else 1, "little"))
         i = p["id"]
         if i % 2 and share[i//16] & (1 << ((i//2)%8)):

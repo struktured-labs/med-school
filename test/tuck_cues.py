@@ -1,10 +1,10 @@
-"""Check Tuck & Slide hints against the actual pad route on the landing row."""
+"""Check landing and early-turn instructions against the actual controller route."""
 import json
 import sys
 
 from pause_commentary import nt, NT0
-from puzzle_mode import (Rom, ROM, LAB, puzzle_records, play_route, to_menu,
-                         BTN_A, BTN_B, BTN_RIGHT, BTN_START, BTN_DOWN)
+from puzzle_mode import (Rom, ROM, LAB, puzzle_records, play_route, cue_line, to_menu,
+                         BTN_A, BTN_B, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN)
 
 sys.path.insert(0, "tools")
 
@@ -54,7 +54,49 @@ def main():
                 checked += 1
         r.step(0,15)
         assert r.nes[0x781E] == 1
-    print("OK verified",checked,"landing cues against successful controller inputs")
+    # The long right-turn-right sequence in case 18 needs compact
+    # direction names to fit between the frame edges.
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START, BTN_DOWN, BTN_LEFT, BTN_DOWN, BTN_LEFT, BTN_A]:
+        tap(key)
+    assert r.nes[0x7815] == 17
+    start = r.nes.save()
+    r.step(BTN_DOWN, 150)
+    tap(BTN_RIGHT)
+    line = nt(r,NT0)[20*32+4:20*32+29].rstrip()
+    r.nes.load(start)
+    target = tuple(solutions[17]["solution"][0])
+    taps = play_route(r,r.ram(0x400,128),target)
+    assert line == cue_line(taps,target) == b"FROM 5 FLAT TAP R B R", line
+
+    # Case 49 turns five rows before landing. Check both the earlier
+    # controller instruction and the final destination on the same card.
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START, BTN_RIGHT, BTN_RIGHT, BTN_DOWN, BTN_RIGHT, BTN_RIGHT, BTN_A]:
+        tap(key)
+    assert r.nes[0x7815] == 48
+    first, turn, finish = solutions[48]["solution"]
+    play_route(r,r.ram(0x400,128),tuple(first))
+    state = r.nes.save()
+    for _ in range(150):
+        r.step(BTN_DOWN,6)
+        if r.nes[0x7811] == 5:
+            break
+    r.step(0,14)
+    assert r.nes[0x781E] == 2 and r.nes[0x784D] == 1
+    tap(BTN_RIGHT)
+    hint = nt(r,NT0)
+    assert b"MOVE 2 COL 6 ROW 12 TUCK" in hint
+    r.nes.load(state)
+    taps = play_route(r,r.ram(0x400,128),tuple(turn))
+    assert taps[0][0][1] == 6
+    assert hint[20*32+4:20*32+29].rstrip() == cue_line(taps,turn)
+    play_route(r,r.ram(0x400,128),tuple(finish))
+    r.step(0,15)
+    assert r.nes[0x781E] == 1
+    print("OK verified early turn and",checked,"landing cues against successful controller inputs")
 
 
 if __name__ == "__main__":
