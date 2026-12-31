@@ -1098,50 +1098,44 @@ apply_clear:
   lda #0
   sta tmp4
   ldx #0
-@p1:
+  ; The mask stays intact throughout. A marked partner is going
+  ; away too, so its board cell never needs to be read again.
+@cell:
   lda mask,x
-  beq @n1
+  beq @next
   lda board,x
-  lsr a
-  lsr a
-  lsr a
-  lsr a
-  and #7
-  beq @n1
+  and #4
+  beq @pill
+  inc tmp4
+  bne @erase                ; at most 128 germs
+@pill:
+  lda board,x
+  lsr
+  lsr
+  lsr
+  lsr
+  beq @erase
   tay
   txa
   clc
   adc link_delta,y
   tay
   lda mask,y
-  bne @n1
+  bne @erase
   lda board,y
   and #$07
   sta board,y
-@n1:
-  inx
-  bpl @p1
-  ldx #0
-@p2:
-  lda mask,x
-  beq @n2
-  lda board,x
-  and #4
-  beq @nv
-  inc tmp4
-@nv:
+@erase:
   lda #0
   sta board,x
-@n2:
+@next:
   inx
-  bpl @p2
-  lda tmp4
-  beq @nov
-  lda #3
-  jsr audio_sfx
-  jmp @sc
-@nov:
+  bpl @cell
   lda #2
+  ldx tmp4
+  beq :+
+  lda #3
+:
   jsr audio_sfx
 @sc:
   lda tmp4
@@ -1175,52 +1169,39 @@ gravity_pass:
   sta moved
   ldx #112
 @l:
-  lda board,x
+  ; Only loose halves, left anchors and bottom anchors can move.
+  ; All three need an empty destination directly below the anchor.
+  ldy board,x
   beq @n
-  and #4
+  lda board+8,x
   bne @n
-  lda board,x
-  lsr a
-  lsr a
-  lsr a
-  lsr a
+  tya
+  and #$F4                  ; link and virus bits, ignoring color
   beq @single
-  cmp #4
-  beq @hpair
-  cmp #1
-  beq @vpair
-  jmp @n
-@single:
-  lda board+8,x
+  cmp #$10
+  beq @vertical
+  cmp #$40
   bne @n
-  lda board,x
-  sta board+8,x
-  lda #0
-  sta board,x
-  inc moved
-  jmp @n
-@hpair:
-  lda board+8,x
-  ora board+9,x
+  lda board+9,x
   bne @n
-  lda board,x
-  sta board+8,x
   lda board+1,x
   sta board+9,x
   lda #0
-  sta board,x
   sta board+1,x
-  inc moved
-  jmp @n
-@vpair:
-  lda board+8,x
-  bne @n
-  lda board,x
+@single:
+  tya
   sta board+8,x
-  lda board-8,x
-  sta board,x
+  lda #0
+  beq @store
+@vertical:
+  tya
+  sta board+8,x
+  ldy board-8,x
   lda #0
   sta board-8,x
+  tya
+@store:
+  sta board,x
   inc moved
 @n:
   txa

@@ -246,19 +246,21 @@ preset_solo:
 
 .segment "CODE"
 reset:
+  ; A pending VBlank can arrive after the very first instruction,
+  ; before PPUCTRL is off. Mark that window in the CPU status, since
+  ; no RAM byte (including the HUD queue length) is trustworthy yet.
+  sed
   sei
-  cld
-  jsr mmc1_init
-  sei
-  cld
-  ldx #$40
-  stx $4017
-  ldx #$FF
-  txs
-  inx
+  ldx #0
   stx PPUCTRL
   stx PPUMASK
   stx $4010
+  cld
+  dex
+  txs
+  ldx #$40
+  stx $4017
+  jsr mmc1_init
   bit PPUSTATUS
 @v1: bit PPUSTATUS
   bpl @v1
@@ -2540,6 +2542,15 @@ music_danger: .byte 1, 8, 9, 0,         0, 13, 14, 15   ; CODE BLUE, PULSE RX, V
 ; ------------------------------------------------------------- NMI
 nmi:
   pha
+  ; The decimal flag is otherwise clear throughout the game. During
+  ; reset leave the mapper, stack frames and video queues alone.
+  php
+  pla
+  and #8
+  beq :+
+  pla
+  rti
+:
   txa
   pha
   tya

@@ -5,7 +5,7 @@ from mmc1_sram import (Rom, ROM, LAB, SLOT_A, SLOT_B, SLOT_SIZE, read_sram,
                        write_sram, verify_slot, slot_crc_python)
 
 
-def boot(rom, lab, trial, pad):
+def boot(rom, lab, trial, pad, reset_frame=30):
     r = Rom(rom, lab)
     rng = random.Random(trial)
     def dirty(size):
@@ -13,7 +13,7 @@ def boot(rom, lab, trial, pad):
 
     # Start from a real formatted profile, then simulate a battery with
     # no valid slots, just A or just B. Poison work RAM in all three cases.
-    r.step(0, 30)
+    r.step(0, reset_frame)
     survivor = (None, SLOT_A, SLOT_B)[trial % 3]
     if survivor:
         profile = bytearray(read_sram(r, survivor, SLOT_SIZE))
@@ -52,4 +52,11 @@ if __name__ == "__main__":
                 boot(rom, lab, trial, pad)
             except AssertionError as error:
                 raise AssertionError(f"boot {trial}, pad {pad}: {error}") from error
-    print("PASS 80 dirty boots, both controllers, empty and single-slot recovery")
+    # Some reset phases leave a pending NMI at the first instruction.
+    # An all-FF HUD queue has no terminator and hangs an unguarded NMI.
+    for frame in range(21, 42):
+        try:
+            boot(rom, lab, 0, 1, frame)
+        except AssertionError as error:
+            raise AssertionError(f"pending interrupt at reset frame {frame}") from error
+    print("PASS 80 dirty boots, both pads, single-slot recovery and 21 reset phases")

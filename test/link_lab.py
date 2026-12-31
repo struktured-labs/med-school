@@ -17,7 +17,45 @@ DRILLS = [
 ]
 
 
+def check_link_passes():
+    # Run both engines on the same frame. One clears through both ends
+    # of horizontal and vertical links while the other drops rigid pairs.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 0, 27, 37, mode=2)
+    r.step(0, 20)
+
+    def board(cells):
+        return [cells.get(i, 0) for i in range(128)]
+
+    clear = {41:6, 42:2, 43:2, 44:2, 100:0x22, 104:0x42, 105:0x31,
+             106:0x41, 107:0x31, 108:0x11, 109:0x21, 110:0x41, 111:0x33,
+             117:0x13, 121:7}
+    # A stacked vertical pair and loose half at the ceiling, a free
+    # horizontal pair, and two pairs supported on just one side each.
+    fall = {0:0x21, 8:0x13, 16:2, 82:0x41, 83:0x32,
+            104:0x42, 105:0x31, 113:7, 110:0x41, 111:0x33, 118:5}
+    for base, cells in ((0x400, clear), (0x500, fall)):
+        for i, value in enumerate(board(cells)):
+            r.w(base+i, value)
+    for side, state, timer in (("P1::", 2, 0), ("P2::", 4, 15)):
+        for name, value in (("state", state), ("timer", timer), ("vcount", 2)):
+            r.w(r.L[side+name], value)
+    r.step()
+    assert r.r("P1::state") == 3 and r.r("P1::vcount") == 1
+    assert r.ram(0x400, 128) == board({100:2, 104:2, 111:3, 117:3, 121:7})
+    assert r.ram(0x500, 128) == board({
+        8:0x21, 16:0x13, 24:2, 90:0x41, 91:0x32,
+        104:0x42, 105:0x31, 113:7, 110:0x41, 111:0x33, 118:5})
+    assert r.r("P2::state") == 4 and r.r("P2::timer") == 0
+    # Clear animation lasts 16 ticks. The loose halves wait another 16.
+    r.step(0, 31)
+    assert r.ram(0x400, 128) == board({100:2, 104:2, 111:3, 117:3, 121:7})
+    r.step()
+    assert r.ram(0x400, 128) == board({108:2, 112:2, 119:3, 125:3, 121:7})
+
+
 def main():
+    check_link_passes()
     r = Rom(ROM, LAB)
     profile = old_profile(r)
     profile[0x15:0x17] = bytes([40, 120])
