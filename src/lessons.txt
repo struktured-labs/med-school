@@ -1002,3 +1002,54 @@ R B . . . . R Y
 . . b y . . . .
 . . b y . . . .
 . . B y . . . .
+
+81 LEVEL FIRST
+RAISE THE SHORT RED.
+SAVE THE PAIR FOR BOTH.
+CLEAR BOTH AT ONCE.
+NO EARLY CLEARS
+OBJ_HOLD 1 0 rr rr yb
+. r . . . . . .
+. r . . . . . .
+R R . . . . . .
+
+82 DOUBLE BRIDGE
+SKIP THE YELLOW STACK.
+PUT BLUE BELOW YELLOW.
+JOIN BOTH ROWS AT ONCE.
+NO EARLY CLEARS
+OBJ_HOLD 1 0 yb by yr
+. . . . . . y .
+. Y . . Y . y .
+. B . . B . y .
+
+83 SAVE THE GAP
+BUILD FROM BOTH ENDS.
+LEAVE A GAP IN THE ROW.
+CLOSE IT WITH NEXT.
+NO EARLY CLEARS
+OBJ_HOLD 1 1 rb yr br ry yb
+. R . . . . R .
+
+84 DELAYED FALL
+BUILD THREE YELLOWS.
+FINISH RED WITH YELLOW
+ON TOP FOR THE CHAIN.
+NO EARLY CLEARS
+OBJ_HOLD 1 1 yb ry by
+. . . . . . . y
+. . . . . . . y
+Y y . . R r r y
+
+85 LAST WORD
+SLIDE UNDER THE PAIR.
+BUILD FROM THE RIGHT.
+JOIN BOTH ROWS LAST.
+NO EARLY CLEARS
+OBJ_HOLD 1 2 ry yr ry yr rb
+b . . . . . . r
+r . . . . . . b
+y . . . . . . r
+r b> b< . . . . y
+Y y . . . . Y b
+R r . . . . R y

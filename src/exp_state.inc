@@ -46,7 +46,7 @@ GR_S    = 5
 ; --- Volatile Expansion RAM ($7810-$787F)
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
-exp_lesson      = $7812  ; 0..63
+exp_lesson      = $7812  ; 0..84
 exp_puz_cat     = $7813  ; 0..15 (0..13 cats, 14=RANDOM, 15=DAILY DOSE)
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
 exp_puz_idx     = $7815  ; 0..251 active puzzle ID
@@ -91,8 +91,8 @@ SV_PUZ_SOLVED   = $11    ; 1B (0..252)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
-SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..80)
-SV_RES_STARS    = $16    ; 1B Residency total stars (0..240)
+SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..85)
+SV_RES_STARS    = $16    ; 1B Residency total stars (0..255)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 SV_STREAK_CASE  = $18    ; 1B last clear in current streak, one-based or zero
 ;   +$20..+$4F : 1P High Scores (6 entries x 8 bytes = 48 bytes)
@@ -137,9 +137,9 @@ UI_SOLID = $12
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
 TRN_LINK = 40
-; Grades 65..80 start at $380. Clocks continue at $300.
-TRN_LESSONS = 80
-.assert TRN_LESSONS <= 80, error, "Training record page full"
+; Grades 65..85 start at $380. Clocks continue at $300.
+TRN_LESSONS = 85
+.assert TRN_LESSONS*3 <= 255, error, "Training stars must fit in one byte"
 
 ; Personal bests, active NTSC frames in little endian. A zero entry in
 ; a v1 slot means no recorded finish yet, including pre-clock profiles.

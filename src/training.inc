@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-80)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-85)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -243,14 +243,19 @@ b1_puts:
   pla
   tax
   rts
-; Codes $60..$FF name two earlier symbols. The generator bounds recursion.
+; Codes $01..$1F and $60..$FF name two earlier symbols. The generator bounds recursion.
 @expand:
+  cmp #32
+  bcc :+
   cmp #96
   bcc @literal
+:
+  sec
+  sbc #96
   tax
-  lda trn_part1-96,x
+  lda trn_part1,x
   pha
-  lda trn_part0-96,x
+  lda trn_part0,x
   jsr @expand
   pla
   jmp @expand
@@ -435,8 +440,11 @@ trn_picker_draw:
   cmp #TRN_FIRST_PAGE
   beq @lrow_done
   bcc @more_rows
+  cmp #TRN_LESSONS
+  beq @objective
   and #7
   bne @more_rows
+@objective:
   ; Show the selected advanced objective below the shorter list.
   b1_text 16, 3, str_coach_obj
   ldx exp_lesson
@@ -1516,6 +1524,11 @@ trn_eval_lock:
   beq @expired
   lda P1::vcount
   beq :+
+  lda exp_obj_type
+  cmp #OBJ_HOLD
+  bne @miss
+  lda exp_max_lines
+  bne @expired
 @miss:
   jmp @not_met
 :
@@ -1794,6 +1807,18 @@ trn_feedback:
   jmp trn_margin
 @regular:
   ldx exp_obj_type
+  cpx #OBJ_HOLD
+  bne :+
+  lda exp_max_lines
+  beq :+
+  lda P1::vcount
+  beq :+
+  lda #<st_early
+  sta exp_ui_ptr
+  lda #>st_early
+  sta exp_ui_ptr+1
+  jmp b1_puts
+:
   cpx #OBJ_TIME
   bne @stat
   ldy exp_obj_param
@@ -2093,7 +2118,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-80 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-85 Data (BANK1_RO)
 ; -------------------------------------------------------------
 ; The shared loader in Bank 2 points at a packed lesson in Bank 1.
 ; Copy exactly its header, capsule queue and compressed board before
@@ -2174,12 +2199,13 @@ trn_mascot_id:
   .byte 2, 1, 4, 3, 1, 0, 4, 0
   .byte 3, 1, 2, 4, 3, 1, 2, 0
   .byte 4, 1, 4, 2, 3, 1, 4, 0
+  .byte 1, 4, 3, 2, 0
 .assert *-trn_mascot_id = TRN_LESSONS, error, "missing instructor"
 trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
 trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
 
-trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_germs,<st_relay,<st_run,<st_pulse
-trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_germs,>st_relay,>st_run,>st_pulse
+trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_germs,<st_relay,<st_run,<st_pulse,<st_germs
+trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_germs,>st_relay,>st_run,>st_pulse,>st_germs
 ; VS patterns, packed color * 8 + column, zero padded
 trn_hits:
   .byte 2*8+1,3*8+5,0,0
@@ -2194,8 +2220,8 @@ trn_hits:
   ; Final Shift rebuilds the two lanes after alternating attacks.
   .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
 
-trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime,<str_zero
-trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime,>str_zero
+trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime,<str_zero,<str_finals
+trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime,>str_zero,>str_finals
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
 trn_budgets:

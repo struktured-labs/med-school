@@ -30,9 +30,8 @@ MISSES = [
 ]
 
 
-def main():
+def profile72(r):
     import overtime
-    r = Rom(ROM, LAB)
     profile = old_profile(r)
     profile[0x15:0x17] = bytes([72,216])
     profile[0x11] = 216
@@ -45,6 +44,12 @@ def main():
         profile[0x380+i*4:0x384+i*4] = bytes([1,5,len(moves),3])
     for i in range(72):
         profile[0x280+i*2:0x282+i*2] = (300+i).to_bytes(2,"little")
+    return profile
+
+
+def main():
+    r = Rom(ROM, LAB)
+    profile = profile72(r)
     write_sram(r, SLOT_A, profile)
     write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2,"little"))
     enter_picker(r)
@@ -74,7 +79,7 @@ def main():
         print("OK empty finish",i+73)
     r.step(0,8)
     r.press(BTN_START,gap=12)
-    assert r.ram(0x7811,2) == [1,0]
+    assert r.ram(0x7811,2) == [2,80]
     r.nes.reset()
     r.step(0,40)
     base = active_slot_base(r)

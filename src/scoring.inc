@@ -453,7 +453,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..79), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..84), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -795,17 +795,15 @@ exp_records_draw:
   jmp @r1p
 @r1p_done:
 
-  ; Divider row 12
   lda #UI_H
   sta exp_tmp3
-  lda #12
+  lda #11
   ldx #UI_ML
   ldy #UI_MR
   jsr b2_hline
 
-  ; Section 2: RESIDENCY PROGRESS (rows 13..23)
-  ; Totals followed by ten rows of eight grades
-  b2_text 13, 3, str_rec_clr
+  ; Grades occupy eleven rows including the five Finals.
+  b2_text 12, 3, str_rec_clr
   ldy #SV_RES_CLEARED
   jsr b2_profile_byte
   jsr b2_put2d
@@ -838,7 +836,7 @@ exp_records_draw:
   lsr
   lsr
   clc
-  adc #14
+  adc #13
   ldx #3
   jsr b2_set_rc
   lda exp_tmp6
@@ -850,6 +848,10 @@ exp_records_draw:
   lda exp_tmp6
   clc
   adc #8
+  cmp #TRN_LESSONS
+  bcc :+
+  lda #TRN_LESSONS
+:
   jsr b2_put2d
   lda #' '
   sta PPUDATA

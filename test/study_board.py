@@ -1,4 +1,4 @@
-"""Check the untimed coach page against all eighty actual drill openings."""
+"""Check the untimed coach page against all 85 actual drill openings."""
 import sys
 from pathlib import Path
 
@@ -25,7 +25,7 @@ def main():
     for idx, (title, _, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
         enter_picker(r)
-        for page in (16, 24, 32, 40, 48, 56, 64, 72):
+        for page in (16, 24, 32, 40, 48, 56, 64, 72, 80):
             if idx >= page:
                 r.press(BTN_SEL, gap=8)
         for _ in range(idx-r.nes[0x7812]):

@@ -20,7 +20,7 @@ def cards(source):
 
 
 def coach_text(source):
-    """Each high byte expands to two earlier symbols. Limit stack use."""
+    """Each dictionary code expands to two earlier symbols. Limit stack use."""
     labels = ("name", "tip1", "tip2", "tip3", "obj")
     strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
     count = len(strings)
@@ -30,12 +30,14 @@ def coach_text(source):
         assert literal[0] == literal[-1] == '"' and name not in ui
         ui.append(name)
         strings.append(literal[1:-1].encode("ascii"))
+    # Reserve zero for terminators and shift printable tile codes down.
+    strings = [bytes(c-31 for c in line) for line in strings]
     packed = strings.copy()
-    phrases = [bytes([i]) for i in range(96)]
-    assert all(max(line) < 96 for line in strings), "coach text must use uppercase tiles"
-    depth = [0]*96
+    phrases = [bytes([i]) for i in range(65)]
+    assert all(0 < min(line) and max(line) < 65 for line in strings), "coach text must use uppercase tiles"
+    depth = [0]*65
     pairs = []
-    for symbol in range(96, 256):
+    for symbol in range(65, 256):
         freq = Counter((a,b) for s in packed for a,b in zip(s,s[1:])
                        if max(depth[a],depth[b]) < 8)
         if not freq:
@@ -48,13 +50,31 @@ def coach_text(source):
         depth.append(1+max(depth[a],depth[b]))
         packed = [s.replace(bytes([a,b]), bytes([symbol])) for s in packed]
 
+    # A longer phrase can straddle the greedy replacement boundaries.
+    # Use the shortest encoding for each suffix with the final dictionary.
+    options = {p[0]: [] for p in phrases}
+    for symbol, word in enumerate(phrases):
+        options[word[0]].append((word,bytes([symbol])))
+    for i,line in enumerate(strings):
+        best = [b""]*(len(line)+1)
+        for j in reversed(range(len(line))):
+            best[j] = min((token+best[j+len(word)] for word,token in options[line[j]]
+                           if line.startswith(word,j)),key=len)
+        packed[i] = best[0]
+
+    # Keep raw ASCII labels valid. Codes 1..31 follow 96..255
+    # in the expansion table, with one unused entry for the zero terminator.
+    def wire(v):
+        return 0 if not v else (v+31 if v < 225 else v-224)
+
     def data(values):
-        return "  .byte " + ", ".join(f"${v:02X}" for v in values)
+        return "  .byte " + ", ".join(f"${wire(v):02X}" for v in values)
 
     lines = ['.pushseg', '.segment "BANK1_RO"']
     for offset in (0, 1):
         lines.append(f"trn_part{offset}:")
         part = pairs[offset::2]
+        part.insert(160,0)
         for start in range(0, len(part), 16):
             lines.append(data(part[start:start+16]))
     for i, (original, encoded) in enumerate(zip(strings, packed)):
