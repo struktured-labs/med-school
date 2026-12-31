@@ -2081,6 +2081,31 @@ preset_status:
 @goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
 .segment "CODE"
 
+; Explain losses with drops still available. Training also sets ST_LOSE
+; after the final volley expires at par, when no new capsule was due.
+preset_spawn_blocked:
+  lda P1::state
+  cmp #ST_LOSE
+  bne @ordinary
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcs @ordinary
+  lda #2
+  ldx #7
+  jsr ui_set_rc
+  ldx #0
+@draw:
+  lda @title,x
+  sta PPUDATA
+  inx
+  cpx #13
+  bcc @draw
+  rts                      ; carry set
+@title: .byte "SPAWN BLOCKED"
+@ordinary:
+  clc
+  rts
+
 ; Both preset modes evaluate the settled bottle before handling
 ; mode-specific clocks, volleys or streaks. Negative = fail immediately,
 ; zero = goal unmet, positive = cleared. A missed target with no germs

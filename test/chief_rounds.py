@@ -66,6 +66,13 @@ def main():
         assert r.nes[0x7818] == len(good)
         play(r, idx, bad)
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
+        if idx == 28:
+            # An exhausted final volley shares the lose state with
+            # a blocked neck, but no more capsules were scheduled.
+            from pause_commentary import nt, NT0
+            r.step(0,14)
+            assert r.r("P1::state") == 6 and not any(r.ram(0x403,2))
+            assert b"DRILL FAILED" in nt(r,NT0)[64:96]
         if idx <= 26:
             assert not r.r("P1::vcount") and r.nes[0x783E] == 2
         offset = 0x1E0 + 4*(idx-24)

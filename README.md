@@ -213,7 +213,9 @@ In Hold Fire, NO CLEARS changes to CLEAR NOW on the final capsule.
 For other goals the bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
-capsules can still leave a winning volley in flight.
+capsules can still leave a winning volley in flight. SPAWN BLOCKED means
+a cell at the neck stopped the next capsule before you used all your
+drops. Press UP on the result to inspect the last actual placement.
 
 The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at

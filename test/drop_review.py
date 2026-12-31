@@ -201,7 +201,41 @@ def check_case(pid, miss):
     print("OK case review",pid+1,miss)
 
 
+def check_blocked_spawn():
+    from training_mode import BTN_A, BTN_START, to_menu
+    for drill in (True,False):
+        r = Rom(ROM,LAB)
+        if drill:
+            enter_picker(r)
+            select_lesson(r,14)
+        else:
+            to_menu(r)
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*5+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+                r.press(key,hold=2,gap=16)
+            assert r.nes[0x7815] == 211
+        opening = r.ram(0x400,128)
+        assert not any(opening[3:5])
+        steer_and_drop(r,2 if drill else 3,0)
+        r.step(0,35)
+        card = nt(r,NT0)
+        assert b"SPAWN BLOCKED" in card[64:96]
+        assert r.nes[0x781E] == 2 and r.nes[0x7817] == 1 < r.nes[0x7818]
+        board = r.ram(0x400,128)
+        assert board[3]
+        r.press(BTN_UP,gap=18)
+        review = nt(r,NT0)
+        assert b"DROP 1" in review
+        check_board(review,20,board)
+        r.press(BTN_LEFT,gap=18)
+        assert nt(r,NT0) == card
+        r.press(BTN_SEL,gap=18)
+        wait_for_play(r)
+        assert not r.nes[0x7817] and r.ram(0x400,128) == opening
+    print("PASS blocked spawns show the cause and count one actual drop")
+
+
 if __name__ == "__main__":
+    check_blocked_spawn()
     check_drill(63, ROUTES[-1], 1)
     check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2, missed=7)
     check_drill(56, ROUTES[0][::-1], 2, missed=1)

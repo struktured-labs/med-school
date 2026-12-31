@@ -2065,7 +2065,8 @@ trn_result_enter:
 
 trn_result_draw:
   jsr trn_card_frame
-
+  jsr preset_spawn_blocked
+  bcs @mirror_tag
   lda #2
   ldx #6
   jsr ui_set_rc
@@ -2084,6 +2085,7 @@ trn_result_draw:
 @pt:
   jsr trn_short_text
 
+@mirror_tag:
   lda trn_mirror
   beq :+
   b1_text 2, 23, st_mirror

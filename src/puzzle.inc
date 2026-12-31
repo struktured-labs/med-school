@@ -1402,6 +1402,8 @@ puz_result_draw:
   b2_text 2, 7, str_puz_pass
   jmp :++
 :
+  jsr preset_spawn_blocked
+  bcs :+
   b2_text 2, 7, str_puz_fail
 :
 
