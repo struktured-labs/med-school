@@ -290,8 +290,11 @@ per move with a high bit for obstructed drops. Board records use byte-pair compr
 of earlier symbols. Each expanded tag uses the high five bits for the
 cell type and colors and the low three for a gap from the previous tag’s
 starting cell plus one. The scan goes up each column from the floor,
-starting on the left. Gap six introduces an absolute index and seven
-skips to the next column floor. Linked halves share a tag at the left
+starting on the left. Gaps zero through three are literal skips. Seven
+rounds the cursor up to a column floor, five goes one cell above that
+floor and four goes one column farther. Six introduces an absolute
+index. The encoder chooses the shortest sequence of dictionary codes
+for each board. Linked halves share a tag at the left
 or bottom half. The second player's idle match mask holds the
 expanded bytes while the solo board loads.
 

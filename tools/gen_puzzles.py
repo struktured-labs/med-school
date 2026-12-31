@@ -1295,18 +1295,34 @@ def pack_queue(queue):
     return [a + (b << 4) for a,b in zip(queue[::2], queue[1::2]+[0])]
 
 
-# Frequent adjacent byte pairs in the column streams of 216 cases and
-# 80 lessons. Fixed so assembling a lesson never requires running the solver.
+# Adjacent byte pairs learned from the 252 cases and 85 lessons.
+# Freeze the dictionary so the lesson build never needs the solver.
 CELL_PAIRS = bytes([
-    0, 0, 16, 16, 8, 8, 8, 16, 0, 16, 0, 8, 24, 192, 47, 193,
-    32, 194, 39, 194, 40, 193, 31, 192, 195, 195, 192, 0, 23, 8, 40, 16,
-    193, 16, 32, 8, 7, 16, 197, 197, 24, 0, 194, 8, 196, 196, 16, 0,
-    15, 0, 8, 0, 32, 32, 27, 35, 15, 16, 31, 0, 23, 0, 24, 24,
-    40, 40, 47, 16, 39, 8, 15, 196, 195, 0, 24, 7, 7, 192, 32, 15,
-    16, 8, 23, 193, 23, 47, 15, 194, 30, 96, 7, 8, 204, 204, 15, 198,
-    206, 0, 23, 196, 192, 24, 15, 202, 35, 43, 15, 39, 168, 1, 209, 32,
-    38, 48, 7, 195, 38, 49, 200, 202, 30, 49, 16, 192, 1, 8, 32, 209,
+    0, 0, 16, 16, 8, 8, 16, 8, 47, 193, 39, 194, 16, 0, 31, 192,
+    24, 192, 8, 0, 40, 193, 32, 194, 15, 0, 23, 0, 7, 8, 192, 0,
+    195, 0, 24, 0, 40, 16, 23, 201, 31, 0, 32, 8, 23, 8, 39, 8,
+    193, 16, 194, 8, 47, 16, 15, 194, 7, 192, 23, 193, 40, 40, 8, 16,
+    32, 32, 27, 35, 15, 16, 7, 16, 195, 195, 0, 8, 31, 7, 28, 192,
+    23, 47, 24, 24, 36, 194, 15, 8, 15, 200, 15, 202, 39, 40, 39, 15,
+    7, 203, 23, 200, 0, 16, 7, 0, 9, 8, 35, 43, 15, 198, 7, 208,
+    7, 198, 199, 196, 206, 198, 29, 233, 15, 15, 215, 32, 1, 16, 144, 9,
 ])
+
+
+def cell_phrases():
+    words = [bytes([n]) for n in range(192)]
+    depth = [0]*192
+    options = [[] for _ in words]
+    for a, b in zip(CELL_PAIRS[::2], CELL_PAIRS[1::2]):
+        word = words[a] + words[b]
+        options[word[0]].append((word, bytes([len(words)])))
+        words.append(word)
+        depth.append(1 + max(depth[a], depth[b]))
+    assert len(words) == 256 and max(depth) <= 6
+    return options
+
+
+CELL_PHRASES = cell_phrases()
 
 
 def pack_cells(cells):
@@ -1328,22 +1344,26 @@ def pack_cells(cells):
             tag = (6 if link == 4 else 15) + PILL_ID[value & 3, partner & 3]
         assert 0 <= tag < 24 and cursor <= j
         gap = j-cursor
-        if gap >= 6 and j == (cursor+15) & ~15:
-            data.append(tag << 3 | 7)
-        else:
-            data.append(tag << 3 | min(6,gap))
-            if gap >= 6:
-                data.append(j)
+        # Prefer a consistent floor tag even when a short skip fits.
+        floor = (cursor+15) & ~15
+        code = {0: 7, 1: 5, 16: 4}.get(j-floor, gap if gap < 4 else 6)
+        data.append(tag << 3 | code)
+        if code == 6:
+            data.append(j)
         cursor = j+1
     assert 0 < len(data) <= 128  # mask2 scratch
-    packed = bytes(data)
-    depth = [0]*192
-    for i in range(0, len(CELL_PAIRS), 2):
-        pair = CELL_PAIRS[i:i+2]
-        depth.append(1 + max(depth[c] for c in pair))
-        packed = packed.replace(pair, bytes([192 + i//2]))
-    assert max(depth) <= 6
-    return len(packed), list(packed)
+    # A greedy pair can prevent a longer match starting one byte later.
+    # Compare every phrase with the cost of the optimal remaining suffix.
+    stream = bytes(data)
+    best = [b""]*(len(stream)+1)
+    for i in reversed(range(len(stream))):
+        best[i] = stream[i:i+1] + best[i+1]
+        for word, token in CELL_PHRASES[stream[i]]:
+            if stream.startswith(word, i):
+                candidate = token + best[i+len(word)]
+                if len(candidate) < len(best[i]):
+                    best[i] = candidate
+    return len(best[0]), list(best[0])
 
 
 def shared_route(previous, current, solutions):

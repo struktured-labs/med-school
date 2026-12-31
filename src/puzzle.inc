@@ -1176,15 +1176,20 @@ apply_preset_b2:
   tax
   pla
   and #7
-  cmp #6
+  cmp #4
   bcc @near
+  cmp #6
   beq @absolute
-  ; Gap 7 starts at the next column floor.
+  ; The next floor, one cell above it, or one column farther.
+  stx exp_tmp2
+  tax
   lda exp_tmp1
   clc
   adc #15
   and #$F0
-  jmp @place
+  adc @offset-4,x
+  ldx exp_tmp2
+  bcc @place              ; floor + offset is always below 128
 @absolute:
   lda mask2,y
   iny
@@ -1285,6 +1290,7 @@ apply_preset_b2:
   sta exp_result
   sta exp_successes
   jmp puz_tutor_tutor_install
+@offset: .byte 16, 1, 0, 0
 @color: .byte 4,5,3,7,8,6,1,2,0
 
 ; -------------------------------------------------------------

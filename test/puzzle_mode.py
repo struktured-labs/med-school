@@ -130,14 +130,15 @@ def puzzle_records():
         # Decode in column order and convert back to row-major RAM.
         cells = {}
         assert vals and len(bs) < 256
+        rec["stream"] = vals
         expanded = b"".join(symbols[k] for k in vals)
         assert len(expanded) <= 128
         stream = iter(expanded)
         cursor = 0
         for token in stream:
             code, gap = divmod(token, 8)
-            if gap == 7:
-                index = ((cursor+15)//16)*16
+            if gap in (4, 5, 7):
+                index = ((cursor+15)//16)*16 + {4: 16, 5: 1, 7: 0}[gap]
             else:
                 index = next(stream) if gap == 6 else cursor+gap
             assert cursor <= index < 128
@@ -148,12 +149,12 @@ def puzzle_records():
                 cells[pos] = (1,2,3,5,6,7)[code]
             else:
                 assert code < 24
-                vertical, pid = divmod(code - 6, 9)
+                vertical, pair = divmod(code - 6, 9)
                 partner = pos + (-8 if vertical else 1)
                 assert 0 <= partner < 128 and partner not in cells
                 assert vertical or pos//8 == partner//8
-                cells[pos] = (0x11 if vertical else 0x41) + pid//3
-                cells[partner] = (0x21 if vertical else 0x31) + pid%3
+                cells[pos] = (0x11 if vertical else 0x41) + pair//3
+                cells[partner] = (0x21 if vertical else 0x31) + pair%3
             cursor = index+1
         rec["cells"] = sorted(cells.items())
     return recs
@@ -165,6 +166,9 @@ def verify_all_puzzles_offline(recs, sols):
         board = [0] * 128
         for ci, cv in rec["cells"]:
             board[ci] = cv
+        # Training uses the generator dictionary at build time. A stale
+        # puzzle include would make both modes decode through a different table.
+        assert gp.pack_cells(rec["cells"])[1] == rec["stream"], pid
         assert gp.is_board_clean(board), f"puzzle {pid} starts unsettled"
         sol = [tuple(m) for m in sols[pid]["solution"]]
         ok, _, _, _, _ = gp.replay_solution(board, rec["queue"], sol, rec["obj"], rec["obj_param"])
