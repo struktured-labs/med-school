@@ -219,7 +219,25 @@ def verify_all_puzzles_offline(recs, sols):
             assert rec["turns"] >> (step*2) & 3 == orientation, (pid, step)
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
+            if pid == 52:
+                # Reject shortcuts including alternate tucks. The two reds
+                # are interchangeable, so compare their occupied cells.
+                assert anchor & 128
+                assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] == 4
+                pill = rec["queue"][step]
+                intended = gp.place_capsule(current, pill, x, y, orientation)
+                for other in gp.reachable_locks(current):
+                    if gp.place_capsule(current, pill, *other) == intended:
+                        continue
+                    post, depth, hits = gp.lock_capsule(current, pill, *other)
+                    assert not gp.check_objective(post, depth, hits, rec["obj"], 4)
+                    if step < 2 and gp.count_viruses(post):
+                        assert depth < 4
+                        assert not gp.solve_puzzle(post, rec["queue"][step+1:],
+                                                   rec["obj"], 4, 2-step), (step, other)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            if pid == 52:
+                assert (waves, lines) == [(1,1),(0,0),(4,4)][step]
             if pid in (29,31,33) and not step:
                 # Check all openings and finishes, including tucked locks.
                 # Case 30 allows two finishes after the same setup.
@@ -996,6 +1014,16 @@ def replay_buckets(recs, sols):
                 tap(BTN_RIGHT)
                 assert r.nes[0x7811] == 5 and r.nes[0x784D] == 1
                 assert r.ram(0x6000, 0x1800) == before
+                tap(BTN_SEL)
+            if pid == 52:
+                # Reversing the two setups puts yellow above the first red.
+                # The floor still clears but there is no fourth wave.
+                early = {"solution": [(2,15,1),(6,12,0),(6,15,1)]}
+                solve_active(r, pid, recs[pid], early, expect_pass=False)
+                r.step(0,12)
+                assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 3
+                assert b"BEST CHAIN:   03/04" in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 49:
                 # This alternate setup clears every germ but peaks at

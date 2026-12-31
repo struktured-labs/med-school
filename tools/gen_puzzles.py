@@ -889,6 +889,13 @@ def hard_case(cat, var):
         cols[6] = 'bbb'
         queue, moves = ['rb','ry'], [(x,2),(x,0)]
         obj, param = OBJ_COMBO_2L, 2
+    elif cat == 2 and var == 4:
+        # Clear the right shaft, then stand the blues in the left gap.
+        # The lower blue completes wave two. The upper waits until the
+        # yellow row above the trigger gives way and joins wave four.
+        cols = ['B','b','','Rbyb','ryb','ryb','bbb','r']
+        queue, moves = ['br','bb','ry'], [(6,0),(2,1),(6,1)]
+        obj, param = OBJ_CHAIN_2X, 4
     elif cat == 2:
         # The first bridge frees yellow when red pops. Losing yellow
         # removes the pedestal supporting blue. Vary the pedestal height
@@ -1898,8 +1905,9 @@ def main():
                     dig_tuck = cat == 5 and ((diff, var // 2) in ((0, 1), (2, 0)) or (diff, var) == (2, 4))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
-                    if diff == 2 and (cat == 3 or (cat == 13 and var % 2)):
-                        required = 3 if cat == 3 and var >= 4 else 2
+                    chain_tucks = case == (2,2,4)
+                    if chain_tucks or (diff == 2 and (cat == 3 or (cat == 13 and var % 2))):
+                        required = 3 if chain_tucks or (cat == 3 and var >= 4) else 2
                         if solve_puzzle(board, queue, obj_type, obj_param, par, max_tucks=required-1):
                             continue
                     elif (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(

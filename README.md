@@ -328,6 +328,10 @@ second pair to clear the neighboring stack too. In case 33, stand both pairs upr
 through the two caps at the wall. In case 34, free the suspended blue
 half before taking the exposed yellow stack. In cases 35 and 36, clear the support and let
 the loose half build a triple for the finishing double.
+In Hard Chain Setup case 53, the two red halves fire on waves two
+and four. Open the right shaft first. Swapping the setup drops can
+clear every germ but leave you one wave short.
+
 Hard Neck Escape gives you three drops. Open both stacks at once and
 save room for the finish. The last two cases require a slide under a
 shelf. Each of these 12 boards has only one winning opening cell and
