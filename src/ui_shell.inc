@@ -153,12 +153,16 @@ ui_ratio:
   stx PPUDATA
   rts
 
+; A = earned, Y = available. The first conversion preserves Y
+; even across the 99/100 boundary on Records and the Puzzle list.
 ui_progress:
+  ldy exp_obj_param
+ui_total:
   jsr ui_put_count
   lda #'/'
   sta PPUDATA
-  lda exp_obj_param
-  jmp ui_put2d
+  tya
+  jmp ui_put_count
 
 ; Case headers, review cards and list totals all use at least two
 ; digits. Leave Y intact for callers walking a row of profile values.

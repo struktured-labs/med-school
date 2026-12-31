@@ -372,17 +372,15 @@ trn_picker_draw:
   jmp @lrow
 @lrow_done:
   b1_text 5, 17, st_page_stars
-  lda exp_tmp5
-  jsr ui_put2d
-  lda #'/'
-  sta PPUDATA
   lda exp_tmp6
   sec
   sbc exp_tmp7
   sta exp_tmp0
   asl
   adc exp_tmp0              ; three stars per visible lesson
-  jsr ui_put2d
+  tay
+  lda exp_tmp5
+  jsr ui_total
   jsr trn_picker_coach
 
   ; Divider row 23 + Footer
@@ -415,16 +413,10 @@ trn_picker_move:
   cmp #8
   bcc @stage
 @full:
-  lda #NMI_BLANK
-  sta nmi_ready
-  jsr b1_wait_blank
-  lda #0
-  sta PPUMASK
+  jsr pc_blank
   jsr trn_page_poll
   jsr trn_picker_draw
-  jsr b1_wait_blank
-  lda #0
-  sta nmi_ready
+  jsr pc_present
   jsr ui_load_palette
   jsr present_frame
   jmp trn_resume

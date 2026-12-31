@@ -78,11 +78,8 @@ b2_emit:
 b2_solved_streak:
   ldy #SV_PUZ_SOLVED
   jsr b2_profile_byte
-  jsr ui_put_count
-  lda #'/'
-  sta PPUDATA
-  lda #PUZ_COUNT
-  jsr ui_put_count
+  ldy #PUZ_COUNT
+  jsr ui_total
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
@@ -591,20 +588,14 @@ exp_records_draw:
 records_totals:
   ldy #SV_RES_CLEARED
   jsr b2_training_byte
-  jsr ui_put2d
-  lda #'/'
-  sta PPUDATA
-  lda #TRN_LESSONS
-  jsr ui_put2d
+  ldy #TRN_LESSONS
+  jsr ui_total
   lda #(str_rec_stars-str_rec_empty)
   jsr b2_short_text
   ldy #SV_RES_STARS
   jsr b2_training_byte
-  jsr ui_put_count
-  lda #'/'
-  sta PPUDATA
-  lda #TRN_LESSONS*3
-  jsr ui_put_count
+  ldy #TRN_LESSONS*3
+  jsr ui_total
 
   ; Label each row with its lesson range, then eight grades.
   lda #0

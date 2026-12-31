@@ -254,6 +254,15 @@ pc_toggle:
   sta pc_view
   jmp pc_present_chart
 
+; A selects the player. Each analysis record occupies sixteen bytes.
+pc_set_base:
+  asl a
+  asl a
+  asl a
+  asl a
+  sta pc_base
+  rts
+
 pc_tick:
   lda padnew
   and #BTN_SELECT
@@ -280,11 +289,7 @@ pc_tick:
   adc #4
   sta ptr+1
   lda pc_pl
-  asl a
-  asl a
-  asl a
-  asl a
-  sta pc_base
+  jsr pc_set_base
   lda pc_delay
   beq @run
   dec pc_delay
@@ -902,11 +907,7 @@ pc_compose:
   lsr a
   lsr a
   sta pc_who               ; 0 or 1
-  asl a
-  asl a
-  asl a
-  asl a
-  sta pc_base
+  jsr pc_set_base
   tax
   pla
   and #3
@@ -1754,11 +1755,7 @@ pc_danger_attr:
 ; layout from column 10: [virus][5 cells] gap [virus][5 cells] gap [virus][5 cells]
 pc_meter_row:
   lda pc_who
-  asl a
-  asl a
-  asl a
-  asl a
-  sta pc_base
+  jsr pc_set_base
   lda pc_row
   ldy #10
   jsr pc_location

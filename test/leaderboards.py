@@ -153,6 +153,11 @@ def check_puzzle_counters():
             base = active_slot_base(r)
             for i,value in enumerate(totals):
                 r.w(base+0x11+i,value)
+            # Straddle the extra digit on the two Training profiles.
+            # Switching back must also erase the old final digit.
+            for offset, cleared, stars in ((0,33,99),(0x400,34,100)):
+                r.w(base+offset+0x15,cleared)
+                r.w(base+offset+0x16,stars)
             saved = r.ram(0x6000,0x1800)
             for key in [BTN_RIGHT]*page+[BTN_START]:
                 r.press(key,gap=16)
@@ -163,6 +168,13 @@ def check_puzzle_counters():
             for row,line in zip(rows,lines):
                 actual = screen[row*32:row*32+32]
                 assert actual == f" ' {line:<27}' ".encode(), (page,row,actual)
+            if page == 6:
+                for caption in (b"CLEAR: 33/85 STARS: 99/255 ",
+                                b"MIRROR 34/85 STARS: 100/255"):
+                    panel = nt(r,NT0)
+                    assert panel[12*32+3:12*32+30] == caption, panel[384:416]
+                    r.press(BTN_SEL,gap=18)
+                assert nt(r,NT0) == screen
             assert r.ram(0x6000,0x1800) == saved
 
 
