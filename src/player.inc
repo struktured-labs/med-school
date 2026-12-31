@@ -1976,38 +1976,17 @@ set_single:
 ;    + 48 per virus in a run of 4 or more, + 12 per run of 4 or more,
 ;    + 6 for a 3-run (16 if it contains a virus),
 ;    + 2 for a 2-run (6 if it contains a virus).
-;  The board is copied once per think; each candidate restores the cells it
-;  overwrote, so the extra work stays within the frame budget.
+;  Copy once per think. Each legal drop writes only empty cells, so
+;  resetting the visible halves to zero restores the original board.
 ;  Scratch lives in the volatile SRAM work area ($7800-$7FFF), per player.
 ; =====================================================================
+bi_q  = pl_chg
 AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
-AI_MRK  = $7D80 + PNUM * $100   ; [128] clear marks
 EVB     = $7B00 + PNUM * $40
-ev_vc    = EVB+0
-ev_cc    = EVB+1
-ev_waves = EVB+2
-ev_any   = EVB+3
-ev_t     = EVB+4
-ev_col   = EVB+5
-ev_run   = EVB+6
-ev_st    = EVB+7
 ev_s0    = EVB+8
-ev_p0    = EVB+9
-ev_p1    = EVB+10
-ev_agg   = EVB+11
-ev_holes = EVB+12
-ev_bur   = EVB+13
-ev_set   = EVB+14
-ev_top   = EVB+15
-ev_h     = EVB+16
-ev_seen  = EVB+17
-ev_slo   = EVB+18
-ev_shi   = EVB+19
 ev_blo   = EVB+20
 ev_bhi   = EVB+21
-ev_runs  = EVB+22
 ev_tmp   = EVB+23
-ev_pair  = EVB+24
 
 ev_copy:
   ldx #127
@@ -2018,102 +1997,33 @@ ev_copy:
   bpl @l
   rts
 
-; place candidate (bi_x, bi_y, bi_o) on the scratch
-ev_place:
-  lda bi_y
-  asl a
-  asl a
-  asl a
-  ora bi_x
-  tay
-  lda bi_o
-  beq @h0
-  cmp #2
-  beq @h2
-  cmp #1
-  beq @v1
-  lda cur_b
-  ldx cur_a
-  jmp @vert
-@v1:
-  lda cur_a
-  ldx cur_b
-@vert:
-  sta ev_t
-  stx ev_col
-  lda bi_y
-  bne @vfull
-  lda ev_t
-  sta AI_SCR,y
-  rts
-@vfull:
-  lda ev_t
-  ora #$10
-  sta AI_SCR,y
-  lda ev_col
-  ora #$20
-  sta AI_SCR-8,y
-  rts
-@h0:
-  lda cur_a
-  ldx cur_b
-  jmp @horiz
-@h2:
-  lda cur_b
-  ldx cur_a
-@horiz:
-  ora #$40
-  sta AI_SCR,y
-  txa
-  ora #$30
-  sta AI_SCR+1,y
-  rts
-
 ; ---- local clear bonus for the built-in CPU ----
 ev_clrv  = EVB+25          ; viruses cleared (local)
 ev_clr   = EVB+26          ; runs of 4+ made
 ev_set2  = EVB+27
 ev_pc    = EVB+28          ; cell being examined
-ev_pcol  = EVB+29
-ev_prow  = EVB+30
 ev_len   = EVB+31
 ev_vir   = EVB+32
-ev_dir   = EVB+33
 
-; A = colour bits. scan from Y stepping by X (signed step in ev_dir: 1 or 8), count same colour
-; returns length in ev_len, viruses in ev_vir (including start if virus)
-ev_scan_cell:                  ; examine cell ev_pc (index), colour in ev_s0
+; Y is a newly placed half. A capsule half never counts as a virus.
+ev_scan_cell:
+  sty ev_pc
+  lda AI_SCR,y
+  sta ev_s0
   lda #1
   sta ev_len
   lda #0
   sta ev_vir
-  ldy ev_pc
-  lda AI_SCR,y
-  and #4
-  beq @nv0
-  inc ev_vir
-@nv0:
-  ; horizontal
-  lda #0
-  sta ev_dir
   jsr ev_hrun
   lda ev_len
   jsr ev_run_score
-  ; vertical
   lda #1
   sta ev_len
   lda #0
   sta ev_vir
-  ldy ev_pc
-  lda AI_SCR,y
-  and #4
-  beq @nv1
-  inc ev_vir
-@nv1:
   jsr ev_vrun
   lda ev_len
-  jsr ev_run_score
-  rts
+  jmp ev_run_score
 
 ev_run_score:                  ; A = run length
   cmp #4
@@ -2249,136 +2159,44 @@ ev_vrun:
 @e:
   rts
 
-; one pass: heights, holes, buried viruses
-; bonus for clears the candidate actually makes (scratch copy), added to the
-; original neighbour score in bi_s
-ev_sv1   = EVB+34
-ev_sv2   = EVB+35
+; bi_cell has placed the visible halves. bi_q holds the last visible
+; index, equal to the anchor for a clipped vertical at the neck.
 ev_clear_bonus:
-  lda bi_c                   ; copy the board once per think, not once per candidate
-  bne @copied
-  jsr ev_copy
-@copied:
-  jsr ev_save
-  jsr ev_place
   lda #0
   sta ev_clrv
   sta ev_clr
   sta ev_set2
-  lda bi_y
-  asl a
-  asl a
-  asl a
-  ora bi_x
-  sta ev_pc
-  tay
-  lda AI_SCR,y
-  and #3
-  sta ev_s0
+  ldy bi_p
   jsr ev_scan_cell
-  lda bi_o
-  and #1
-  bne @vert
-  lda ev_pc
-  clc
-  adc #1
-  jmp @second
-@vert:
-  lda bi_y
+  ldy bi_q
+  cpy bi_p
   beq @sum
-  lda ev_pc
-  sec
-  sbc #8
-@second:
-  sta ev_pc
-  tay
-  lda AI_SCR,y
-  and #3
-  sta ev_s0
   jsr ev_scan_cell
 @sum:
-  lda ev_clrv
-  beq @nv
   ldx ev_clrv
+  beq @nv
 @vl:
-  lda bi_s
-  clc
-  adc #48
-  bcc @v1
-  lda #255
-@v1:
-  sta bi_s
+  lda #48
+  jsr bi_add
   dex
   bne @vl
 @nv:
-  lda ev_clr
-  beq @nc
   ldx ev_clr
+  beq @nc
 @cl:
-  lda bi_s
-  clc
-  adc #12
-  bcc @c1
-  lda #255
-@c1:
-  sta bi_s
+  lda #12
+  jsr bi_add
   dex
   bne @cl
 @nc:
   lda ev_set2
-  clc
-  adc bi_s
-  bcc @s1
-  lda #255
-@s1:
-  sta bi_s
-  jmp ev_restore             ; put the scratch board back for the next candidate
-
-; save / restore the one or two scratch cells ev_place overwrites
-ev_save:
-  lda bi_y
-  asl a
-  asl a
-  asl a
-  ora bi_x
-  tay
-  lda AI_SCR,y
-  sta ev_sv1
-  lda bi_o
-  and #1
-  bne @v
-  lda AI_SCR+1,y
-  sta ev_sv2
-  rts
-@v:
-  lda bi_y
-  beq @r
-  lda AI_SCR-8,y
-  sta ev_sv2
-@r:
-  rts
-
-ev_restore:
-  lda bi_y
-  asl a
-  asl a
-  asl a
-  ora bi_x
-  tay
-  lda ev_sv1
+  jsr bi_add
+  ; legal checked both cells on this board before scoring the drop.
+  lda #0
+  ldy bi_p
   sta AI_SCR,y
-  lda bi_o
-  and #1
-  bne @v
-  lda ev_sv2
-  sta AI_SCR+1,y
-  rts
-@v:
-  lda bi_y
-  beq @r
-  lda ev_sv2
-  sta AI_SCR-8,y
-@r:
+  ldy bi_q
+  sta AI_SCR,y
   rts
 
 ; ------------------------------------------------------------- built-in CPU (no copro)
@@ -2398,7 +2216,6 @@ bi_p  = BI+7
 bi_s  = BI+8
 bi_c2 = BI+9
 bi_k  = pl_k
-bi_q  = pl_chg
 
 bi_think:
   lda bi_c
@@ -2431,6 +2248,11 @@ bi_think:
   sta ai_have
   rts
 @eval:
+  ; Snapshot even when the first candidate cannot fit at the left wall.
+  cmp #0
+  bne :+
+  jsr ev_copy
+:
   lda #4
   sta bi_n
 @loop:
@@ -2556,6 +2378,7 @@ bi_cand:
   rts
 
 bi_cell:                   ; A = colour, Y = cell index; neighbours -> bi_s
+  sta AI_SCR,y              ; colour alone suffices for both run scans
   sta bi_k
   sty bi_q
   ; column run below: +6 per same-colour cell (germ +4 more), 3 below = a clear (+24)

@@ -4,6 +4,46 @@ import sys, json, random
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
+
+
+def check_blocked_candidate():
+    # A blocked first drop used to leave the previous turn's scratch board
+    # in service. Seed a tempting phantom clear and a different real one.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 0, 27, 37, mode=3, boards=0, nocopro=True)
+    sides = ("P1::", "P2::")
+    targets = (7, 5)
+    for i, col in enumerate(targets):
+        for j in range(128):
+            germ = j % 8 == col and j // 8 >= 13
+            r.w(0x400+256*i+j, 5 if j == 0 else 6 if germ else 0)
+            r.w(0x7D00+256*i+j, 6 if j in (98,106,114) else 0)
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"state") == 1 for p in sides):
+            break
+    for p in sides:
+        for key,value in (("cur_a",2),("cur_b",2),("k_nz",0),("pflags",3)):
+            r.w(r.L[p+key],value)
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"ai_have") == 2 for p in sides):
+            break
+    for i,p in enumerate(sides):
+        assert r.r(p+"ai_have") == 2
+        col = r.r(p+"ai_fin")
+        assert col == targets[i] and r.r(p+"ai_o") & 1, (p,col)
+        assert r.ram(0x7D00+256*i,128) == r.ram(0x400+256*i,128)
+    for _ in range(240):
+        r.step(0)
+        if all(r.r(p+"vcount") == 1 for p in sides):
+            break
+    for i,p in enumerate(sides):
+        assert r.r(p+"vcount") == 1 and r.nes[0x400+256*i] == 5
+    print("PASS both CPUs ignore stale clears when column one is blocked")
+
+
+check_blocked_candidate()
 out = []
 for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
     rng = random.Random(gid)
