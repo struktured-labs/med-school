@@ -3,10 +3,70 @@ import json
 from drop_review import check_board, check_markers, check_preview, gp
 from pause_commentary import nt, NT0
 from puzzle_mode import (Rom, ROM, LAB, direct_keys, puzzle_records, solve_active, to_menu,
-                         BTN_A, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
+                         BTN_A, BTN_B, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
+
+
+def first_card(r, screen):
+    # The screen ID changes before the PPU is ready. Wait for blanking
+    # and stop on the very first frame with the new card visible.
+    blank = False
+    for _ in range(20):
+        pixels = r.frame[16:224,16:240,:3]
+        if (pixels == pixels[0,0]).all():
+            blank = True
+        elif blank and r.nes[0x7811] == screen:
+            return
+        r.step(0)
+    raise AssertionError(("no visible card", screen, r.nes[0x7811]))
+
+
+def check_card_edges(rom, lab):
+    def check(screen, actions, *, held):
+        transition = r.nes.save()
+        first_card(r, screen)
+        visible = r.nes.save()
+        for key, expected in actions:
+            for port in (0,1):
+                r.nes.load(visible)
+                r.step(0 if port else key, btn2=key if port else 0)
+                r.step(0,30)
+                actual = 0 if r.r("mode") == 2 else r.nes[0x7811]
+                assert actual == expected, (screen,port,key,actual,expected)
+        # Holding through the redraw must still require release. A new
+        # action on the other port cannot bypass this guard.
+        r.nes.load(transition)
+        r.step(held,14)
+        r.step(held,8,btn2=BTN_B)
+        assert r.r("mode") == 3 and r.nes[0x7811] == screen
+        r.step(0,3)
+        r.press(BTN_B,gap=25)
+        assert r.nes[0x7811] == (4 if screen == 5 else 1)
+        r.nes.load(visible)
+
+    r = Rom(rom,lab)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_RIGHT]*3+[BTN_DOWN]*2+[BTN_RIGHT]+[BTN_A]:
+        r.press(key,hold=2,gap=12)
+    solve_active(r,55,puzzle_records()[55],{"solution":[(2,13,0)]},expect_pass=False)
+    check(5, [(BTN_SEL,0),(BTN_A,0),(BTN_START,0),(BTN_B,4)], held=BTN_SEL)
+
+    r = Rom(rom,lab)
+    to_menu(r)
+    for key in [BTN_RIGHT]*4+[BTN_START]:
+        r.press(key,hold=2,gap=16)
+    r.step(BTN_A)
+    check(2, [(BTN_START,0),(BTN_A,0),(BTN_B,1)], held=BTN_A)
+    r.press(BTN_A,gap=30)
+    for _ in range(900):
+        if r.r("mode") != 2:
+            break
+        r.step(BTN_DOWN)
+    check(3, [(BTN_SEL,0),(BTN_START,0),(BTN_A,0),(BTN_B,1)], held=BTN_START)
+    print("OK both pads on the first visible coach and result frames",rom)
 
 
 def main():
+    check_card_edges(ROM, LAB)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
     for pid,turn,wrong in ((6,0,(0,12,0)), (36,0,(6,12,0)), (26,0,(2,11,0)),

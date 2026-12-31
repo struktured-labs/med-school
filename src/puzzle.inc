@@ -1710,7 +1710,7 @@ puz_result_grade:
 :
   and #7
   jsr call_result_tutor
-  jmp screen_on
+  jmp show_study_card
 
 ; Follow one verified solution until the first different lock. The hint
 ; applies to the same board the player encountered at that point. A flip

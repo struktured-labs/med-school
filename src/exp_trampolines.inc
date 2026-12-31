@@ -36,12 +36,12 @@ call_exp_ui_tick:
   ldx exp_screen
   dex
   cpx #6
-  bcs @wait
+  bcs card_wait
   ; Wait for release once at screen entry, before mapping a UI bank.
   ; Graduation shares the Records dispatch but has its own input timing.
   lda exp_arm
   ora lv20_active
-  beq @release_check
+  beq card_release
   ; Training picker handles UP + SELECT timing itself. Leave Records
   ; and graduation alone. On other cards cancel each conflicting axis.
   cpx #ESCR_RECORDS-1
@@ -50,15 +50,25 @@ call_exp_ui_tick:
   beq exp_dispatch
   jsr cancel_opposite_edges
   jmp exp_dispatch
-@release_check:
+; Check for release as a coach or result card appears. Waiting for
+; the first normal tick would discard a new tap on the visible card.
+; Subpages already have an armed state and keep their pad history.
+show_study_card:
+  jsr screen_on
+  lda exp_arm
+  bne card_wait
+  jsr read_pads
+  ldx exp_screen
+  dex
+card_release:
   lda pad1
   ora pad2
-  and @release,x
-  bne @wait
+  and card_mask,x
+  bne card_wait
   inc exp_arm
-@wait:
+card_wait:
   rts
-@release:
+card_mask:
   .repeat ESCR_RECORDS, screen
     .if screen+1 = ESCR_TRN_COACH .or screen+1 = ESCR_TRN_RES .or screen+1 = ESCR_PUZ_RES
       .byte BTN_START|BTN_A|BTN_B|BTN_SELECT  ; coach and both results
