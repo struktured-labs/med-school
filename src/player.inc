@@ -115,6 +115,7 @@ new_round:
   sta throw_t
   sta HOLDN
   sta speedups
+  sta speed_notice
   sta locked
   sta chain_v
   sta pcnt
@@ -562,6 +563,14 @@ fall_threshold:
 .endif
 
 st_fall:
+  ; Measure the notice in controllable ticks. Pause, clears and
+  ; throw animations must not consume the player's reading time.
+  lda speed_notice
+  beq :+
+  lda throw_t
+  bne :+
+  dec speed_notice
+:
   ldx #PLAYER_OFFSET
 .if PNUM = 1
   jmp ::P1::fall_tick
@@ -824,6 +833,17 @@ lock_pill:
   cmp #49
   bcs @nos
   inc speedups,x
+  ; Some consecutive speed settings have the same fall interval.
+  jsr fall_threshold
+  cmp gravity_tab-1,y
+  beq @nos
+  ldy #0
+  cpx #0
+  beq :+
+  ldy #10
+:
+  lda #60
+  sta speed_notice,y
   txa
   pha
   lda #8                       ; drop speed went up
@@ -2140,6 +2160,7 @@ bi_best = BI+1
 bi_bc = BI+2
 bi_n  = BI+3
 bi_germs = BI+4             ; unique germs in the best landing
+speed_notice = BI+6          ; separate timer per bottle
 bi_y  = BI+5
 bi_p  = BI+7
 bi_s  = BI+8

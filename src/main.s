@@ -193,6 +193,7 @@ p2_legal = P2::legal
 ; Setup runs before the first round. A is the difficulty and X is
 ; the zero-page offset of this player relative to P1.
 CPU_STRIDE = P2::state - P1::state
+.assert P2::speed_notice-P1::speed_notice = 10, error, "speed timer spacing"
 .assert P2::k_sdt-P1::k_sdt = CPU_STRIDE, error, "player block stride"
 .assert P1::k_alt-P1::k_wr+1 = 13, error, "personality block size"
 setup_players:
@@ -2194,7 +2195,16 @@ solo_clear_status:
   cmp #ST_FALL
   bne @check
   lda P1::throw_t
-  beq @done                    ; blank again before player control
+  bne @check
+  lda P1::speed_notice
+  beq @done
+  ldx #7
+@speed:
+  lda speed_up_text,x
+  sta hudbuf+31,x
+  dex
+  bpl @speed
+  rts
 @check:
   lda P1::lines
   cmp #2
@@ -2629,7 +2639,18 @@ vs_banner:
   cpy #2
   bcs @result
   lda gq_n,y
+  bne @attack
+  cpy #0
+  bne :+
+  lda P1::speed_notice
+  jmp @notice
+:
+  lda P2::speed_notice
+@notice:
   beq @result
+  ldy #32
+  bne @write
+@attack:
   ora #'0'
   sta hudbuf+28,x
   ldy #0
@@ -2645,6 +2666,7 @@ vs_banner:
 @result:
   lda @offset,y
   tay
+@write:
   lda #8
   sta tmp0
 :
@@ -3608,6 +3630,7 @@ messages:
   .byte "GAME OVER", "  START  "
 vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
+speed_up_text: .byte "SPEED UP"
 pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1

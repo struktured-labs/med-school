@@ -840,6 +840,9 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.
+  SPEED UP appears in solo and VS when a ten-lock step shortens the fall interval.
+  Neighboring settings with the same interval stay quiet. The notice timer
+  pauses during throws and clears, and the Silent build shows it too.
 
 ## Readability and top-out clarity (Dec 2026)
 - Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.

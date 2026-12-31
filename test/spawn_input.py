@@ -385,7 +385,57 @@ def test_gravity_edges():
     print("OK  Independent gravity boundaries through the last speed-up")
 
 
+def test_speed_notice():
+    from pause_commentary import nt, NT0, pause
+
+    # HI starts at table entry 31. Steps 4 and 5 both take ten
+    # frames per row. Step 49 is the final one-frame fall.
+    for variant in ("", "_silent"):
+        for mode, side in ((0,1), (2,1), (2,2)):
+            name = "build/medschool" + variant
+            r = Rom(name+".nes", name+".labels")
+            r.start_game(0,2,27,37,mode=mode,level2=0,speed2=2)
+            r.step(0,42)
+            p = f"P{side}::"
+            base = 0x300+256*side
+            offset = 642 if not mode else (0xA4 if side == 1 else 0xB4)
+            for i in range(128):
+                r.w(base+i, 5 if i == 127 else 0)
+            for k,v in (("py",15), ("pcnt",69), ("locked",9), ("vcount",1)):
+                r.w(r.L[p+k],v)
+            setup = r.nes.save()
+            for ups, period, changed in ((0,13,True), (4,10,False), (48,1,True), (49,1,False)):
+                r.nes.load(setup)
+                r.w(r.L[p+"speedups"],ups)
+                r.step()
+                assert r.r(p+"speedups") == min(49,ups+1)
+                assert bool(r.r("sfx_q2") & 1) == changed
+                for _ in range(40):
+                    if r.r(p+"state") == 1 and r.r(p+"throw_t") == 0:
+                        break
+                    r.step()
+                assert r.r(p+"py") == 0
+                for t in range(1,period+1):
+                    r.step()
+                    assert r.r(p+"py") == int(t == period), (ups,t)
+                expected = b"SPEED UP" if changed else b" "*8
+                assert nt(r,NT0)[offset:offset+8] == expected
+                if mode:
+                    other = 0xB4 if side == 1 else 0xA4
+                    assert nt(r,NT0)[other:other+8] == b" "*8
+                if ups == 0:
+                    pause(r)
+                    r.step(0,72)
+                    pause(r)
+                    r.step(0,60-period)
+                    assert nt(r,NT0)[offset:offset+8] == expected
+                    r.step()
+                    assert nt(r,NT0)[offset:offset+8] == b" "*8
+    print("PASS speed-up cues follow real gravity steps, pause, cap and Silent")
+
+
 def main():
+    test_speed_notice()
     test_landing_edges()
     test_cpu_ages()
     test_shift_turn_order()
