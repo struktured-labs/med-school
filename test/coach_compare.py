@@ -65,7 +65,51 @@ def check_card_edges(rom, lab):
     print("OK both pads on the first visible coach and result frames",rom)
 
 
+def check_list_edges(rom, lab):
+    # A one-frame START releases during the redraw. The next tap on
+    # the first visible list belongs to that list, on either controller.
+    for count, screen in ((4,1),(5,4),(6,6)):
+        r = Rom(rom,lab)
+        to_menu(r)
+        for _ in range(count):
+            r.press(BTN_RIGHT,gap=10)
+        r.step(BTN_START)
+        entering = r.nes.save()
+        first_card(r,screen)
+        ready = r.nes.save()
+        actions = [BTN_B,BTN_START]
+        if screen != 6:
+            actions += [BTN_A, BTN_DOWN if screen == 1 else BTN_RIGHT]
+        else:
+            actions.append(BTN_SEL)
+        for key in actions:
+            for port in (0,1):
+                r.nes.load(ready)
+                r.step(0 if port else key,btn2=key if port else 0)
+                r.step(0,25)
+                if key == BTN_B or (key == BTN_START and screen == 6):
+                    assert r.r("mode") == 1, (screen,key,port)
+                elif key == BTN_SEL:
+                    assert b"MIRROR" in nt(r,NT0)
+                elif key in (BTN_A,BTN_START):
+                    if screen == 1:
+                        assert r.nes[0x7811] == 2
+                    else:
+                        assert r.r("mode") == 2 and r.nes[0x7815] == 0
+                else:
+                    assert r.nes[0x7812 if screen == 1 else 0x7813] == 1
+        r.nes.load(entering)
+        r.step(BTN_START,18)
+        r.step(BTN_START,8,btn2=BTN_B)
+        assert r.r("mode") == 3 and r.nes[0x7811] == screen
+        r.step(0,3)
+        r.press(BTN_B,gap=20)
+        assert r.r("mode") == 1
+    print("OK Training, Puzzle and Records react on their first visible frame",rom)
+
+
 def main():
+    check_list_edges(ROM, LAB)
     check_card_edges(ROM, LAB)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))

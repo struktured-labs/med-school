@@ -627,7 +627,7 @@ puz_picker_selectors:
   inx
   cpx #4
   bcc @palette
-  jmp present_frame
+  jmp show_prepared_card
 
 puz_write_value:
   lda puz_values,x
@@ -1700,7 +1700,7 @@ puz_result_grade:
 :
   and #7
   jsr call_result_tutor
-  jmp show_study_card
+  jmp screen_on
 
 ; Follow one verified solution until the first different lock. The hint
 ; applies to the same board the player encountered at that point. A flip

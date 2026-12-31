@@ -643,9 +643,6 @@ wait_present:
 @w: bit PPUSTATUS
   bpl @w
   rts
-screen_on:
-  jsr prepare_card
-  jmp present_frame
 prepare_card:
   jsr wait_present
   jmp ui_load_palette

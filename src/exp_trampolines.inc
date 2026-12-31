@@ -50,11 +50,13 @@ call_exp_ui_tick:
   beq exp_dispatch
   jsr cancel_opposite_edges
   jmp exp_dispatch
-; Check for release as a coach or result card appears. Waiting for
+; Check for release as a list, coach or result card appears. Waiting for
 ; the first normal tick would discard a new tap on the visible card.
 ; Subpages already have an armed state and keep their pad history.
-show_study_card:
-  jsr screen_on
+screen_on:
+  jsr prepare_card
+show_prepared_card:
+  jsr present_frame
   lda exp_arm
   bne card_wait
   jsr read_pads

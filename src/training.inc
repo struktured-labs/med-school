@@ -1015,7 +1015,7 @@ trn_coach_draw:
   ldx #208
   ldy #36
   jsr call_card_tutor
-  jmp show_study_card
+  jmp screen_on
 
 ; trn_budgets packs speed, par and instructor in 2, 3 and 3 bits.
 trn_prepare_budget:
@@ -2353,7 +2353,7 @@ trn_result_grade:
   ldx exp_lesson
   jsr trn_grade
   jsr call_result_tutor
-  jmp show_study_card
+  jmp screen_on
 
 ; Keep the objective visible on the result screen. Report what
 ; actually happened, including zero-germ failures.
