@@ -293,7 +293,66 @@ def check_conflicts():
     print("OK opposite setup inputs cancel without losing other edits")
 
 
+def check_training_launch():
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for _ in range(4):
+        r.press(1, gap=12)
+    r.press(0x10, gap=25)
+    assert r.ram(0x7811,2) == [1,0]
+    # Up wraps to the final page. Holding A should enter that coach
+    # once and wait for release instead of starting the drill.
+    r.step(0x88, 25)
+    assert r.ram(0x7811,2) == [2,84] and r.r("mode") == 3
+    r.step(0, 10)
+    r.press(0x40, gap=25)
+    assert r.ram(0x7811,2) == [1,84]
+    r.step(0, 2, btn2=0x14)
+    r.step(0, 25)
+    assert r.ram(0x7811,2) == [2,0] and r.r("mode") == 3
+
+
+def check_puzzle_ports():
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for _ in range(5):
+        r.press(1, gap=12)
+    r.press(0x10, gap=25)
+    assert r.nes[0x7811] == 4
+
+    def both(one, two, row, tier):
+        r.step(one, 2, btn2=two)
+        assert (r.r("raw1"), r.r("raw2")) == (one, two)
+        assert r.nes[0x7825] == row and r.ram(0x7813,3) == [0, tier, tier*6]
+        r.step(0, 6)
+
+    both(1, 2, 0, 0)
+    both(8, 4, 0, 0)
+    both(6, 1, 1, 0)    # Left and Right cancel, still move down
+    both(9, 4, 1, 1)    # Up and Down cancel, still change tier
+    both(0, 2, 1, 0)
+    both(0, 4, 2, 0)
+
+    changes = []
+    for frame in range(112):
+        old = r.nes[0x7816]
+        r.step(btn2=1)
+        if old != r.nes[0x7816]:
+            assert r.ram(0x7815,2) == [(old+1)%6]*2
+            changes.append(frame)
+    assert changes == [0, *range(18,90,8), *range(90,112,3)], changes
+    r.step(0, 6)
+    # Select the adjacent case and launch in the same poll.
+    target = (r.nes[0x7816]+1)%6
+    r.step(0, 2, btn2=0x11)
+    r.step(0, 30)
+    assert r.r("mode") == 2 and r.nes[0x7815] == target, (r.r("mode"), target)
+    print("OK independent controller inputs, second-pad repeat and same-frame launch")
+
+
 def main():
+    check_training_launch()
+    check_puzzle_ports()
     check_conflicts()
     check_value_rows()
     check_card_release()

@@ -698,19 +698,21 @@ puz_picker_tick:
   cmp #BTN_LEFT
   jsr puz_adjust
 @chk_draw:
-  lda exp_dirty
-  beq @chk_btn
-  jsr puz_calc_idx
-  jmp puz_picker_refresh
-@chk_btn:
+  ; Apply the edit before launching. Redrawing first would consume a
+  ; simultaneous Start/A edge and make the player press it again.
   lda padnew
   and #BTN_B
-  beq @nstart
+  beq :+
   jmp call_enter_menu
-@nstart:
+:
   lda padnew
   and #(BTN_START|BTN_A)
   bne :+
+  lda exp_dirty
+  beq @ret
+  jsr puz_calc_idx
+  jmp puz_picker_refresh
+@ret:
   rts
 :
   lda #11

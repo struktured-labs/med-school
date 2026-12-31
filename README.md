@@ -254,6 +254,8 @@ offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
+Press a direction together with START or A to open the newly selected
+Training coach card or play the newly selected puzzle.
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or

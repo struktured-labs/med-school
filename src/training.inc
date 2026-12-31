@@ -372,6 +372,12 @@ trn_picker_draw:
 ; Within a page, only two arrows, coach, objective and pace change.
 ; Expand them before VBlank into unused match RAM, with space padding.
 trn_picker_move:
+  ; A fresh confirm/back edge belongs to the newly selected lesson.
+  lda padnew
+  and #(BTN_START|BTN_A|BTN_B)
+  beq :+
+  jmp trn_picker_buttons
+:
   lda #9
   jsr audio_sfx
   lda exp_tmp7
@@ -679,6 +685,7 @@ trn_picker_tick:
   ldx #(TRN_LESSONS-1)
   bne @select
 @nb:
+trn_picker_buttons:
   lda padnew
   and #BTN_B
   beq @ngo

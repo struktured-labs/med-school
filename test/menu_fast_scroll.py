@@ -14,7 +14,7 @@ local M = emu.memType.nesMemory
 local function rd(a) return emu.read(a, M) end
 local function wr(a,v) emu.write(a,v,M) end
 local f = 0
-local input, input2 = {}, {}
+local input = {}
 local events = {}
 local sounds = {}
 local out = io.open(OUT, "w")
@@ -31,7 +31,6 @@ end
 
 emu.addEventCallback(function()
   emu.setInput(input, 0)
-  emu.setInput(input2, 1)
 end, emu.eventType.inputPolled)
 
 local function watch(addr)
@@ -70,9 +69,8 @@ local function buttons(spec)
   end
   return t
 end
-local function run(n, spec, spec2)
+local function run(n, spec)
   input = buttons(spec)
-  input2 = buttons(spec2)
   for i=1,n do coroutine.yield() end
 end
 local function idle(n) run(n or 4, nil) end
@@ -91,8 +89,8 @@ local function clear() events = {}; sounds = {} end
 
 -- Hold a direction on a clamped level, resetting the level between frames when
 -- it reaches an endpoint so the entire hold can be measured without clamping.
-local function hold_level(n, dir, port)
-  local addr = port == 2 and 0x0306 or 0x0300
+local function hold_level(n, dir, player)
+  local addr = player == 2 and 0x0306 or 0x0300
   clear()
   local start = f
   local steps = {}
@@ -100,7 +98,7 @@ local function hold_level(n, dir, port)
     if dir == "right" and rd(addr) >= 20 then wr(addr, 0) end
     if dir == "left" and rd(addr) <= 0 then wr(addr, 20) end
     local before = rd(addr)
-    if port == 2 then run(1, nil, dir) else run(1, dir) end
+    run(1, dir)
     local after = rd(addr)
     if after ~= before then
       check(math.abs(after-before) == 1, "level changed by more than one step")
@@ -222,7 +220,7 @@ local function main()
   idle()
   log("OK level limits clamp")
 
-  -- Second controller and second player's level.
+  -- Player 2 level. menu_cursor.py tests the two physical ports.
   wr(0x0305,2)
   for _=1,6 do
     if rd(MENU_ROW)==5 then break end
@@ -231,9 +229,9 @@ local function main()
   check(rd(MENU_ROW)==5, "did not reach second player LEVEL")
   wr(0x0306,0)
   local p2=hold_level(100,"right",2)
-  verify_schedule(p2,100,"controller 2 hold")
+  verify_schedule(p2,100,"player 2 level hold")
   idle()
-  log("OK controller 2 and player 2 LEVEL")
+  log("OK player 2 LEVEL")
 
   -- Leave the menu while holding Right.
   local initial=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
