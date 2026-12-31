@@ -42,6 +42,9 @@ def main():
                 tap(BTN_RIGHT)
                 line = nt(r,NT0)[20*32:21*32]
                 r.nes.load(state)
+            if pid == 65 and index == 1:
+                assert line[4:29].rstrip() == b"FROM 4 FLAT TAP RIGHT"
+                move = (4,15,0)
             taps = play_route(r,board,tuple(move))
             if rec["targets"][index] & 128:
                 (x,y,o),_ = taps[0]

@@ -1532,6 +1532,18 @@ def shared_route(previous, current, solutions):
     return all((a ^ b) < 128 for a,b in zip(previous["targets"], current["targets"]))
 
 
+def tuck_target(board, pill, target):
+    """Keep the shared route header, but skip redundant turns on doubles."""
+    if PILL_A[pill] == PILL_B[pill]:
+        x, y, turn = target
+        other = (x, y, turn ^ 2)
+        if (other in reachable_locks(board) and
+                len(controller_route(board, other)) < len(controller_route(board, target))):
+            assert place_capsule(board, pill, *target) == place_capsule(board, pill, *other)
+            return other
+    return target
+
+
 def tuck_cue(board, target):
     """Pose and taps on the last row that needs controller input."""
     route = controller_route(board, target)
@@ -1702,7 +1714,7 @@ def main():
                     blocked = not is_straight_drop_reachable(current, *target)
                     targets.append(idx(y, x) | (0x80 if blocked else 0))
                     if blocked:
-                        entry, row, suffix = tuck_cue(current, target)
+                        entry, row, suffix = tuck_cue(current, tuck_target(current, pill, target))
                         if suffix not in endings:
                             endings.append(suffix)
                         if row != y:

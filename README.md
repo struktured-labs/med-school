@@ -372,6 +372,8 @@ review only the locked capsule has markers. UP and DOWN resume the usual drop re
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
 Every TUCK hint shows the last group of taps needed to enter the gap.
+On doubles the coach accepts the same landing with either end leading.
+In case 66, keep the second pair flat and tap RIGHT at the floor.
 For `FROM 5 FLAT TAP LEFT`, line up in column 5 in the starting
 orientation. Release DOWN as you reach the indicated row and tap LEFT.
 For `FROM 3 A TAP RIGHT A`, rotate once with A on the way down,

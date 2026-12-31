@@ -479,7 +479,15 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     assert r.ram(0x7818, 3) == [rec["par"], rec["obj"], rec["obj_param"]]
     for index, (pill, move) in enumerate(zip(rec["queue"], solution["solution"])):
         assert r.ram(0x0400, 128) == board, (pid, move)
-        taps = play_route(r, board, tuple(move))
+        target = tuple(move)
+        if expect_pass and rec["targets"][index] & 128:
+            target = gp.tuck_target(board, pill, target)
+            if (pid+1,index+1) in {(52,1),(66,2),(186,1),(198,5),(204,1),(210,2)}:
+                # Same-color pairs can arrive unturned even when the
+                # reflected header encodes a half turn.
+                keys = "".join(k for _,k in gp.controller_route(board,target))
+                assert keys == ("LL" if pid == 51 else "R"), (pid,index,keys)
+        taps = play_route(r, board, target)
         if expect_pass and rec["targets"][index] & 128:
             # Compare each real pre-tap pose to the cue installed by
             # the loader, including records that borrow another route.
