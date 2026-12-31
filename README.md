@@ -48,7 +48,9 @@ begin at the first drill even if you opened the card for a later one.
 The arrow after PATH shows the next lesson. A or START after a pass
 continues the path. Retry a miss without losing your place. B exits to
 the list. Each lesson keeps its own best grade and time. Path position
-lasts until you leave Training or return to the list.
+lasts until you leave Training or return to the list. During a path
+or Daily Dose, the counter beside the drill or case number shows your
+current step from 1/5 to 5/5.
 
 <details>
 <summary>All 17 practice paths</summary>

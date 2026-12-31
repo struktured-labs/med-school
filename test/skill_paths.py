@@ -113,12 +113,15 @@ def main():
             assert b"PATH 5/5 " in card
         tap(r,BTN_START)
         wait_for_play(r)
+        label = f"{idx+1:02} {step}/5".encode()
+        assert nt(r,NT0)[163:169] == label, (idx, nt(r,NT0)[160:171])
         if idx == 3:
             attempt(r,[(3,1)])
             r.step(0,14)
             assert r.nes[0x781E] == 2 and r.nes[0x7820] == step
             tap(r,BTN_SEL)
             wait_for_play(r)
+            assert nt(r,NT0)[163:169] == label
         attempt(r,route)
         r.step(0,14)
         assert r.nes[0x781E] == 1 and r.nes[0x7820] == step

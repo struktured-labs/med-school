@@ -45,7 +45,7 @@ b1_preset_labels:
   bne @title
   lda P1::level
   cmp #100
-  bcc @par
+  bcc @run
   lda #5
   ldx #2
   jsr b1_set_rc
@@ -54,6 +54,24 @@ b1_preset_labels:
   lda #'1'
   adc #0
   sta PPUDATA
+@run:
+  ; Five-step paths share a byte with the zero-based Daily Dose index.
+  ; Ordinary puzzle launches can leave a stale index after a Daily run.
+  ldy trn_path_step
+  lda exp_mode
+  cmp #EXP_TRAINING
+  beq @path
+  lda exp_in_daily
+  beq @par
+  iny
+@path:
+  tya
+  beq @par
+  lda #5
+  ldx #6
+  jsr b1_set_rc
+  tya
+  jsr trn_fraction
 @par:
   lda #16
   ldx #2
@@ -754,12 +772,7 @@ trn_coach_draw:
   b1_text 25, 3, str_study
   lda trn_path_step
   beq @offer
-  ora #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'5'
-  sta PPUDATA
+  jsr trn_fraction
   lda trn_path_step
   cmp #5
   beq @footer
@@ -2294,14 +2307,18 @@ trn_clock_result:
   rts
 
 
+trn_fraction:
+  ldx #'5'
+  bne trn_ratio
 trn_print_stars:
+  ldx #'3'
+trn_ratio:
   clc
   adc #'0'
   sta PPUDATA
   lda #'/'
   sta PPUDATA
-  lda #'3'
-  sta PPUDATA
+  stx PPUDATA
   rts
 
 trn_put_number:

@@ -93,6 +93,8 @@ def check_hard_run():
     for turn,pid in enumerate(order):
         if turn:
             r.press(BTN_A, hold=2, gap=14)
+        label = f"{pid+1:3} {turn+1}/5".encode()
+        assert nt(r,NT0)[162:169] == label, (pid, nt(r,NT0)[160:171])
         solve_active(r,pid,cases[pid],solutions[pid])
         r.step(0,12)
         if turn == 0:
@@ -101,6 +103,7 @@ def check_hard_run():
             # Even reviewing and solving the first case again counts once.
             r.press(BTN_LEFT, hold=2, gap=14)
             r.press(BTN_SEL, hold=2, gap=14)
+            assert nt(r,NT0)[162:169] == label
             solve_active(r,pid,cases[pid],solutions[pid])
             r.step(0,12)
             assert r.ram(0x6000,0x1800) == before
@@ -110,6 +113,11 @@ def check_hard_run():
     r.press(BTN_A,hold=2,gap=14)
     assert r.nes[0x7811] == 4 and r.nes[0x7849] == 3
     assert b"SOLVED E:00 M:00\x82H:05" in nt(r,NT0)
+    # Leave the final step for Random without resetting the shared index.
+    for button in (BTN_LEFT, BTN_A):
+        r.press(button,hold=2,gap=18)
+    assert r.r("mode") == 2 and r.nes[0x7813] == 14
+    assert nt(r,NT0)[166:169] == b"   "
     r.nes.reset()
     to_menu(r)
     for btn in [BTN_RIGHT]*5+[BTN_START,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
