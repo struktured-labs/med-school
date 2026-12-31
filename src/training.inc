@@ -330,7 +330,7 @@ trn_picker_draw:
   inc exp_tmp6
   lda exp_tmp6
   cmp #TRN_FIRST_PAGE
-  beq @lrow_done
+  beq @first_page
   bcc @more_rows
   cmp #TRN_LESSONS
   beq @objective
@@ -346,6 +346,20 @@ trn_picker_draw:
   jmp @lrow_done
 @more_rows:
   jmp @lrow
+@first_page:
+  ; The longer first list has no room for the lower details panel.
+  ; Preserve the entry release guard across the staging operation.
+  b1_text 4, 3, str_coach_par
+  lda exp_arm
+  pha
+  lda #$81
+  sta exp_arm
+  jsr trn_stage_par
+  pla
+  sta exp_arm
+  jsr trn_first_par
+  lda #TRN_FIRST_PAGE
+  sta exp_tmp6              ; restore end index for the star total
 @lrow_done:
   b1_text 5, 17, st_page_stars
   lda exp_tmp5
@@ -416,13 +430,12 @@ trn_picker_move:
   jsr trn_picker_best
   ldx exp_lesson
   cpx #TRN_FIRST_PAGE
-  bcc trn_publish
+  bcc :+
   lda #17
   sta exp_tmp6
   jsr trn_show_obj
-  lda #38
-  sta exp_tmp6
-  jsr trn_draw_par
+:
+  jsr trn_stage_par
 trn_publish:
   lda #1
   sta exp_arm
@@ -471,7 +484,7 @@ trn_nmi_refresh:
   jsr trn_write
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
-  bcc trn_written
+  bcc trn_first_par
   ui_position 16, 9
   ldx #21
   jsr trn_write
@@ -483,8 +496,30 @@ trn_write:
   iny
   dex
   bne trn_write
-trn_written:
   rts
+
+; Stage the same "2  SPEED: MED" field for both lists. Fill the
+; final tile for the shorter HI label even on the first full draw.
+trn_stage_par:
+  lda #' '
+  sta mask1+50
+  lda #38
+  sta exp_tmp6
+  jmp trn_draw_par
+
+; Fit the par digit and "SPD: MED" around the personal best.
+trn_first_par:
+  ui_position 4, 8
+  lda mask1+38
+  sta PPUDATA
+  ui_position 4, 22
+  ldy #41                  ; SP
+  ldx #2
+  jsr trn_write
+  ldy #45                  ; D: MED
+  ldx #6
+  jmp trn_write
+
 trn_arrow:
   ldx #3
 trn_list_position:

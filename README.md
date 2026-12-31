@@ -40,7 +40,7 @@ with no grade. LEFT finds a completed lesson below S. Both wrap and
 show a message above the controls if no other lesson qualifies.
 Open the coach card with A. Within a list you can press A on the very next
 frame after moving the cursor.
-Check par and speed on the coach card or the advanced lesson list.
+Check par and speed above the first list or below the shorter lists.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. Check the
 speed and par. FIRST and NEXT each show the capsule at spawn and how

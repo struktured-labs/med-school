@@ -518,6 +518,13 @@ local function main()
     tap("down"); idle(8)
     check(rd(0x7812)==i%85,"lesson skipped at "..i)
     local want = i==85 and "BEST 01.02S" or i==16 and "BEST 12.78S" or "           "
+    local idx=i%85
+    if idx<16 then
+      local entry=INTRO[idx+1]
+      check(rowtext(4)=="PAR: "..entry[1].." "..want.." SPD: "..entry[2],"lesson "..(idx+1).." "..rowtext(4))
+    else
+      check(rowtext(4)==string.rep(" ",7)..want..string.rep(" ",9),rowtext(4))
+    end
     check(rowtext(4):sub(8,18)==want,"best at "..i..": "..rowtext(4))
   end
   check(updates-oldUpdates==75,"expected 75 in-page updates across ten lists")
@@ -755,9 +762,16 @@ def main():
             "Emulation": {"EmulationSpeed": 0},
         }))
         result = tmp / "result.txt"
+        # Read par and speed from the authoring rows, independently of
+        # the packed budget table. Exclude the extra NEXT and instructor.
+        rows = [line.split() for line in Path("src/lessons.txt").read_text().splitlines()
+                if line.startswith("OBJ_")]
+        speeds = ("LOW","MED","HI ")
+        intro = ",".join('{%d,"%s"}' % (len(row)-5, speeds[int(row[2])]) for row in rows[:16])
         solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
         objectives = ",".join(str(case["obj_type"]) for case in solutions)
         header = (
+            f"local INTRO={{{intro}}}\n"
             f"local OBJECTIVES={{{objectives}}}\n"
             f"local OUT={json.dumps(str(result))}\n"
             f"local GFRAME={labels['gframe']}\n"

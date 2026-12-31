@@ -202,7 +202,24 @@ def check_picker_edges():
     assert r.nes[0x785F] == 0
 
 
+def check_picker_release():
+    # The first-page par row stages text even on entry. Pressing A
+    # before releasing the menu START must leave the picker open.
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for _ in range(4):
+        r.press(BTN_RIGHT, gap=10)
+    r.step(BTN_START, 20)
+    assert r.nes[0x7811] == 1
+    r.step(BTN_START | BTN_A, 12)
+    assert r.nes[0x7811] == 1
+    r.step(0, 4)
+    r.press(BTN_A, gap=12)
+    assert r.nes[0x7811] == 2
+
+
 def main():
+    check_picker_release()
     check_picker_edges()
     r = Rom(ROM, LAB)
     enter_picker(r)

@@ -20,6 +20,21 @@ def cards(source):
 
 
 def dictionary(strings, packed, literals):
+    """Compare actual encoded sizes, including dictionary storage.
+
+    The training goals are shared, so count them once in the ROM even
+    though we return an encoding for every lesson.
+    """
+    def size(result):
+        _, pairs, encoded = result
+        table = dict(zip(strings, encoded))
+        return len(pairs) + sum(len(table[line]) for line in packed)
+
+    return min((learn_pairs(strings, packed, literals, weight)
+                for weight in (0, sum(map(len, packed)))), key=size)
+
+
+def learn_pairs(strings, packed, literals, weight):
     """Learn pairs from the actual ROM occurrences, then encode every string."""
     phrases = [bytes([i]) for i in range(literals)]
     depth = [0]*literals
@@ -29,9 +44,16 @@ def dictionary(strings, packed, literals):
                        if max(depth[a],depth[b]) < 8)
         if not freq:
             break
-        # Break ties by symbol ID so recently built phrases can grow
-        # before equally frequent literals consume the same occurrences.
-        times, (a,b) = max((n, pair) for pair, n in freq.items())
+        # Compare plain frequency against a small preference for pairs
+        # involving a common symbol, such as spaces around short words.
+        # Scale the bonus by the initial corpus size using integer math.
+        if weight:
+            counts = Counter(b"".join(packed))
+            _, times, (a,b) = max(
+                (n * (weight + max(counts[a], counts[b])), n, (a,b))
+                for (a,b), n in freq.items())
+        else:
+            times, (a,b) = max((n, pair) for pair, n in freq.items())
         if times <= 2:
             break
         pairs.extend((a,b))
