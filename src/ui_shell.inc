@@ -31,21 +31,6 @@ ui_palette:
   tutor_colors
 
 .segment "CODE"
-ui_load_palette:
-  bit PPUSTATUS
-  lda #$3F
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  ldx #0
-@l:
-  lda ui_palette,x
-  sta PPUDATA
-  inx
-  cpx #32
-  bne @l
-  rts
-
 ui_clear_nt:
   jsr ui_blank
   jmp ui_row_palettes

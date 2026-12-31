@@ -30,7 +30,37 @@ def committed(r):
     return read_sram(r, SLOT_A, 2*SLOT_SIZE)
 
 
+def check_palette_changes():
+    from pause_commentary import pause
+
+    def palette():
+        return bytes(r.nes.save())[13545:13577]
+
+    # Use Pastel so a stale pause palette cannot pass as gameplay.
+    r = boot("_pastel", None)
+    r.step(0, 40)
+    pastel = bytes((0x25, 0x38, 0x31))
+    assert palette()[1:4] == pastel
+    r.press(BTN_START, gap=18)
+    assert palette()[1:4] == bytes((0x31, 0x28, 0x21))
+    for key in [BTN_RIGHT]*4 + [BTN_START, BTN_A]:
+        r.press(key, gap=18)
+    assert palette()[1:4] == bytes((0x30, 0x28, 0x30))
+    r.press(BTN_RIGHT, gap=18)
+    assert palette()[1:4] == pastel
+    r.press(BTN_A, gap=21)
+    play = palette()
+    assert play[1:4] == pastel
+    pause(r)
+    r.step(0, 20)
+    assert palette()[1:4] == bytes((0x16, 0x28, 0x12))
+    pause(r)
+    r.step(0, 3)
+    assert palette() == play
+
+
 def main():
+    check_palette_changes()
     stock = Path("build/medschool.nes").read_bytes()
     assert len(stock) == 16 + 65536 + 8192
     # The headless driver lacks mapper 100. Check its board identifier,

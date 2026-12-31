@@ -559,32 +559,29 @@ stage_palette:
   sta PPUDATA
   rts
 
+; Keep the three palettes contiguous. No scratch pointer here because
+; unpausing also restores the play palette from NMI.
+ui_load_palette:
+  bit PPUSTATUS
+  ldx #ui_palette-palette
+  bne upload_palette
+load_menu_palette:
+  ldx #menu_palette-palette
+  bne upload_palette
 load_palette:
+  ldx #0
+upload_palette:
   lda #$3F
   sta PPUADDR
-  lda #$00
+  lda #0
   sta PPUADDR
-  ldx #0
-@l:
+  ldy #32
+@copy:
   lda palette,x
   sta PPUDATA
   inx
-  cpx #32
-  bne @l
-  rts
-
-load_menu_palette:
-  lda #$3F
-  sta PPUADDR
-  lda #$00
-  sta PPUADDR
-  ldx #0
-@l:
-  lda menu_palette,x
-  sta PPUDATA
-  inx
-  cpx #32
-  bne @l
+  dey
+  bne @copy
   rts
 
 ; expand an LZSS-packed nametable at ptr (exactly 1024 PPU bytes).
@@ -3256,6 +3253,8 @@ palette:
 menu_palette:
   .byte $0F,$31,$28,$21, $0F,$30,$28,$21, $0F,$01,$11,$21, $0F,$30,$28,$21
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$16,$28,$12, $0F,$17,$27,$38
+.include "ui_shell.inc"
+.assert menu_palette-palette = 32 .and ui_palette-palette = 64, error, "palette stride"
 ; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
@@ -3375,7 +3374,6 @@ nt_game_end:
 nt_vs:    .incbin "build/nt_vs.bin"
 
 .include "commentary.inc"
-.include "ui_shell.inc"
 .include "tutor.inc"
 .include "static_text.inc"
 .include "training.inc"
