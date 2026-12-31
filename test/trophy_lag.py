@@ -152,6 +152,50 @@ def check_banners():
     print("PASS round and match banners for either winner")
 
 
+def check_top_out():
+    # Losing to the other player's clear and blocking one's own
+    # spawn are different outcomes. Exercise a real spawn on each
+    # side, including garbage delivered to an already full column.
+    game = Rom(ROM, LAB)
+    game.start_game(3, 0, 34, 37, mode=2, level2=3)
+    game.step(0, 32)
+    state = game.nes.save()
+    for side in (0, 1):
+        player = f"P{side+1}::"
+        other = f"P{2-side}::"
+        for col in (3, 4):
+            for delivery in (False, True):
+                game.nes.load(state)
+                base = 0x400+side*256
+                game.w(game.L[player+"state"], 0)
+                if delivery:
+                    for y in range(1, 16):
+                        game.w(base+8*y+col, 5+y%3)
+                    game.w(0x390+side, 1)
+                    game.w(0x392+4*side, col)
+                    game.w(0x39a+4*side, 1)
+                    game.w(game.L[other+"wins"], 2)
+                else:
+                    game.w(base+col, 2)
+                for _ in range(120):
+                    game.step()
+                    if game.r("mstate"):
+                        break
+                assert game.r(player+"state") == 6 and game.nes[base+col]
+                assert game.r("round_winner") == 1-side
+                game.step(0, 15)
+                expected = b"CHAMPION" if delivery else b"  WIN!  "
+                assert banners(game)[side] == b"TOP OUT!", (side, col, delivery, banners(game))
+                assert banners(game)[1-side] == expected
+                game.press(0x10, gap=32)
+                if delivery:
+                    assert game.r("mode") == 1
+                else:
+                    assert banners(game) == [b" "*8]*2
+    print("PASS VS top-out reason for both spawn cells, direct and junk, round and match")
+
+
+check_top_out()
 check_incoming()
 check_headers()
 check_banners()

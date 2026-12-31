@@ -2833,9 +2833,12 @@ vs_banner:
 :
   lda P2::speed_notice
 @notice:
-  beq @result
-  ldy #32
+  beq @blank
+  ldy #(speed_up_text-vs_msgs)
   bne @write
+@blank:
+  ldy #0
+  beq @write
 @attack:
   ora #'0'
   sta hudbuf+28,x
@@ -2852,6 +2855,18 @@ vs_banner:
 @result:
   lda @offset,y
   tay
+  ; Only the losing side can report a blocked spawn. A neck
+  ; occupied during a cascade can still clear before the next throw.
+  cpy #16
+  bne @write
+  lda P1::state
+  cpx #0
+  beq :+
+  lda P2::state
+:
+  cmp #ST_LOSE
+  bne @write
+  ldy #(vs_top_out-vs_msgs)
 @write:
   lda #8
   sta tmp0
@@ -3904,6 +3919,7 @@ messages:
 vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 speed_up_text: .byte "SPEED UP"
+vs_top_out: .byte "TOP OUT!"
 pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
