@@ -13,31 +13,35 @@ OBJ_CLEAR_ALL 0 0 rb yb rr GRAD
 .  .  R  .  Y  y  y  .
 
 02 ROTATION & TUCKS
-DROP BESIDE THE OVERHANG
-AND SLIDE LEFT INTO THE
-BOTTOM POCKET TO CLEAR!
+TAP A TWICE FOR RED LEFT.
+DROP RIGHT OF THE ROOF.
+LET GO OF DOWN. TAP LEFT.
 TUCK & CLEAR VIRUS
-OBJ_CLEAR_ALL 0 0 ry bb BANDGE
+OBJ_CLEAR_ALL 0 0 yr bb BANDGE
 .  .  b> y< .  .  .  .
 .  .  b  .  .  .  .  .
 R  r  r  .  .  .  .  .
 
 03 COLOR PAIRS
-KEEP COLORS SEPARATE SO
-YOU NEVER BURY A VIRUS.
-CLEAR BOTH COLUMNS CLEAN.
+LINE UP RED OVER RED AND
+YELLOW OVER YELLOW. CHECK
+NEXT. ITS ORDER CHANGES.
 CLEAR BOTH COLUMNS
-OBJ_CLEAR_ALL 0 0 ry ry bb PILL
-.  .  .  r  y  .  .  .
-.  .  .  R  Y  .  .  .
+OBJ_CLEAR_ALL 0 0 ry yr bb PILL
+.  .  r  y  .  .  .  .
+.  .  R  Y  .  .  r  .
+.  b  b  r  .  y  r  .
+.  r  y  b  .  b  r  .
 
 04 HORIZONTAL CLEAR
-LAY THE CAPSULE FLAT IN
-THE GAP. ONE FLAT DROP
-SHAVES BOTH SIDES AT ONCE.
+BOTH SIDES NEED ONE MORE.
+TAP A TWICE. LAND FLAT
+ACROSS THE MIDDLE GAP.
 SHAVE THE WIDE ROW
-OBJ_CLEAR_ALL 0 0 ry rr MONITR
+OBJ_CLEAR_ALL 0 0 yr rr MONITR
 R  r  r  .  .  Y  y  y
+b  y  b  b  r  b  r  b
+y  b  y  r  b  y  b  r
 
 05 VERTICAL DRILL
 STAND THE CAPSULE UP AND
@@ -80,24 +84,24 @@ OBJ_CHAIN_2X 3 0 ry bb rr rr PILL
 .  R  .  Y  y  y  B  .
 
 09 NECK RESCUE
-THE BOTTLE NECK IS CHOKED!
-CLEAR COL 4 IMMEDIATELY
-TO REOPEN THE CENTER.
-CLEAR NECK & VIRUS
-OBJ_NECK_CLR 0 0 ry yb BANDGE
+RED CROWDS THE NECK.
+HANG YELLOW OVER THE GAP.
+LET IT FALL WHEN RED POPS.
+FREE THE NECK
+OBJ_NECK_CLR 0 0 yr yb BANDGE
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
-.  .  .  r  .  .  .  .
-.  .  .  b  .  .  .  .
-.  .  .  y  .  .  .  .
-.  .  .  b  .  .  .  .
-.  .  .  y  .  .  .  .
-.  .  .  b  .  .  .  .
-.  .  .  y  .  .  .  .
-.  .  .  b  .  .  .  .
-.  .  .  y  .  .  .  .
-.  .  .  b  .  .  .  .
-.  .  .  y  .  .  .  .
+.  .  Y  r  .  .  .  .
+.  .  y  b  .  .  .  .
+.  .  y  y  b  .  .  .
+.  .  r  b  y  .  .  .
+.  .  b  y  r  .  .  .
+.  .  r  b  y  .  .  .
+.  .  b  y  b  .  .  .
+.  .  r  b  r  .  .  .
+.  b  y  y  b  .  .  .
+.  b  r  b  y  .  .  .
+.  b  y  y  b  r  .  .
 
 10 READ THE NEXT
 NEXT IS DOUBLE RED.

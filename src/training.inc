@@ -676,15 +676,7 @@ trn_load_best:
   lda sram_slot_ptr+1
   clc
   adc trn_mirror
-  adc #>SV_TRN_TIME
-  sta exp_ui_ptr+1
-  lda exp_lesson
-  asl
-  adc #<SV_TRN_TIME
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
+  jsr trn_time_address
   lda (exp_ui_ptr),y
   sta trn_best
   iny

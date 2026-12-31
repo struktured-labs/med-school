@@ -134,3 +134,25 @@ call_enter_menu:
   jsr mmc1_set_bank
   jmp enter_menu_game
 
+
+; A = slot high byte including the Mirror offset. Return the clock
+; address in (exp_ui_ptr),Y. Both the coach and score writer use this.
+; Keep earlier clocks intact when a revised board changes the race.
+trn_time_address:
+  clc
+  adc #>SV_TRN_TIME
+  sta exp_ui_ptr+1
+  lda exp_lesson
+  cmp #9
+  bcs :+
+  tax
+  lda @ids,x
+:
+  asl
+  adc #<SV_TRN_TIME
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  tay
+  rts
+@ids: .byte 0,85,86,87,4,5,6,7,88

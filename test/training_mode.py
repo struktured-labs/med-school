@@ -152,6 +152,18 @@ def legacy_save(final_moves):
     print("OK  Nine-lesson v1 save retained grades and both puzzle boundaries")
 
 
+def reject_center_drop(r):
+    start = r.nes.save()
+    saved = r.ram(0x6000,0x1800)
+    for _ in range(90):
+        r.step(BTN_DOWN,6)
+        if on_result(r):
+            break
+    assert on_result(r) and r.nes[0x781E] == 2, r.nes[0x7812]
+    assert r.ram(0x6000,0x1800) == saved
+    r.nes.load(start)
+
+
 def main():
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -171,36 +183,41 @@ def main():
     assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3
     print("OK  Lesson 1 (Orientation) PASSED: Grade S, 3/3 stars")
 
-    # The roof catches a straight drop. Enter the same gap laterally.
+    # A straight drop with the right colors hits the roof. Sliding
+    # without turning the capsule also misses the red row.
     from puzzle_mode import steer_and_drop as play
     back_to_picker(r)
     select_lesson(r, 1)
-    play(r, 3, 0)
-    assert on_result(r) and r.nes[0x781E] == 2
-    retry_from_result(r)
-    play(r, 3, 0, 4)
+    reject_center_drop(r)
+    for move in [(3,2), (3,0,4)]:
+        play(r,*move)
+        assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+        retry_from_result(r)
+    play(r, 3, 2, 4)
     assert on_result(r) and r.nes[0x781E] == 1
 
-    # The same two columns only clear if both pairs face the right way.
+    # Repeat the first placement despite the reversed preview.
     back_to_picker(r)
     select_lesson(r, 2)
-    play(r, 3, 0)
-    play(r, 3, 2)
+    reject_center_drop(r)
+    play(r, 2, 0)
+    play(r, 2, 0)
     assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 2
     retry_from_result(r)
-    play(r, 3, 0)
-    play(r, 3, 0)
+    play(r, 2, 0)
+    play(r, 2, 2)
     assert on_result(r) and r.nes[0x781E] == 1 and r.nes[0x781C] == 2
-    print("OK  Lessons 2 and 3 require a tuck and correctly aligned pairs")
+    print("OK  Lessons 2 and 3 require rotation under a roof and reading NEXT")
 
     # Lesson 4 Horizontal Clear (index 3)
     back_to_picker(r)
     select_lesson(r, 3)
+    reject_center_drop(r)
     assert r.r("P1::vcount") == 2
     steer_and_drop(r, target_x=3, target_o=1)   # standing up in the gap: does not shave both sides
     assert on_result(r) and r.nes[0x781E] == 2, f"vertical drop should fail Horizontal Clear, res={r.nes[0x781E]}"
     retry_from_result(r)
-    steer_and_drop(r, target_x=3, target_o=0)   # flat R-Y across cols 3-4
+    steer_and_drop(r, target_x=3, target_o=2)   # flat R-Y across cols 3-4
     assert on_result(r) and r.nes[0x781E] == 1, f"flat drop should pass Horizontal Clear, res={r.nes[0x781E]} vc={r.r('P1::vcount')}"
     assert r.r("P1::vcount") == 0
     print("OK  Lesson 4 (Horizontal Clear) flat drop PASSED, upright drop failed")
@@ -263,14 +280,17 @@ def main():
     # Lesson 9 Neck Rescue (index 8)
     back_to_picker(r)
     select_lesson(r, 8)
-    assert r.r("P1::vcount") == 1
-    steer_and_drop(r, target_x=0, target_o=0)
-    assert on_result(r) and r.nes[0x781E] == 2, f"expected FAIL on Lesson 9, res={r.nes[0x781E]}"
+    reject_center_drop(r)
+    assert r.r("P1::vcount") == 2
+    # A center flip frees the neck but strands the yellow germ.
+    steer_and_drop(r, target_x=3, target_o=2)
+    assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
     retry_from_result(r)
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
     assert r.r("mode") == 2, "in-game SELECT should instant-retry"
-    steer_and_drop(r, target_x=3, target_o=0)
-    assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 9 retry should PASS, res={r.nes[0x781E]}"
+    steer_and_drop(r, target_x=2, target_o=0)
+    assert on_result(r) and r.nes[0x781E] == 1 and r.nes[0x781B] == 2
+    assert not any(r.nes[0x400+row*8+x] for row in range(4) for x in (3,4))
     assert r.nes[0x781F] == 4, f"expected Grade A after retry, got {r.nes[0x781F]}"
     print("OK  Lesson 9 (Neck Rescue) SELECT instant-retry + PASS verified (Grade A)")
 

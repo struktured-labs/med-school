@@ -479,16 +479,7 @@ exp_save_training_b2:
   ; Commit the new time in the same CRC slot as the grade.
   ldx trn_faster
   beq @grades
-  clc
-  adc #>SV_TRN_TIME
-  sta exp_ui_ptr+1
-  lda exp_lesson
-  asl
-  adc #<SV_TRN_TIME
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
+  jsr trn_time_address
   lda gframe
   sta (exp_ui_ptr),y
   iny
