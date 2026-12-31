@@ -129,13 +129,14 @@ def coach_text(source):
     assert all(32 <= min(line) and max(line) <= 95 for line in strings)
     # Only the three coach lines change sides. Keep UI directions
     # (including LEFT to exit) and words like UPRIGHT literal.
-    sides = (b"LEFT", b"RIGHT", b"TAP A TWICE", b"COL 7",
-             b"RIGHT", b"LEFT", b"NO TURNS", b"COL 2")
-    terms = re.compile(rb"\b(" + b"|".join(sides[:4]) + rb")\b")
+    sides = (b"LEFT", b"RIGHT", b"TAP A TWICE", b"COL 7", b"PRESS A",
+             b"RIGHT", b"LEFT", b"NO TURNS", b"COL 2", b"PRESS B")
+    stride = len(sides)//2
+    terms = re.compile(rb"\b(" + b"|".join(sides[:stride]) + rb")\b")
     for i in range(count):
         if i % 5 in (1,2,3):
             line = strings[i]
-            for side in (0,4):
+            for side in (0,stride):
                 shown = terms.sub(lambda m: sides[side+sides.index(m[0])], line)
                 assert len(shown) <= 26, shown
             strings[i] = terms.sub(lambda m: bytes([7+sides.index(m[0])]), line)
@@ -177,6 +178,7 @@ def coach_text(source):
              f"TRN_LETTER_A = {code[ord('A')]}",
              f"TRN_LITERALS = {literals}"]
     lines.extend(f"T_{token} = {i}" for i, token in enumerate(tokens, 1))
+    lines.append(f"TRN_SIDE_COUNT = {stride}")
     words = bytearray()
     indices = []
     for word in sides:

@@ -71,7 +71,17 @@ def test_landing_edges():
             for k in range(5):
                 r.w(base+k, 1)
         for ticks in (2,1,0):
+            tick = r.r("gframe")
             r.step(BTN_L | BTN_A, btn2=BTN_R | BTN_B)
+            if mode == 3 and r.r("gframe") == tick:
+                # The two planners can span a display frame. The throw
+                # must stay locked while the previous upload finishes.
+                for port in (1,2):
+                    assert r.r(f"P{port}::throw_t") == ticks+1
+                    assert r.r(f"P{port}::px") == 3 and not r.r(f"P{port}::po")
+                r.step(BTN_L | BTN_A, btn2=BTN_R | BTN_B)
+            # In human VS the first frame must always advance the throw.
+            assert r.r("gframe") == tick+1, (mode,tick,r.r("gframe"))
             for port in (1,2):
                 state = [r.r(f"P{port}::{key}") for key in
                          ("throw_t","px","po","prev","btn","new","dbg_inp","pdas")]

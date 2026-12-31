@@ -53,8 +53,9 @@ either side of the study board. During a drill, SELECT retries it.
 
 Press UP on a coach card to open Mirror practice. The bottle and incoming
 junk switch sides. Your capsule colors stay in the same order, so check
-which half should land on the left before you rotate. For Wall Kick,
-descend upright along the left wall and turn flat at the floor.
+which half should land on the left before you rotate. In Wall Kick,
+tap B to stand upright. At the floor, press A at the right wall or B
+at the mirrored left wall.
 UP on the study screen switches sides again. LEFT returns to the original
 tips and board. A or START plays the side on display. When that side has
 a saved best, press DOWN to race the time shown. SELECT retries that
@@ -150,7 +151,8 @@ In Buried Red, either yellow stack can clear. Look for the one covering
 the intersection of two red lines.
 Volley Cleanup asks you to break two links at once. Catch both loose
 blue halves in the same row and fill the gap between them.
-Under the Lip uses the blue stack as a landing two rows above the floor.
+In Under the Lip, put red on the side facing the gap. Land on the blue
+stack two rows above the floor and slide under the roof.
 In Fast Return, turn upright before you drop so both rows clear together.
 Critical Neck asks you to shave two towers together before heading to the wall.
 In both modes, NECK 2X4 marks a rescue goal. BLOCKED counts occupied cells

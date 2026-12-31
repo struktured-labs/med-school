@@ -27,6 +27,25 @@ def frames(r):
     return r.r("gframe") + 256*r.r("gframe", 1)
 
 
+def check_wall_turn(r, mirror=False):
+    """The same upright entry needs opposite turns at the two walls."""
+    from pause_commentary import NT1, wait_done
+    entry = r.nes.save()
+    r.press(BTN_START, gap=10)
+    wait_done(r)
+    tip = nt(r, NT1)[18*32+2:18*32+30].rstrip()
+    assert tip == (b"AT THE FLOOR PRESS B." if mirror else b"AT THE FLOOR PRESS A."), tip
+    r.nes.load(entry)
+    r.step(BTN_A if mirror else BTN_B)
+    assert (r.r("P1::px"),r.r("P1::po")) == ((0,0) if mirror else (6,2))
+    for _ in range(100):
+        r.step(BTN_DOWN, 4)
+        if on_result(r):
+            break
+    assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+    r.nes.load(entry)
+
+
 def kick(r):
     for _ in range(80):
         if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
@@ -40,6 +59,7 @@ def kick(r):
             break
         r.step(BTN_DOWN)
     assert (r.r("P1::px"), r.r("P1::py"), r.r("P1::po")) == (7, 15, 1)
+    check_wall_turn(r)
     r.step(BTN_A)
     assert (r.r("P1::px"), r.r("P1::po")) == (6, 0)
     r.step(BTN_DOWN, 4)
@@ -225,6 +245,11 @@ def main():
         r.step(0, 8)
         r.press(BTN_A, hold=2, gap=10)
         assert r.nes[0x7811] == 2 and r.nes[0x7812] == 16 + step
+        if step == 3:
+            card = nt(r, NT0)
+            assert b"TAP B. HUG THE RIGHT WALL." in card
+            assert b"AT THE FLOOR PRESS A." in card
+            assert b"END WITH RED ON THE LEFT." in card
         r.press(BTN_A, hold=2, gap=10)
         wait_for_play(r)
         if step == 2:
@@ -236,16 +261,8 @@ def main():
             assert frames(r) == frozen
             r.press(BTN_START, hold=2, gap=8)
             assert not r.r("paused")
-        if idx == 18:
-            # Take both red germs quickly from above the link. Blue
-            # stays one row too high for the wall finish.
-            attempt(r, [(4,1),(7,1)])
-            assert frames(r) < 240 and r.nes[0x781E] == 2
-            assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [1,0]
-            assert r.nes[0x400+9*8+4] == 0x33
-            retry_from_result(r)
         attempt(r, good)
-        if idx == 18:
+        if step == 2:
             assert r.ram(0x7860,2) == [2,1]
             assert not r.nes[0x400+9*8+4] and not r.nes[0x400+10*8+4]
         assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3, step

@@ -7,7 +7,7 @@ from puzzle_mode import steer_and_drop
 import chief_rounds, on_call, link_lab, endurance, pulse, overtime, zero_waste, finals
 from pathlib import Path
 from study_board import lessons, incoming, check_turns
-from fellowship import old_profile, frames
+from fellowship import old_profile, frames, check_wall_turn
 from clock_cases import REVISED
 from mmc1_sram import verify_slot
 
@@ -55,6 +55,7 @@ def rotate_left(r):
             break
         r.step(BTN_DOWN)
     assert (r.r("P1::px"), r.r("P1::py"), r.r("P1::po")) == (0, 15, 1)
+    check_wall_turn(r, mirror=True)
     r.step(BTN_B)
     assert (r.r("P1::px"), r.r("P1::po")) == (0, 2)
     r.step(BTN_DOWN, 4)
@@ -124,7 +125,8 @@ def main():
         examples = {
             2: (b"NO TURNS FOR RED RIGHT.", b"DROP LEFT OF THE ROOF.", b"LET GO OF DOWN. TAP RIGHT."),
             5: (b"FIND TWO REDS IN COL 2.",),
-            20: (b"TAP B. HUG THE LEFT WALL.", b"AT THE FLOOR ROTATE FLAT.", b"END WITH RED ON THE RIGHT."),
+            13: (b"PUT RED ON THE RIGHT.", b"DROP ON THE BLUE STACK.", b"LET GO OF DOWN. TAP RIGHT."),
+            20: (b"TAP B. HUG THE LEFT WALL.", b"AT THE FLOOR PRESS B.", b"END WITH RED ON THE RIGHT."),
             54: (b"YELLOW RIGHT AT LEFT WALL.",),
             56: (b"COUNT FROM THE RIGHT.", b"USE 5 THEN 7. END IN 5.", b"TAP RIGHT AT THE FLOOR."),
             67: (b"TURN YELLOW UPRIGHT.", b"SLIDE RIGHT TWO ROWS UP.", b"TUCK RED LEFT AT FLOOR."),

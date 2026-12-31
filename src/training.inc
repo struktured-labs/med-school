@@ -202,12 +202,14 @@ b1_puts:
   lda trn_alphabet-1,x
   cmp #7
   bcc @emit                ; chart substitutions
-  cmp #11
+  cmp #7+TRN_SIDE_COUNT
   bcs @plain
-  ; Four coach phrases have alternate wording on the reflected board.
+  ; Directional cues and the final wall turn have alternate wording on the reflected board.
   ; The chart and card emitters both preserve Y.
-  .assert TRN_MIRROR_PAGE = 4, error, "coach word stride"
-  adc trn_mirror
+  ldx trn_mirror
+  beq :+
+  adc #TRN_SIDE_COUNT
+:
   tax
   tya
   pha
