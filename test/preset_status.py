@@ -430,9 +430,31 @@ def main():
     r = start(79)
     assert rows(r) == ("LEFT    5","CELLS  42")
     begin = frames(r)
-    r.step(0,100)
-    assert frames(r) - begin == 100 and r.nes[0x7817] == 1
+    phases = []
+    for tick in range(1,101):
+        r.step()
+        cells = sum(map(bool,r.ram(0x400,128)))
+        assert frames(r) == begin+tick, tick
+        assert rows(r)[1] == f"CELLS  {cells:02d}", (tick,cells,rows(r))
+        if not phases or cells != phases[-1]:
+            phases.append(cells)
+            if cells == 30:
+                assert r.r("P1::state") == 3
+                pop = r.nes.save()
+    assert phases == [42,44,30] and r.nes[0x7817] == 1
     assert rows(r) == ("LEFT    4","CELLS  30")
+
+    r.nes.load(pop)
+    frozen = frames(r)
+    r.press(BTN_START,gap=8)
+    wait_done(r)
+    assert nt(r,NT1)[16*32+2:16*32+30] == b"FINAL SWEEP        CELLS  30"
+    assert frames(r) == frozen
+    r.press(BTN_START,gap=8)
+    r.press(BTN_SEL,hold=2,gap=12)
+    wait_for_play(r)
+    r.step(0,8)
+    assert rows(r)[1] == "CELLS  42"
 
     # The adjacent yellow tower is outside the neck. Clearing both tall
     # stacks empties its three occupied cells while the last germ remains.
@@ -493,6 +515,7 @@ def main():
     for _ in range(350):
         if on_result(r):
             break
+        assert r.nes[0x7826] == sum(map(bool,r.ram(0x400,128)))
         r.step()
     assert r.nes[0x781E] == 1
 

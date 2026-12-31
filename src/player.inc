@@ -432,6 +432,11 @@ st_spawn:
   bne @gs
   lda gq_clr,x
   sta board,y
+.if PNUM = 0
+  lda exp_mode
+  beq @gs
+  inc exp_cells
+.endif
 @gs:
   inx
   dec tmp0
@@ -775,8 +780,13 @@ lock_pill:
   cpx #0
   bne @skip_review
   ; Capture the actual link orientation before even the first clear.
-  lda exp_mode
+  ldy exp_mode
   beq @skip_review
+  ; The last half written is linked unless clipped at the ceiling.
+  cmp #$10
+  lda exp_cells
+  adc #1
+  sta exp_cells
   ldx exp_caps_used
   cpx #6
   bcs @last
@@ -1117,6 +1127,13 @@ apply_clear:
   and #$07
   sta board,y
 @erase:
+.if PNUM = 0
+  ; One erase per marked cell, including the centre of a cross.
+  lda exp_mode
+  beq :+
+  dec exp_cells
+:
+.endif
   lda #0
   sta board,x
 @next:

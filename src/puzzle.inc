@@ -1307,6 +1307,7 @@ apply_preset_b2:
   stx exp_tmp0
   ldy #0
   sty P1::vcount
+  sty exp_cells
   sty exp_tmp1
 @cl:
   lda mask2,y
@@ -1399,12 +1400,14 @@ apply_preset_b2:
 @vertical:
   sta board1-8,x
 @origin:
+  inc exp_cells           ; linked partner
   ldx exp_tmp2
 @single:
   lda puz_cell_value,x
   ldx exp_tmp3
 @write:
   sta board1,x
+  inc exp_cells
   and #4
   beq :+
   inc P1::vcount

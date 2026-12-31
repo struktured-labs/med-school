@@ -2149,14 +2149,7 @@ preset_status:
   bne :+
   ldx #(@cells_text-@labels)
   jsr @message
-  ; Count settled cells before each throw, including on retry.
-  ; Avoid scanning during a pop, fall or incoming volley.
-  lda P1::state
-  cmp #ST_SPAWN
-  bne @cached
-  jsr occupied_cells
-  sta exp_cells
-@cached:
+  ; Updated at each placement and erase, even during a cascade.
   lda exp_cells
   jsr two_digits
   sta hudbuf+50
@@ -2468,8 +2461,8 @@ preset_pass:
   sta exp_result
   rts
 
-; Count the settled bottle only. Live status and both results use
-; the same count as the empty-bottle win check.
+; Count the settled bottle only. Both result cards
+; and the empty-bottle win check are independent of the live counter.
 occupied_cells:
   ldx #127
   ldy #0

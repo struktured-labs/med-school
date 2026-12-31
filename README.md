@@ -316,7 +316,8 @@ yellow, then blue, then another red row. Last Word
 combines an upright slide with two rows that have to finish together.
 
 During a drill or case, LEFT includes the current capsule. Empty-bottle
-goals show CELLS, counting germs and capsule halves already on the board.
+goals show CELLS. The count includes each half as it locks and drops
+with each wave, even when you pause during the clear.
 In Hold Fire, NO CLEARS changes to CLEAR NOW on the final capsule.
 For other goals the bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,

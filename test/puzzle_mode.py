@@ -664,6 +664,7 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     assert r.ram(0x7818, 3) == [rec["par"], rec["obj"], rec["obj_param"]]
     for index, (pill, move) in enumerate(zip(rec["queue"], solution["solution"])):
         assert r.ram(0x0400, 128) == board, (pid, move)
+        assert r.nes[0x7826] == sum(map(bool,board)), (pid,move)
         target = tuple(move)
         if expect_pass and rec["targets"][index] & 128:
             target = gp.tuck_target(board, pill, target)
