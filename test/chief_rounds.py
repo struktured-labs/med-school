@@ -9,7 +9,7 @@ from mmc1_sram import SLOT_A, write_sram, verify_slot, slot_crc_python
 # Near miss, winning route. No memory writes during gameplay.
 DRILLS = [
     ([(0,1),(4,2),(6,1)], [(1,1),(4,2),(6,1)]),
-    ([(0,3),(3,2),(6,2)], [(0,2),(3,2),(6,2)]),
+    ([(0,2),(3,2),(6,3)], [(0,2),(3,2),(6,2)]),
     ([(0,1),(2,0),(5,0)], [(0,0),(2,0),(5,0)]),
     ([(0,1),(1,1),(5,3)], [(1,1),(1,1),(5,3)]),
     ([(2,2)], [(2,0)]),
@@ -75,6 +75,17 @@ def main():
             assert b"DRILL FAILED" in nt(r,NT0)[64:96]
         if idx <= 26:
             assert not r.r("P1::vcount") and r.nes[0x783E] == 2
+        if idx == 25:
+            # A single line on the last drop cleared the germs but
+            # missed an attack. Each upright shortcut earlier can
+            # instead earn all three attacks and miss a different germ.
+            assert r.ram(0x7860,3) == [3,3,1]
+            for moves, germ in (([(1,1),(3,2),(6,2)], 88),
+                                ([(0,2),(4,1),(6,2)], 91)):
+                retry_from_result(r)
+                play(r, idx, moves)
+                assert r.nes[0x781E] == 2 and r.nes[0x783E] == 3
+                assert r.r("P1::vcount") == 1 and r.nes[0x400+germ]&4
         offset = 0x1E0 + 4*(idx-24)
         assert not r.nes[active_slot_base(r)+offset]
         retry_from_result(r)
@@ -83,6 +94,8 @@ def main():
         assert r.nes[0x7817] == len(good)
         if idx <= 26:
             assert r.nes[0x783E] == 3
+        if idx == 25:
+            assert r.ram(0x7858,3) == [1,2,1] and r.ram(0x7860,3) == [3,3,2]
         if idx == 30:
             assert not any(r.ram(0x400, 128))
         if idx == 31:

@@ -94,6 +94,22 @@ def check_par(title, objective, opening, study):
                     finishes.add((last, depth, hits))
         assert starts == {((1,8,2),3,0), ((6,10,1),2,2)}, starts
         assert finishes == {((4,9,0),1,1), ((5,9,3),1,1), ((5,9,2),2,2)}, finishes
+    if lesson == 26:
+        # Count all attack routes. Either upright opener can earn
+        # credit without releasing the germ below the other color.
+        paths = [(board, ())]
+        for pill in queue[:3]:
+            following = []
+            for before, path in paths:
+                for pose in gp.reachable_locks(before):
+                    after, waves, lines = gp.lock_capsule(before, pill, *pose)
+                    if lines >= 2:
+                        following.append((after, path+(pose,)))
+            paths = following
+        assert len(paths) == 4
+        assert sorted(gp.count_viruses(b) for b,_ in paths) == [0,1,1,2]
+        assert [p for b,p in paths if not gp.count_viruses(b)] == [
+            ((0,8,2),(3,8,2),(6,9,2))]
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

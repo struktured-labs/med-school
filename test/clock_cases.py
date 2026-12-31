@@ -32,4 +32,5 @@ REVISED = {
     16: (b"CLEAN SWEEP", [(3,2),(2,0)], 0x358),
     17: (b"DOUBLE SEND", [(4,0),(5,0)], 0x35A),
     21: (b"CHAIN RELAY", [(1,2),(5,2)], 0x35C),
+    25: (b"TRIPLE OFFENSE", [(0,2),(3,2),(6,2)], 0x35E),
 }

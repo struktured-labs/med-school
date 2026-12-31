@@ -317,16 +317,19 @@ y  r  y  b  y  b  b  r
 r  r  b  y  Y  r  B  y
 
 26 TRIPLE OFFENSE
-SEND THREE VS ATTACKS.
-PAIR UP EQUAL HEIGHTS.
-CHECK BOTH COLORS.
+BREAK THE YELLOW ROOF.
+LET RED FALL OFF BLUE.
+FINISH AT THE RIGHT WALL.
 SEND THREE ATTACKS
 OBJ_SEND 3 2 yr rb by yb PETRI
-.  .  .  .  .  r  y  b
-r  y  .  .  .  y  y  b
-r  y  .  b  r  b  Y  b
-R  y  y  b  r  y  r  r
-b  b  r  B  r  y  b  y
+.  .  y  y> y< .  .  .
+r  y  b  b  .  r  r> r<
+r  y  r  b  r  b  y  b
+R  y  b  B  r  y  y  b
+b  b  r  y  r  y  Y  b
+r  r  y  r  b  r  r  y
+y  b  y  b  y  b  b  r
+r  b  b  r  y  y  r  r
 
 27 AFTERSHOCKS
 CLEAR THE TALLER STACK.

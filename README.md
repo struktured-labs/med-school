@@ -173,6 +173,11 @@ clearing drops. Check GERMS LEFT if you beat the deadline or hit the
 target and the drill still failed. GERMS CLEARED on a miss means you
 met that part of the goal. Check the clock, remaining cells or drop count.
 
+In Triple Offense, opening the yellow roof lets you reach the blue
+stack. Let red fall off blue into the second roof. Three attacks can
+still leave a germ behind if you stand either of the first two pairs
+upright.
+
 Chief Rounds (25–32) asks you to clear on every drop, send three attacks,
 and start three separate cascades. Drills 28–31 deliver a scripted VS attack
 after your first capsule. Open space for the falling colors and let them work.
