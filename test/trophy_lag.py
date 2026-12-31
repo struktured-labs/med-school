@@ -17,11 +17,34 @@ def banners(game):
     return [page[i:i+8] for i in (0xA4, 0xB4)]
 
 
+def check_warning():
+    # Both mascots see identical low bottles. Move one germ across
+    # each upper warning row. Only that side's center should shake.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 27, 37, mode=2, level2=0, chars=(3, 4))
+    game.step(0, 24)
+    state = game.nes.save()
+    for side in (0, 1):
+        for row in (2, 3):
+            for col in range(8):
+                game.nes.load(state)
+                game.w(0x400 + 256*side + 8*row + col, 5)
+                samples = set()
+                for _ in range(8):
+                    game.step()
+                    samples.add((game.nes[0x243], game.nes[0x253]))
+                expected = {(80, 208)}
+                if 2 <= col <= 5:
+                    expected.add((80,210) if side else (82,208))
+                assert samples == expected, (side, row, col, samples)
+    print("PASS mascot shake follows each bottle's own center")
+
+
 def check_banners():
     for side in (1, 2):
         for wins in (0, 2):
             game = Rom(ROM, LAB)
-            game.start_game(6, 1, 27, 37, mode=2, level2=6, nocopro=True)
+            game.start_game(6, 1, 27, 37, mode=2, level2=6, nocopro=True, chars=(3, 4))
             game.step(0, 32)
             assert banners(game) == [b" " * 8] * 2
             game.w(game.L[f"P{side}::wins"], wins)
@@ -32,6 +55,11 @@ def check_banners():
             if side == 2:
                 expected.reverse()
             assert banners(game) == expected, (side, wins, banners(game))
+            for n, pose in enumerate((0x18, 0xA8), 1):
+                slot = 0x240 + (n-1)*16
+                lost = n != side
+                assert game.nes[slot+1] == pose + 4*lost
+                assert game.nes[slot+2] & 3 == int(lost)
             if not wins:
                 game.press(0x10)
                 game.step(0, 45)
@@ -40,6 +68,7 @@ def check_banners():
 
 
 check_banners()
+check_warning()
 LIMIT = 2
 r = Rom(ROM, LAB); r.start_game(6, 1, 0x12, 0x34, mode=3, level2=6, speed2=1, nocopro=True)
 def run(n=1):

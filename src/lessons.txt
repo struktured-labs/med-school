@@ -604,17 +604,17 @@ b  r  y  y  r  b  y  r
 B  R  r  y  b  B  Y  r
 
 50 MIXED WARD
-FLIP OVER THE LEFT STACKS.
-STAND EACH DOUBLE ON ITS
-SHORT MATCHING STACK.
+STAND YELLOW ON THE LEFT.
+FREE THE HANGING YELLOW.
+END WITH BLUE BELOW RED.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rb rr yy by ry rb MONITR
-b  r  .  .  .  .  .  .
-b  r  .  .  .  .  .  .
-b  r  .  .  .  .  .  .
-r  y  .  .  .  .  b  y
-r  y  .  .  y  r  b  y
-R  Y  .  .  Y  R  B  Y
+OBJ_EMPTY 0 2 yr yb br yr br rb MONITR
+.  .  .  r  b> y< .  .
+.  .  .  r  b  .  .  .
+.  b  y  r  b  .  .  .
+y  b  y  b  r  .  .  .
+y  b  y  b  r  y  .  .
+y  r  r  B  R  Y  .  .
 
 51 FIVE RELAYS
 LAND ON THE HIGH SIDE.

@@ -442,9 +442,7 @@ puz_picker_selectors:
   jsr puz_write_value
 
 @info_card:
-  lda #16
-  ldx #5
-  jsr ui_set_rc
+  ui_position 16, 5
   ldx #0
 @grades:
   lda mask1,x
@@ -508,6 +506,19 @@ puz_selector_label:
   lda #UI_ARROW
 :
   sta PPUDATA
+  ; The full draw installs the eleven fixed characters. On a cursor
+  ; refresh skip straight to the value, leaving time to restore rendering
+  ; before the pre-render scanline even on three-digit cases.
+  lda nmi_ready
+  beq @label
+  lda #$21
+  sta PPUADDR
+  lda @address,x
+  clc
+  adc #12
+  sta PPUADDR
+  rts
+@label:
   lda @offset,x
   tax
   ldy #11
@@ -1385,9 +1396,7 @@ puz_result_draw:
   adc #1
   jsr b2_put_count
 
-  lda #8
-  ldx #5
-  jsr ui_set_rc
+  ui_position 8, 5
   jsr puz_split_case
   tya
   pha
@@ -1428,9 +1437,7 @@ puz_hold_done:
   lda exp_obj_type
   jsr preset_measure
   pha
-  lda #11
-  ldx #5
-  jsr ui_set_rc
+  ui_position 11, 5
   jsr b2_puts
   pla
   jsr b2_put_count
@@ -1473,13 +1480,13 @@ puz_result_grade:
   jsr b2_profile_byte
   jsr b2_put_count
 
+  ; As on the Training result, leave both review shortcuts visible
+  ; while the hint replaces the prompt with its comparison control.
+  b2_text 5, 5, str_case_review
   lda exp_arm
   cmp #2
   bne :+
   b2_text 18, 5, str_side
-  jmp :++
-:
-  b2_text 18, 5, str_case_review
 :
   jsr puz_hint
 
@@ -1575,9 +1582,7 @@ puz_track_route:
 
 ; FROM denotes the landing row. C and R give an earlier tap position.
 puz_move_cue:
-  lda #20
-  ldx #4
-  jsr ui_set_rc
+  ui_position 20, 4
   ldx hint_turn
   lda hint_target,x
   bmi @tuck
@@ -1741,9 +1746,7 @@ puz_hint:
   b2_text 21, 5, str_next_open
   rts
 puz_miss_hint:
-  lda #21
-  ldx #4
-  jsr ui_set_rc
+  ui_position 21, 4
   lda exp_arm
   cmp #2
   beq @show
@@ -1783,9 +1786,7 @@ puz_miss_hint:
   jsr @word
 :
   jsr puz_move_cue
-  lda #22
-  ldx #4
-  jsr ui_set_rc
+  ui_position 22, 4
   ldx hint_turn
   ldy pills+1,x
   lda pill_a,y

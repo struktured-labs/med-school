@@ -47,6 +47,16 @@ def main():
             assert rec["targets"][turn] & 128
         hint = tap(BTN_RIGHT)
         assert b"RIGHT: COMPARE" in hint
+        # Revealing the cue must leave the other review controls visible.
+        for page in (result, hint):
+            assert b"LEFT:DROPS  UP:LAST" in page[5*32:6*32]
+        state = r.nes.save()
+        for key, index in ((BTN_LEFT, 0), (BTN_UP, rec["par"])):
+            r.nes.load(state)
+            page = tap(key)
+            assert r.nes[0x7857] == index and b"CASE REVIEW" in page
+            assert tap(BTN_LEFT) == result
+        r.nes.load(state)
         if not rec["targets"][turn] & 128:
             _, keys = direct_keys(pill, solutions[pid]["solution"][turn])
             buttons = keys.encode().translate(bytes.maketrans(b"LR", bytes([0x83,0x82])))

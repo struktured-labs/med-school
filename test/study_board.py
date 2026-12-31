@@ -144,33 +144,50 @@ def check_par(title, objective, opening, study):
 
 
 def check_turns(study, queue):
-    left, right = divmod(queue[0], 3)
-    assert study[6*32+24:6*32+30] == bytes((0xE5+left,0xE9+right,32,0xED+left,32,0xED+right))
-    assert study[7*32+27:7*32+30] == bytes((0xF1+right,32,0xF1+left))
-    assert study[8*32+27:8*32+30] == b"A B"
-    assert study[0x3CE] & 0xF0 == 0 and study[0x3CF] == 0x8A
+    for i, label in enumerate((b"FIRST", b"NEXT")):
+        row = 6 + 4*i
+        start = row*32
+        if i == 1 and len(queue) == 2:
+            assert not study[start+15:start+30].strip()
+            assert not study[start+64+27:start+64+30].strip()
+            continue
+        assert study[start+15:start+24] == label.ljust(9)
+        left, right = divmod(queue[i], 3)
+        assert study[start+24:start+30] == bytes((0xE5+left,0xE9+right,32,0xED+left,32,0xED+right))
+        assert study[start+32+27:start+32+30] == bytes((0xF1+right,32,0xF1+left))
+        assert study[start+64+27:start+64+30] == b"A B"
+        # Both letters use the header palette. The capsule art
+        # above them uses the live board colors in palette zero.
+        for col in (27, 29):
+            attr = study[0x3C0 + ((row+2)//4)*8 + col//4]
+            assert (attr >> (2*((col//2)%2))) & 3 == 2
+        attr = 0x3CE + 8*i
+        assert study[attr] & 0xF0 == 0 and study[attr+1] == 0x8A
 
 
 def check_live_turns(r, study):
-    # Launch the same first drill twice. Check the actual linked halves
-    # before the clear scan, independently of the queue-to-tile rules.
+    # Lock both capsules in sequence on the first drill. Check the linked
+    # halves before each clear scan, independently of the queue-to-tile rules.
     state = r.nes.save()
     for button, col in ((BTN_A, 27), (BTN_B, 29)):
         r.nes.load(state)
-        for _ in range(80):
-            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
-                break
-            r.step()
-        r.press(button, hold=1, gap=1)
-        for _ in range(120):
-            if r.r("P1::state") == 2:
-                break
-            r.step(BTN_DOWN)
-        assert r.r("P1::state") == 2
-        base = 0x400 + r.r("P1::py")*8 + r.r("P1::px")
-        top, bottom = r.nes[base-8], r.nes[base]
-        assert (top >> 4, bottom >> 4) == (2, 1)
-        assert (top & 3, bottom & 3) == (study[6*32+col] & 3, study[7*32+col] & 3)
+        for row in (6, 10):
+            for _ in range(150):
+                if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                    break
+                r.step()
+            else:
+                raise AssertionError(("missing preview capsule", row))
+            r.press(button, hold=1, gap=1)
+            for _ in range(120):
+                if r.r("P1::state") == 2:
+                    break
+                r.step(BTN_DOWN)
+            assert r.r("P1::state") == 2
+            base = 0x400 + r.r("P1::py")*8 + r.r("P1::px")
+            top, bottom = r.nes[base-8], r.nes[base]
+            assert (top >> 4, bottom >> 4) == (2, 1)
+            assert (top & 3, bottom & 3) == (study[row*32+col] & 3, study[(row+1)*32+col] & 3)
     r.nes.load(state)
 
 
@@ -249,6 +266,10 @@ def main():
         study = nt(r,NT0)
         assert study[27*32+3:27*32+29] == b"L:TIPS UP:FLIP A:GO B:LIST", title
         check_turns(study, queue)
+        speed_label = (b"LOW", b"MED", b"HI")[speed]
+        info = f"PAR {len(queue)-1}   ".encode() + speed_label
+        assert study[13*32+15:13*32+26] == info.ljust(11)
+        assert study[0x3DB] & 12 == 4  # gold P as well as AR
         plan = study[4*32+3:4*32+28]
         if len(queue) > 3:
             icons = [bytes((0xE5+pill//3,0xE9+pill%3)) for pill in queue[:-1]]

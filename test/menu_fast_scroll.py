@@ -45,6 +45,18 @@ watch(0x0300)
 watch(0x0306)
 watch(0x7816)
 
+-- A long case label could delay the rendering restart until
+-- the pre-render line, which Mesen reports as scanline -1.
+local redraws, late, latest = 0, nil, 0
+emu.addMemoryCallback(function(a,v)
+  if rd(NMI_READY) ~= 4 or v ~= 0x1e then return end
+  local s = emu.getState()
+  local line, dot = s["ppu.scanline"], s["ppu.cycle"]
+  redraws = redraws + 1
+  if line < 241 or line > 260 then late = line.." dot "..dot.." case "..(rd(0x7815)+1) end
+  latest = math.max(latest, line*341 + dot)
+end, emu.callbackType.write, 0x2001)
+
 emu.addMemoryCallback(function()
   local s = emu.getState()
   local id = s["cpu.a"]
@@ -288,6 +300,20 @@ local function main()
   local want=string.format("CASE:     %d/6 #%02d",rd(0x7816)+1,rd(0x7815)+1)
   check(string.find(rowtext(14),want,1,true)~=nil,"puzzle display mismatch: "..rowtext(14).." wanted "..want)
 
+  -- On an empty profile SELECT cycles through every case and back.
+  -- Exercise all display widths and objective tags under the timing check.
+  local firstCase, prior=rd(0x7815), redraws
+  for n=1,252 do
+    tap("select")
+    local id=(firstCase+n)%252
+    check(rd(0x7815)==id,"skipped case "..(id+1))
+    check(rowtext(8):find(" CATEGORY: ",1,true),rowtext(8))
+    check(rowtext(11):find(" DIFF: ",1,true),rowtext(11))
+    local case=string.format(" CASE:     %d/6 #%02d (-)",id%6+1,id+1)
+    check(rowtext(14):sub(2)==case..string.rep(" ",26-#case),rowtext(14))
+    check_grades("------",id%6+1)
+  end
+
   run(100,"right")
   run(1,"right+up")
   check(rd(0x7825)==1,"puzzle row did not change")
@@ -394,6 +420,9 @@ local function main()
   idle(40)
   check(rd(MODE)==1,"did not return to main menu")
   check(rd(TIMER)==0,"leaving puzzle picker did not reset timer")
+  check(redraws >= prior + 252, "missing puzzle refreshes")
+  check(not late, "puzzle redraw outside VBlank at line "..tostring(late))
+  log("OK "..redraws.." puzzle updates, latest line "..math.floor(latest/341).." dot "..latest%341)
   log("OK puzzle display updates and leaving the picker resets repeat")
 
   -- Exercise the full display width, including the saturated streak.
@@ -522,7 +551,11 @@ local function main()
   tile(4,21,0xF5); tile(5,21,0xE1); tile(6,21,0xE1); tile(7,21,0xE0)
   for y=18,20 do tile(7,y,0xF5) end
   tile(24,6,0xE6); tile(25,6,0xEB)
-  tile(24,9,0xE7); tile(25,9,0xE9)
+  tile(24,10,0xE7); tile(25,10,0xE9)
+  -- NEXT is blue/red. A lifts blue and B lifts red.
+  tile(27,10,0xEF); tile(29,10,0xED)
+  tile(27,11,0xF1); tile(29,11,0xF3)
+  tile(27,12,0x41); tile(29,12,0x42)
   for n,pattern in ipairs({"00300030","02000200","00100030"}) do
     for x=1,8 do tile(17+x,15+2*n,0xE0+tonumber(pattern:sub(x,x))) end
   end
@@ -626,7 +659,7 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>5000 then
+  elseif f>5000 + 252*5 then  -- five frames per additional SELECT tap
     finish(false,"test timed out")
   end
 end,emu.eventType.endFrame)
@@ -675,6 +708,7 @@ def main():
             f"local MODE={labels['mode']}\n"
             f"local MENU_ROW={labels['menu_row']}\n"
             f"local TIMER={timer}\n"
+            f"local NMI_READY={labels['nmi_ready']}\n"
             f"local AUDIO_SFX={labels['audio_sfx']}\n"
         )
         script = tmp / "test.lua"

@@ -22,9 +22,7 @@ b1_preset_labels:
 @return:
   rts
 :
-  lda #4
-  ldx #2
-  jsr ui_set_rc
+  ui_position 4, 2
   ldx #0
   lda exp_mode
   cmp #EXP_TRAINING
@@ -51,9 +49,7 @@ b1_preset_labels:
   lda P1::level
   cmp #100
   bcc @run
-  lda #5
-  ldx #2
-  jsr ui_set_rc
+  ui_position 5, 2
   lda P1::level
   cmp #200
   lda #'1'
@@ -72,15 +68,11 @@ b1_preset_labels:
 @path:
   tya
   beq @par
-  lda #5
-  ldx #6
-  jsr ui_set_rc
+  ui_position 5, 6
   tya
   jsr trn_fraction
 @par:
-  lda #16
-  ldx #2
-  jsr ui_set_rc
+  ui_position 16, 2
   lda #'P'
   sta PPUDATA
   lda #'A'
@@ -98,9 +90,7 @@ b1_preset_labels:
   bne :+
   lda trn_race
   beq :+
-  lda #18
-  ldx #2
-  jsr ui_set_rc
+  ui_position 18, 2
   jmp trn_print_best
 :
   lda exp_obj_type
@@ -117,9 +107,7 @@ b1_preset_labels:
   bcc @label
   ldy #OBJ_HOLD+1
 @label:
-  lda #18
-  ldx #2
-  jsr ui_set_rc
+  ui_position 18, 2
   tya
   asl
   tax
@@ -134,9 +122,7 @@ b1_preset_labels:
   .word st_hud_combo, st_hud_neck, st_hud_empty, st_hud_send, 0
   .word st_hud_relay, st_hud_run, st_hud_pulse, st_hud_hold, st_hud_triple
 @goal:
-  lda #18
-  ldx #2
-  jsr ui_set_rc
+  ui_position 18, 2
   lda exp_obj_param
   clc
   adc #'0'
@@ -278,9 +264,7 @@ trn_picker_draw:
   b1_text 2, 5, str_trn_title
 
   ; Curriculum header (row 5)
-  lda #5
-  ldx #3
-  jsr ui_set_rc
+  ui_position 5, 3
   lda exp_lesson
   lsr
   lsr
@@ -455,23 +439,17 @@ trn_nmi_refresh:
   jsr trn_arrow
   lda #UI_ARROW
   sta PPUDATA
-  lda #22
-  ldx #11
-  jsr ui_set_rc
+  ui_position 22, 11
   ldy #0
   ldx #17
   jsr trn_write
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
   bcc trn_written
-  lda #16
-  ldx #9
-  jsr ui_set_rc
+  ui_position 16, 9
   ldx #21
   jsr trn_write
-  lda #19
-  ldx #8
-  jsr ui_set_rc
+  ui_position 19, 8
   ldx #13
 trn_write:
   lda mask1,y
@@ -524,9 +502,7 @@ trn_page_hint:
   sta exp_arm
   ldy #51
 trn_upload_hint:
-  lda #24
-  ldx #3
-  jsr ui_set_rc
+  ui_position 24, 3
   ldx #25
   jmp trn_write
 
@@ -793,9 +769,7 @@ trn_coach_draw:
   jsr trn_short_text
 
   ; Instructor role line (row 7)
-  lda #7
-  ldx #4
-  jsr ui_set_rc
+  ui_position 7, 4
   jsr trn_instructor
 
   ; Divider row 9
@@ -803,9 +777,7 @@ trn_coach_draw:
   jsr ui_divider
 
   ; Lesson title (row 5)
-  lda #5
-  ldx #4
-  jsr ui_set_rc
+  ui_position 5, 4
   ldx exp_lesson
   jsr trn_show_name
 
@@ -870,9 +842,7 @@ trn_coach_draw:
   iny
   lda (exp_ui_ptr),y
   sta exp_tmp4
-  lda #22
-  ldx #23
-  jsr ui_set_rc
+  ui_position 22, 23
   pla
   jsr ui_put_grade
   lda #' '
@@ -1193,9 +1163,7 @@ trn_study:
   bne @palette_map
   jsr ui_draw_shell
 
-  lda #2
-  ldx #3
-  jsr ui_set_rc
+  ui_position 2, 3
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @lesson
@@ -1243,9 +1211,7 @@ trn_study:
   lda exp_screen
   cmp #ESCR_TRN_COACH
   beq @opening
-  lda #4
-  ldx #5
-  jsr ui_set_rc
+  ui_position 4, 5
   ldx #11
   lda trn_step
   beq :+
@@ -1298,9 +1264,7 @@ trn_study:
   lda exp_caps_par
   cmp #3
   bcc @short
-  lda #30
-  ldx #10
-  jsr ui_set_rc
+  ui_position 30, 10
   lda #0
   sta PPUDATA
   lda #$A0
@@ -1309,9 +1273,7 @@ trn_study:
   sta PPUDATA
   lda #0
   sta PPUDATA
-  lda #4
-  ldx #3
-  jsr ui_set_rc
+  ui_position 4, 3
   ldx #0
 @plan:
   lda @plan_label,x
@@ -1332,54 +1294,16 @@ trn_study:
   ldx #3
   jsr @live
   lda #6
-  ldx #15
-  jsr ui_set_rc
-  ldx #0
-  jsr @text
-  ldy pills+1
-  jsr @pill
-  ; Show each first turn from spawn. A puts the left half on top,
-  ; B puts the right half on top. Mirror keeps the capsule order.
-  lda #' '
-  sta PPUDATA
-  lda pill_a,y
-  ora #$EC
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  lda pill_b,y
-  ora #$EC
-  sta PPUDATA
-  lda #7
-  ldx #27
-  jsr ui_set_rc
-  lda pill_b,y
-  ora #$F0
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  lda pill_a,y
-  ora #$F0
-  sta PPUDATA
-  lda #8
-  ldx #27
-  jsr ui_set_rc
-  lda #'A'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  lda #'B'
-  sta PPUDATA
-  lda #9
-  ldx #15
-  jsr ui_set_rc
-  ldx #1
-  jsr @text
-  ldy pills+2
-  jsr @pill
-  lda #12
-  ldx #15
-  jsr ui_set_rc
+  ldy #0
+  jsr @turns
+  lda exp_caps_par
+  cmp #2
+  bcc :+                   ; no second drop to plan in a one-drop drill
+  lda #10
+  ldy #1
+  jsr @turns
+:
+  ui_position 13, 15
   ldx #2
   jsr @text
   lda exp_caps_par
@@ -1394,23 +1318,17 @@ trn_study:
   ldx #1
   jsr trn_volley
   bne @incoming
-  lda #16
-  ldx #14
-  jsr ui_set_rc
+  ui_position 16, 14
   ldx #6
   jsr @text
   ldx #$F5
   jsr @three
-  lda #18
-  ldx #14
-  jsr ui_set_rc
+  ui_position 18, 14
   ldx #7
   jsr @text
   ldx #$E1
   jsr @three
-  lda #20
-  ldx #14
-  jsr ui_set_rc
+  ui_position 20, 14
   ldx #8
   jsr @text
   ldy #2
@@ -1418,14 +1336,10 @@ trn_study:
   jmp @foot
 
 @incoming:
-  lda #14
-  ldx #15
-  jsr ui_set_rc
+  ui_position 14, 15
   ldx #9
   jsr @text
-  lda #15
-  ldx #18
-  jsr ui_set_rc
+  ui_position 15, 18
   jsr @numbers
   lda #1
   sta exp_tmp5
@@ -1479,9 +1393,7 @@ trn_study:
 @foot:
   lda #24
   jsr ui_divider
-  lda #25
-  ldx #3
-  jsr ui_set_rc
+  ui_position 25, 3
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @drill
@@ -1499,9 +1411,7 @@ trn_study:
   lda trn_best
   ora trn_best+1
   beq @controls_row
-  lda #26
-  ldx #3
-  jsr ui_set_rc
+  ui_position 26, 3
   ldx #18
   jsr @text
   jsr trn_print_best
@@ -1509,9 +1419,7 @@ trn_study:
 @review_actions:
   jsr trn_review_footer
 @controls_row:
-  lda #27
-  ldx #3
-  jsr ui_set_rc
+  ui_position 27, 3
   ldx #10
   lda exp_screen
   cmp #ESCR_TRN_COACH
@@ -1583,9 +1491,7 @@ trn_study:
   bcc :+
   iny
 :
-  lda #7
-  ldx #14
-  jsr ui_set_rc
+  ui_position 7, 14
   tya
   tax
   jsr @text
@@ -1641,9 +1547,7 @@ trn_study:
   bcc @stat
   ; Show the preview visible when this capsule was played. Preset
   ; queues start at index one and include the preview after the par lock.
-  lda #21
-  ldx #14
-  jsr ui_set_rc
+  ui_position 21, 14
   ldx #0
 @preview:
   lda @next,x
@@ -1651,16 +1555,12 @@ trn_study:
   inx
   cpx #4
   bne @preview
-  lda #22
-  ldx #15
-  jsr ui_set_rc
+  ui_position 22, 15
   ldx trn_step
   ldy pills+1,x
   jsr @pill
   ; $23EB and $23EC. Use the gameplay palette only below NEXT.
-  lda #31
-  ldx #11
-  jsr ui_set_rc
+  ui_position 31, 11
   lda #$2A
   sta PPUDATA
   lda #$8A
@@ -1764,6 +1664,52 @@ trn_study:
   jsr ui_set_rc
   jmp @numbers
 
+; A = top row, Y = queue offset. Text preserves X.
+@turns:
+  sta exp_tmp5
+  ldx #15
+  jsr ui_set_rc
+  tya
+  tax
+  jsr @text
+  ldy pills+1,x
+  jsr @pill
+  ; Show each first turn from spawn. A puts the left half on top,
+  ; B puts the right half on top. Mirror keeps the capsule order.
+  lda #' '
+  sta PPUDATA
+  lda pill_a,y
+  ora #$EC
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda pill_b,y
+  ora #$EC
+  sta PPUDATA
+  inc exp_tmp5
+  lda exp_tmp5
+  ldx #27
+  jsr ui_set_rc
+  lda pill_b,y
+  ora #$F0
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda pill_a,y
+  ora #$F0
+  sta PPUDATA
+  inc exp_tmp5
+  lda exp_tmp5
+  ldx #27
+  jsr ui_set_rc
+  lda #'A'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda #'B'
+  sta PPUDATA
+  rts
+
 @pill:
   lda pill_a,y
   ora #$E4
@@ -1808,8 +1754,8 @@ trn_study:
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$0A,$0A,$AA,$AA,$AA,$0A,$8A
-  .byte $AA,$00,$00,$AA,$AA,$AA,$A8,$AA
-  .byte $AA,$00,$00,$AA,$55,$55,$55,$AA
+  .byte $AA,$00,$00,$AA,$AA,$AA,$0A,$8A
+  .byte $AA,$00,$00,$A6,$55,$55,$59,$AA
   .byte $AA,$00,$00,$AA,$22,$00,$88,$AA
   .byte $AA,$A0,$A0,$AA,$A2,$A0,$A8,$AA
   .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
@@ -2058,9 +2004,7 @@ trn_result_draw:
   jsr trn_card_frame
   jsr preset_spawn_blocked
   bcs @mirror_tag
-  lda #2
-  ldx #6
-  jsr ui_set_rc
+  ui_position 2, 6
   lda exp_result
   cmp #1
   bne @ft
@@ -2090,9 +2034,7 @@ trn_result_draw:
 :
   jsr trn_clock_result
   ; Lesson name (row 7)
-  lda #7
-  ldx #5
-  jsr ui_set_rc
+  ui_position 7, 5
   ldx exp_lesson
   jsr trn_show_name
 
@@ -2202,9 +2144,7 @@ trn_feedback:
   b1_text 19, 3, str_coach_obj
   ldx exp_lesson
   jsr trn_show_obj
-  lda #21
-  ldx #3
-  jsr ui_set_rc
+  ui_position 21, 3
   lda trn_race
   beq @regular
   lda trn_faster

@@ -10,7 +10,7 @@ from puzzle_mode import steer_and_drop
 # Opening moves, then the wrong and correct finishes.
 DRILLS = [
     ([(0,1),(1,1),(5,0),(6,1)], (0,0), (0,2)),
-    ([(0,2),(5,1),(4,1),(6,0)], (0,2), (0,0)),
+    ([(0,1),(1,2),(3,2),(4,2)], (2,2), (3,1)),
     ([(0,0),(6,0),(3,0),(0,0)], (6,2), (6,0)),
     ([(3,0),(3,0),(3,0),(3,2),(0,0)], (6,2), (6,0)),
     ([(3,2),(3,0),(3,0),(3,0),(2,0,3)], (3,0), (4,0,3)),
@@ -30,6 +30,13 @@ def play(r, idx, moves):
                     break
                 r.step()
             assert r.nes[0x7817] == turn
+        if idx == 49:
+            if turn == 2:
+                assert r.ram(0x454, 2) == [0x43, 0x32]  # suspended yellow
+            if turn == 3:
+                assert r.ram(0x454, 2) == [0, 0] and r.nes[0x46D] == 2
+            if turn == 4:
+                assert r.ram(0x478, 8) == [1,1,1,7,0,0,0,0]
         steer_and_drop(r,*move)
     for _ in range(300):
         if on_result(r):
@@ -64,6 +71,13 @@ def main():
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)
         feedback = nt(r,NT0)[12*32:13*32]
+        if idx == 49:
+            # Blue clears the last germ in either orientation. A flat
+            # finish stacks red on the floor row instead of extending it.
+            assert not r.r("P1::vcount") and r.ram(0x478,8) == [1,1,1,0,0,0,0,0]
+            assert r.ram(0x470,8) == [0,0,1,0,0,0,0,0]
+            assert sum(map(bool, r.ram(0x400,128))) == 4
+            assert b"CELLS LEFT: 04" in nt(r, NT0)
         if idx in (49,53):  # Empty and single-chain goals allow quiet setups.
             assert b"MISSED DROP" not in feedback
         else:
@@ -72,7 +86,7 @@ def main():
         play(r,idx,start+[good])
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
         if idx == 49:
-            assert not any(r.ram(0x400,128))
+            assert not any(r.ram(0x400,128)) and r.nes[0x781B] == 2
         elif idx == 53:
             assert r.nes[0x781B] == 3
         else:

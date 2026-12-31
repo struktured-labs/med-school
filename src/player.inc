@@ -2320,26 +2320,12 @@ avatar_anim:
   jmp tutor_game
 :
 .endif
-  lda #0
-  sta tmp3
-  lda mstate
-  beq @live
-  lda layout
-  beq @live
-  lda round_winner
-  cmp #PNUM
-  beq @win
-  jmp @lose
-@live:
+  lda avatar
+  sta tmp5
   lda state
-  cmp #ST_WIN
-  beq @win
-  cmp #ST_LOSE
-  beq @lose
-  cmp #ST_CLEARWAIT
-  beq @hop
-  lda board+16             ; danger: anything in rows 2-3 of the centre columns
-  ora board+18
+  sta tmp4
+  ; Shake only for stacks near the neck, rows 2-3, columns 2-5.
+  lda board+18
   ora board+19
   ora board+20
   ora board+21
@@ -2347,77 +2333,7 @@ avatar_anim:
   ora board+27
   ora board+28
   ora board+29
-  bne @shake
-  lda nmi_count            ; idle: 1px bob
-  and #16
-  beq @go
-  dex
-  jmp @go
-@shake:
-  lda nmi_count
-  and #2
-  beq @go
-  inc tmp2
-  inc tmp2
-  jmp @go
-@hop:
-  txa
-  sec
-  sbc #5
-  tax
-  lda nmi_count
-  and #4
-  beq @go
-  lda #$40
-  sta tmp3
-  jmp @go
-@win:
-  lda nmi_count            ; triangle bounce 0..7 px
-  and #15
-  cmp #8
-  bcc @w1
-  eor #15
-@w1:
-  sta tmp4
-  txa
-  sec
-  sbc tmp4
-  tax
-  lda nmi_count
-  and #16
-  beq @pw
-  lda #$40
-  sta tmp3
-@pw:
-  lda avatar               ; hand-drawn victory pose
-  asl a
-  sty tmp4
-  tay
-  lda pose_tile,y
-  ldy tmp4
-  jmp avatar_draw_t
-@lose:
-  inx
-  inx
-  inx
-  inx
-  lda #1                   ; pale (sprite palette 1)
-  sta tmp3
-  lda nmi_count
-  and #8
-  beq @pl
-  inc tmp2
-@pl:
-  lda avatar               ; hand-drawn defeat pose
-  asl a
-  sty tmp4
-  tay
-  lda pose_tile+1,y
-  ldy tmp4
-  jmp avatar_draw_t
-@go:
-  lda avatar
-  jmp avatar_draw
+  jmp avatar_mood
 
 ; ---- CPU personality / difficulty layer
 cpu_rand:                  ; 8-bit Galois LFSR (x^8+x^4+x^3+x^2+1)

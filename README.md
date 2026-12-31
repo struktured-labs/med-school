@@ -40,8 +40,9 @@ frame after moving the cursor.
 Check par and speed on the coach card or the advanced lesson list.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. Check the
-first two capsules, speed and par. The upright pairs above A and B show
-where each color lands after one turn of the first capsule. For longer drills PLAN shows every
+speed and par. FIRST and NEXT each show the capsule at spawn and how
+its colors line up after one tap of A or B. One-drop drills show only
+FIRST. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. B returns to the lesson list from
@@ -189,7 +190,9 @@ result card still opens the full board comparison.
 
 Endurance (49–56) requires five to seven capsules. In Five Beats the
 first two clears leave blue and red on the short stacks. Keep them
-there for the final double while clearing the right side. Alternate flat and
+there for the final double while clearing the right side. In Mixed Ward,
+free the hanging yellow half to build the next double. A flat finish
+clears the last germ but strands the red row. Alternate flat and
 upright clears, keep a chain going on seven separate locks, or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
 attacks while three volleys refill the lanes you just cleared.
@@ -241,7 +244,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43 and 49 use $32A–$353 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49 and 50 use $32A–$355 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.

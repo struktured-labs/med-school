@@ -1690,6 +1690,102 @@ avatar_at_208:
   lda #0
   sta tmp3
   pla
+  jmp avatar_draw          ; menu previews use the selected ID directly
+
+; Player stubs supply the center cells in A, state in tmp4 and
+; mascot in tmp5. X is the baseline and Y selects the sprite slot.
+avatar_mood:
+  sta tmp1
+  lda #0
+  sta tmp3
+  lda mstate
+  beq @live
+  lda layout
+  beq @live
+  cpy #16                  ; Y is 0 for P1 or 16 for P2
+  lda #0
+  rol
+  cmp round_winner
+  beq @win
+  jmp @lose
+@live:
+  lda tmp4
+  cmp #ST_WIN
+  beq @win
+  cmp #ST_LOSE
+  beq @lose
+  cmp #ST_CLEARWAIT
+  beq @hop
+  lda tmp1
+  bne @shake
+  lda nmi_count            ; idle: 1px bob
+  and #16
+  beq @go
+  dex
+  jmp @go
+@shake:
+  lda nmi_count
+  and #2
+  beq @go
+  inc tmp2
+  inc tmp2
+  jmp @go
+@hop:
+  txa
+  sec
+  sbc #5
+  tax
+  lda nmi_count
+  and #4
+  beq @go
+  lda #$40
+  sta tmp3
+  jmp @go
+@win:
+  lda nmi_count            ; triangle bounce 0..7 px
+  and #15
+  cmp #8
+  bcc @w1
+  eor #15
+@w1:
+  sta tmp4
+  txa
+  sec
+  sbc tmp4
+  tax
+  lda nmi_count
+  and #16
+  beq @pw
+  lda #$40
+  sta tmp3
+@pw:
+  clc
+  bcc @pose
+@lose:
+  inx
+  inx
+  inx
+  inx
+  lda #1                   ; pale (sprite palette 1)
+  sta tmp3
+  lda nmi_count
+  and #8
+  beq @pl
+  inc tmp2
+@pl:
+  sec
+@pose:
+  lda tmp5
+  rol                      ; two tileset entries per mascot, carry selects loss
+  sty tmp4
+  tay
+  lda pose_tile,y
+  ldy tmp4
+  jmp avatar_draw_t
+@go:
+  lda tmp5
+  jmp avatar_draw
+
 avatar_draw:               ; tmp3 = OAM attribute (bit6 = h-flip swaps the columns)
   cmp #5                   ; RANDOM: the blue ? lives at $78-$7B ($F4-$FF = professor tutor)
   bne @notq

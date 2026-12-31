@@ -6,6 +6,14 @@
   .byte <(32*row + col), ((>msg & $3F) << 2) | (row >> 3), <msg
 .endmacro
 
+; Literal nametable addresses need no row math. Rows 30 and 31
+; also address the attribute table. Use ui_set_rc for dynamic positions.
+.macro ui_position row, col
+  .assert row >= 0 .and row < 32 .and col >= 0 .and col < 32, error, "bad PPU position"
+  jsr ui_inline_position
+  .dbyt $2000 + 32*row + col
+.endmacro
+
 ; A label call is JSR b1_at or b2_at followed by the three bytes
 ; above. Both bank-local routines call this helper before printing.
 ; The outer JSR's saved PC is at SP+3 and SP+4. Advance it past the
@@ -41,4 +49,32 @@ ui_inline_label:
   ora #$80
   sta exp_ui_ptr+1
   rts
+
+; Use the saved JSR address as a pointer to both inline bytes. Leave
+; exp_ui_ptr and Y intact for the string or value being drawn.
+ui_inline_position:
+  .assert tmp1 = tmp0 + 1, error, "inline address pointer"
+  tya
+  tax
+  pla
+  sta tmp0
+  pla
+  sta tmp1
+  ldy #1
+  lda (tmp0),y
+  sta PPUADDR
+  iny
+  lda (tmp0),y
+  sta PPUADDR
+  txa
+  tay
+  lda tmp0
+  clc
+  adc #3
+  sta tmp0
+  bcc :+
+  inc tmp1
+  clc
+:
+  jmp (tmp0)
 .popseg
