@@ -237,12 +237,8 @@ puz_grades:
 
 puz_picker_enter:
   jsr msr_reset
-  lda #3
-  sta mode
-  lda #ESCR_PUZ_PICK
-  sta exp_screen
-  lda #0
-  sta exp_arm
+  ldx #ESCR_PUZ_PICK
+  jsr ui_enter_card
   sta exp_cursor
   sta exp_in_daily
   jsr puz_calc_idx
@@ -1563,13 +1559,8 @@ puz_stat:
   .assert *-puz_stat = OBJ_HOLD, error, "puzzle stat table"
 
 puz_result_enter:
-  lda #3
-  sta mode
-  lda #ESCR_PUZ_RES
-  sta exp_screen
-  lda #0
-  sta exp_arm
-  jmp puz_result_draw
+  ldx #ESCR_PUZ_RES
+  jsr ui_enter_card
 
 puz_result_draw:
   jsr puz_draw_frame
@@ -1694,8 +1685,7 @@ puz_result_grade:
   cmp #PUZ_RANDOM
   beq @footer              ; a fresh draw waits for confirmation
 @numbered:
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   lda #'#'
   sta PPUDATA
   jsr puz_following
@@ -1776,8 +1766,7 @@ puz_approach:
   lda puz_prep,y
   cmp #17
   bcs @emit
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
 @row:
   lda #'R'
   sta PPUDATA
@@ -1836,10 +1825,7 @@ puz_move_cue:
   jsr @key
   jmp @move
 @key:
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  rts
+  jmp ui_put_spaced
 @drop:
   ldx #0
 :
@@ -1861,8 +1847,7 @@ puz_move_cue:
   lda #'C'
   sta PPUDATA
   jsr @column
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   lda #'R'
   sta PPUDATA
   ldx hint_turn

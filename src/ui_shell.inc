@@ -20,6 +20,24 @@ ui_palette:
   tutor_colors
 
 .segment "CODE"
+; X selects a Training, Puzzle or Records screen. All start with
+; the release guard active and use the returned zero for local state.
+ui_enter_card:
+  lda #3
+  sta mode
+  stx exp_screen
+  lda #0
+  sta exp_arm
+  rts
+
+; Write a tile and one space, or just a space. Leave A ready for padding.
+ui_put_spaced:
+  sta PPUDATA
+ui_space:
+  lda #' '
+  sta PPUDATA
+  rts
+
 ; X/Y point to eight row attributes in the active UI bank.
 ui_card:
   jsr screen_off           ; preserves both halves of the pointer

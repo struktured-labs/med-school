@@ -237,10 +237,7 @@ trn_emit:
 trn_list_number:
   jsr ui_one_based
   lda #'.'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  rts
+  jmp ui_put_spaced
 
 ; Training and Daily Dose never run together. Track the current
 ; path through the same session bytes. Ordinary play uses step zero.
@@ -255,12 +252,8 @@ trn_page_grace = $057C
 trn_page_keys = $057D
 trn_picker_enter:
   jsr msr_reset
-  lda #3
-  sta mode
-  lda #ESCR_TRN_PICK
-  sta exp_screen
-  lda #0
-  sta exp_arm
+  ldx #ESCR_TRN_PICK
+  jsr ui_enter_card
   sta trn_mirror
   sta trn_path_step
   sta trn_page_grace
@@ -854,12 +847,8 @@ trn_coach_enter:
   sta trn_race
   sta trn_mirror
   jsr trn_load_best
-  lda #3
-  sta mode
-  lda #ESCR_TRN_COACH
-  sta exp_screen
-  lda #0
-  sta exp_arm
+  ldx #ESCR_TRN_COACH
+  jsr ui_enter_card
   jmp trn_coach_draw
 
 trn_card_frame:
@@ -975,8 +964,7 @@ trn_coach_draw:
   ui_position 22, 23
   pla
   jsr ui_put_grade
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   lda exp_tmp4
   ldx #'3'
   jsr ui_ratio
@@ -1102,8 +1090,7 @@ trn_path_preview:
 trn_destination:
   pha
   jsr ui_one_based
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   pla
   tax
   jmp trn_show_name
@@ -1420,8 +1407,7 @@ trn_study:
   jsr @four
   ldx #0
 @order:
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   inx
   ldy pills,x
   jsr @pill
@@ -1487,9 +1473,7 @@ trn_study:
   jsr ui_set_rc
   lda exp_tmp5
   ora #'0'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr ui_put_spaced
   sta PPUDATA
   ldx #0
 @column:
@@ -1924,30 +1908,23 @@ trn_study:
   jsr @pill
   ; Show each first turn from spawn. A puts the left half on top,
   ; B puts the right half on top. Mirror keeps the capsule order.
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   lda pill_a,y
   ora #$EC
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr ui_put_spaced
   lda pill_b,y
   ora #$EC
   sta PPUDATA
   jsr @turn_row
   lda pill_b,y
   ora #$F0
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr ui_put_spaced
   lda pill_a,y
   ora #$F0
   sta PPUDATA
   jsr @turn_row
   lda #'A'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr ui_put_spaced
   lda #'B'
   sta PPUDATA
   rts
@@ -2244,13 +2221,8 @@ trn_record_clear:
 ;  Training Result Card (ESCR_TRN_RES)
 ; -------------------------------------------------------------
 trn_result_enter:
-  lda #3
-  sta mode
-  lda #ESCR_TRN_RES
-  sta exp_screen
-  lda #0
-  sta exp_arm
-  jmp trn_result_draw
+  ldx #ESCR_TRN_RES
+  jsr ui_enter_card
 
 trn_result_draw:
   jsr trn_card_frame
@@ -2599,8 +2571,7 @@ trn_clock_result:
   lda trn_best
   ora trn_best+1
   beq @done
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   sta PPUDATA
   jmp trn_best_text
 @done:

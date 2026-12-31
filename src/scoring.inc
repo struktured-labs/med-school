@@ -500,12 +500,8 @@ exp_save_puzzle_b2:
 ; -------------------------------------------------------------
 
 exp_records_enter:
-  lda #3
-  sta mode
-  lda #ESCR_RECORDS
-  sta exp_screen
-  lda #0
-  sta exp_arm
+  ldx #ESCR_RECORDS
+  jsr ui_enter_card
   sta trn_mirror
 
 exp_records_draw:
@@ -533,9 +529,7 @@ exp_records_draw:
   adc #'1'
   sta PPUDATA
   lda #'.'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr ui_put_spaced
   sta PPUDATA
   ; Point exp_ui_ptr to active slot + SV_1P_BOARD + idx*8
   lda exp_tmp6
@@ -552,15 +546,13 @@ exp_records_draw:
   lda (exp_ui_ptr),y
   beq @empty_1p
   jsr b2_put_score8
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   lda #'L'
   sta PPUDATA
   ldy #3
   lda (exp_ui_ptr),y
   jsr ui_put2d
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   ; Speed label (LO/MD/HI)
   ldy #4
   lda (exp_ui_ptr),y
@@ -569,10 +561,7 @@ exp_records_draw:
   lda b2_spd2,x
   sta PPUDATA
   lda b2_spd2+1,x
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  lda #' '
+  jsr ui_put_spaced
   sta PPUDATA
   ldy #5
   lda (exp_ui_ptr),y
@@ -646,8 +635,7 @@ records_totals:
   lda #TRN_LESSONS
 :
   jsr ui_put2d
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
 @rl_row:
   ldx exp_tmp6
   lda sram_slot_ptr+1
@@ -655,8 +643,7 @@ records_totals:
   iny
   lda (exp_ui_ptr),y
   jsr ui_put_grade
-  lda #' '
-  sta PPUDATA
+  jsr ui_space
   inc exp_tmp6
   lda exp_tmp6
   cmp #TRN_LESSONS
