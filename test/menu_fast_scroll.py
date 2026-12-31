@@ -624,9 +624,22 @@ local function main()
     check(ppu(0x2000+y*32+x)==t,"study tile at "..x..","..y)
   end
   -- Check the artwork too. Menu highlights share the gameplay tile IDs.
+  -- Only the four unused color-zero slots differ. Check both planes
+  -- of each row number and keep the original blank gameplay tiles.
+  local rulers = {
+    [4]={10,10,10,14,2,2,2}, [8]={14,10,10,14,10,10,14},
+    [12]={78,194,66,78,72,72,238}, [16]={78,200,72,78,74,74,238}
+  }
   for i=0,24*16-1 do
-    check(ppu(0x1E00+i)==ppu(0x800+i),"study pattern "..i)
+    local tick=rulers[math.floor(i/16)]
+    local expected=ppu(0x800+i)
+    if tick then
+      check(expected==0,"gameplay blank "..i)
+      expected=tick[i%16+1] or 0
+    end
+    check(ppu(0x1E00+i)==expected,"study pattern "..i)
   end
+  for row in pairs(rulers) do tile(2,5+row,0xE0+row) end
   tile(4,21,0xF5); tile(5,21,0xE1); tile(6,21,0xE1); tile(7,21,0xE0)
   for y=18,20 do tile(7,y,0xF5) end
   tile(24,6,0xE6); tile(25,6,0xEB)

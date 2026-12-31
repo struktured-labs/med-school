@@ -546,6 +546,18 @@ def chr_bytes():
     # highlight slots for the Training study board (table 0 + $60).
     assert not any(0x60 <= ord(c) < 0x78 for c in FONT)
     menu[0xE0:0xF8] = tiles[0x80:0x98]
+    # The zero-color linked halves are never drawn. Use these four
+    # table-1 slots for row numbers beside the study and review boards.
+    digits = {"1": (2,6,2,2,2,2,7), "2": (7,1,1,7,4,4,7),
+              "4": (5,5,5,7,1,1,1), "6": (7,4,4,7,5,5,7),
+              "8": (7,5,5,7,5,5,7), " ": (0,)*7}
+    for row in (4,8,12,16):
+        assert not any(map(any,menu[0xE0+row]))
+        tick = menu[0xE0+row] = [[0]*8 for _ in range(8)]
+        left, right = str(row).rjust(2)
+        for y, (a,b) in enumerate(zip(digits[left], digits[right])):
+            bits = (a << 5) | (b << 1)
+            tick[y] = [1 if bits & (128 >> x) else 0 for x in range(8)]
     out += tile_bytes(menu)
     return out
 

@@ -1344,9 +1344,14 @@ trn_study:
   jsr trn_show_name
 
 @boards:
+  ; Lock arrows take precedence when a marked row lands on a tick.
+  ldx #2
+  jsr @scale
   lda exp_screen
   cmp #ESCR_TRN_COACH
   beq @opening
+  ldx #29
+  jsr @scale
   ui_position 4, 5
   ldx #(st_board_compare-st_board_flipped)
   lda trn_step
@@ -1974,6 +1979,23 @@ trn_study:
   stx PPUDATA
   inx
   stx PPUDATA
+  rts
+; Color-zero slots in the capsule tiles hold compact row numbers.
+@scale:
+  ldy #16
+@tick:
+  tya
+  clc
+  adc #5
+  jsr ui_set_rc
+  tya
+  ora #$E0
+  sta PPUDATA
+  dey
+  dey
+  dey
+  dey
+  bne @tick
   rts
 @numbers:
   ldx #'1'

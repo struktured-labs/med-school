@@ -307,7 +307,18 @@ def check_par(title, objective, opening, study):
     visit(board, [])
 
 
+def check_scale(frame):
+    # Read actual pixels. The marker slots were blank before this feature.
+    for row, widths in ((4,[2,2,2,3,1,1,1]), (8,[3,2,2,3,2,2,3]),
+                        (12,[4,3,2,4,2,2,6]), (16,[4,3,2,4,3,3,6])):
+        top = (5+row)*8
+        tile = frame[top:top+8,16:24,:3]
+        ink = (tile != tile[-1,0]).any(axis=2)
+        assert ink.sum(axis=1).tolist() == widths+[0], row
+
+
 def check_turns(study, queue):
+    assert [study[(5+row)*32+2] for row in (4,8,12,16)] == [0xE4,0xE8,0xEC,0xF0]
     for i, label in enumerate((b"FIRST", b"NEXT")):
         row = 6 + 4*i
         start = row*32
@@ -454,6 +465,7 @@ def main():
         assert r.nes[0x782F] == 2
         study = nt(r,NT0)
         assert study[27*32+3:27*32+29] == b"L:TIPS UP:FLIP A:GO B:LIST", title
+        check_scale(r.frame)
         check_turns(study, queue)
         speed_label = (b"LOW", b"MED", b"HI")[speed]
         info = f"PAR {len(queue)-1}   ".encode() + speed_label

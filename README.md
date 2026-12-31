@@ -43,7 +43,8 @@ button on the very next frame after moving the cursor or changing
 lists. B also works while the new list is drawing.
 Check par and speed above the first list or below the shorter lists.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
-to study the board without starting the clock. Check the
+to study the board without starting the clock. The numbers beside the
+bottle mark every fourth row from the top. Check the
 speed and par. FIRST and NEXT each show the capsule at spawn and how
 its colors line up after one tap of A or B. One-drop drills show only
 FIRST. For longer drills PLAN shows every
@@ -522,7 +523,8 @@ winning route earns the same grade. Press RIGHT again to put your lock
 beside the coach’s suggestion on the board as it stood just before
 that move. COL and ROW show your coordinates on the left of each
 arrow and the coach’s on the right. The outside arrows point to each landing row and the highlighted
-digits below the bottles mark the corresponding columns. In ordinary
+digits below the bottles mark the corresponding columns. An arrow
+replaces the row number if they coincide. In ordinary
 review only the locked capsule has markers. Press RIGHT on the compared
 drop to swap the second bottle between the suggested move and the
 outcome of your own move. UP and DOWN resume the usual drop review. LEFT returns to

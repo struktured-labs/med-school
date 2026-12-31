@@ -42,6 +42,9 @@ def check_markers(r, screen, player=None, coach=None):
             digits[lock[0]] |= 0x80
         start = 23*32 + origin
         assert screen[start:start+8] == digits, (origin,lock,screen[start:start+8])
+        for row in (4,8,12,16):
+            marker = arrow if lock and lock[1]+1 == row else 0xE0+row
+            assert screen[(5+row)*32+edge] == marker, (row,edge,lock)
         rows = [row for row in range(16) if screen[(6+row)*32+edge] == arrow]
         assert rows == ([lock[1]] if lock else []), (origin, lock, rows)
     assert b"SELECT: RETRY   B: LIST" in screen[26*32:27*32]
