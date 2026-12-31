@@ -42,7 +42,7 @@ b2_puts:
 @expand:
   cmp #0
   beq @end
-  bpl @literal
+  bpl b2_emit
   asl
   tax
   lda b2_pairs+1,x
@@ -51,10 +51,27 @@ b2_puts:
   jsr @expand
   pla
   jmp @expand
-@literal:
+@end:
+  rts
+b2_emit:
+  ldx paused
+  bne @chart
+  bit exp_arm
+  bmi @stage
   sta PPUDATA
   clc
-@end:
+  rts
+@stage:
+  ldx exp_tmp6
+  sta mask1,x
+  inc exp_tmp6
+  clc
+  rts
+@chart:
+  ldx pc_len
+  sta pc_buf,x
+  inc pc_len
+  clc
   rts
 
 ; The picker and Records place these counters on different rows.

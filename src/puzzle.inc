@@ -171,6 +171,7 @@ puz_count_tiers:
 @label: .byte "SOLVED E:00 M:00 H:00 "
 
 puz_grades:
+  jsr puz_stage_labels
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc @ordinary
@@ -281,56 +282,81 @@ puz_draw_frame:
   ldy #>b2_puz_attr
   jmp ui_card
 
-puz_show_category:
-  asl a
-  asl a
-  sta exp_tmp0             ; *4
-  asl a                    ; *8
-  clc
-  adc exp_tmp0             ; *12
+; Decode the category and rule before VBlank. The grades occupy the
+; first 22 bytes and the draw totals the next 22. Save the release guard.
+PUZ_CATEGORY_POS = puz_totals + 22 - mask1
+PUZ_RULE_POS = PUZ_CATEGORY_POS + 12
+puz_stage_labels:
+  lda exp_arm
+  pha
+  lda #$80
+  sta exp_arm
+  lda #PUZ_CATEGORY_POS
+  sta exp_tmp6
+  ldx exp_puz_cat
+  jsr puz_label
+  txa
+  cmp #PUZ_RANDOM
+  bcc @ordinary
+  ldx #OBJ_TIME
+  cmp #PUZ_DAILY
+  bne @caption
+  ldx #OBJ_RUN
+  bne @caption
+@ordinary:
+  jsr puz_bucket
+  ldy exp_puz_sub
+  jsr puz_rules
+  stx exp_tmp7
+  lda puz_goals,x
   tax
-  ldy #12
-puz_write_field:
-  lda paused
-  bne @chart
-@ppu:
-  lda puz_cat_names,x
-  sta PPUDATA
-  inx
-  dey
-  bne @ppu
+@caption:
+  lda puz_text_offsets+16,x
+  jsr puz_text
+  pla
+  sta exp_arm
   rts
-@chart:
-  sty exp_tmp1
-  ldy pc_len
-@copy:
-  lda puz_cat_names,x
-  sta pc_buf,y
-  inx
-  iny
-  dec exp_tmp1
-  bne @copy
-  sty pc_len
-  rts
+puz_label:
+  lda puz_text_offsets,x
+puz_text:
+  clc
+  adc #<picker_category_0
+  sta exp_ui_ptr
+  lda #>picker_category_0
+  adc #0
+  sta exp_ui_ptr+1
+  jmp b2_puts
 
 ; The pause chart and result use the drawn case, even in Random or Daily.
 puz_chart_line:
   jsr puz_split_case
   tya
   pha
-  txa
-  jsr puz_show_category
-  ldx #puz_fields-puz_cat_names   ; leading space
-  ldy #1
-  jsr puz_write_field
+  jsr puz_label
+  lda #' '
+  jsr b2_emit
   pla
-puz_show_difficulty:
   asl
-  asl                       ; four letters per tier, carry clear
-  adc #puz_diff_names-puz_cat_names
-  tax
-  ldy #4
-  jmp puz_write_field
+  asl
+  tay
+@tier:
+  lda puz_diff_names,y
+  jsr b2_emit
+  iny
+  tya
+  and #3
+  bne @tier
+  rts
+
+puz_upload_pairs:
+  .repeat 2
+    lda mask1,x
+    sta PPUDATA
+    inx
+  .endrepeat
+  dey
+  bne puz_upload_pairs
+  rts
 
 puz_picker_draw:
   jsr puz_count_tiers
@@ -347,8 +373,9 @@ puz_picker_selectors:
   ldx #0
   jsr puz_selector_label
   ; Category name (12 chars each)
-  lda exp_puz_cat
-  jsr puz_show_category
+  ldx #PUZ_CATEGORY_POS
+  ldy #6
+  jsr puz_upload_pairs
 
   ; Row 11: separate difficulty filter for Random and Daily
   ldx #1
@@ -369,24 +396,23 @@ puz_picker_selectors:
 @show_diff:
   lda exp_puz_diff
 @name:
-  jsr puz_show_difficulty
+  asl
+  asl
+  tax
+  ldy #4
+  jsr puz_write_value
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcs @row_case
   ldx #puz_par_label-puz_values
   ldy #5
   jsr puz_write_value
-  lda exp_puz_cat
-  jsr puz_bucket
-  ldy exp_puz_sub
-  jsr puz_rules
+  ldx exp_tmp7
   lda puz_flags,x
   and #7
   ora #'0'
   sta PPUDATA
-  lda puz_goals,x
-  pha
-  tay
+  ldy puz_goals,x
   beq @row_case            ; plain germ clear
   cpy #OBJ_NECK_CLR
   bcs @fixed
@@ -409,7 +435,9 @@ puz_picker_selectors:
   beq @row_case            ; Y exhausted
 @unit: .byte "XL"
 ; Indexed by objective 3..10. Timed and per-drop goals are Training only.
-@tag: .byte 0,5,10,0,15,0,20,25
+@tag:
+  .byte puz_tags-puz_values, puz_tags+5-puz_values, puz_tags+10-puz_values, 0
+  .byte puz_tags+15-puz_values, 0, puz_tags+20-puz_values, puz_tags+25-puz_values
 
 @row_case:
   ; Row 14: CASE # selector + solved/grade badge
@@ -447,8 +475,6 @@ puz_picker_selectors:
   sta PPUDATA
   jmp @info_card
 @case_rnd:
-  lda #OBJ_TIME
-  pha
   ldx #str_filtered-puz_values
   ldy #11
   lda puz_filter
@@ -457,8 +483,6 @@ puz_picker_selectors:
   iny
   bne @draw_value
 @case_day:
-  lda #OBJ_RUN
-  pha
   ldx #str_puz_day_desc-puz_values
   ldy #15
 @draw_value:
@@ -468,27 +492,13 @@ puz_picker_selectors:
   ; Rows 5 and 16 are always fully replaced. Index by the actual
   ; objective, since a change of case alone can change the rule.
   ui_position 5, 7
-  pla
-  tax
-  lda puz_caption_offsets,x
-  tax
+  ldx #PUZ_RULE_POS
   ldy #9
-@caption:
-  .repeat 2
-    lda puz_captions,x
-    sta PPUDATA
-    inx
-  .endrepeat
-  dey
-  bne @caption
+  jsr puz_upload_pairs
   ui_position 16, 5
   ldx #0
-@grades:
-  lda mask1,x
-  sta PPUDATA
-  inx
-  cpx #22
-  bcc @grades
+  ldy #11
+  jsr puz_upload_pairs
   pla
   beq @full_info
   bit PPUSTATUS
@@ -561,11 +571,11 @@ puz_selector_label:
   lda @offset,x
   tax
   ldy #11
-  jmp puz_write_field
+  jmp puz_write_value
 @address: .byte <(8*32+3), <(11*32+3), <(14*32+3)
 @offset:
   .repeat 3, row
-    .byte puz_fields-puz_cat_names + row*11
+    .byte puz_fields-puz_values + row*11
   .endrepeat
 
 ; Rows 11 and 14 always replace the selector, label and at least
@@ -2057,33 +2067,14 @@ puz_partner:
   .repeat 9, pid
     .byte $21 + pid .mod 3
   .endrepeat
-puz_cat_names:
-  .byte "1-MOVE CLEAR"
-  .byte "2-MOVE COMBO"
-  .byte "CHAIN SETUP "
-  .byte "TUCK & SLIDE"
-  .byte "NECK ESCAPE "
-  .byte "DEEP DIG    "
-  .byte "CASCADE LAB "
-  .byte "CROSS FIRE  "
-  .byte "LINK BREAK  "
-  .byte "CHAIN RELAY "
-  .byte "PULSE CHECK "
-  .byte "CLEAN SWEEP "
-  .byte "TRIPLE PLAY "
-  .byte "HOLD FIRE   "
-  .byte "RANDOM CASE "
-  .byte "DAILY DOSE 5"
-
+puz_values:
 puz_diff_names:
   .byte "EASY"
   .byte "MED "
   .byte "HARD"
 puz_fields:
   .byte " CATEGORY: "," DIFF:     "," CASE:     "
-  .assert *-puz_cat_names <= 256, error, "selector text exceeds one-byte offsets"
-
-puz_values:
+puz_tags:
   .byte " NECK"," 0PCS"," 2L+ "," 2X+ "," 1-2 "," END "
 puz_par_label:    .byte " PAR "
 str_puz_all:      .byte "MIXED"
@@ -2091,21 +2082,11 @@ str_filtered:     .byte "RANDOM / 84"
 str_puz_rnd_desc: .byte "RANDOM / 252"
 str_puz_day_desc: .byte "5-CASE GAUNTLET"
 
-; Goals 6 and 8 only occur in Training. Use those rows for the draws.
-puz_caption_offsets:
-  .repeat 11, i
-    .byte 18*i
+; The draw captions reuse the two objectives exclusive to Training.
+puz_text_offsets:
+  .repeat 16, i
+    .byte .ident(.sprintf("picker_category_%d", i))-picker_category_0
   .endrepeat
-puz_captions:
-  .byte " CLEAR ALL GERMS  "
-  .byte "X: WAVES IN 1 DROP"
-  .byte "L: LINES IN 1 DROP"
-  .byte "KEEP THE NECK OPEN"
-  .byte " EMPTY THE BOTTLE "
-  .byte "2+ LINES EACH DROP"
-  .byte "  DRAW ONE CASE   "
-  .byte "2+ WAVES EACH DROP"
-  .byte "   5 CATEGORIES   "
-  .byte " REPEAT 1-2 WAVES "
-  .byte " NO EARLY CLEARS  "
-.assert *-puz_captions = 18*11, error, "rule caption width"
+  .repeat 11, i
+    .byte .ident(.sprintf("picker_caption_%d", i))-picker_category_0
+  .endrepeat

@@ -84,6 +84,12 @@ def case_text():
         name, literal = line.split(" ",1)
         assert literal[0] == literal[-1] == '"' and name not in labels
         labels[name] = literal[1:-1].encode("ascii") + b"\0"
+    # Both NMI fields overwrite their whole display width. A missing
+    # space would shift the caption or leave a stale tile behind.
+    for group, count, width in (("category", 16, 12), ("caption", 11, 18)):
+        for i in range(count):
+            name = f"picker_{group}_{i}"
+            assert len(labels[name]) == width+1, name
     strings = list(labels.values())
     phrases, pairs, encoded = dictionary(strings, strings, 128)
     lines = ['.pushseg', '.segment "BANK2_RO"', 'b2_pairs:']
