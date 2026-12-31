@@ -407,9 +407,10 @@ shelf. Each of these 12 boards has only one winning opening cell and
 at least one trap that clears germs. Earlier grades carry over.
 
 Easy Tuck & Slide starts with a floor slide and a two-cell opening.
-Use the raised support in case 57, turn upright inside the gap in 58,
-and enter above the floor in 59. In 60 the roof itself starts the
-second wave. All six require a move under cover.
+In 56 the left clear only removes junk. Use the raised support in 57.
+Slide left one row above the floor in 58, then turn upright. Enter
+high in 59. In 60 the wall clear leaves three germs behind. Slide
+under the roof to start the second wave.
 
 In Hard Tuck & Slide, the first four cases require at least two tucks.
 The last two need three, one above the next. Leave the loose half

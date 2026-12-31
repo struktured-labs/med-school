@@ -417,11 +417,11 @@ def build_cat3(diff, var):
     # double, capped column, then a release into the column below.
     cases = [
         (['R','r','rb','','','','',''], (13,2,'by'), 'ry'),
-        (['b','','','','','','R','r'], (14,5,'yb'), 'rr'),
+        (['brr','yrr','by','','','','R','r'], (14,5,'yb'), 'rr'),
         (['byb','yR','br','yr','','b','',''], (13,3,'by'), 'rb'),
-        (['RY','ry','ry','','','','',''], (13,2,'br'), 'ry'),
+        (['RYyy','ry','ry','','','y','br','rr'], (13,2,'br'), 'ry'),
         (['','','b','','','Rrr','bryb',''], (11,5,'by'), 'yr'),
-        (['...R','...R','...Rb','Yyy','','','',''], (10,2,'by'), 'ry'),
+        (['...Rrr','...R','...Rb','Yyy','','','ybr','rr'], (10,2,'by'), 'ry'),
     ]
     cols, pair, pill = cases[var]
     return easy_columns(var, cols, [pill, 'bb'], OBJ_CLEAR_ALL, pair)
@@ -1851,6 +1851,17 @@ def main():
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
                     assert has_losing_clear(board, queue), case
+                if cat == 3 and diff == 0 and var % 2:
+                    # The exposed clear on the left is legal but never
+                    # enough. In 58 and 60 it even takes out one germ.
+                    bait = {1:(2,13,0), 3:(0,11,3), 5:(0,9,0)}[var]
+                    controller_route(board, bait)
+                    end, waves, lines = lock_capsule(board, queue[0], *bait)
+                    assert (waves,lines) == (1,1) and count_viruses(end), case
+                    assert count_viruses(board)-count_viruses(end) == int(var != 1), case
+                    if var == 3:
+                        # A shelf forces the slide one row before the turn.
+                        assert controller_route(board, sol[0])[-2:] == ((14,"L"),(15,"B"))
                 if case == (1,0,0):
                     assert sum(map(bool, board)) <= 16 and sol[0] == (0,12,0)
                     controller_route(board,(0,12,1))
