@@ -6,7 +6,7 @@
 MATCH 4 OF ONE COLOR IN
 A ROW OR COLUMN TO CLEAR
 THE RED AND YELLOW GERMS.
-CLEAR BOTH VIRUSES
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 0 rb yb rr GRAD
 .  .  r  .  .  .  .  .
 .  .  r  .  .  .  .  .
@@ -16,7 +16,7 @@ OBJ_CLEAR_ALL 0 0 rb yb rr GRAD
 TAP A TWICE FOR RED LEFT.
 DROP RIGHT OF THE ROOF.
 LET GO OF DOWN. TAP LEFT.
-TUCK & CLEAR VIRUS
+TUCK & CLEAR THE GERM
 OBJ_CLEAR_ALL 0 0 yr bb BANDGE
 .  .  b> y< .  .  .  .
 .  .  b  .  .  .  .  .
@@ -26,7 +26,7 @@ R  r  r  .  .  .  .  .
 LINE UP RED OVER RED AND
 YELLOW OVER YELLOW. CHECK
 NEXT. ITS ORDER CHANGES.
-CLEAR BOTH COLUMNS
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 0 ry yr bb PILL
 .  .  r  y  .  .  .  .
 .  .  R  Y  .  .  r  .
@@ -37,7 +37,7 @@ OBJ_CLEAR_ALL 0 0 ry yr bb PILL
 BOTH SIDES NEED ONE MORE.
 TAP A TWICE. LAND FLAT
 ACROSS THE MIDDLE GAP.
-SHAVE THE WIDE ROW
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 0 yr rr MONITR
 R  r  r  .  .  Y  y  y
 b  y  b  b  r  b  r  b
@@ -47,7 +47,7 @@ y  b  y  r  b  y  b  r
 FIND TWO REDS IN COL 7.
 STAND BOTH REDS ABOVE THEM
 TO CLEAR A ROW AND COLUMN.
-DRILL THE CROSSING
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 0 rr rr MONITR
 .  .  .  .  .  .  .  b
 r  .  .  R  r  r  .  y
@@ -58,7 +58,7 @@ r  .  .  y  b  y  R  y
 SKIP THE BLUE CLEAR.
 PARK FLAT AT LEFT WALL
 TO LIFT BOTH REDS ONE ROW.
-BUILD A RED ROW
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 0 yb rr rr PETRI
 .  .  .  .  b  .  b  .
 .  .  R  r  y  .  b  .
@@ -68,7 +68,7 @@ OBJ_CLEAR_ALL 0 0 yb rr rr PETRI
 PUT BLUE LEFT OF RED.
 CLEAR BOTH TOWERS TO FREE
 YELLOW FOR THE NEXT WAVE.
-TRIGGER 2X CASCADE
+GERMS + 2-WAVE CHAIN
 OBJ_CHAIN_2X 2 0 rb yb GRAD
 b  r> y< .  .  .  .  .
 b  r  .  .  .  .  .  .
@@ -78,7 +78,7 @@ B  R  .  Y  y  y  .  .
 HANG YELLOW OFF SHORT RED.
 SET BLUE ABOVE THE GAP.
 POP THE SHORT RED LAST.
-BUILD A 3X CASCADE
+GERMS + 3-WAVE CHAIN
 OBJ_CHAIN_2X 3 0 ry bb rr rr PILL
 .  .  .  .  B  r  .  B
 .  .  .  .  .  r  b  .
@@ -89,7 +89,7 @@ OBJ_CHAIN_2X 3 0 ry bb rr rr PILL
 RED CROWDS THE NECK.
 HANG YELLOW OVER THE GAP.
 LET IT FALL WHEN RED POPS.
-FREE THE NECK
+CLEAR NECK & GERMS
 OBJ_NECK_CLR 0 0 yr yb BANDGE
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -145,9 +145,9 @@ y  b  y  b  b  y  y  b
 
 13 UNDER THE LIP
 PUT RED ON THE LEFT.
-DROP ON THE BLUE STACK.
+LAND ON BLUE TWO ROWS UP.
 LET GO OF DOWN. TAP LEFT.
-SLIDE ABOVE THE FLOOR
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry yb BANDGE
 .  .  b> y< .  .  .  .
 R  r  r  .  .  .  .  y
@@ -158,7 +158,7 @@ b  y  b  .  b  .  .  y
 TAP A FOR YELLOW BELOW.
 DROP LEFT OF THE ROOF.
 SLIDE RIGHT AT THE FLOOR.
-CLEAR BOTH ROWS
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 2 by yb BANDGE
 r  .  .  .  .  .  .  .
 b  r  .  .  b> r< .  .
@@ -191,7 +191,7 @@ b  r  b  y  r  b  y  B
 STAND YELLOW TO FREE BLUE.
 HANG YELLOW OFF RED.
 BRIDGE BLUE. FIRE RED.
-CLEAR ALL WITH 3X
+GERMS + 3-WAVE CHAIN
 OBJ_CHAIN_2X 3 2 yy yr bb rr yb GRAD
 .  .  .  .  .  .  .  y
 y> b< .  .  .  .  .  y
@@ -215,7 +215,7 @@ Y  y  y  .  B  b  b  .
 CLEAR TWO LINES PER DROP.
 HANG YELLOW OFF RED. THEN
 LET BLUE FALL INTO PLACE.
-SEND TWO ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 2 1 yr by yb PETRI
 .  .  .  .  .  R  y  .
 .  .  .  .  .  r  y  .
@@ -243,7 +243,7 @@ y  r  y  y  b  r  b  b
 TAP B. HUG THE RIGHT WALL.
 AT THE FLOOR PRESS A.
 END WITH RED ON THE LEFT.
-CLEAR UNDER LIP
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry yb MONITR
 y  .  .  .  .  .  .  .
 b  .  y  .  .  .  .  .
@@ -255,7 +255,7 @@ b  r  b  R  r  r  .  .
 STAND RED UNDER YELLOW.
 SLIDE LEFT AT THE FLOOR.
 TUCK BLUE RIGHT ONE HIGH.
-CLEAR BOTH SIDES
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 2 yr bb yb MONITR
 . . r> y< . r> y< .
 Y y y  .  . .  b  B
@@ -265,7 +265,7 @@ R r r  .  . y  r  y
 BRIDGE RED TO YELLOW.
 THE YELLOW CROSS OPENS
 BLUE. BRIDGE AGAIN.
-TWO 2X CASCADES
+2+ WAVES EACH DROP
 OBJ_RELAY 2 2 yr yb yb PILL
 .  r  .  y> y< y  .  .
 .  r  y  r  b  b  .  .
@@ -301,7 +301,7 @@ Y  b  r  b  r  b  y  B
 UNCOVER RED. STACK BLUE
 ON YELLOW AND RED ON BLUE.
 SPLIT THE LAST PAIR LEFT.
-BUILD A 4X CASCADE
+GERMS + 4-WAVE CHAIN
 OBJ_CHAIN_2X 4 2 yy bb rb ry yb GRAD
 y  .  .  .  .  .  .  .
 y  .  .  .  .  .  .  .
@@ -316,7 +316,7 @@ b  b  r  b  r  y  y  R
 CLEAR ON EVERY DROP.
 USE THE SPARE REDS ON
 JUNK BEFORE THE GERMS.
-3 CLEARING DROPS
+CLEAR ON EVERY DROP
 OBJ_RUN 3 1 rr ry bb yb PILL
 .  .  r  .  y  .  .  .
 y  r  y  b  y  b  b  r
@@ -326,7 +326,7 @@ r  r  b  y  Y  r  B  y
 BREAK THE YELLOW ROOF.
 LET RED FALL OFF BLUE.
 FINISH AT THE RIGHT WALL.
-SEND THREE ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 3 2 yr rb by yb PETRI
 .  .  y  y> y< .  .  .
 r  y  b  b  .  r  r> r<
@@ -341,7 +341,7 @@ r  b  b  r  y  y  r  r
 RELEASE THE LINKED YELLOW.
 DROP RED INTO THE ROW.
 SAVE THE WALL FOR LAST.
-THREE 2X CASCADES
+2+ WAVES EACH DROP
 OBJ_RELAY 3 2 rb yr br yb BANDGE
 r  .  .  .  .  .  .  .
 R  b  .  .  .  .  .  .
@@ -357,7 +357,7 @@ b  r  y  r  y  r  y  r
 AFTER ONE DROP YELLOW AND
 BLUE HIT THE TWO GERMS.
 REMOVE THE RED LID FIRST.
-USE THE FALLING JUNK
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 rr yb yb yb PETRI
 .  r  .  .  .  .  y  .
 r  r  r  .  r  .  b  .
@@ -368,7 +368,7 @@ b  Y  y  r  b  B  r  y
 RED AND BLUE WILL LAND ON
 THE TWO GERM TOWERS.
 BUILD THE SHORT ONE NOW.
-WIN ON THEIR ATTACK
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry yb GRAD
 .  .  .  .  y  .  .  .
 b  .  .  .  r  r  b  r
@@ -379,7 +379,7 @@ y  b  R  b  r  b  B  y
 CLEAR SPACE OR TOP OUT.
 YELLOW HITS THE NECK AND
 BLUE HITS THE RIGHT WALL.
-SURVIVE THE IMPACT
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 2 rb ry yb MONITR
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -413,7 +413,7 @@ OBJ_EMPTY 0 2 yy yy yb PETRI
 SAVE THE BOTTOM YELLOWS.
 FEED RED TO THE FAR WALL.
 TRIGGER FROM THE RIGHT.
-BUILD A 5X CASCADE
+GERMS + 5-WAVE CHAIN
 OBJ_CHAIN_2X 5 2 yy ry bb ry yb GRAD
 .  .  .  .  .  .  .  y
 .  .  .  .  .  .  .  y
@@ -428,7 +428,7 @@ R  y  y  Y  b  r  b  b
 SKIP THE TWO TALL STACKS.
 TAP A TWICE FOR RED LEFT.
 SLIDE IN TO FREE THE BLUE.
-SEND ONE ATTACK
+2+ LINES EACH DROP
 OBJ_SEND 1 1 yr yb MONITR
 . . . b . . . .
 . . . R . . . .
@@ -441,7 +441,7 @@ B b b . y . y r
 STAND RED UNDER BLUE.
 FILL THE GAP IN THE ROW.
 SLIDE YELLOW UNDER COVER.
-SEND TWO ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 2 2 br yy yb PETRI
 . . . . . . . r
 R . R R . Y . r
@@ -476,7 +476,7 @@ R  r  .  B  r  .  y  Y
 TWO VOLLEYS ARE COMING.
 UNCAP YELLOW THEN BLUE.
 THE SECOND HIT CAN WIN.
-WIN ON SECOND HIT
+CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 2 rr yb yb GRAD
 b  .  r  r  .  .  y  .
 r  b  r  b  .  y  y  .
@@ -500,7 +500,7 @@ OBJ_EMPTY 0 2 yy bb yy yb PETRI
 COUNTER WITH A DOUBLE.
 TAKE THE TALL PAIR FIRST.
 JUNK WILL EVEN THE REST.
-SEND THREE ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 3 2 ry ry br yb BANDGE
 y  r  y  .  .  .  .  .
 r  r  y  .  .  .  .  y
@@ -512,7 +512,7 @@ r  B  r  b  y  R  Y  b
 SEND AFTER EVERY HIT.
 CLEAR HIGH THEN FAR RIGHT.
 SLIDE UNDER RED TO FINISH.
-SEND FOUR ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 4 2 yb br by ry yb GRAD
 .  .  .  .  y  .  .  .
 .  .  .  .  y  b  .  .
@@ -525,7 +525,7 @@ R  r  r  .  B  Y  B  R
 FIND RED HOLDING YELLOW.
 LAND UPRIGHT. RED BELOW.
 YELLOW AND BLUE DROP.
-CHAIN TWO WAVES
+GERMS + 2-WAVE CHAIN
 OBJ_CHAIN_2X 2 1 rb rb PILL
 .  b  .  .  .  .  .  .
 r> y< .  .  .  .  b> r<
@@ -536,7 +536,7 @@ R  .  Y  y  y  .  .  r
 SKIP THE TALL RED STACK.
 CUT RED FROM THE LEFT.
 BOTH HALVES FALL AS ONE.
-CHAIN TWO WAVES
+GERMS + 2-WAVE CHAIN
 OBJ_CHAIN_2X 2 1 ry rb MONITR
 .  .  .  .  .  .  .  r
 .  .  .  y> b< y  .  r
@@ -547,7 +547,7 @@ Y  y  y  .  .  b  b  B
 HANG BLUE OVER THE GAP.
 CUT RED FROM THE LEFT.
 DROP BLUE INTO THE FLOOR.
-CHAIN THREE WAVES
+GERMS + 3-WAVE CHAIN
 OBJ_CHAIN_2X 3 1 by rb rb MONITR
 .  r> r< R  .  .  .  .
 Y  y  y  .  .  b> b< B
@@ -557,7 +557,7 @@ Y  y  y  .  .  b> b< B
 REST YELLOW ON RED.
 CUT RED FROM THE LEFT.
 YELLOW CLEARS THEN BLUE.
-CHAIN THREE WAVES
+GERMS + 3-WAVE CHAIN
 OBJ_CHAIN_2X 3 2 yb ry rb BANDGE
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  .  .  .
@@ -567,7 +567,7 @@ b  r  b  r  .  b  b  B
 FIND THE TWO HANGING ENDS.
 TURN RED UNDER YELLOW.
 THEN YELLOW UNDER BLUE.
-START TWO CHAINS
+2+ WAVES EACH DROP
 OBJ_RELAY 2 2 ry by rb PETRI
 b  .  r  .  .  r  .  r
 y> r< r  .  .  b  y> b<
@@ -617,7 +617,7 @@ Y  y  .  .  B  Y  R  B
 STAND RED THEN YELLOW.
 BLUE FLAT. STAND YELLOW.
 END BLUE LEFT OF RED.
-5 CLEARING DROPS
+CLEAR ON EVERY DROP
 OBJ_RUN 5 2 rb yr by yb rb rb PILL
 r  y  .  .  .  .  .  .
 r  y  .  r  .  .  .  .
@@ -642,7 +642,7 @@ y  r  r  B  R  Y  .  .
 LAND ON THE HIGH SIDE.
 ONE HALF SHOULD DROP.
 CHAIN ON EVERY TURN.
-START FIVE CHAINS
+2+ WAVES EACH DROP
 OBJ_RELAY 5 2 br ry by ry yb rb PETRI
 b  .  .  .  .  .  r  .
 b  r  .  .  .  .  r  Y
@@ -656,7 +656,7 @@ b  Y  .  r  Y  .  r  B
 PEEL THE CENTER IN PAIRS.
 DROP FOUR: RED ON LEFT.
 THEN CLEAR BOTH WALLS.
-SEND SIX ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 6 2 rb by yr br yb ry rb BANDGE
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
@@ -675,7 +675,7 @@ Y  B  .  R  B  .  R  Y
 OPEN YELLOW LEFT OF RED.
 DIG DOWN THE CENTER.
 SLIDE BOTH WAYS AT FLOOR.
-6 CLEARING DROPS
+CLEAR ON EVERY DROP
 OBJ_RUN 6 2 ry by rb yr rr bb rb MONITR
 .  .  .  y  r  .  .  .
 .  .  .  y  r  .  .  .
@@ -694,7 +694,7 @@ R  r  .  Y  R  .  b  B
 YELLOW LEFT AT RIGHT WALL.
 HANG YELLOW OVER THE GAP.
 FINISH RED UNDER YELLOW.
-CHAIN THREE WAVES
+GERMS + 3-WAVE CHAIN
 OBJ_CHAIN_2X 3 2 ry bb ry by yr rb GRAD
 .  .  .  .  .  .  y  r
 .  .  .  .  .  .  y  r
@@ -708,7 +708,7 @@ b  r  b  r  .  b  b  B
 CHECK THE OFFSET PAIRS.
 USE THE HIGH SIDE FIRST.
 KEEP EVERY DROP CHAINING.
-START SEVEN CHAINS
+2+ WAVES EACH DROP
 OBJ_RELAY 7 2 br ry br yb ry by yb rb PETRI
 b  .  .  .  .  .  .  .
 b  r  .  .  .  .  .  .
@@ -725,7 +725,7 @@ b  Y  r  Y  y  R  r  B
 COUNT FROM THE LEFT.
 5 THEN 7. THREE TIMES.
 FROM 5 TAP LEFT AT FLOOR.
-SEND SEVEN ATTACKS
+2+ LINES EACH DROP
 OBJ_SEND 7 2 rb yr br by ry yr rb rb GRAD
 .  .  .  .  .  .  y  r
 .  .  .  .  r  b  y  r

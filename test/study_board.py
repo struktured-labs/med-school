@@ -469,6 +469,20 @@ def main():
         r.press(BTN_START,gap=8)
         wait_for_play(r)
         direct = opening(r)
+        # Read the rule back from live play. A simultaneous double
+        # satisfies SEND but never counts as two waves for RELAY.
+        par, goal, target = direct[2]
+        rule = {gp.OBJ_CHAIN_2X: f"GERMS + {target}-WAVE CHAIN",
+                gp.OBJ_NECK_CLR: "CLEAR NECK & GERMS",
+                gp.OBJ_SEND: "2+ LINES EACH DROP",
+                gp.OBJ_RELAY: "2+ WAVES EACH DROP",
+                objectives.index("OBJ_RUN"): "CLEAR ON EVERY DROP"}.get(goal)
+        if rule:
+            assert screen[20*32+9:20*32+30] == rule.encode().ljust(21), title
+            if idx >= 16:
+                assert picker[16*32+9:16*32+30] == rule.encode().ljust(21), title
+        if goal in (gp.OBJ_SEND, gp.OBJ_RELAY, objectives.index("OBJ_RUN")):
+            assert target == par, title
         assert r.ram(0x311,127) == queue + [queue[-1]] * (127-len(queue)), title
         r.press(BTN_SEL,gap=8)
         wait_for_play(r)

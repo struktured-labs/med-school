@@ -149,7 +149,7 @@ def main():
         examples = {
             2: (b"NO TURNS FOR RED RIGHT.", b"DROP LEFT OF THE ROOF.", b"LET GO OF DOWN. TAP RIGHT."),
             5: (b"FIND TWO REDS IN COL 2.",),
-            13: (b"PUT RED ON THE RIGHT.", b"DROP ON THE BLUE STACK.", b"LET GO OF DOWN. TAP RIGHT."),
+            13: (b"PUT RED ON THE RIGHT.", b"LAND ON BLUE TWO ROWS UP.", b"LET GO OF DOWN. TAP RIGHT."),
             20: (b"TAP B. HUG THE LEFT WALL.", b"AT THE FLOOR PRESS B.", b"END WITH RED ON THE RIGHT."),
             54: (b"YELLOW RIGHT AT LEFT WALL.",),
             56: (b"COUNT FROM THE RIGHT.", b"5 THEN 7. THREE TIMES.", b"FROM 5 TAP RIGHT AT FLOOR."),

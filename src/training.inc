@@ -2468,20 +2468,12 @@ trn_show_name:
 
 trn_show_obj:
   lda trn_obj_offset,x
-  cpx #TRN_GOAL_SPLIT
-  bcc :+
-  adc #127                  ; second window starts 128 bytes later (C set)
-:
+  clc
+  adc #<trn_goals
   sta exp_ui_ptr
   lda #>trn_goals
   adc #0
   sta exp_ui_ptr+1
-  lda exp_ui_ptr
-  adc #<trn_goals
-  sta exp_ui_ptr
-  bcc :+
-  inc exp_ui_ptr+1
-:
   jmp b1_puts
 
 ; Report the absolute difference in active frames before rounding.

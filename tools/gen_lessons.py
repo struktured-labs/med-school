@@ -226,24 +226,19 @@ def coach_text(source):
     for label in indexed[::8]:
         lines.append(f"  .byte >{label}")
 
-    # Two overlapping 256-byte windows let every goal start immediately
-    # after its predecessor. Put goals shared across the split in the overlap.
-    goals = packed[4:count:5]
-    split = len(goals) // 2
-    early, late = set(goals[:split]), set(goals[split:])
-    lines.extend([f"TRN_GOAL_SPLIT = {split}", "trn_goals:"])
+    # A single window covers every distinct rule. Store identical
+    # goals only once, including rules shared by different pages.
+    lines.append("trn_goals:")
     offsets = {}
     size = 0
-    for group in (early-late, early & late, late-early):
-        for record in sorted(group):
+    for record in packed[4:count:5]:
+        if record not in offsets:
             offsets[record] = size
             lines.append(data(record))
             size += len(record)
+    assert max(offsets.values()) < 256, "goal outside its lookup window"
     lines.append("trn_obj_offset:")
-    for i, record in enumerate(goals):
-        offset = offsets[record] - (128 if i >= split else 0)
-        assert 0 <= offset < 256, "goal outside its lookup window"
-        lines.append(f"  .byte {offset}")
+    lines.append(data(offsets[record] for record in packed[4:count:5]))
     return lines + [".popseg"]
 
 

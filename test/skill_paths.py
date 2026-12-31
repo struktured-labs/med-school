@@ -305,7 +305,7 @@ def main():
     # The right ASCII code used to display a frame rule. Verify the
     # visible letter in the title and the goal, independent of palette.
     r.step(0,2)
-    for label in (b"ROTATION & TUCKS", b"TUCK & CLEAR VIRUS"):
+    for label in (b"ROTATION & TUCKS", b"TUCK & CLEAR THE GERM"):
         row, col = divmod(card.index(label) + label.index(b"&"), 32)
         glyph = r.frame[row*8:row*8+8,col*8:col*8+8]
         ink = (glyph != glyph[0,0]).any(axis=2)

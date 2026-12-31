@@ -55,6 +55,10 @@ Press A or START to open the selected coach card. You can tap either
 button on the very next frame after moving the cursor or changing
 lists. B also works while the new list is drawing.
 Check par and speed above the first list or below the shorter lists.
+On the goal line, 2+ LINES EACH DROP allows two lines to clear together.
+For 2+ WAVES EACH DROP a second match must fall into place after the
+first clear on every turn. GERMS + 3-WAVE CHAIN asks for at least
+three waves on one turn and a clear of every germ by the end.
 Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. The numbers beside the
 bottle mark every fourth row from the top. Check the

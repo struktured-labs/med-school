@@ -615,7 +615,7 @@ local function main()
   tap("select"); idle(10)
   check(rd(0x7812)==0 and rowtext(6):find("01. ORIENTATION",1,true),rowtext(6))
   for _=1,46 do tap("up"); idle(8) end
-  check(rd(0x7812)==39 and rowtext(16):find("SEND FOUR ATTACKS",1,true),rowtext(16))
+  check(rd(0x7812)==39 and rowtext(16):find("2+ LINES EACH DROP",1,true),rowtext(16))
   tap("a"); idle(10)
   check(rowtext(5):find("NIGHT WATCH",1,true),rowtext(5))
   check(rowtext(22):find("PAR: 4  SPEED: HI   A 0/3",1,true),rowtext(22))
