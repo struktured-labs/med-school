@@ -296,7 +296,7 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] <= 8 or rec["cat"] in (12,13)) and rec["diff"] == 0:
+        if (rec["cat"] <= 10 or rec["cat"] in (12,13)) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
@@ -452,7 +452,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 66
+    assert len(easy_layouts) == 78
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -543,7 +543,10 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         target = tuple(move)
         if expect_pass and rec["targets"][index] & 128:
             target = gp.tuck_target(board, pill, target)
-            if (pid+1,index+1) in {(52,1),(66,2),(186,1),(198,5),(204,1),(210,2)}:
+            if pid == 185 and index == 0:
+                # The second turn must wait until the pair clears the lip.
+                assert gp.controller_route(board,target) == ((13,"A"),(15,"A"))
+            if (pid+1,index+1) in {(52,1),(66,2),(198,5),(204,1),(210,2)}:
                 # Same-color pairs can arrive unturned even when the
                 # reflected header encodes a half turn.
                 keys = "".join(k for _,k in gp.controller_route(board,target))
@@ -604,6 +607,7 @@ def check_case_label(r, pid):
 
 
 def replay_buckets(recs, sols):
+    from pause_commentary import nt, NT0
     """Drive the real picker and result advance. No writes to game RAM."""
     r = Rom(ROM, LAB)
     to_menu(r)
@@ -645,6 +649,10 @@ def replay_buckets(recs, sols):
         145: ([(0,12,0),(6,12,2)], 1),
         147: ([(0,12,0),(2,14,2)], 1),
         149: ([(2,12,2),(3,15,2)], 1),
+        163: ([(6,9,2),(1,11,0)], 1),
+        165: ([(0,12,3),(5,12,2)], 1),
+        167: ([(0,9,2),(3,15,2)], 1),
+        183: ([(0,9,0),(0,12,0)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
     }
     for first in range(0, 252, 6):
@@ -693,7 +701,6 @@ def replay_buckets(recs, sols):
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 73:
-                from pause_commentary import nt, NT0
                 # The stack is gone but the loose half lands in the
                 # fourth row of the neck, outside the actual spawn cells.
                 solve_active(r,pid,recs[pid],{"solution":[(3,2,2)]},expect_pass=False)
@@ -733,7 +740,6 @@ def replay_buckets(recs, sols):
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 109:
-                from pause_commentary import nt, NT0
                 # All germs are gone, but two waves are one short.
                 solve_active(r,pid,recs[pid],{"solution":[(1,15,0),(7,12,1)]},expect_pass=False)
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
@@ -742,8 +748,16 @@ def replay_buckets(recs, sols):
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
+            if pid in (181,185):
+                # All germs disappear, but the two-wave drop came first.
+                wrong = [(0,11,2),(5,12,2)] if pid == 181 else [(1,11,0),(3,15,0)]
+                solve_active(r,pid,recs[pid],{"solution":wrong},expect_pass=False)
+                r.step(0,12)
+                assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 0 and r.nes[0x784D] == 0
+                assert b"GERMS LEFT" not in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
             if pid in traps:
-                from pause_commentary import nt, NT0
                 if pid == 26:
                     assert b"2L ONCE" in nt(r,NT0)
                     assert bytes(r.ram(0x06A8+42,9)) == b"LINES 0/2"
@@ -784,7 +798,6 @@ def replay_buckets(recs, sols):
                 assert b"MOVE 3" in hint and b"TUCK" in hint
                 tap(BTN_SEL)
             if pid in (249,251):
-                from pause_commentary import nt, NT0
                 # Hit the crossing early, or drop above the first roof
                 # and play out the remaining three correct placements.
                 miss = [(4,12,1)] if pid == 249 else [(5,3,1)] + sols[pid]["solution"][1:]
@@ -800,7 +813,6 @@ def replay_buckets(recs, sols):
                     assert b"MOVE 1 COL 6 ROW 13 TUCK" in nt(r,NT0)
                 tap(BTN_SEL)
             if pid in (234,235,237,239):
-                from pause_commentary import nt, NT0
                 assert b"END ONLY" in nt(r,NT0)
                 # Finish a tempting loose stack immediately. All germs survive.
                 germs = r.r("P1::vcount")
@@ -813,7 +825,6 @@ def replay_buckets(recs, sols):
             if pid == 212:
                 # An upright finish takes the crossing but drops its
                 # survivor one column too far from the floor row.
-                from pause_commentary import nt, NT0
                 miss = {"solution": sols[pid]["solution"][:4] + [(4,12,3)]}
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 assert r.r("P1::vcount") == 3 and r.nes[0x784D] == 4
@@ -824,7 +835,6 @@ def replay_buckets(recs, sols):
             if pid == 221:
                 # The column is correct, but approaching from above
                 # strands the pair on the pin five rows too early.
-                from pause_commentary import nt, NT0
                 miss = {"solution": [sols[pid]["solution"][0], (4,9,3)]}
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 assert r.r("P1::vcount") == 9 and r.nes[0x784D] == 1
@@ -835,7 +845,6 @@ def replay_buckets(recs, sols):
             if pid == 216:
                 # The upright finish hits the cross but misses the loose
                 # third column. Clearing all germs with two lines fails.
-                from pause_commentary import nt, NT0
                 assert b"3L ONCE" in nt(r,NT0)
                 miss = {"solution": [(7,13,1),(3,12,3)]}
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
@@ -846,7 +855,6 @@ def replay_buckets(recs, sols):
             if pid == 200:
                 # Stand the last capsule up. Every germ is gone, but the
                 # unconnected halves still have to be removed.
-                from pause_commentary import nt, NT0
                 miss = {"solution": [sols[pid]["solution"][0], (7,12,3)]}
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 assert not r.r("P1::vcount") and sum(map(bool,r.ram(0x400,128))) == 4
@@ -910,7 +918,6 @@ def replay_buckets(recs, sols):
                 assert expected[pid] in nt(r,NT0)[11*32:12*32]
             # A preset must never spend frames placing a throwaway random board.
             assert r.ram(r.L["attempts"], 2) == initial_attempts, pid
-        from pause_commentary import nt, NT0
         r.step(0, 10)
         check_case_label(r, first+5)
         assert b"A/START: CASE 1/6" in nt(r,NT0)[25*32:26*32]

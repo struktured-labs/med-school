@@ -1212,6 +1212,18 @@ def chain_relay(diff, var):
             cols[7] += 'rrr'
             queue[:0] = ['br','br']
             moves[:0] = [(4,2),(6,0)]
+    if not diff and var == 1:
+        cols, pair = ['BbbYyy', '', 'r', '', '', 'bRrr', 'Yyy', ''], None
+        queue, moves = ['yb', 'yr'], [(0, 1), (5, 2)]
+    elif not diff and var == 3:
+        cols, pair = ['', 'Rr', '', 'Y', 'y', 'y', 'rBbb', 'Yyy'], (13, 1, 'ry')
+        queue, moves = ['by', 'rb'], [(6, 0), (1, 1)]
+    elif not diff and var == 5:
+        cols, pair = ['R', 'r', '', '.YYY', '', 'b', 'BbbYyy', ''], (11, 2, 'rr')
+        queue, moves = ['yb', 'yr'], [(6, 1), (3, 0)]
+    if not diff and var == 0:
+        cols = ['','rYyy','Bbb','','','b','Rrr','yBbb']
+        moves[0] = (1,2)
     return compose_case(cols, pair, queue, moves, OBJ_RELAY, len(queue), var, diff)
 
 
@@ -1258,6 +1270,15 @@ def pulse_check(diff, var):
             cols[6] += 'yyyrrr'
             queue[:0] = ['yb','yr']
             moves[:0] = [(4,0),(6,3)]
+    if not diff and var == 1:
+        cols, pair = ['', 'Rrr', 'Bbb', '', '', 'y', 'bRrr', 'Bbb'], None
+        queue, moves = ['rb', 'rb'], [(1, 0), (6, 0)]
+    elif not diff and var == 3:
+        cols, pair = ['B', 'b', '', 'b', 'r', '', 'RrrYyy', 'r'], None
+        queue, moves = ['by', 'yr'], [(2, 1), (6, 1)]
+    elif not diff and var == 5:
+        cols, pair = ['R', 'r', 'r', '', '', 'Yyy', 'bRrr', 'b'], (14, 2, 'bb')
+        queue, moves = ['ry', 'yr'], [(3, 0), (5, 0)]
     return compose_case(cols, pair, queue, moves, OBJ_PULSE, len(queue), var, diff)
 
 
@@ -1738,13 +1759,13 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat <= 8 or cat in (12,13)) and diff == 0:
+                if (cat <= 10 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if 5 <= cat <= 8 and diff == 0 and var % 2:
+                if 5 <= cat <= 10 and diff == 0 and var % 2:
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):

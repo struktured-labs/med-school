@@ -326,12 +326,14 @@ with at least 52 filled cells.
 
 Chain Relay adds 18 cases. Make at least two waves on every drop and clear
 all germs. Two lines at once count as one wave. Easy takes two drops,
-Medium three and Hard five. Six cases require a tuck.
+Medium three and Hard five. Six cases require a tuck. In 164 and 168,
+stand the first pair upright to cut through both layers.
 
 Pulse Check carries the exact wave order from Pulse Lab into 18 puzzles.
 Start with one wave, then two, alternating for two, three or five drops.
 Six boards need a tuck. Clearing everything in the wrong order still
-misses the goal.
+misses the goal. In 182 and 186, either side can go first, but only
+one order earns credit.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
