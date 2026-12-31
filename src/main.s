@@ -2146,6 +2146,35 @@ preset_measure:
   lda exp_successes
   rts
 
+; Step through overview (0) and recorded drops. Carry means redraw
+; with X as the new step. Opposite directions on two pads cancel.
+review_step:
+  lda padnew
+  and #(BTN_DOWN|BTN_UP)
+  beq @none
+  cmp #(BTN_DOWN|BTN_UP)
+  beq @none
+  ldx trn_step
+  cmp #BTN_UP
+  beq @back
+  cpx exp_caps_used
+  bcc :+
+  ldx #$FF
+:
+  inx
+  sec
+  rts
+@back:
+  dex
+  bpl :+
+  ldx exp_caps_used
+:
+  sec
+  rts
+@none:
+  clc
+  rts
+
 preset_pass:
   ldx #GR_S
   lda exp_retries

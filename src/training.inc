@@ -2463,34 +2463,22 @@ trn_result_tick:
   bne @set
 @overview:
   lda padnew
+  and #BTN_UP
+  beq :+
+  lda exp_caps_used
+  jmp @set
+:
+  lda padnew
   and #BTN_RIGHT
   beq @buttons
   lda #0
   beq @set
 @review:
-  lda padnew
-  and #BTN_DOWN
-  beq @previous
-  lda trn_step
-  cmp exp_caps_used
-  bcc @next
-  lda #0
-  beq @set
-@next:
-  inc trn_step
-  jmp trn_study
-@previous:
-  lda padnew
-  and #BTN_UP
-  beq @leave
-  lda trn_step
-  bne :+
-  lda exp_caps_used
+  jsr review_step
+  bcc @leave
+  txa
 @set:
   sta trn_step
-  jmp trn_study
-:
-  dec trn_step
   jmp trn_study
 @leave:
   lda padnew

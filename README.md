@@ -96,7 +96,7 @@ coach tips. LEFT returns to the score. RIGHT opens the board comparison.
 The retry grade and your place in a skill path stay the same. Mirror keeps
 the board comparison because the tips can name original columns.
 
-After a drill, press RIGHT to compare the opening bottle with your final
+After a drill, press UP to inspect the last drop or RIGHT to compare the opening bottle with your final
 board. DOWN steps from the first drop forward. UP steps back from the
 last drop. LOCKED shows the capsule before any clears. The arrow marks
 the row of its left or bottom half. AFTER shows the board once the
@@ -388,7 +388,8 @@ including older saves.
 A repeat miss with no streak or a replay with no new record leaves
 both save slots intact. A better grade or Daily best still saves.
 
-On a puzzle result card, press LEFT to review the drops. UP and DOWN
+On a puzzle result card, press UP for the last drop or LEFT for the
+opening and final boards. In review, UP and DOWN
 step through each placement just as in Training. LEFT returns to the
 score. A or START advances a solved case or retries a missed one.
 

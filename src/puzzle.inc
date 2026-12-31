@@ -1877,34 +1877,21 @@ puz_result_tick:
   lda exp_arm
   cmp #3
   bcs @review
+  ldx #0
   lda padnew
   and #BTN_LEFT
+  bne @go
+  lda padnew
+  and #BTN_UP
   beq @hint
-  lda #0
-  sta trn_step
-  jmp call_case_review
+  ldx exp_caps_used
+  jmp @go
 @review:
   lda padnew
   and #BTN_LEFT
   bne @score
-  lda padnew
-  and #BTN_DOWN
-  beq @up
-  ldx trn_step
-  cpx exp_caps_used
-  bcc :+
-  ldx #$ff
-:
-  inx
-  jmp @go
-@up:
-  lda padnew
-  and #BTN_UP
-  beq @hint
-  ldx trn_step
-  dex
-  bpl @go
-  ldx exp_caps_used
+  jsr review_step
+  bcc @hint
 @go:
   stx trn_step
   jmp call_case_review

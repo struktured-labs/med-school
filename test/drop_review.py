@@ -72,10 +72,16 @@ def check_drill(idx, route, result, missed=None):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
     score = nt(r,NT0)
+    assert b"UP:LAST" in score
+    last = press(BTN_UP)
+    check_board(last,4,history[-1][0])
+    check_board(last,20,history[-1][1])
+    check_preview(last,history[-1][-1])
+    assert press(BTN_LEFT) == score
     if result == 2:
         from pathlib import Path
         from gen_lessons import cards
-        assert b"L:TIPS  R:REVIEW BOARD" in score
+        assert b"L:TIPS R:BOARD UP:LAST" in score
         tips = press(BTN_LEFT)
         lines = list(cards(Path("src/lessons.txt").read_text()))[idx][1]
         for row, text in zip((11,13,15),lines[1:4]):
@@ -159,7 +165,7 @@ def check_case(pid, miss):
     saved = r.ram(0x6000,0x1800)
     score = nt(r,NT0)
     assert f"CASE NUMBER:  N{pid+1}".encode() in score
-    assert b"LEFT: REVIEW DROPS" in score
+    assert b"LEFT:DROPS  UP:LAST" in score
     board = [0]*128
     for i,v in rec["cells"]:
         board[i] = v
@@ -178,7 +184,12 @@ def check_case(pid, miss):
         check_credit(screen,rec["obj"],turn,waves,lines)
         assert f"WAVE{waves:2d}".encode() in screen
     assert tap(BTN_DOWN) == overview
-    tap(BTN_UP)
+    assert tap(BTN_UP) == screen
+    assert tap(BTN_LEFT) == score
+    assert tap(BTN_UP) == screen
+    r.step(BTN_UP,2,BTN_DOWN)
+    r.step(0,12)
+    assert nt(r,NT0) == screen
     assert tap(BTN_LEFT) == score
     tap(BTN_LEFT)
     if miss:
