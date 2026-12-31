@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
-    .venv/bin/python tools/check_release.py    # 39 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 41 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/

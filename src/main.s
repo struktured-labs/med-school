@@ -1354,13 +1354,19 @@ start_round:
   jmp screen_on
 
 upload_full_1p:
-  jsr upload_1p_top
-  jmp upload_1p_bot
+  ldx #4
+  jsr upload_half
+  ldx #5
+  jmp upload_half
 upload_full_vs:
-  jsr upload_a_top
-  jsr upload_a_bot
-  jsr upload_b_top
-  jmp upload_b_bot
+  ldx #0
+  jsr upload_half
+  ldx #2
+  jsr upload_half
+  ldx #1
+  jsr upload_half
+  ldx #3
+  jmp upload_half
 
 ; ------------------------------------------------------------- per frame
 game_tick:
@@ -2598,32 +2604,20 @@ nmi:
   bne @vs
   lda nmi_count
   and #1
-  bne @odd
-  jsr upload_1p_top
-  jmp nmi_hud
-@odd:
-  jsr upload_1p_bot
+  ora #4
+  tax
+  jsr upload_half
   jmp nmi_hud
 @vs:
   lda nmi_count
   and #3
-  asl a
   tax
+  jsr upload_half
   lda hudbuf+47
-  bne @vstrophy
-  lda vs_up+1,x
-  pha
-  lda vs_up,x
-  pha
-  rts                      ; -> upload routine, which returns to nmi_hud via @after
-@vstrophy:
-  ; Full trophy refresh: keep the board upload and defer the other HUD
-  ; entries, which are rebuilt and sent again on the following frame.
-  lda vs_up_trophy+1,x
-  pha
-  lda vs_up_trophy,x
-  pha
-  rts
+  beq nmi_hud
+  ; Full trophy refresh defers other HUD entries to the next frame.
+  ldx #40
+  bne nmi_hud_x
 nmi_hud:
   lda mode
   cmp #1
@@ -2675,55 +2669,15 @@ nmi_skip:
 irq:
   rti
 
-vs_up_a_top: jsr upload_a_top
-  jmp nmi_hud_entry
-vs_up_b_top: jsr upload_b_top
-  jmp nmi_hud_entry
-vs_up_a_bot: jsr upload_a_bot
-  jmp nmi_hud_entry
-vs_up_b_bot: jsr upload_b_bot
-  jmp nmi_hud_entry
-nmi_hud_entry = nmi_hud
-vs_up: .word vs_up_a_top-1, vs_up_b_top-1, vs_up_a_bot-1, vs_up_b_bot-1
-vs_trophy_a_top: jsr upload_a_top
-  ldx #40
-  jmp nmi_hud_x
-vs_trophy_b_top: jsr upload_b_top
-  ldx #40
-  jmp nmi_hud_x
-vs_trophy_a_bot: jsr upload_a_bot
-  ldx #40
-  jmp nmi_hud_x
-vs_trophy_b_bot: jsr upload_b_bot
-  ldx #40
-  jmp nmi_hud_x
-vs_up_trophy: .word vs_trophy_a_top-1, vs_trophy_b_top-1, vs_trophy_a_bot-1, vs_trophy_b_bot-1
-
-
-upload_1p_top:
-  ldx #0
-  ldy #0
-  jmp upload_tile1_loop
-upload_1p_bot:
-  ldx #64
-  ldy #8
-  jmp upload_tile1_loop
-upload_a_top:
-  ldx #0
-  ldy #16
-  jmp upload_tile1_loop
-upload_a_bot:
-  ldx #64
-  ldy #24
-  jmp upload_tile1_loop
-upload_b_top:
-  ldx #0
-  ldy #32
-  jmp upload_tile2_loop
-upload_b_bot:
-  ldx #64
-  ldy #40
-  jmp upload_tile2_loop
+; VS cycles A top, B top, A bottom, B bottom. Solo uses slots 4 and 5.
+; Both 128-byte tile buffers fit on one page, even at the final unrolled load.
+.assert tile2 = tile1+128 .and <tile1 = 0, error, "board tile page"
+upload_row:  .byte 16,32,24,40,0,8
+upload_src:  .byte 0,128,64,192,0,64
+upload_half:
+  ldy upload_row,x
+  lda upload_src,x
+  tax
 upload_tile1_loop:
   lda upload_hi,y
   sta PPUADDR
@@ -2742,26 +2696,19 @@ upload_tile1_loop:
   and #7
   bne upload_tile1_loop
   rts
-upload_tile2_loop:
-  lda upload_hi,y
-  sta PPUADDR
-  lda upload_lo,y
-  sta PPUADDR
-  .repeat 8, i
-    lda tile2+i,x
-    sta PPUDATA
+.macro board_addresses part
+  .repeat 16, row
+    .byte part($214C + row*32)
   .endrepeat
-  txa
-  clc
-  adc #8
-  tax
-  iny
-  tya
-  and #7
-  bne upload_tile2_loop
-  rts
-upload_hi: .byte $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23
-upload_lo: .byte $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $44, $64, $84, $A4, $C4, $E4, $04, $24, $44, $64, $84, $A4, $C4, $E4, $04, $24, $54, $74, $94, $B4, $D4, $F4, $14, $34, $54, $74, $94, $B4, $D4, $F4, $14, $34
+  .repeat 16, row
+    .byte part($2144 + row*32)
+  .endrepeat
+  .repeat 16, row
+    .byte part($2154 + row*32)
+  .endrepeat
+.endmacro
+upload_hi: board_addresses .hibyte
+upload_lo: board_addresses .lobyte
 
 .segment "BANK0"
 ; Both drivers search the same scratch page, one player at a time.

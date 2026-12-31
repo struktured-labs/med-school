@@ -8,14 +8,14 @@ shelf pixels show exactly those cups. The frame of the poke is frame 0.
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from vs import Rom, ROM, LAB, Copro
+from emu import Rom
+ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 import numpy as np
 LIMIT = 2
-r = Rom(ROM, LAB); r.start_game(6, 1, 0x12, 0x34, mode=3, level2=6, speed2=1)
-cop = Copro(r, 0)
+r = Rom(ROM, LAB); r.start_game(6, 1, 0x12, 0x34, mode=3, level2=6, speed2=1, nocopro=True)
 def run(n=1):
     for _ in range(n):
-        r.step(0); cop.poll(None)
+        r.step(0)
 run(300)
 EXP = {0: [0, 0, 0], 1: [1, 0, 0], 2: [1, 1, 0], 3: [1, 1, 1]}
 def shelf():
@@ -35,11 +35,11 @@ for w1, w2 in seq:
     for f in range(30):
         run(1)
         if (r.r("P1::wins"), r.r("P2::wins")) != (w1, w2):
-            print(f"wins {w1}-{w2}: game changed the win counts (round ended), skipped"); break
+            print(f"wins {w1}-{w2}: game changed the win counts (round ended)"); break
         if shelf() == [w1, w2]:
             lag = f; break
     if lag is None:
-        continue
+        raise AssertionError(f"trophy shelf never reached {w1}-{w2}")
     good = lag <= LIMIT; ok &= good; worst = max(worst, lag)
     print(f"wins {w1}-{w2}: shelf correct after {lag} frame(s) {'OK' if good else 'FAIL'}")
     run(20)

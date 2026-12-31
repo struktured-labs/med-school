@@ -83,6 +83,28 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
             if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
     check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
 
+# Distinct tiles at every source address catch crossed players, swapped
+# halves and off-by-one loads. Check all rows after each individual NMI.
+for mode, columns in ((0, (12,)), (2, (4, 20))):
+    r = start(mode, "P1::")
+    r.step(0, 12)
+    def read_boards():
+        nt = bytes(r.nes.save())[9186:10146]
+        return bytearray(nt[row * 32 + col + dx]
+                         for col in columns for row in range(10, 26) for dx in range(8))
+
+    expected = read_boards()
+    for tick in range(4 * len(columns)):
+        phase = r.r("nmi_count") % (2 * len(columns))
+        start_cell = 128 * (phase % len(columns)) + 64 * (phase // len(columns))
+        tiles = bytes((i + tick * 17) % 256 for i in range(len(expected)))
+        for i, tile in enumerate(tiles):
+            r.w(0x700 + i, tile)
+        section = slice(start_cell, start_cell + 64)
+        expected[section] = tiles[section]
+        r.step()
+        check(f"{len(columns)}P board upload frame {tick} phase {phase}", read_boards() == expected)
+
 ok = all(checks)
 print("%d/%d lock/slide render checks passed" % (sum(checks), len(checks)) if ok else "LOCK/SLIDE RENDER CHECKS FAILED")
 sys.exit(0 if ok else 1)
