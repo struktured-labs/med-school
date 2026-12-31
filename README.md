@@ -27,6 +27,10 @@ meters. Mirror adjusts the directions, columns and turns for the side
 in play. In Puzzle the same rows show
 the case number, category, difficulty and progress on any extra rule.
 Random and Daily Dose show the category and difficulty of the current draw.
+In Pulse Lab and Pulse Check the advice specifies the exact wave
+count for the current drop. While a drop resolves, the chart waits to
+suggest another placement. When the last germ disappears, the goal
+stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.

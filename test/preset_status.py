@@ -292,6 +292,51 @@ def check_coach_chart():
         assert not r.r("paused")
 
 
+def check_pending_goal():
+    from pause_commentary import NT1, wait_done
+    from training_mode import BTN_RIGHT, BTN_B
+    # Double Bridge. A premature yellow clear previously advertised
+    # a red follow-up on a turn that will never be playable.
+    r = start(81)
+    for _ in range(180):
+        if r.r("P1::state") == 3:
+            break
+        if not r.r("P1::throw_t") and r.r("P1::po") == 0:
+            r.step(BTN_B)
+        else:
+            r.step(BTN_RIGHT if r.r("P1::px") != 6 else BTN_DOWN)
+    assert r.r("P1::state") == 3 and r.r("P1::vcount") == 5
+    r.press(BTN_START,gap=8)
+    wait_done(r)
+    chart = nt(r,NT1)
+    assert b"DROP 1 STILL RESOLVING" in chart[13*32:14*32]
+    assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
+    r.press(BTN_START,gap=135)
+    assert on_result(r) and r.nes[0x781E] == 2 and r.nes[0x7817] == 1
+    # Lesson 57 clears every germ in either order. Only 1 then 2 wins.
+    for first, last, verdict in ((6,0,2),(0,6,1)):
+        r = start(56)
+        steer_and_drop(r, first, 0)
+        r.step(0,12)
+        for _ in range(240):
+            if not r.r("P1::vcount"):
+                break
+            move = BTN_RIGHT if last else BTN_LEFT
+            r.step(BTN_DOWN if r.r("P1::px") == last else move)
+        assert r.r("P1::state") == 3 and not r.r("P1::vcount")
+        frozen = frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800)
+        r.press(BTN_START,gap=8)
+        wait_done(r)
+        chart = nt(r,NT1)
+        assert chart[5*32+2:5*32+30] == b"GERMS CLEARED - GOAL PENDING"
+        assert b"DROP 2 STILL RESOLVING" in chart[13*32:14*32]
+        assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
+        assert (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800)) == frozen
+        r.press(BTN_START,gap=80)
+        assert on_result(r) and r.nes[0x781E] == verdict
+    print("PASS final clear remains pending through pause on a win and a miss")
+
+
 def check_case_chart():
     from puzzle_draws import launch
     from pause_commentary import NT1, wait_done
@@ -303,6 +348,9 @@ def check_case_chart():
         panel = nt(r, NT1)
         rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
         assert rows == [header, category, b"CLEAR ALL GERMS", rule], rows
+        if rule == b"ALTERNATE 1 THEN 2 WAVES":
+            expected = b"DROP 1 EXACTLY 1 WAVE" if b"1X OK" in header else b"DROP 2 EXACTLY 2 WAVES"
+            assert expected in panel[22*32:23*32]
         assert frozen == (frames(r), r.ram(0x400,128))
         r.press(BTN_START, gap=10)
         assert not r.r("paused")
@@ -326,6 +374,7 @@ def check_case_chart():
 
 
 def main():
+    check_pending_goal()
     check_case_chart()
     check_coach_chart()
     check_chart_goals()

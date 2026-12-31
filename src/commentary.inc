@@ -1105,6 +1105,29 @@ pc_compose:
   lda #S_EMPTY
   jmp pc_emit_done
 
+; No drop suggestion between lock and evaluation, or during
+; the final volley. A remaining chain or volley can still decide the goal.
+; Carry set while awaiting the result. Otherwise A is the current
+; objective (zero in solo and VS) and Y the next preset drop.
+pc_turn:
+  clc
+  lda exp_mode
+  beq @done
+  lda pc_rec+F_TOTAL
+  beq @last
+  ldy exp_caps_used
+  cpy P1::locked
+  bcc @last
+  cpy exp_caps_par
+  bcs @done
+  iny
+  lda exp_obj_type
+@done:
+  rts
+@last:
+  sec
+  rts
+
 pc_combo_text:
   lda pc_rec+F_CC,x
   sta pc_c
@@ -1112,11 +1135,20 @@ pc_combo_text:
   clc
   adc #1
   sta pc_a
+  jsr pc_turn
+  bcc :+
+  lda P1::locked
+  sta pc_a
+  lda #S_SETTLING
+  bne pc_emit_done
+:
+  cmp #OBJ_HOLD
+  bne @normal
+  cpy exp_caps_par
+  bcs @normal
   lda pc_rec+F_COMBO,x
   cmp #2
   bcc @normal
-  jsr pc_hold_turn
-  bcs @normal
   lda #S_AVOID
   bne pc_emit_done
 @normal:
@@ -1259,7 +1291,13 @@ pc_head_1p:
   lda pc_rec+F_TOTAL
   sta pc_a
   bne @alive
+  lda exp_mode
+  beq :+
+  lda #S_PENDING
+  bne :++
+:
   lda #S_ALLCLEAR
+:
   jmp pc_emit_done
 @alive:
   lda pc_rec+F_NECK
@@ -1288,27 +1326,25 @@ pc_head_1p:
   lda #S_OK
   jmp pc_emit_done
 
-; Carry clear only while Hold Fire forbids a clear. Preserve X (player).
-; On return A identifies Hold Fire, as distinct from an ordinary turn.
-pc_hold_turn:
-  lda exp_mode
-  beq @free
-  lda exp_obj_type
-  cmp #OBJ_HOLD
-  bne @free
-  ldy P1::locked           ; include a lock still resolving like DROPS does
-  iny
-  cpy exp_caps_par
-  rts
-@free:
-  lda #0
-  sec
-  rts
-
 pc_advice:
-  jsr pc_hold_turn
-  tay
-  beq @normal
+  jsr pc_turn
+  bcc :+
+  lda #S_RESUME
+  jmp pc_emit_done
+:
+  cmp #OBJ_PULSE
+  bne @hold
+  sty pc_a
+  tya
+  and #1
+  tax
+  lda @beat,x
+  jmp pc_emit_done
+@beat: .byte S_EVEN_BEAT,S_ODD
+@hold:
+  cmp #OBJ_HOLD
+  bne @normal
+  cpy exp_caps_par
   lda exp_caps_par
   sta pc_a
   lda #S_WAIT
