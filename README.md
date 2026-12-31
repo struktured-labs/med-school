@@ -13,6 +13,11 @@ Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 
+To leave a solo or versus game, press START and then B on the pause
+chart. Press A on the same controller to return to setup without recording
+the unfinished stage. B cancels. START resumes play. SELECT cancels the
+prompt and shows the frozen board.
+
 ## Residency and Case Files
 
 In Training or Puzzle, press START to pause. On the chart, press B

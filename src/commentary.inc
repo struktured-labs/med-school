@@ -65,7 +65,8 @@ F_WHEIGHT= 15
 
 pc_h     = PC+69            ; [8] current player's column heights
 pc_buf   = PC+77            ; [28] composed line
-PC_USED  = 105
+pc_quit_port = PC+105       ; 0 idle, 1 or 2 asks to leave a regular game
+PC_USED  = 106
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -257,6 +258,12 @@ pc_toggle:
   sta PPUMASK
   rts
 @to_chart:
+  lda pc_quit_port
+  beq :+
+  lda #0
+  sta pc_quit_port
+  jsr pc_reset_hint
+:
   ; Switch paused game board ($2000) -> commentary chart ($2400)
   lda #1
   sta pc_view
@@ -282,6 +289,13 @@ pc_tick:
   beq @is_chart
   rts                      ; board view (pc_view == 3): stay frozen
 @is_chart:
+  lda exp_mode
+  bne :+
+  lda padnew
+  and #BTN_B
+  beq :+
+  jmp pc_ask_quit
+:
   lda nmi_ready
   beq @go
   rts                      ; previous upload still pending
@@ -1663,7 +1677,55 @@ pc_location:
   .byte value
 .endmacro
 
+pc_ask_quit:
+  ldy #pc_menu_hint-pc_title
+  lda pc_quit_port
+  bne @cancel
+  ldx #1
+  lda padprev
+  eor #$FF
+  and pad1
+  and #BTN_B
+  bne @asked
+  inx
+@asked:
+  stx pc_quit_port
+  ldy #pc_confirm-pc_title
+  bne @write
+@cancel:
+  lda #0
+  sta pc_quit_port
+@write:
+  lda #24
+  sta hudbuf
+  lda #$27
+  sta hudbuf+1
+  lda #$64                   ; row 27, column 4
+  sta hudbuf+2
+  ldx #0
+@copy:
+  lda pc_title,y
+  sta hudbuf+3,x
+  iny
+  inx
+  cpx #24
+  bcc @copy
+  lda #0
+  sta hudbuf+27
+  lda #2
+  sta nmi_ready
+  rts
+
+pc_reset_hint:
+  lda #1
+  bne pc_chart_entry
 pc_draw_static:
+  lda #0
+pc_chart_entry:
+  beq :+
+  ldy #@quit-@items
+  jmp @label
+:
   ; The blank tile fill has already advanced the PPU to $27C0.
   ldy #0
 @attributes:
@@ -1717,7 +1779,10 @@ pc_draw_static:
 @footer:
   ldy #@regular-@items
   lda exp_mode
-  beq @label
+  bne :+
+  jsr @label
+  jmp @label
+:
   ; Row 15 shares the meter palette. Show the queue from the first
   ; unlocked pair through par, never the extra NEXT after the budget.
   ; Do not promise another capsule while a clear or volley resolves.
@@ -1802,6 +1867,8 @@ pc_draw_static:
   chart_item 15, 3, pc_lbl_p2-pc_title
 @regular:
   chart_item 26, 3, pc_footer-pc_title
+@quit:
+  chart_item 27, 4, pc_menu_hint-pc_title
 @plan:
   chart_item 15, 3, pc_plan-pc_title
 @preset:
@@ -1958,6 +2025,9 @@ pc_lbl_p2:     .byte $1D,"2",0
 pc_lbl_cpu:    .byte $15,$1D,$62,0
 pc_lbl_rx:     .byte $1E,$64,0
 pc_footer:    .byte PT_PILL,"  START:RESUME  SEL:BOARD",0
+pc_menu_hint: .byte "     B:QUIT TO MENU     ",0
+pc_confirm:   .byte "A:END GAME      B:CANCEL",0
+.assert pc_confirm-pc_menu_hint = 25 .and *-pc_confirm = 25, error, "quit row width"
 pc_plan:      .byte "PLAN ",0
 pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
 pc_analyzing: .byte "READING THE CHART...",0

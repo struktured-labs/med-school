@@ -587,6 +587,63 @@ def test_chart_entry_edges():
     print("== chart entry: one-frame START at 24 offsets on both ports OK")
 
 
+def test_quit():
+    a, b, select = 0x80, 0x40, 0x20
+    hint = b"     B:QUIT TO MENU     "
+    confirm = b"A:END GAME      B:CANCEL"
+    for mode in range(4):
+        for port in (0,1):
+            r = boot(mode)
+            # A nonzero score would commit if this went through game over.
+            r.w(r.L["P1::score"], 99)
+            saved = r.ram(0x6000, 0x1800)
+            game = gameplay(r)
+            settings = r.ram(0x300,16)
+            pause(r, p2=bool(port))
+            r.step(0, 4)
+
+            def tap(button, pad=port):
+                r.step(0 if pad else button, 1, button if pad else 0)
+                r.step(0, 6)
+
+            def footer():
+                assert r.r("paused") and r.r("pc_view") == 1
+                return nt(r)[868:892]
+
+            assert footer() == hint
+            tap(a|b)
+            assert footer() == confirm
+            tap(a, 1-port)
+            assert footer() == confirm
+            tap(b)
+            assert footer() == hint
+            tap(a)
+            assert footer() == hint
+            tap(b)
+            tap(select)
+            tap(b)
+            tap(a)
+            assert r.r("paused") and r.r("pc_view") == 3
+            tap(select)
+            assert footer() == hint
+            tap(b)
+            assert footer() == confirm
+            paused = r.nes.save()
+            pause(r, p2=bool(port))
+            assert not r.r("paused") and gameplay(r) == game
+            r.nes.load(paused)
+            tap(a)
+            r.step(0, 44)
+            assert r.r("mode") == 1 and not r.r("paused") and not r.r("pc_view")
+            assert r.r("song_cur") == 6 and r.ram(0x300,16) == settings
+            assert r.ram(0x6000,0x1800) == saved
+            tap(START)
+            r.step(0, 42)
+            assert r.r("mode") == 2 and r.r("game_mode") == mode
+            assert r.ram(r.L["P1::score"], 3) == [0,0,0]
+    print("== confirmed exit, cancel, board view and resume on both ports OK")
+
+
 def test_soft_reset():
     r = boot(0)
     pause(r)
@@ -615,6 +672,7 @@ if __name__ == "__main__":
         test_start_edges()
         test_chart_transition_frames()
         test_chart_entry_edges()
+        test_quit()
         test_soft_reset()
     if failures:
         print(f"FAIL ({len(failures)})")

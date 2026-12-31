@@ -305,17 +305,34 @@ set_single:
   sta pl_sa,x
   rts
 
+.assert pad2 = pad1+1 .and padprev2 = padprev+1, error, "pad stride"
 paused_controls:
   ; Only the chart advertises B. A hidden chart must still allow
   ; rotation buttons to be held in preparation for resuming play.
-  lda exp_mode
-  beq @chart
   lda pc_view
   cmp #1
   bne @chart
+  lda exp_mode
+  bne @preset
+  ; Confirm only on the controller that asked. A held across B,
+  ; changing views, or pressing both buttons cannot end a match.
+  ldx pc_quit_port
+  beq @chart
+  lda padnew
+  and #(BTN_SELECT|BTN_B)
+  bne @chart
+  dex
+  lda padprev,x
+  eor #$FF
+  and pad1,x
+  and #BTN_A
+  beq @chart
+  bne @leave
+@preset:
   lda padnew
   and #BTN_B
   beq @chart
+@leave:
   ; The picker rebuilds the palette and hides the chart scratch sprites.
   ; Cancel any pending typewriter upload before returning to normal NMI.
   lda #$11                  ; this exit starts from the chart, not the game
@@ -324,6 +341,10 @@ paused_controls:
   sta nmi_ready
   sta pc_view
   sta paused
+  lda exp_mode
+  bne :+
+  jmp enter_menu_game
+:
   lda #6
   jsr audio_song
   lda exp_orig_mode
