@@ -2475,102 +2475,90 @@ drive:
   sta H_VT
 @seen:
   jsr drive_core
-  ldx #3                   ; age the press timers (saturating)
-@age:
-  inc H_ANY,x
-  bne @an
-  dec H_ANY,x
-@an:
-  dex
-  bpl @age
-  lda btn
-  eor H_LAST
-  and btn
-  bne @hn
-  jmp @fin                 ; no new press this frame
-@hn:
-  sta H_NEW
-  jmp @chk
-@blk:
-  jmp @block
-@chk:
-  lda H_ANY                ; any new press: >= HUM_GAP + k_pace since the last one
+  ldx #PNUM*8
+  ldy #PLAYER_OFFSET
+.if PNUM = 1
+  jmp ::P1::limit_input
+.else
+; X indexes the two eight-byte histories, Y indexes player fields.
+; The planners choose their own buttons. Both obey the same limits.
+limit_input:
+  .repeat 4, age
+    inc H_ANY+age,x
+    bne :+
+    dec H_ANY+age,x
+:
+  .endrepeat
+  lda btn,y
+  eor H_LAST,x
+  and btn,y
+  beq @fin
+  sta H_NEW,x
+  lda H_ANY,x
   sec
-  sbc k_pace
-  bcc @blk
+  sbc k_pace,y
+  bcc @block
   cmp #HUM_GAP
-  bcc @blk
-  lda H_NEW                ; one new button per frame: rotation, then lateral, then DOWN
+  bcc @block
+  ; Accept the first requested class in priority order. A class
+  ; still on cooldown blocks that frame, even with another request.
+  lda H_NEW,x
   and #(BTN_A|BTN_B)
-  beq @nab
-  lda H_AB
+  beq @lateral
+  lda H_AB,x
   cmp #HUM_REP
-  bcc @blk
-  lda H_NEW
+  bcc @block
+  lda #0
+  sta H_AB,x
+  lda H_NEW,x
   and #(BTN_A|BTN_B)
-  sta H_NEW
-  jmp @apply
-@nab:
-  lda H_NEW
+  bne @apply
+@lateral:
+  lda H_NEW,x
   and #(BTN_LEFT|BTN_RIGHT)
-  beq @nlr
-  lda H_LR
+  beq @down
+  lda H_LR,x
   cmp #HUM_REP
-  bcc @blk
-  lda H_NEW
+  bcc @block
+  lda #0
+  sta H_LR,x
+  lda H_NEW,x
   and #(BTN_LEFT|BTN_RIGHT)
-  sta H_NEW
-  jmp @apply
-@nlr:
-  lda H_NEW
-  and #BTN_DOWN
-  bne @dnn
-  jmp @fin
-@dnn:
-  lda H_DN
-  cmp #HUM_REP
-  bcc @blk
-  lda #BTN_DOWN
-  sta H_NEW
-@apply:                    ; send held buttons + the one allowed new press
-  lda btn
-  and H_LAST
-  ora H_NEW
-  sta btn
-  lda #0
-  sta H_ANY
-  lda H_NEW
-  and #(BTN_A|BTN_B)
-  beq @r1
-  lda #0
-  sta H_AB
-@r1:
-  lda H_NEW
-  and #(BTN_LEFT|BTN_RIGHT)
-  beq @r2
-  lda #0
-  sta H_LR
-@r2:
-  lda H_NEW
+  bne @apply
+@down:
+  lda H_NEW,x
   and #BTN_DOWN
   beq @fin
+  lda H_DN,x
+  cmp #HUM_REP
+  bcc @block
   lda #0
-  sta H_DN
-  jmp @fin
-@block:                    ; too soon: keep holding what was held, no new press
-  lda btn
-  and H_LAST
-  sta btn
+  sta H_DN,x
+  lda #BTN_DOWN
+@apply:
+  sta H_NEW,x
+  lda #0
+  sta H_ANY,x
+  lda btn,y
+  and H_LAST,x
+  ora H_NEW,x
+  bne @store
+@block:
+  lda btn,y
+  and H_LAST,x
+@store:
+  sta btn,y
 @fin:
-  lda btn
-  sta H_LAST
-  lda throw_t              ; gravity ticks this frame unless the capsule is still in flight
+  lda btn,y
+  sta H_LAST,x
+  lda throw_t,y
   bne @r
-  inc H_VT
+  inc H_VT,x
   bne @r
-  dec H_VT
+  dec H_VT,x
 @r:
   rts
+.endif
 
 drive_core:
   lda #0

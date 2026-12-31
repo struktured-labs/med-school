@@ -96,6 +96,44 @@ def test_landing_edges():
                     assert r.r(f"P{port}::new") == (keys if frame == 1 else 0)
     print("PASS both landing frames, held rotations and CPU press ages")
 
+def test_cpu_ages():
+    # Mixed difficulties give the two CPUs different press and release histories.
+    r = Rom(ROM, LAB)
+    r.start_game(11,1,17,74,mode=3,level2=11,speed2=1,nocopro=True,
+                 chars=(0,1),diff=(1,2))
+    masks = (0xff, BTN_L|BTN_R, BTN_A|BTN_B, BTN_D)
+    presses = [[0]*4 for _ in range(2)]
+    last = [None,None]
+    for _ in range(720):
+        tick = r.r("gframe")
+        r.step()
+        if tick == r.r("gframe"):
+            continue
+        for j, side in enumerate(("P1::","P2::")):
+            if r.r(side+"state") != 1 or r.r(side+"throw_t"):
+                last[j] = None
+                continue
+            keys = r.r(side+"dbg_inp")
+            timers = r.ram(0x170+8*j,5)
+            prev = last[j]
+            if prev:
+                rising = keys & ~prev[0]
+                assert rising.bit_count() <= 1
+                if rising:
+                    assert prev[1]+1 >= 4+r.r(side+"k_pace")
+                for i, mask in enumerate(masks):
+                    if rising & mask:
+                        presses[j][i] += 1
+                        age = 0
+                    else:
+                        age = min(prev[i+1]+1,255)
+                    assert timers[i+1] == age, (side,tick,i,prev,keys,timers)
+            assert timers[0] == keys
+            last[j] = timers
+    assert all(min(counts) > 0 for counts in presses), presses
+    print("PASS both CPUs age lateral, rotation and drop inputs independently", presses)
+
+
 def test_das():
     r = boot()
     # wait until throw ends so we're in the bottle
@@ -241,6 +279,7 @@ def test_gravity_edges():
 
 def main():
     test_landing_edges()
+    test_cpu_ages()
     test_gravity_edges()
     test_bottle_sprites()
     test_arcs()
