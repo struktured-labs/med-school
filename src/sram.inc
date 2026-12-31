@@ -53,18 +53,6 @@ sram_set_ptr_slot:
   sta ptr+1
   rts
 
-; Feed one byte in A into CRC-16/CCITT-FALSE (sram_crc lo, sram_crc+1 hi).
-; Clobbers A, X. Preserves Y.
-sram_crc16_byte:
-  eor sram_crc+1
-  tax
-  lda sram_crc
-  eor sram_crc_hi,x
-  sta sram_crc+1
-  lda sram_crc_lo,x
-  sta sram_crc
-  rts
-
 ; Fast inlined CRC-16/CCITT-FALSE for slot in A (0=A, 1=B).
 ; Uses tmp0 (crc_lo) and tmp1 (crc_hi) in ZP (~31 cycles/byte, ~3.2 frames/slot).
 ; Result stored in sram_crc (lo) and sram_crc+1 (hi).
@@ -452,10 +440,6 @@ sram_commit_save:
   jmp sram_load_active_meta
 @ret:
   rts
-
-sram_save_slot:
-  jsr sram_begin_save
-  jmp sram_commit_save
 
 .segment "RODATA"
 sram_magic:      .byte "MSAV"

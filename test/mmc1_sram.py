@@ -206,6 +206,8 @@ save_done: .res 1
 
 .segment "BANK0"
 bank0_sig: .byte "BNK0"
+.segment "TEXT1"
+.segment "TEXT2"
 .segment "BANK1"
 pc_start:
 pc_tick:
@@ -215,6 +217,47 @@ pc_stop:
 build_frame:
   rts
 .include "mmc1.inc"
+
+; Register signatures for the standalone switching stress test.
+call_bank1_stub:
+  lda mmc1_bank
+  pha
+  lda #1
+  jsr mmc1_set_bank
+  jsr bank1_stub
+  sta tmp0
+  pla
+  jsr mmc1_set_bank
+  lda tmp0
+  rts
+
+call_bank2_stub:
+  lda mmc1_bank
+  pha
+  lda #2
+  jsr mmc1_set_bank
+  jsr bank2_stub
+  sta tmp0
+  pla
+  jsr mmc1_set_bank
+  lda tmp0
+  rts
+
+.segment "BANK1"
+bank1_stub:
+  lda #1
+  ldx #'T'
+  ldy #'R'
+  rts
+
+.segment "BANK2"
+bank2_stub:
+  lda #2
+  ldx #'P'
+  ldy #'Z'
+  rts
+
+.segment "CODE"
 .include "sram.inc"
 
 .segment "CODE"

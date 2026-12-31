@@ -4,11 +4,10 @@
 ;  NMI-safe atomic 5-write shift-register guard + cross-bank trampolines.
 ; =====================================================================
 
-; Internal RAM state ($03FA-$03FD are unallocated by game/menu/audio)
+; Internal RAM state ($03FA-$03FC and $03FE are unallocated by game/menu/audio)
 mmc1_bank      = $03FA     ; currently mapped switchable bank (0..2)
 mmc1_busy      = $03FB     ; 1 while main thread is mid-5-write sequence
 mmc1_nmi_hit   = $03FC     ; set by NMI if it interrupted an MMC1 write
-mmc1_nmi_saved = $03FD     ; saved bank for optional NMI bank switching
 mmc1_nmi_retries = $03FE   ; diagnostic counter: NMI-interrupted MMC1 retries
 
 .segment "CODE"
@@ -41,7 +40,6 @@ mmc1_init:
   sta mmc1_bank
   sta mmc1_busy
   sta mmc1_nmi_hit
-  sta mmc1_nmi_saved
   sta mmc1_nmi_retries
   rts
 
@@ -77,9 +75,6 @@ mmc1_set_bank:
 @done:
   rts
 
-; Optional NMI-side bank push/pop helpers moved to BANK2 (unused by the game) to
-; free fixed-bank space for the Level 20 cutscene gate.
-
 ; ------------------------------------------------------------- Bank 1 trampolines (Pause Commentary & Phase 1 Training/Story)
 call_pc_start:
   lda mmc1_bank
@@ -108,52 +103,3 @@ call_pc_stop:
   pla
   jsr mmc1_set_bank
   jmp build_frame          ; Bank 0 restored before build_frame runs
-
-; Verified Phase 1 entry-point trampolines
-call_bank1_stub:
-  lda mmc1_bank
-  pha
-  lda #1
-  jsr mmc1_set_bank
-  jsr bank1_stub
-  sta tmp0
-  pla
-  jsr mmc1_set_bank
-  lda tmp0
-  rts
-
-call_bank2_stub:
-  lda mmc1_bank
-  pha
-  lda #2
-  jsr mmc1_set_bank
-  jsr bank2_stub
-  sta tmp0
-  pla
-  jsr mmc1_set_bank
-  lda tmp0
-  rts
-
-
-; ------------------------------------------------------------- Bank 1 & Bank 2 Phase 1 stubs
-.segment "BANK1"
-bank1_stub:
-  lda #1
-  ldx #'T'
-  ldy #'R'
-  rts
-
-.segment "BANK1_RO"
-bank1_sig: .byte "TRN1"
-
-.segment "BANK2"
-bank2_stub:
-  lda #2
-  ldx #'P'
-  ldy #'Z'
-  rts
-
-.segment "BANK2_RO"
-bank2_sig: .byte "PUZ2"
-
-.segment "CODE"

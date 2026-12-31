@@ -1129,14 +1129,18 @@ menu_tick:
   sta exp_mode
   jmp start_match
 
+.segment "CODE"
 ; is player A (0/1) CPU-controlled in the selected mode?  Z=0 yes
 menu_is_cpu:
   tay
   lda cfg_mode
+  cmp #4                  ; Training, Puzzle and Records have no CPU rows
+  bcs @human
   cpy #0
   bne @p2
   cmp #3
   beq @y
+@human:
   lda #0
   rts
 @p2:
@@ -1168,7 +1172,6 @@ menu_skip:
   clc
   rts
 ; CPU row: "CPU      STYLE  DIFF  " for CPU players, blanks for humans.  A = player, Y = row
-.segment "CODE"
 hud_cpu:
   sta tmp3
   lda #22
@@ -1205,31 +1208,6 @@ hud_cpu:
   lda cfg_diff1,y
   ldy #<(diff_names-word6)
   jmp hud_wordn
-
-mode_skip_up:              ; RIGHT landed on a CPU mode without a copro
-  lda copro_ok
-  bne @r
-  lda cfg_mode
-  cmp #1
-  bne @t3
-  lda #2
-  sta cfg_mode
-@t3:
-  lda cfg_mode
-  cmp #3
-  bne @r
-  lda #2
-  sta cfg_mode
-@r: rts
-mode_skip_dn:
-  lda copro_ok
-  bne @r
-  lda cfg_mode
-  cmp #1
-  bne @r
-  lda #0
-  sta cfg_mode
-@r: rts
 
 ; hud entry header: A = length, Y = menu value row index; X = hudbuf write offset (advanced)
 hud_hdr:

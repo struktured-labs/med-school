@@ -146,7 +146,32 @@ def strip(frames, path, band=(40, 200)):
         out.paste(im, (x, 0)); x += w + 2
     out.save(path)
 
+def check_cpu_rows():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for mode in range(7):
+        if mode:
+            r.press(0x01, gap=10)
+        assert r.nes[0x305] == mode
+        expected = {1:{8}, 3:{4,8}}.get(mode, set())
+        screen = nt(r, NT0)
+        for logical, row in ((4,11), (8,17)):
+            cells = screen[row*32+7:row*32+29]
+            if logical in expected:
+                assert cells.startswith(b"CPU"), (mode, cells)
+            else:
+                assert cells == b" "*22, (mode, cells)
+        rows = [i for i in range(1,14) if i not in (4,8) or i in expected]
+        for btn, order in ((0x04, rows), (0x08, reversed(rows))):
+            for target in [*order, 0]:
+                r.press(btn, hold=1, gap=3)
+                assert r.r("menu_row") == target, (mode, btn, target, r.r("menu_row"))
+    print("OK CPU labels and cursor stops in all seven modes")
+
+
 def main():
+    check_cpu_rows()
     all_fails = []
     all_frames = []
     for mode, name in ((0, "1p"), (1, "vs_cpu"), (2, "2p")):
