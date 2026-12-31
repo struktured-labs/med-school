@@ -162,7 +162,7 @@ def puzzle_records():
 def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
-    easy_roofs = set()
+    easy_layouts = set()
     for pid, rec in recs.items():
         board = [0] * 128
         for ci, cv in rec["cells"]:
@@ -249,12 +249,19 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
+        if rec["cat"] < 5 and rec["diff"] == 0:
+            # Compare silhouettes in the decoded board, ignoring color and side.
+            rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
+            assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
+            easy_layouts.add(rows)
+            if pid in (5,77):
+                assert sol[0][2] & 1 and waves == 1 and lines == 2
+            if pid in (22,40,41,75):
+                assert waves == 2 and lines == 2, pid
+            if pid == 22:
+                _, first_waves, _ = gp.lock_capsule(board, rec["queue"][0], *sol[0])
+                assert not first_waves and gp.has_losing_clear(board, rec["queue"])
         if rec["cat"] == 3 and rec["diff"] == 0:
-            # Color changes and reflections alone do not teach a new entry.
-            occupied = tuple(i for i, _ in rec["cells"])
-            shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
-            assert shape not in easy_roofs, pid
-            easy_roofs.add(shape)
             winners = {move[:2] for move in gp.reachable_locks(board)
                        if not gp.count_viruses(gp.lock_capsule(board, rec["queue"][0], *move)[0])}
             assert winners == {sol[0][:2]}, (pid, winners)
@@ -329,6 +336,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
+    assert len(easy_layouts) == 30
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def play_route(r, board, target):

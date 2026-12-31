@@ -322,12 +322,21 @@ def is_straight_drop_reachable(board, x, y, o):
 def rot_colors(c, shift):
     return ((c - 1 + shift) % 3) + 1
 
+def easy_columns(var, cols, pills, goal, roof=None):
+    board, colors = paint_columns(cols, roof, var)
+    queue = [PILL_ID[colors[a], colors[b]] for a,b in pills]
+    return board, queue, len(queue)-1, goal, 2 if goal == OBJ_CHAIN_2X else 0, 0
+
+
 def build_cat0(diff, var):
     b = [0] * 128
     c1 = rot_colors(1, var)
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
     if diff == 0:
+        if var == 5:
+            # Cap two short rows with the same upright pair.
+            return easy_columns(var, ['RY','ry','ry','','','b','b',''], ['yr','bb'], OBJ_CLEAR_ALL)
         if var == 2:
             # Stand the pair so its upper half falls into the floor row.
             for x in range(3):
@@ -358,6 +367,9 @@ def build_cat1(diff, var):
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
     if diff == 0:
+        if var == 4:
+            # Save the tempting yellow row until the red stack releases it.
+            return easy_columns(var, ['b','Rr','','Y','y','y','','b'], ['ry','rb','bb'], OBJ_CLEAR_ALL)
         col1 = (var % 4)
         col2 = col1 + (3 if var < 3 else 4)
         b[idx(15, col1)] = germ(c1)
@@ -377,6 +389,13 @@ def build_cat2(diff, var):
     c2 = rot_colors(2, var)
     c3 = rot_colors(3, var)
     if diff == 0:
+        if var == 4:
+            # Cut the red end to drop the linked yellow into the floor row.
+            return easy_columns(var, ['','Rr','','Y','y','y','','bb'], ['br','yr'], OBJ_CHAIN_2X,
+                                (13,1,'ry'))
+        if var == 5:
+            # A suspended row holds the last yellow above its own column.
+            return easy_columns(var, ['byb','YyyRy','...R','...R','byb','','',''], ['rb','yy'], OBJ_CHAIN_2X)
         c0 = 1 + (var % 4)
         b[idx(15, c0)] = germ(c2)
         b[idx(14, c0)] = single(c2)
@@ -410,9 +429,7 @@ def build_cat3(diff, var):
         (['...R','...R','...Rb','Yyy','','','',''], (10,2,'by'), 'ry'),
     ]
     cols, pair, pill = cases[var]
-    b, colors = paint_columns(cols, pair, var)
-    first = PILL_ID[colors[pill[0]], colors[pill[1]]]
-    return b, [first, PILL_ID[colors["b"],colors["b"]]], 1, OBJ_CLEAR_ALL, 0, 0
+    return easy_columns(var, cols, [pill, 'bb'], OBJ_CLEAR_ALL, pair)
 
 
 def build_cat4(diff, var):
@@ -422,6 +439,13 @@ def build_cat4(diff, var):
     c3 = rot_colors(3, var)
     col = 3 + (var % 2)
     if diff == 0:
+        if var == 3:
+            # Drop a hanging half onto a raised shelf.
+            return easy_columns(var, ['','','','b','by........Rrr','b','rY','by'], ['yr','by'], OBJ_NECK_CLR)
+        if var == 5:
+            # Clear both the stack and the high row with an upright pair.
+            return easy_columns(var, ['r','by','','','..........Rrr','..............Y',
+                                      '..............Y','..............Y'], ['ry','by'], OBJ_NECK_CLR)
         if var in (0,2,4):
             # Red is anchored in the neck. Match the neighboring stack,
             # or let the released half fall into one of two floor gaps.
@@ -1455,6 +1479,7 @@ def main():
     puzzles = []
     solutions = []
     seen_boards = set()
+    easy_layouts = set()
     cues, endings = [], []
     for cat in range(14):
         for diff in range(3):
@@ -1487,6 +1512,11 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
+                if cat < 5 and diff == 0:
+                    occupied = tuple(i for i, cell in enumerate(board) if cell)
+                    shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
+                    assert shape not in easy_layouts, case
+                    easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
                 if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):
                     assert obj_param >= 2, case

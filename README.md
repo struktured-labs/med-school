@@ -179,6 +179,12 @@ The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.
 
+The first five categories have 30 distinct Easy layouts. Case 6 ends
+two rows with one upright capsule. In case 23, resist clearing the
+exposed row until you can release the other half into it. Case 41
+uses a linked pair and case 42 a suspended row. In Neck Escape, 76
+uses a raised shelf and 78 asks you to reach the high row.
+
 Every case needs steering or rotation. In case 3, use the upper half
 to finish the floor row. Easy Neck Escape cases 73, 75 and 77 ask for
 two lines in one drop. Look for adjacent stacks or a gap underneath
