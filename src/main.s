@@ -165,7 +165,7 @@ pl_chg: .res 1
 pl_want: .res 1
 pl_cur: .res 1
 pl_row: .res 1
-pl_ry: .res 1
+  .res 1                 ; spare, keep subsequent player state addresses stable
 
 .segment "BANK0"
 ; ------------------------------------------------------------- players
@@ -2784,30 +2784,29 @@ close_fwd:
   lda PL_LV,y
 @lm:
   sta tmp3                 ; M
-  sty pl_ry
   lda pl_sa,x
+  beq @next
+  cmp tmp3
+  beq @next
+  ; Addition reaches the high end of each seeded run. For the low
+  ; end, extend only across open cells until no new bit appears.
   clc
   adc tmp3
   eor tmp3
   and tmp3
   ora pl_sa,x
-  sta tmp0                 ; upward fill: ((M+s)^M)&M | s
-  ldy pl_sa,x
-  lda bitrev,y
-  sta tmp1
-  ldy tmp3
-  lda bitrev,y
-  sta tmp4
-  clc
-  adc tmp1
-  eor tmp4
-  and tmp4
-  ora tmp1
-  tay
-  lda bitrev,y             ; downward fill, via bit reversal
+  cmp tmp3
+  beq @store
+@extend:
+  sta tmp0
+  lsr
+  and tmp3
   ora tmp0
-  ldy pl_ry
+  cmp tmp0
+  bne @extend
+@store:
   sta pl_sa,x
+@next:
   inx
   cpx #4
   bne @lo
@@ -3179,13 +3178,6 @@ hexch:
 ; ------------------------------------------------------------- data
 .segment "RODATA"
 bit_tab: .byte 1,2,4,8,16,32,64,128
-.pushseg
-.segment "BANK0_RO"
-bitrev:
-  .repeat 256, I
-    .byte ((I&1)<<7)|((I&2)<<5)|((I&4)<<3)|((I&8)<<1)|((I&16)>>1)|((I&32)>>3)|((I&64)>>5)|((I&128)>>7)
-  .endrepeat
-.popseg
 palette:
 .if PASTEL
   .byte $0F,$25,$38,$31, $0F,$30,$10,$21, $0F,$02,$12,$22, $0F,$30,$27,$38

@@ -7,6 +7,8 @@ ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 
 
 def check_row_masks():
+    sys.path.insert(0, "tools")
+    from gen_puzzles import reachable_locks, is_grounded, can_place
     # Both planners write the same scratch page. Isolate one CPU at a
     # time so the opponent cannot replace its masks before we read them.
     for side in (0,1):
@@ -36,7 +38,19 @@ def check_row_masks():
                 expected = sum(1 << x for x in range(8)
                                if empty(x,y) and empty(x+dx,y+dy))
                 assert r.nes[addr+y] == expected, (side,y,addr,expected,r.nes[addr+y])
-    print("PASS single, horizontal and clipped vertical anchors on both boards")
+        # Compare the complete set of legal landings against the puzzle
+        # solver's controller search, including pockets beyond blockers.
+        actual = set()
+        for i,mask in enumerate(r.ram(0x130,64)):
+            y,turn = divmod(i,4)
+            for x in range(8):
+                if mask & (1 << x):
+                    assert can_place(board,x,y,turn), (side,x,y,turn)
+                    if is_grounded(board,x,y,turn):
+                        actual.add((x,y,turn))
+        expected = set(reachable_locks(board))
+        assert actual == expected, (side,actual ^ expected)
+    print("PASS all row masks and grounded landings on both boards")
 
 
 def check_delayed_turn(a,b,rotation):
