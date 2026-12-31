@@ -134,16 +134,76 @@ puz_get_solved_byte:
 ; -------------------------------------------------------------
 ; Stage the six grades before requesting a refresh. The solo match
 ; mask is idle on the picker and cleared when the next case loads.
+; Cache the draw-mode row on entry, while the solo match mask is idle.
+; A six-case group contributes to one tier. Count directly in decimal
+; so changing filters never scans SRAM during a selector refresh.
+puz_totals = mask1+22
+puz_count_tiers:
+  ldx #21
+@copy:
+  lda @label,x
+  sta puz_totals,x
+  dex
+  bpl @copy
+  lda #SV_PUZ_BASE
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #0
+@category:
+  ldx #10                  ; ones digit for Easy, then Medium and Hard
+@tier:
+  lda #PUZ_PER_BUCKET
+  sta exp_tmp0
+@case:
+  lda (exp_ui_ptr),y
+  bpl @next
+  inc puz_totals,x
+  lda puz_totals,x
+  cmp #'9'+1
+  bcc @next
+  lda #'0'
+  sta puz_totals,x
+  inc puz_totals-1,x
+@next:
+  iny
+  dec exp_tmp0
+  bne @case
+  txa
+  clc
+  adc #5
+  tax
+  cpx #21
+  bcc @tier
+  cpy #PUZ_COUNT
+  bcc @category
+  rts
+@label: .byte "SOLVED E:00 M:00 H:00 "
+
 puz_grades:
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc @ordinary
+  ldx #21
+@totals:
+  lda puz_totals,x
+  sta mask1,x
+  dex
+  bpl @totals
+  ldy puz_filter
+  beq @done
+  ldx @arrow-1,y
+  lda #UI_ARROW
+  sta mask1,x
+  rts
+@arrow: .byte 6,11,16
+@ordinary:
   ldx #21
   lda #' '
 @blank:
   sta mask1,x
   dex
   bpl @blank
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcs @done
   ldx #6
 @caption:
   lda @label,x
@@ -157,7 +217,13 @@ puz_grades:
 @slot:
   pha
   jsr puz_get_solved_byte
+  bpl @empty
   and #7
+  cmp #6
+  bcc :+
+@empty:
+  lda #0
+:
   tay
   lda b2_grade_chars,y
   sta mask1,x
@@ -219,8 +285,7 @@ puz_nmi_refresh:
   pha
   jmp puz_picker_selectors
 
-puz_picker_draw:
-  jsr puz_grades
+puz_draw_frame:
   jsr screen_off
   jsr hide_sprites
   jsr b2_load_ui_pal
@@ -229,7 +294,12 @@ puz_picker_draw:
   lda #>b2_puz_attr
   sta exp_ui_ptr+1
   jsr b2_clear_nt
-  jsr b2_draw_shell
+  jmp b2_draw_shell
+
+puz_picker_draw:
+  jsr puz_count_tiers
+  jsr puz_grades
+  jsr puz_draw_frame
 
   ; Banner (row 2)
   b2_text 2, 5, str_puz_title
@@ -241,22 +311,8 @@ puz_picker_draw:
   pha
 puz_picker_selectors:
   ; Row 8: CATEGORY selector
-  lda #8
-  ldx #3
-  jsr b2_set_rc
-  lda exp_cursor
-  bne @nc0
-  lda #UI_ARROW
-  jmp @c0
-@nc0:
-  lda #' '
-@c0:
-  sta PPUDATA
-  lda #<str_puz_cat_lbl
-  sta exp_ui_ptr
-  lda #>str_puz_cat_lbl
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  ldx #0
+  jsr puz_selector_label
   ; Category name (12 chars each)
   lda exp_puz_cat
   asl a
@@ -275,23 +331,8 @@ puz_picker_selectors:
   bne @cn
 
   ; Row 11: separate difficulty filter for Random and Daily
-  lda #11
-  ldx #3
-  jsr b2_set_rc
-  lda exp_cursor
-  cmp #1
-  bne @nc1
-  lda #UI_ARROW
-  jmp @c1
-@nc1:
-  lda #' '
-@c1:
-  sta PPUDATA
-  lda #<str_puz_diff_lbl
-  sta exp_ui_ptr
-  lda #>str_puz_diff_lbl
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  ldx #1
+  jsr puz_selector_label
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc @show_diff
@@ -389,23 +430,8 @@ puz_picker_selectors:
 
 @row_case:
   ; Row 14: CASE # selector + solved/grade badge
-  lda #14
-  ldx #3
-  jsr b2_set_rc
-  lda exp_cursor
-  cmp #2
-  bne @nc2
-  lda #UI_ARROW
-  jmp @c2
-@nc2:
-  lda #' '
-@c2:
-  sta PPUDATA
-  lda #<str_puz_case_lbl
-  sta exp_ui_ptr
-  lda #>str_puz_case_lbl
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  ldx #2
+  jsr puz_selector_label
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   beq @case_rnd
@@ -423,29 +449,19 @@ puz_picker_selectors:
   sta PPUDATA
   lda #'N'
   sta PPUDATA
-  jsr puz_calc_idx
+  ; The selected grade is already staged for row 16.
   lda exp_puz_idx
   clc
   adc #1
   jsr b2_put_count
   lda #' '
   sta PPUDATA
-  lda exp_puz_idx
-  jsr puz_get_solved_byte
-  bpl @unsolved
-  pha
   lda #'('
   sta PPUDATA
-  pla
-  and #$07
-  jsr b2_put_grade
-  lda #')'
-  sta PPUDATA
-  jmp @info_card
-@unsolved:
-  lda #'('
-  sta PPUDATA
-  lda #'-'
+  lda exp_puz_sub
+  asl
+  tax
+  lda mask1+11,x
   sta PPUDATA
   lda #')'
   sta PPUDATA
@@ -548,6 +564,32 @@ puz_picker_selectors:
   ldy #56
   jsr b2_draw_tutor
   jmp screen_on
+
+; All three selectors start at column 3 on the same nametable page.
+puz_selector_label:
+  lda #$21
+  sta PPUADDR
+  lda @address,x
+  sta PPUADDR
+  lda #' '
+  cpx exp_cursor
+  bne :+
+  lda #UI_ARROW
+:
+  sta PPUDATA
+  lda @offset,x
+  tax
+  ldy #11
+@write:
+  lda @labels,x
+  sta PPUDATA
+  inx
+  dey
+  bne @write
+  rts
+@address: .byte <(8*32+3), <(11*32+3), <(14*32+3)
+@offset: .byte 0,11,22
+@labels: .byte " CATEGORY: "," DIFF:     "," CASE:     "
 
 puz_clear_selector:
   ldx #3
@@ -1465,35 +1507,16 @@ puz_result_enter:
   jmp puz_result_draw
 
 puz_result_draw:
-  jsr screen_off
-  jsr hide_sprites
-  jsr b2_load_ui_pal
-  lda #<b2_puz_attr
-  sta exp_ui_ptr
-  lda #>b2_puz_attr
-  sta exp_ui_ptr+1
-  jsr b2_clear_nt
-  jsr b2_draw_shell
+  jsr puz_draw_frame
 
-  ; Banner (row 2)
-  lda #2
-  ldx #7
-  jsr b2_set_rc
   lda exp_result
   cmp #1
-  bne @fail_t
-  lda #<str_puz_pass
-  sta exp_ui_ptr
-  lda #>str_puz_pass
-  sta exp_ui_ptr+1
-  jmp @pt
-@fail_t:
-  lda #<str_puz_fail
-  sta exp_ui_ptr
-  lda #>str_puz_fail
-  sta exp_ui_ptr+1
-@pt:
-  jsr b2_puts
+  bne :+
+  b2_text 2, 7, str_puz_pass
+  jmp :++
+:
+  b2_text 2, 7, str_puz_fail
+:
 
   ; Case # & Capsules used / Par (row 7)
   b2_text 7, 5, str_puz_rcase
@@ -1642,36 +1665,22 @@ puz_result_draw:
   lda #23
   jsr b2_divider
 
-  lda #25
-  ldx #4
-  jsr b2_set_rc
   lda exp_result
   cmp #1
-  bne @ff
+  beq :+
+  b2_text 25, 4, str_puz_rf1
+  jmp :+++
+:
   lda exp_in_daily
-  beq @next
+  beq :+
   lda exp_daily_step
   cmp #4
-  bne @next
-  lda #<str_daily_done
-  sta exp_ui_ptr
-  lda #>str_daily_done
-  sta exp_ui_ptr+1
-  jmp @pf
-@next:
-  lda #<str_puz_rp1
-  sta exp_ui_ptr
-  lda #>str_puz_rp1
-  sta exp_ui_ptr+1
-  jmp @pf
-@ff:
-  lda #<str_puz_rf1
-  sta exp_ui_ptr
-  lda #>str_puz_rf1
-  sta exp_ui_ptr+1
-@pf:
-  jsr b2_puts
-
+  bne :+
+  b2_text 25, 4, str_daily_done
+  jmp :++
+:
+  b2_text 25, 4, str_puz_rp1
+:
   b2_text 26, 4, str_puz_rp2
 
   ; professor tutor on the puzzle result card: cheering when solved
@@ -2109,9 +2118,6 @@ puz_diff_names:
 
 str_puz_title:    .byte "CASE FILES - PUZZLES",0
 str_puz_sub:      .byte "SOLVE WITHIN PAR CAPSULES",0
-str_puz_cat_lbl:  .byte " CATEGORY: ",0
-str_puz_diff_lbl: .byte " DIFF:     ",0
-str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
 str_early:        .byte "CLEARED TOO SOON",0
 str_filtered:     .byte "RANDOM / 84",0

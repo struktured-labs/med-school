@@ -22,7 +22,38 @@ def launch(seed, category, difficulty=0):
     return r
 
 
+def check_tier_totals():
+    from puzzle_mode import active_slot_base, BTN_UP
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    base = active_slot_base(r) + 0xC0
+    # Spread grades across both SRAM pages. Include the last record,
+    # one full tier and a decimal carry from 09 to 10.
+    for pid in range(252):
+        if pid % 18 < 6 or pid in range(6,12) or pid in range(24,28) or pid == 251:
+            r.w(base + pid, 0x84 + pid % 2)
+    saved = r.ram(0x6000,0x1800)
+    for key in [BTN_RIGHT]*5 + [BTN_START]:
+        r.press(key,gap=12)
+    for category in (15,14):
+        r.press(BTN_LEFT,gap=10)
+        assert r.nes[0x7813] == category
+        r.press(BTN_DOWN,gap=10)
+        for pos in (None, 6, 11, 16):
+            expected = bytearray(b"SOLVED E:84 M:10 H:01 ")
+            if pos is not None:
+                expected[pos] = 0x82
+            assert nt(r,NT0)[517:539] == expected, nt(r,NT0)[512:544]
+            r.press(BTN_RIGHT,gap=8)
+        r.press(BTN_UP,gap=8)
+    r.press(BTN_LEFT,gap=8)
+    assert b"GRADES:" in nt(r,NT0)[512:544]
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def check_hard_run():
+    from pause_commentary import nt, NT0
     import json
     import sys
     sys.path.insert(0, "tools")
@@ -51,6 +82,7 @@ def check_hard_run():
         assert r.nes[base+0x18] == pid+1
     r.press(BTN_A,hold=2,gap=14)
     assert r.nes[0x7811] == 4 and r.nes[0x7849] == 3
+    assert b"SOLVED E:00 M:00\x82H:05" in nt(r,NT0)
     r.nes.reset()
     to_menu(r)
     for btn in [BTN_RIGHT]*5+[BTN_START,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
@@ -257,6 +289,7 @@ def main():
 
 
 if __name__ == "__main__":
+    check_tier_totals()
     check_tutor_clearance()
     check_filtered_search()
     main()

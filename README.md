@@ -270,7 +270,9 @@ cases and saved grades carry over. Daily Dose draws five distinct categories eac
 
 After a Random Case win, A draws a different case. SELECT replays the same one.
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
-from the 84 cases in that tier. MIXED draws from all 252. The filter
+from the 84 cases in that tier. The SOLVED row shows how many you have
+cleared in each tier, with an arrow beside the active filter. MIXED
+draws from all 252 and has no arrow on this row. The filter
 is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
