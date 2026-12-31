@@ -78,55 +78,27 @@ b2_emit:
 b2_solved_streak:
   ldy #SV_PUZ_SOLVED
   jsr b2_profile_byte
-  jsr b2_put_count
+  jsr ui_put_count
   lda #'/'
   sta PPUDATA
   lda #PUZ_COUNT
-  jsr b2_put_count
+  jsr ui_put_count
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
   ldy #SV_PUZ_STREAK
   jsr b2_profile_byte
-  jmp b2_put_count
+  jmp ui_put_count
 
 b2_best_daily:
   ldy #SV_PUZ_BEST_STR
   jsr b2_profile_byte
-  jsr b2_put_count
+  jsr ui_put_count
   lda #(str_rec_daily-str_rec_empty)
   jsr b2_short_text
   ldy #SV_DAILY_BEST
   jsr b2_profile_byte
-b2_put_daily:
-  ora #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'5'
-  sta PPUDATA
-  rts
-
-; Preserve two digits below 100, handle case 252 and streaks to 255.
-b2_case_number:
-  lda exp_puz_idx
-  clc
-  adc #1
-b2_put_count:
-  cmp #100
-  bcc @digits
-  ldx #'1'
-  cmp #200
-  bcc :+
-  inx
-  sbc #100
-:
-  stx PPUDATA
-  sec
-  sbc #100
-@digits:
-  jmp ui_put2d
-
+  jmp ui_fifths
 
 ; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 ASCII digits in PPUDATA
 b2_put_score8:
@@ -639,11 +611,11 @@ records_totals:
   jsr b2_short_text
   ldy #SV_RES_STARS
   jsr b2_training_byte
-  jsr b2_put_count
+  jsr ui_put_count
   lda #'/'
   sta PPUDATA
   lda #TRN_LESSONS*3
-  jsr b2_put_count
+  jsr ui_put_count
 
   ; Label each row with its lesson range, then eight grades.
   lda #0

@@ -703,6 +703,22 @@ def check_case_label(r, pid):
     assert line[5:22] == names[pid//18].ljust(13) + tier, (pid, line)
 
 
+def check_live_goal(r, pid, solution, param):
+    """Match the visible budget and extra rule to the verified route."""
+    from pause_commentary import nt, NT0
+    import gen_puzzles as gp
+    panel = nt(r, NT0)
+    budget = f"PAR {len(solution['solution'])}".encode()
+    label = {
+        gp.OBJ_CLEAR_ALL: "", gp.OBJ_CHAIN_2X: f"{param}X CHAIN",
+        gp.OBJ_COMBO_2L: f"{param}L ONCE", gp.OBJ_NECK_CLR: "NECK 2X4",
+        gp.OBJ_EMPTY: "EMPTY", gp.OBJ_SEND: "2L/DROP", gp.OBJ_RELAY: "2X/DROP",
+        gp.OBJ_PULSE: "PULSE", gp.OBJ_HOLD: "END ONLY",
+    }[solution["obj_type"]]
+    assert panel[16*32+2:16*32+7] == budget, (pid, panel[512:522])
+    assert panel[18*32+2:18*32+10] == label.ljust(8).encode(), (pid, panel[576:586])
+
+
 def replay_buckets(recs, sols):
     """Drive the real picker and result advance. No writes to game RAM."""
     from pause_commentary import nt, NT0
@@ -772,6 +788,7 @@ def replay_buckets(recs, sols):
             tap(BTN_RIGHT)      # wrap case 6 to 1
         for pid in range(first, first+6):
             tap(BTN_A)
+            check_live_goal(r, pid, sols[pid], recs[pid]["obj_param"])
             if pid in (0,1):
                 # Both wall doubles clear junk only. Turning the second
                 # pair upright triggers a cascade but misses the far tower.

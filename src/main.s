@@ -2288,15 +2288,11 @@ preset_status:
 
 ; Both result cards and the case review use one-digit drop budgets.
 preset_put_caps:
-  lda exp_caps_used
-  ora #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
   lda exp_caps_par
   ora #'0'
-  sta PPUDATA
-  rts
+  tax
+  lda exp_caps_used
+  jmp ui_ratio
 
 ; Explain losses with drops still available. Training also sets ST_LOSE
 ; after the final volley expires at par, when no new capsule was due.

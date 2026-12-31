@@ -70,21 +70,10 @@ b1_preset_labels:
   beq @par
   ui_position 5, 6
   tya
-  jsr trn_fraction
+  jsr ui_fifths
 @par:
   ui_position 16, 2
-  lda #'P'
-  sta PPUDATA
-  lda #'A'
-  sta PPUDATA
-  lda #'R'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
-  lda exp_caps_par
-  clc
-  adc #'0'
-  sta PPUDATA
+  jsr trn_par_label
   lda exp_mode
   cmp #EXP_TRAINING
   bne :+
@@ -108,24 +97,20 @@ b1_preset_labels:
   ldy #OBJ_HOLD+1
 @label:
   ui_position 18, 2
-  tya
-  asl
-  tax
-  lda @labels-4,x
-  sta exp_ui_ptr
-  lda @labels-3,x
-  sta exp_ui_ptr+1
-  jmp b1_puts
-; Objectives 2 through 10, then the three-line version of objective 2.
-; Timed goals print their parameter separately.
+  lda @labels-2,y
+  jmp trn_board_text
+; The HUD labels fit in the same byte-offset window as the study card.
+; Objective 6 (timed) uses the parameter below instead.
 @labels:
-  .word st_hud_combo, st_hud_neck, st_hud_empty, st_hud_send, 0
-  .word st_hud_relay, st_hud_run, st_hud_pulse, st_hud_hold, st_hud_triple
+  .byte st_hud_combo-st_board_flipped, st_hud_neck-st_board_flipped
+  .byte st_hud_empty-st_board_flipped, st_hud_send-st_board_flipped, 0
+  .byte st_hud_relay-st_board_flipped, st_hud_run-st_board_flipped
+  .byte st_hud_pulse-st_board_flipped, st_hud_hold-st_board_flipped
+  .byte st_hud_triple-st_board_flipped
 @goal:
   ui_position 18, 2
   lda exp_obj_param
-  clc
-  adc #'0'
+  ora #'0'
   sta PPUDATA
   ldx #0
   lda exp_obj_type
@@ -250,16 +235,12 @@ trn_emit:
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
 trn_list_number:
-  jsr trn_number
+  jsr ui_one_based
   lda #'.'
   sta PPUDATA
   lda #' '
   sta PPUDATA
   rts
-trn_number:
-  clc
-  adc #1
-  jmp ui_put2d
 
 ; Training and Daily Dose never run together. Track the current
 ; path through the same session bytes. Ordinary play uses step zero.
@@ -584,6 +565,14 @@ trn_list_position:
   adc #6
   jmp ui_set_rc
 
+trn_par_label:
+  lda #(st_board_par-st_board_flipped)
+  jsr trn_board_text
+  lda exp_caps_par
+  ora #'0'
+  sta PPUDATA
+  rts
+
 trn_board_text:
   clc
   adc #<st_board_flipped
@@ -899,7 +888,7 @@ trn_coach_draw:
   ; Gold Banner (row 2): LESSON X - BRIEFING
   b1_text 2, 5, str_coach_hdr
   lda exp_lesson
-  jsr trn_number
+  jsr ui_one_based
   lda trn_mirror
   beq :+
   b1_text 2, 16, st_mirror
@@ -989,7 +978,8 @@ trn_coach_draw:
   lda #' '
   sta PPUDATA
   lda exp_tmp4
-  jsr trn_print_stars
+  ldx #'3'
+  jsr ui_ratio
 @no_grade:
   lda exp_screen
   cmp #ESCR_TRN_RES
@@ -1004,7 +994,7 @@ trn_coach_draw:
   b1_text 25, 3, str_study
   lda trn_path_step
   beq @offer
-  jsr trn_fraction
+  jsr ui_fifths
   lda trn_path_step
   cmp #5
   beq @footer
@@ -1012,7 +1002,7 @@ trn_coach_draw:
   sta PPUDATA
   ldx trn_path_pos
   lda trn_paths+PATH_COUNT,x
-  jsr trn_number
+  jsr ui_one_based
   b1_text 8, 3, st_next
   jsr trn_path_next
   jsr trn_destination
@@ -1096,7 +1086,7 @@ trn_path_preview:
   sta PPUDATA
   lda trn_paths,x
   pha
-  jsr trn_number
+  jsr ui_one_based
   pla
   tax
   jsr trn_grade
@@ -1111,7 +1101,7 @@ trn_path_preview:
 ; Display a lesson without advancing the selection or the path.
 trn_destination:
   pha
-  jsr trn_number
+  jsr ui_one_based
   lda #' '
   sta PPUDATA
   pla
@@ -1336,20 +1326,7 @@ trn_study:
 :
   lda #(st_board_case-st_board_flipped)
   jsr trn_board_text
-  lda exp_puz_idx
-  clc
-  adc #1
-  cmp #100
-  bcc :+
-  ldx #'0'
-@hundreds:
-  inx
-  sbc #100
-  cmp #100
-  bcs @hundreds
-  stx PPUDATA
-:
-  jsr ui_put2d
+  jsr ui_case_number
   jmp @boards
 @lesson:
   lda exp_lesson
@@ -1459,11 +1436,7 @@ trn_study:
   jsr @turns
 :
   ui_position 13, 15
-  lda #(st_board_par-st_board_flipped)
-  jsr trn_board_text
-  lda exp_caps_par
-  ora #'0'
-  sta PPUDATA
+  jsr trn_par_label
   ldx P1::speed
   lda @speed,x
   jsr trn_board_text
@@ -1716,7 +1689,7 @@ trn_study:
   lda trn_col-1,x
   jsr @to_coach
   and #7
-  jsr @coordinate
+  jsr ui_one_based
   ui_position 17, 14
   ldx #16
   jsr @four
@@ -1727,7 +1700,7 @@ trn_study:
   lsr
   lsr
   lsr
-  jsr @coordinate
+  jsr ui_one_based
 @preview:
   ; Show the preview visible when this capsule was played. Preset
   ; queues start at index one and include the preview after the par lock.
@@ -1865,10 +1838,6 @@ trn_study:
   lda hint_target,x
   and #$7F                 ; skip the tuck flag
   rts
-@coordinate:
-  clc
-  adc #1
-  jmp ui_put2d
 @four:
   ldy #4
 @label:
@@ -2346,7 +2315,8 @@ trn_result_grade:
 :
   b1_text 16, 5, str_trn_rstars
   lda exp_stars
-  jsr trn_print_stars
+  ldx #'3'
+  jsr ui_ratio
   jsr trn_feedback
 
   lda #23
@@ -2456,11 +2426,7 @@ trn_feedback:
 @count:
   lda exp_successes
 @progress:
-  jsr ui_put2d
-  lda #'/'
-  sta PPUDATA
-  lda exp_obj_param
-  jmp ui_put2d
+  jmp ui_progress
 @debris:
   jsr occupied_cells
   jmp ui_put2d
@@ -2622,20 +2588,6 @@ trn_best_text:
   jsr trn_short_text
   jmp trn_print_best
 
-
-trn_fraction:
-  ldx #'5'
-  bne trn_ratio
-trn_print_stars:
-  ldx #'3'
-trn_ratio:
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  stx PPUDATA
-  rts
 
 trn_result_tick:
   ; An action on either pad takes priority over browsing the review.

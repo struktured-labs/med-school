@@ -518,18 +518,15 @@ puz_picker_selectors:
   beq @case_day
   lda exp_puz_sub
   clc
-  adc #'1'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'6'
-  sta PPUDATA
+  adc #1
+  ldx #'6'
+  jsr ui_ratio
   lda #' '
   sta PPUDATA
   lda #'#'
   sta PPUDATA
   ; The selected grade is already staged for row 16.
-  jsr b2_case_number
+  jsr ui_case_number
   lda #' '
   sta PPUDATA
   lda #'('
@@ -1584,7 +1581,7 @@ puz_result_draw:
 
   ; Case # & Capsules used / Par (row 7)
   b2_text 7, 5, str_puz_rcase
-  jsr b2_case_number
+  jsr ui_case_number
 
   ui_position 8, 5
   jsr puz_chart_line
@@ -1624,11 +1621,7 @@ puz_hold_done:
   ui_position 11, 5
   jsr b2_puts
   pla
-  jsr b2_put_count
-  lda #'/'
-  sta PPUDATA
-  lda exp_obj_param
-  jsr ui_put2d
+  jsr ui_progress
 puz_result_grade:
   ; A line or chain target can be met while the case still fails.
   lda P1::vcount
@@ -1661,7 +1654,7 @@ puz_result_grade:
   beq @foot
   b2_text 19, 5, str_puz_rdaily
   lda exp_daily_ok
-  jsr b2_put_daily
+  jsr ui_fifths
 
 @foot:
   lda #23
@@ -1700,9 +1693,7 @@ puz_result_grade:
   lda #'#'
   sta PPUDATA
   jsr puz_following
-  clc
-  adc #1
-  jsr b2_put_count
+  jsr ui_one_based
 @footer:
   b2_text 26, 4, str_puz_rp2
 
@@ -1870,7 +1861,7 @@ puz_hint:
   pha
   b2_text 19, 5, str_improve_case
   pla
-  jsr b2_put_count
+  jsr ui_put_count
 :
   jsr puz_result_open
   bcs :+
@@ -1881,7 +1872,7 @@ puz_hint:
   pha
   b2_text 21, 5, str_next_open
   pla
-  jmp b2_put_count
+  jmp ui_put_count
 puz_miss_hint:
   ui_position 21, 4
   lda exp_arm

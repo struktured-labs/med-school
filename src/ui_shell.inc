@@ -123,6 +123,42 @@ ui_sides:
   ldx #UI_BL
   ldy #UI_BR
   jmp ui_hline
+
+; Number in A, single ASCII denominator in X.
+ui_fifths:
+  ldx #'5'
+ui_ratio:
+  ora #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  stx PPUDATA
+  rts
+
+ui_progress:
+  jsr ui_put_count
+  lda #'/'
+  sta PPUDATA
+  lda exp_obj_param
+  jmp ui_put2d
+
+; Case headers, review cards and list totals all use at least two
+; digits. Leave Y intact for callers walking a row of profile values.
+ui_case_number:
+  lda exp_puz_idx
+ui_one_based:
+  clc
+  adc #1
+ui_put_count:
+  cmp #100
+  bcc ui_put2d
+  ldx #'0'
+@hundreds:
+  inx
+  sbc #100
+  cmp #100
+  bcs @hundreds
+  stx PPUDATA
 ; Reuse the same decimal conversion as the live HUD. Y is preserved.
 ui_put2d:
   jsr two_digits
