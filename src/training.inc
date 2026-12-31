@@ -2206,7 +2206,10 @@ trn_show_name:
 
 trn_show_obj:
   lda trn_obj_offset,x
-  asl
+  cpx #TRN_GOAL_SPLIT
+  bcc :+
+  adc #127                  ; second window starts 128 bytes later (C set)
+:
   sta exp_ui_ptr
   lda #>trn_goals
   adc #0

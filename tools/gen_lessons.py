@@ -83,7 +83,6 @@ def coach_text(source):
         assert literal[0] == literal[-1] == '"' and name not in ui
         ui.append(name)
         strings.append(literal[1:-1].encode("ascii"))
-    originals = strings
     # Include the terminator in dictionary phrases. It can only appear at
     # the end of a phrase, so the decoder never needs to discard a suffix.
     assert all(32 <= min(line) and max(line) <= 95 for line in strings)
@@ -129,21 +128,24 @@ def coach_text(source):
     for i in range(0, count, 40):
         lines.append(f"  .byte >trn_line_{i}")
 
-    # Shared goals use half-offsets into a pool of even-length records.
-    # No linker alignment required. Start each goal at an even offset.
-    lines.append("trn_goals:")
+    # Two overlapping 256-byte windows let every goal start immediately
+    # after its predecessor. Put goals shared across the split in the overlap.
+    goals = packed[4:count:5]
+    split = len(goals) // 2
+    early, late = set(goals[:split]), set(goals[split:])
+    lines.extend([f"TRN_GOAL_SPLIT = {split}", "trn_goals:"])
     offsets = {}
     size = 0
-    for i in range(4, count, 5):
-        if originals[i] not in offsets:
-            offsets[originals[i]] = size // 2
-            record = packed[i] + bytes(len(packed[i]) % 2)
+    for group in (early-late, early & late, late-early):
+        for record in sorted(group):
+            offsets[record] = size
             lines.append(data(record))
             size += len(record)
-    assert size <= 512
     lines.append("trn_obj_offset:")
-    for i in range(4, count, 5):
-        lines.append(f"  .byte {offsets[originals[i]]}")
+    for i, record in enumerate(goals):
+        offset = offsets[record] - (128 if i >= split else 0)
+        assert 0 <= offset < 256, "goal outside its lookup window"
+        lines.append(f"  .byte {offset}")
     return lines + [".popseg"]
 
 
