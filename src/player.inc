@@ -2489,9 +2489,8 @@ bi_add:                    ; bi_s += A, saturating at 255
 avatar_anim:
 .if PNUM = 0
   lda exp_mode             ; Training / Puzzle: the professor tutor takes the avatar slot
-  beq :+                   ; (routine copied to SRAM $7900 by the mode's preset loader)
-  jsr $7900
-  rts
+  beq :+
+  jmp tutor_game
 :
 .endif
   lda #0

@@ -574,7 +574,7 @@ puz_picker_selectors:
   lda #$F4
   ldx #216
   ldy #56
-  jsr b2_draw_tutor
+  jsr call_card_tutor
   jmp screen_on
 
 ; All three selectors start at column 3 on the same nametable page.
@@ -1396,7 +1396,7 @@ apply_preset_b2:
   sta exp_lock_flag
   sta exp_result
   sta exp_successes
-  jmp puz_tutor_tutor_install
+  rts
 @offset: .byte 16, 1, 0, 0
 @color: .byte 4,5,3,7,8,6,1,2,0
 
@@ -1756,7 +1756,7 @@ puz_result_grade:
 :
   ldx #208
   ldy #72
-  jsr b2_draw_tutor
+  jsr call_card_tutor
   jmp screen_on
 
 ; Follow one verified solution until the first different lock. The hint
@@ -2158,8 +2158,6 @@ puz_result_tick:
   rts
 
 .segment "BANK2"
-draw_tutor b2_draw_tutor, 0
-.include "tutor_b2.inc"
 
 .segment "BANK2_RO"
 

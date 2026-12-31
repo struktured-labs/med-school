@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from emu import Rom
+from emu import Rom, check_tutor
 from fellowship import attempt, frames
 from mmc1_sram import SLOT_A, SLOT_SIZE, read_sram, write_sram, verify_slot
 from overtime import ROUTES
@@ -22,8 +22,15 @@ def boot(variant, save):
     return r
 
 
+def check_next_box(r):
+    top = r.nes[0x240] + 1
+    assert top in (32,33)
+    check_tutor(r,205,top,first_sprite=16)
+
+
 def committed(r):
     r.step(0,15)
+    check_tutor(r,208,72,cheering=True)
     base = active_slot_base(r)
     verify_slot(r, base)
     return read_sram(r, SLOT_A, 2*SLOT_SIZE)
@@ -43,6 +50,7 @@ def main():
     r = boot("", None)
     enter_picker(r)
     select_lesson(r,71)
+    check_next_box(r)
     attempt(r, ROUTES[-1])
     assert r.nes[0x781E] == 1
     time = frames(r)
@@ -54,6 +62,7 @@ def main():
     for b in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*3 + [
             BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
         r.press(b, hold=2, gap=12)
+    check_next_box(r)
     solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
     solve_active(r,251,puzzle_records()[251],solutions[251])
     save = committed(r)
@@ -61,6 +70,7 @@ def main():
     r = boot("_silent", save)
     enter_picker(r)
     select_lesson(r,64)
+    check_next_box(r)
     attempt(r,ROUTES[0])
     assert r.nes[0x781E] == 1
     save = committed(r)

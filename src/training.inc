@@ -783,7 +783,7 @@ trn_coach_draw:
   lda #$F4
   ldx #208
   ldy #36
-  jsr b1_draw_tutor
+  jsr call_card_tutor
   jmp screen_on
 
 ; trn_budgets packs speed, par and instructor in 2, 3 and 3 bits.
@@ -1004,7 +1004,7 @@ trn_study:
   pha
   lda #EXP_TRAINING
   sta exp_mode
-  jsr call_study_b2
+  jsr call_exp_apply_preset
   pla
   sta exp_mode
 @display:
@@ -2059,7 +2059,7 @@ trn_result_grade:
 :
   ldx #208
   ldy #72
-  jsr b1_draw_tutor
+  jsr call_card_tutor
   jmp screen_on
 
 ; Keep the objective visible on the result screen. Report what
@@ -2425,7 +2425,6 @@ trn_result_tick:
   rts
 
 .segment "BANK1"
-draw_tutor b1_draw_tutor, 0
 
 ; -------------------------------------------------------------
 ;  Phase 2 Residency Lessons 1-85 Data (BANK1_RO)

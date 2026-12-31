@@ -138,7 +138,6 @@ msr_sfx:
   rts
 
 .segment "BANK2_RO"
-puz_tutor_img_load:          ; TUTORIMG2 is linked right after BANK2_RO
 .segment "BANK0"
 msr_main_sfx:
   ldx msr_timer

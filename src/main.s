@@ -3161,6 +3161,7 @@ nt_vs:    .incbin "build/nt_vs.bin"
 
 .include "commentary.inc"
 .include "ui_shell.inc"
+.include "tutor.inc"
 .include "training.inc"
 .include "scoring.inc"
 .include "puzzle_data.inc"

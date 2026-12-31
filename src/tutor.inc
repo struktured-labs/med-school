@@ -1,0 +1,105 @@
+; =====================================================================
+;  Cartoon professor tutor avatar (Training Mode + Puzzle Mode)
+;  Original art: 16x24 (2x3 tiles), two poses, CHR sprite tiles $F4-$FF.
+;    idle/talking  $F4 TL $F5 TR $F6 ML $F7 MR $F8 BL $F9 BR
+;    cheering      $FA TL $FB TR $FC ML $FD MR $FE BL $FF BR
+;  Head rows use sprite palette 2, body row sprite palette 3. Those two
+;  sprite palettes are unused by the game, so the tutor sets its own colours
+;  (auburn hair, skin, grey glasses outline; white coat, teal scrubs).
+;
+;  The cards use a fixed-bank trampoline. Gameplay already runs in Bank 0.
+; =====================================================================
+
+.pushseg
+.segment "CODE"
+; A = first tile, X/Y = screen position. mmc1_set_bank preserves X/Y.
+call_card_tutor:
+  sta exp_tmp4
+  lda mmc1_bank
+  pha
+  lda #0
+  jsr mmc1_set_bank
+  jsr tutor_card
+  pla
+  jmp mmc1_set_bank
+
+.segment "BANK0"
+TUTOR_HUD = 51             ; hud_1p terminates hudbuf here
+tutor_game:
+  ; refresh the tutor sprite palettes through the vblank HUD upload list
+  ldx #11
+@p:
+  lda tutor_palette,x
+  sta hudbuf+TUTOR_HUD,x
+  dex
+  bpl @p
+
+  ; One-pixel teaching bob, with an extra bounce during clears and wins.
+  ldy #33
+  lda nmi_count
+  and #16
+  beq :+
+  dey
+:
+  ldx #205
+  lda P1::state
+  cmp #ST_CLEARWAIT
+  beq @cheer
+  cmp #ST_WIN
+  beq @cheer
+  lda #$F4
+  bne @pose
+@cheer:
+  lda nmi_count
+  and #8
+  beq :+
+  dey
+  dey
+  dey
+:
+  lda #$F4+6
+@pose:
+  sta exp_tmp4
+  stx exp_tmp1
+  ldx #16*4                ; NEXT box starts at sprite 16
+  bne tutor_emit
+tutor_card:
+  stx exp_tmp1
+  ldx #0
+tutor_emit:
+  sty exp_tmp2
+  ldy #0
+@next:
+  lda @rows,y
+  clc
+  adc exp_tmp2
+  sta oam,x
+  lda exp_tmp4
+  sta oam+1,x
+  inc exp_tmp4
+  cpy #4
+  lda #2
+  adc #0                  ; palette 3 for the bottom pair
+  sta oam+2,x
+  tya
+  and #1
+  asl
+  asl
+  asl                     ; 0 or 8, carry clear
+  adc exp_tmp1
+  sta oam+3,x
+  inx
+  inx
+  inx
+  inx
+  iny
+  cpy #6
+  bcc @next
+  rts
+@rows:
+  .byte $FF,$FF,7,7,15,15 ; OAM stores screen Y minus one
+tutor_palette:
+  .byte 8, $3F, $18
+  tutor_colors
+  .byte 0
+.popseg

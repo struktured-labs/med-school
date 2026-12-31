@@ -73,19 +73,15 @@ exp_dispatch:
   .word puz_picker_tick, puz_result_tick, exp_records_tick
   .word trn_picker_enter, puz_picker_enter, exp_records_enter
 
-; Study opens in Bank 1 and must restore that bank after reading the board.
-call_study_b2:
-  lda #2
-  jsr mmc1_set_bank
-  jsr apply_preset_b2
-  lda #1
-  jmp mmc1_set_bank
-
+; Both board study (Bank 1) and round setup (Bank 0) return to
+; the calling bank after decoding the same preset.
 call_exp_apply_preset:
+  lda mmc1_bank
+  pha
   lda #2
   jsr mmc1_set_bank
   jsr apply_preset_b2
-  lda #0
+  pla
   jmp mmc1_set_bank
 
 call_case_review:
