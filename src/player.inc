@@ -988,116 +988,126 @@ note_run:                      ; colour in tmp3; records it, counts lines
   dec lines
 @r: rts
 
-find_clears:
-  ldx #0
-  txa
-  sta any
-@cm: sta mask,x
-  inx
-  bpl @cm
-  ; Walk the board in address order within each line. X is the
-  ; current cell or the exclusive end of a run. Keep row matches
-  ; ahead of columns for garbage color order, including crossings.
-  ldx #0
-  lda #8
-  sta tmp0                  ; exclusive end of this row
-@row:
+; X probes the fourth cell of a possible run. Check backwards. If
+; the third cell differs, the next run can only start at the fourth
+; cell or later. The same argument skips two or one on later misses.
+; Never skip a new line at a boundary or split a run longer than four.
+.macro scan_runs stride
+  .local line, probe, skip4, skip3, skip2, skip1, advance, extend, next
+  .if stride = 1
+    lda #8
+  .else
+    lda #0
+  .endif
+  sta tmp0                   ; exclusive row end or current column
+line:
+  lda tmp0
+  clc
+  .if stride = 1
+    adc #<(-5)
+  .else
+    adc #24
+  .endif
+  tax
+probe:
   lda board,x
   and #3
-  bne @horizontal
-  inx
-  bne @row_end
-@horizontal:
-  stx tmp1
+  beq skip4
   sta tmp3
-@right:
-  inx
-  cpx tmp0
-  beq @width
+  lda board-stride,x
+  and #3
+  cmp tmp3
+  bne skip3
+  lda board-2*stride,x
+  and #3
+  cmp tmp3
+  bne skip2
+  lda board-3*stride,x
+  and #3
+  cmp tmp3
+  bne skip1
+  jsr note_run
+  lda tmp3
+  sta any
+  sta mask-3*stride,x
+  sta mask-2*stride,x
+  sta mask-stride,x
+extend:
+  sta mask,x
+  .if stride = 1
+    inx
+    cpx tmp0
+    beq next
+  .else
+    txa
+    clc
+    adc #8
+    tax
+    bmi next
+  .endif
   lda board,x
   and #3
   cmp tmp3
-  beq @right
-@width:
+  beq extend
+skip3:
   txa
-  sec
-  sbc tmp1
-  cmp #4
-  bcc @row_end
-  jsr note_run
-  stx tmp2
-  ldy tmp1
-  lda tmp3
-  sta any
-@mark_row:
-  sta mask,y
-  iny
-  cpy tmp2
-  bne @mark_row
-@row_end:
-  cpx tmp0
-  bne @row
-  txa
-  bmi @columns
   clc
-  adc #8
-  sta tmp0
-  bne @row
+  adc #3*stride
+  bne advance
+skip4:
+  txa
+  clc
+  adc #4*stride
+  bne advance
+skip2:
+  txa
+  clc
+  adc #2*stride
+  bne advance
+skip1:
+  txa
+  clc
+  adc #stride
+advance:
+  tax
+  .if stride = 1
+    cpx tmp0
+    bcc probe
+  .else
+    bpl probe
+  .endif
+next:
+  .if stride = 1
+    lda tmp0
+    bmi :+
+    clc
+    adc #8
+    sta tmp0
+    jmp line
+:
+  .else
+    inc tmp0
+    lda tmp0
+    cmp #8
+    bcc line
+  .endif
+.endmacro
 
-@columns:
-  ldx #0
-  stx tmp0                  ; column number
-@column:
-  lda board,x
-  and #3
-  bne @vertical
-  txa
-  clc
-  adc #8
-  tax
-  bpl @column
-  bmi @next
-@vertical:
-  stx tmp1
-  sta tmp3
-@down:
-  txa
-  clc
-  adc #8
-  tax
-  bmi @height
-  lda board,x
-  and #3
-  cmp tmp3
-  beq @down
-@height:
-  txa
-  sec
-  sbc tmp1
-  cmp #4*8
-  bcc @col_end
-  jsr note_run
-  stx tmp2
-  ldy tmp1
-@mark_col:
-  lda tmp3
+find_clears:
+  lda #0
   sta any
-  sta mask,y
-  tya
-  clc
-  adc #8
-  tay
-  cpy tmp2
-  bne @mark_col
-@col_end:
-  txa
-  bpl @column
-@next:
-  inc tmp0
-  ldx tmp0
-  cpx #8
-  bcc @column
+  ldx #31
+@cm:
+  .repeat 4, i
+    sta mask+32*i,x
+  .endrepeat
+  dex
+  bpl @cm
+  ; Rows first, then columns, for garbage color order at crossings.
+  scan_runs 1
+  scan_runs 8
   rts
+.delmacro scan_runs
 
 apply_clear:
   lda #0
@@ -1892,10 +1902,13 @@ AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 .assert <AI_SCR = 0, error, "AI scratch page alignment"
 
 ev_copy:
-  ldx #127
+  ; Both planners can start on the same tick.
+  ldx #31
 @l:
-  lda board,x
-  sta AI_SCR,x
+  .repeat 4, i
+    lda board+32*i,x
+    sta AI_SCR+32*i,x
+  .endrepeat
   dex
   bpl @l
   rts

@@ -42,11 +42,33 @@ def check_cartridge():
     rng = random.Random(872)
     cases = [[0]*128, [1]*128, [1]*4+[2]*4+[0]*120,
              [3 if i%8==7 or i>=120 else 0 for i in range(128)]]
+    # Every possible start and end, including the final row and
+    # column. Short prefixes force the scan to resume immediately
+    # after a mismatch. Tails can contain another complete run.
+    for stride, size, base in ((1, 8, 120), (8, 16, 7)):
+        for start in range(size-3):
+            for end in range(start+4, size+1):
+                board = [0]*128
+                for n in range(size):
+                    color = 1 if n < start else 2 if n < end else 3
+                    board[base+stride*n] = color + 4*(n % 2)
+                cases.append(board)
+    # Multiple runs of the same color separated by exactly one gap.
+    for split in range(4, 12):
+        board = [0]*128
+        board[::8] = [3]*16
+        board[8*split] = 0
+        cases.append(board)
     for cut in range(8,128,8):
         cases.append([2 if cut-2 <= i < cut+2 else 0 for i in range(128)])
     for _ in range(80):
         cases.append([rng.choice((0,1,2,3,5,6,7)) for _ in range(128)])
-    for board in cases:
+    # Pack all 4**8 possible rows into 4096 boards, including empty
+    # cells. The independent scan also checks any vertical matches
+    # and attack order created by placing these rows together.
+    patterns = ([bits >> (2*x) & 3 for bits in range(first, first+16)
+                 for x in range(8)] for first in range(0, 65536, 16))
+    for board in itertools.chain(cases, patterns):
         r.nes.load(initial)
         for base,side in ((0x400,"P1::"),(0x500,"P2::")):
             for i,v in enumerate(board):
@@ -64,6 +86,27 @@ def check_cartridge():
             assert r.ram(base+128,128)==mask, (side,board)
             assert r.r(side+"lines")==len(colors)
             assert r.ram(r.L[side+"gcol"],min(4,len(colors)))==colors[:4]
+
+
+def check_simultaneous_scans():
+    """Two busy, settled bottles must finish their checks in one tick."""
+    from puzzle_mode import Rom, ROM, LAB
+    r = Rom(ROM, LAB)
+    r.start_game(12, 2, 0x55, 0xaa, mode=2, level2=12, speed2=2, nocopro=True)
+    r.step(0, 40)
+    for side in (1, 2):
+        base = 0x300 + 256*side
+        for i in range(128):
+            # Twelve filled rows with no like-colored neighbors.
+            r.w(base+i, 0 if i < 32 else 5 + (i+side)%3)
+        r.w(r.L[f"P{side}::state"], 2)
+        r.w(r.L[f"P{side}::vcount"], 96)
+    tick = r.r("ticks")
+    for delay, state in ((1, 0), (2, 1)):
+        r.step()
+        assert r.r("ticks") == (tick + delay) % 256
+        assert r.r("nmi_ready") == 3, "board and HUD missed vblank"
+        assert r.r("P1::state") == r.r("P2::state") == state
 
 
 def check_locks(board):
@@ -99,6 +142,7 @@ def check_locks(board):
 
 def main():
     check_cartridge()
+    check_simultaneous_scans()
     # Four identical cells straddling a row boundary are never a line.
     for cut in range(8,128,8):
         for left in (1,2,3):
