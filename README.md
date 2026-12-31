@@ -153,6 +153,10 @@ release its partner, then build a bridge that lands intact. Split Landing
 needs three waves. Last Link combines a bridge, two double clears and a
 slide under a suspended column to leave the bottle empty.
 
+In drills that require a clear, an attack, a chain or a specific wave
+count on every turn, MISSED DROP marks the first turn that fell short.
+Press RIGHT on the result card and step to that drop to inspect the board.
+
 Endurance (49–56) requires five to seven capsules. Alternate flat and
 upright clears, keep a chain going on seven separate locks, or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
@@ -197,7 +201,9 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7 and 81 use $32A–$33F in that order. Mirror totals, grades and clocks use the same
+at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
+81 and 83 use $32A–$341 in that order. Earlier times remain in the
+original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.

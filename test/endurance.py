@@ -2,6 +2,7 @@
 from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, enter_picker,
                            active_slot_base, select_lesson, retry_from_result, back_to_picker,
                            on_result)
+from pause_commentary import nt, NT0
 from fellowship import old_profile
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
 from puzzle_mode import steer_and_drop
@@ -61,6 +62,12 @@ def main():
         offset = 0x240+4*(idx-48)
         play(r,idx,start+[bad])
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
+        r.step(0,12)
+        feedback = nt(r,NT0)[12*32:13*32]
+        if idx in (49,53):  # Empty and single-chain goals allow quiet setups.
+            assert b"MISSED DROP" not in feedback
+        else:
+            assert f"MISSED DROP: {len(start)+1:02d}".encode() in feedback, (idx,feedback)
         retry_from_result(r)
         play(r,idx,start+[good])
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")

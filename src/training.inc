@@ -1717,6 +1717,10 @@ record_drop:
 @saved:
   rts
 
+; Training and Puzzle never share an attempt. Both reset this byte
+; when installing the opening. Zero means no missed drop.
+trn_first_miss = hint_turn
+
 trn_eval_lock:
   ; An incoming volley can finish the board without another capsule.
   lda exp_lock_flag
@@ -1733,12 +1737,12 @@ trn_eval_lock:
   adc #1
   cmp exp_cur_waves
   beq @credit
-  bne @track
+  bne @missed
 :
   cmp #OBJ_RUN
   bne :+
   lda exp_cur_lines
-  beq @track
+  beq @missed
   bne @credit
 :
   cmp #OBJ_SEND
@@ -1751,9 +1755,16 @@ trn_eval_lock:
   lda exp_cur_waves
 @qualify:
   cmp #2
-  bcc @track
+  bcc @missed
 @credit:
   inc exp_successes
+  jmp @track
+@missed:
+  lda trn_first_miss
+  bne @track
+  ldx exp_caps_used
+  inx
+  stx trn_first_miss
 @track:
   lda exp_cur_waves
   cmp exp_max_chain
@@ -2035,6 +2046,12 @@ trn_report_germs:
   lda P1::vcount
   jsr ui_put2d
 trn_result_grade:
+  lda trn_first_miss
+  beq :+
+  b1_text 12, 5, st_first_miss
+  lda trn_first_miss
+  jsr ui_put2d
+:
   ; Grade & Stars (row 13 & 16)
   b1_text 13, 5, str_trn_rgrade
   lda exp_grade
@@ -2048,43 +2065,27 @@ trn_result_grade:
   lda #23
   jsr ui_divider
 
-  lda #25
-  ldx #4
-  jsr ui_set_rc
   lda exp_result
   cmp #1
-  bne @ff
+  bne @retry
   lda trn_path_step
   bne @in_path
   lda exp_lesson
   cmp #TRN_LESSONS-1
-  bne :+
-  lda #<str_trn_end
-  sta exp_ui_ptr
-  lda #>str_trn_end
-  bne @success_text
+  bne @advance
+  b1_text 25, 4, str_trn_end
+  jmp @retry_line
 @in_path:
   cmp #5
-  bne :+
-  lda #<str_path_end
-  sta exp_ui_ptr
-  lda #>str_path_end
-  bne @success_text
-:
-  lda #<str_trn_rp1
-  sta exp_ui_ptr
-  lda #>str_trn_rp1
-@success_text:
-  sta exp_ui_ptr+1
-  jmp @pf
-@ff:
-  lda #<str_trn_rf1
-  sta exp_ui_ptr
-  lda #>str_trn_rf1
-  sta exp_ui_ptr+1
-@pf:
-  jsr b1_puts
-
+  bne @advance
+  b1_text 25, 4, str_path_end
+  jmp @retry_line
+@advance:
+  b1_text 25, 4, str_trn_rp1
+  jmp @retry_line
+@retry:
+  b1_text 25, 4, str_trn_rf1
+@retry_line:
   b1_text 26, 4, str_trn_rp2
 
   ; professor tutor on the result card: cheering on a pass, thoughtful on a fail

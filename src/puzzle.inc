@@ -1029,7 +1029,6 @@ apply_preset_b2:
   lda puz_flags,x
   jsr puz_unpack_flags
   ldy #0
-  sty hint_turn
   sty hint_high
   lda exp_caps_par
   cmp #2
@@ -1341,6 +1340,7 @@ apply_preset_b2:
   sta exp_lock_flag
   sta exp_result
   sta exp_successes
+  sta hint_turn            ; also first missed drop in Training
   rts
 @offset: .byte 16, 1, 0, 0
 @color: .byte 4,5,3,7,8,6,1,2,0
