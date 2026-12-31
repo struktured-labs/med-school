@@ -602,73 +602,57 @@ draw_nt:
   sta PPUADDR
   lda #$00
   sta PPUADDR
-  sta tmp0
+  tax                      ; X = ring position and low byte of output count
   lda #4
-  sta tmp1                 ; tmp1:tmp0 = 1024 bytes still to write
-  lda #0
-  sta tmp3                 ; flag bits left
-  tax                      ; X = ring write position
+  sta tmp1                 ; four pages left
+  lda #1
+  sta tmp2                 ; sentinel forces the first flag fetch
 @cmd:
   lda tmp1
-  ora tmp0
   beq @done
-  jsr @bit
+  lsr tmp2
+  bne @flag
+  ; The shifted-out sentinel supplies carry for the next flag byte.
+  ; @read preserves carry, including at a source page boundary.
+  jsr @read
+  ror
+  sta tmp2
+@flag:
   bcs @lit
-  ldy #0
-  lda (ptr),y
-  jsr @inc
-  sta tmp4
-  lda (ptr),y
-  jsr @inc
-  sta tmp5                 ; match length (2..255)
+  jsr @read
+  sta tmp4                 ; distance minus one
+  jsr @read
+  sta tmp5
   txa
-  sec
+  clc                      ; subtract one more for the actual distance
   sbc tmp4
-  sec
-  sbc #1                   ; ring index of the first match byte
-  sta tmp4
-@m:
-  ldy tmp4
+  tay
+@match:
   lda LZ_RING,y
-  inc tmp4
+  iny
   jsr @put
   dec tmp5
-  bne @m
+  bne @match
   jmp @cmd
 @lit:
-  ldy #0
-  lda (ptr),y
-  jsr @inc
+  jsr @read
   jsr @put
   jmp @cmd
-@bit:
-  lda tmp3
-  bne @have
-  ldy #0
-  lda (ptr),y
-  jsr @inc
-  sta tmp2
-  lda #8
-  sta tmp3
-@have:
-  dec tmp3
-  lsr tmp2                 ; C = next flag bit
-  rts
 @put:
   sta PPUDATA
   sta LZ_RING,x
   inx
-  lda tmp0
-  bne @p1
+  bne :+
   dec tmp1
-@p1:
-  dec tmp0
+:
   rts
-@inc:
+@read:
+  ldy #0
+  lda (ptr),y
   inc ptr
-  bne @i1
+  bne :+
   inc ptr+1
-@i1:
+:
   rts
 @done:
   jsr b1_preset_labels     ; still in bank 1 with rendering off

@@ -113,3 +113,50 @@ def check_attacks():
 
 check_attacks()
 print("PASS both VS queues, attack patterns, overflow cap and seed consumption")
+
+
+def check_backdrop(r, name, dynamic):
+    """Compare static tiles and all palette attributes to the packed screen."""
+    source = iter(Path(f"build/nt_{name}.bin").read_bytes())
+    expected = bytearray()
+    for flags in source:
+        for bit in range(8):
+            if flags & (1 << bit):
+                expected.append(next(source))
+            else:
+                distance = next(source) + 1
+                for _ in range(next(source)):
+                    expected.append(expected[-distance])
+            if len(expected) >= 1024:
+                break
+    assert len(expected) == 1024
+    # Skip just the live HUD, blinking prompt, selectors and playfields.
+    actual = bytes(r.nes.save())[9186:10210]
+    for top, left, height, width in dynamic:
+        for y in range(top, top+height):
+            start = y*32 + left
+            expected[start:start+width] = actual[start:start+width]
+    assert actual == expected, (name, [i for i in range(1024) if expected[i] != actual[i]])
+
+
+def check_transitions():
+    r = Rom("build/medschool.nes", "build/medschool.labels")
+    r.step(0, 48)
+    check_backdrop(r, "title", [(27, 10, 1, 8)])
+    r.press(0x10, gap=22)
+    check_backdrop(r, "menu", [(5, 4, 1, 25), (8, 16, 17, 7)])
+    setup = r.nes.save()
+    for mode, name, dynamic in (
+        (0, "game", [(5, 1, 10, 8), (10, 12, 16, 8)]),
+        (2, "vs", [(3, 4, 2, 24), (10, 4, 16, 8), (10, 20, 16, 8)]),
+    ):
+        r.nes.load(setup)
+        r.w(0x305, mode)
+        r.step(0, 6)
+        r.press(0x10, gap=38)
+        assert r.r("mode") == 2
+        check_backdrop(r, name, dynamic)
+
+
+check_transitions()
+print("PASS all four compressed screens and their palette attributes")
