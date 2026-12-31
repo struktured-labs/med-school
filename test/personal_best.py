@@ -74,7 +74,53 @@ def grade_only():
     assert r.ram(base+0x15,2) == [16,48] and best(r) == 205
 
 
+def study_race():
+    from training_mode import BTN_UP, BTN_RIGHT, BTN_DOWN
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    r.press(BTN_A, gap=12)
+    r.press(BTN_UP, gap=12)
+    assert b"DOWN: RACE" not in nt(r,NT0)
+    r.press(BTN_DOWN, gap=8)
+    assert r.nes[0x7811] == 2
+    r.press(BTN_A, gap=9)
+    wait_for_play(r)
+    mirror = [(4,2),(0,1)]
+    attempt(r, mirror, delay=60)
+    r.step(0,12)
+    clock = frames(r)
+    assert not best(r) and r.nes[0x781E] == 1
+    r.nes.reset()
+    enter_picker(r)
+    r.press(BTN_A, gap=12)
+    r.press(BTN_RIGHT, gap=12)
+    assert b"DOWN: RACE" not in nt(r,NT0)
+    saved = r.ram(0x6000,0x1800)
+    stamp = f"{clock/60:05.2f}S".encode()
+    for flipped in (True, False, True):
+        r.press(BTN_UP, gap=12)
+        assert (b"MIRROR" in nt(r,NT0)) == flipped
+        if flipped:
+            assert b"DOWN: RACE BEST "+stamp in nt(r,NT0)
+        else:
+            assert b"DOWN: RACE" not in nt(r,NT0)
+    r.press(BTN_DOWN, gap=9)
+    wait_for_play(r)
+    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    attempt(r, mirror, delay=60)
+    r.step(0,12)
+    assert frames(r) == clock and r.nes[0x781E] == 2
+    assert b"TIED BEST" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
+    retry_from_result(r)
+    attempt(r, mirror)
+    r.step(0,12)
+    assert r.nes[0x781E] == 1 and frames(r) < clock
+    assert not best(r)
+    assert r.ram(active_slot_base(r)+0x680,2) == list(frames(r).to_bytes(2,"little"))
+
+
 def main():
+    study_race()
     grade_only()
     revised_drill(12, b"UNDER THE LIP", [(3,0,4,13)], 0x334)
     revised_drill(13, b"FAST RETURN", [(4,3,3)], 0x336)
@@ -99,6 +145,14 @@ def main():
     r.press(BTN_A, gap=12)
     stamp = f"{t/60:05.2f}S".encode()
     assert b"BEST "+stamp in nt(r,NT0) and b"LEFT: RACE" in nt(r,NT0)
+    from training_mode import BTN_RIGHT, BTN_DOWN
+    card = r.nes.save()
+    r.press(BTN_RIGHT, gap=12)
+    assert b"DOWN: RACE BEST "+stamp in nt(r,NT0)
+    r.press(BTN_DOWN, gap=9)
+    wait_for_play(r)
+    assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)
+    r.nes.load(card)
     r.press(BTN_LEFT, gap=9)
     wait_for_play(r)
     assert b"RACE " in nt(r,NT0) and stamp in nt(r,NT0)

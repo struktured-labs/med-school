@@ -31,7 +31,8 @@ junk switch sides. Your capsule colors stay in the same order, so check
 which half should land on the left before you rotate. For Wall Kick,
 descend upright along the left wall and turn flat at the floor.
 UP on the study screen switches sides again. LEFT returns to the original
-tips and board. A or START plays the side on display. SELECT retries that
+tips and board. A or START plays the side on display. When that side has
+a saved best, press DOWN to race the time shown. SELECT retries that
 side during play. Each new lesson starts on its ordinary coach card.
 
 Mirror has its own grades, best times and 255 stars. Press SELECT in

@@ -844,9 +844,10 @@ trn_coach_tick:
   lda padnew
   and #BTN_LEFT
   beq :+
+@race:
   lda trn_best
   ora trn_best+1
-  beq :+
+  beq @start
   lda #1
   sta trn_race
   bne @launch
@@ -856,6 +857,9 @@ trn_coach_tick:
   beq @start
   jmp trn_study
 @tips:
+  lda padnew
+  and #BTN_DOWN
+  bne @race
   lda padnew
   and #BTN_UP
   bne @flip
@@ -1018,12 +1022,6 @@ trn_study:
   ldx exp_lesson
   jsr trn_grade
   jsr b1_put_grade
-  lda trn_best
-  ora trn_best+1
-  beq @boards
-  lda #' '
-  sta PPUDATA
-  jsr trn_print_best
   jmp @boards
 @title:
   ldx exp_lesson
@@ -1257,6 +1255,19 @@ trn_study:
 @drill:
   ldx exp_lesson
   jsr trn_show_obj
+  ; Race the side on display. Review screens have their own step controls.
+  lda exp_screen
+  cmp #ESCR_TRN_COACH
+  bne @controls_row
+  lda trn_best
+  ora trn_best+1
+  beq @controls_row
+  lda #26
+  ldx #3
+  jsr b1_set_rc
+  ldx #18
+  jsr @text
+  jsr trn_print_best
 @controls_row:
   lda #27
   ldx #3
@@ -1481,8 +1492,8 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach,<@flipped
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach,>@flipped
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach,<@flipped,<@race
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach,>@flipped,>@race
 @flipped: .byte "MIRROR GRADE ",0
 @plan_label: .byte "PLAN"
 @first: .byte "FIRST    ",0
@@ -1501,6 +1512,7 @@ trn_study:
 @coach: .byte "YOURS           COACH",0
 @locked: .byte "LOCKED          AFTER",0
 @back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
+@race: .byte "DOWN: RACE BEST ",0
 @controls: .byte "L:TIPS  UP:FLIP  A:PLAY",0
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
