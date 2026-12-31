@@ -119,7 +119,11 @@ call_start_round_b0:
   jsr mmc1_set_bank
   jmp start_round
 
+; A deliberate card exit can accept fresh menu taps immediately.
+; Keep the post-match grace period on lv20_menu_gate only.
 call_enter_menu:
+  lda #11
+  jsr audio_sfx
   lda #0
   sta exp_mode
   sta exp_screen
@@ -127,7 +131,7 @@ call_enter_menu:
   sta cfg_mode
   lda #0
   jsr mmc1_set_bank
-  jmp enter_menu_game
+  jmp enter_menu
 
 
 ; A = active or pending slot page, X = lesson. Keep X intact while

@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
-    .venv/bin/python tools/check_release.py    # 41 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 42 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -257,7 +257,8 @@ selection stays put and the picker shows ALL SOLVED or TIER CLEAR until
 you move the cursor. UP and DOWN skip the read-only case count on these
 two screens. A or START plays the case on display even if you are still
 holding a direction when the next automatic step falls due. B returns
-to setup. Release and press LEFT or RIGHT again to scroll after a jump.
+to setup. A fresh direction there works immediately after leaving
+Training, Puzzle or Records. Release and press LEFT or RIGHT again to scroll after a jump.
 The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock. NECK means

@@ -706,10 +706,6 @@ trn_picker_tick:
   lda padnew
   and #BTN_B
   beq @ngo
-  lda #11
-  jsr audio_sfx
-  lda #ESCR_NONE
-  sta exp_screen
   jmp call_enter_menu
 @ngo:
   lda padnew

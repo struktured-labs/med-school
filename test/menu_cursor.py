@@ -193,8 +193,24 @@ def check_card_release():
             r.step(0, 10)
             assert r.nes[0x7811] == 2 and r.r("mode") == 3
             r.press(0x40, gap=12)
-        r.press(0x40, gap=12)
-        assert r.r("mode") == 1
+        # Exit is deliberate. A new tap from either controller should
+        # work as soon as setup appears, even during the old 30-frame delay.
+        card = r.nes.save()
+        for pad in (1, 2):
+            r.nes.load(card)
+            r.press(0x40, gap=8)
+            assert r.r("mode") == 1 and r.nes[0x305] == mode
+            r.step(0x02 if pad == 1 else 0, 1, btn2=0x02 if pad == 2 else 0)
+            r.step(0, 5)
+            assert r.nes[0x305] == mode-1, (mode, pad, "lost fresh LEFT")
+        if mode == 6:
+            # START can close Records. Holding it must not open it again.
+            r.nes.load(card)
+            r.step(0x10, 45)
+            assert r.r("mode") == 1 and r.nes[0x305] == mode
+            r.step(0, 4)
+            r.press(0x10, gap=12)
+            assert r.nes[0x7811] == screen
 
 
 def check_seed_repeat():

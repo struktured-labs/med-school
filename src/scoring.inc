@@ -706,10 +706,6 @@ exp_records_tick:
   lda padnew
   and #(BTN_B|BTN_START)
   beq @stay
-  lda #11
-  jsr audio_sfx
-  lda #ESCR_NONE
-  sta exp_screen
   jmp call_enter_menu
 @stay:
   lda padnew

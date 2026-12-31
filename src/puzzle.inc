@@ -695,10 +695,6 @@ puz_picker_tick:
   lda padnew
   and #BTN_B
   beq @nstart
-  lda #11
-  jsr audio_sfx
-  lda #ESCR_NONE
-  sta exp_screen
   jmp call_enter_menu
 @nstart:
   lda padnew
