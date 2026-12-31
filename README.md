@@ -265,7 +265,9 @@ first two clears leave blue and red on the short stacks. Keep them
 there for the final double while clearing the right side. In Mixed Ward,
 free the hanging yellow half to build the next double. A flat finish
 clears the last germ but strands the red row. Alternate flat and
-upright clears, keep a chain going on seven separate locks, or open
+upright clears. In Narrow Escape a tempting upright triple opens only
+one wall. Keep both crossings intact for a four-line clear on drop four.
+In later drills, keep a chain going on seven separate locks or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
 attacks while three volleys refill the lanes you just cleared. Play
 columns 5 and 7 three times. Start the last drop in 5 and slide left

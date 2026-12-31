@@ -67,6 +67,18 @@ def main():
             back_to_picker(r)
         select_lesson(r,idx)
         offset = 0x240+4*(idx-48)
+        if idx == 51:
+            # An upright triple now clears only one crossing and
+            # leaves the second wall blocked on the fourth drop.
+            opening = r.nes.save()
+            saved = r.ram(0x6000,0x1800)
+            play(r,idx,[(3,0),(3,0),(3,1),(4,3),(0,0),(6,0)])
+            r.step(0,12)
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 4
+            assert r.ram(0x7860,6) == [2,2,3,0,2,0]
+            assert b"DOWN: MISSED DROP 04" in nt(r,NT0)
+            assert r.ram(0x6000,0x1800) == saved
+            r.nes.load(opening)
         play(r,idx,start+[bad])
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)
@@ -92,6 +104,9 @@ def main():
             assert r.nes[0x781B] == 3
         else:
             assert r.nes[0x783E] == len(start)+1
+        if idx == 51:
+            assert r.ram(0x7860,6) == [2,2,2,4,2,2]
+            assert r.ram(0x7858,6) == [1]*6
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(start)+1,2]
         back_to_picker(r)
         select_lesson(r,idx)

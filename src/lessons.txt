@@ -666,10 +666,10 @@ OBJ_SEND 6 2 rb by yr br yb ry rb BANDGE
 .  .  .  b  y  .  .  .
 .  .  .  y  r  .  .  .
 .  .  .  y  r  .  .  .
-.  .  .  y  r  .  .  .
-y  b  .  r  b  .  r  y
-y  b  .  r  b  .  r  y
-Y  B  .  R  B  .  R  Y
+R  r  r  y  r  b  b  B
+y  b  y  r  b  y  r  y
+y  b  r  r  b  b  r  y
+Y  B  y  R  B  y  R  Y
 
 53 HIDDEN WINGS
 OPEN YELLOW LEFT OF RED.
