@@ -163,6 +163,7 @@ def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
     easy_layouts = set()
+    sweep_layouts = set()
     for pid, rec in recs.items():
         board = [0] * 128
         for ci, cv in rec["cells"]:
@@ -183,6 +184,8 @@ def verify_all_puzzles_offline(recs, sols):
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            if 211 <= pid <= 215 and step in (2,3):
+                assert orientation & 1 and (waves, lines) == (1, 3), (pid, step)
             if rec["cat"] == 13:
                 assert bool(waves) == (step == rec["par"]-1), (pid, step, waves)
             if rec["cat"] == 10:
@@ -295,6 +298,10 @@ def verify_all_puzzles_offline(recs, sols):
                 assert not gp.solve_puzzle(board, rec["queue"], rec["obj"], 3,
                                            rec["par"], straight=True), pid
         if rec["cat"] == 11:
+            if rec["diff"] == 2:
+                rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
+                assert rows not in sweep_layouts and tuple(row[::-1] for row in rows) not in sweep_layouts, pid
+                sweep_layouts.add(rows)
             assert rec["obj"] == gp.OBJ_EMPTY and not any(current), pid
             assert rec["par"] == (2,3,5)[rec["diff"]], pid
             if rec["diff"] < 2 and pid % 6 >= 4:
@@ -409,6 +416,9 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
         assert r.nes[0x784D] == rec["par"], (pid, "correct lock mistaken for a miss")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
+    if expect_pass and 211 <= pid <= 215:
+        assert not any(board)
+        assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
     if expect_pass and 12 <= pid <= 17:
         assert r.nes[0x781B] >= 3, pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
@@ -494,6 +504,17 @@ def replay_buckets(recs, sols):
                 r.step(0,12)
                 assert r.r("P1::vcount") == 2 and b"CLEARED TOO SOON" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid == 212:
+                # An upright finish takes the crossing but drops its
+                # survivor one column too far from the floor row.
+                from pause_commentary import nt, NT0
+                miss = {"solution": sols[pid]["solution"][:4] + [(4,12,3)]}
+                solve_active(r,pid,recs[pid],miss,expect_pass=False)
+                assert r.r("P1::vcount") == 3 and r.nes[0x784D] == 4
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                r.step(0,12)
+                assert b"CELLS LEFT:   04/00" in nt(r, NT0)
                 tap(BTN_SEL)
             if pid == 216:
                 # The upright finish hits the cross but misses the loose

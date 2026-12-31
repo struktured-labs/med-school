@@ -254,8 +254,11 @@ misses the goal.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
-it leaves behind. Hard starts with 51 or 54 cells and five drops. Look
-for a pair of crossings that can clear four lines together.
+it leaves behind. Hard starts with 48 to 54 cells and five drops.
+In cases 212 through 216, open both sides with upright three-line clears.
+Read the floor before the final drop. In 213 and 214 one half must fall
+three rows after its partner clears. In 215 and 216 the two colors
+need the same gap, one after the other.
 
 Triple Play requires at least three lines from one capsule. Each row and
 column counts once, including later waves from that lock. Easy takes two

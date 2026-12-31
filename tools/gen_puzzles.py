@@ -1175,6 +1175,39 @@ def pulse_check(diff, var):
     return compose_case(cols, pair, queue, moves, OBJ_PULSE, len(queue), var, diff)
 
 
+def split_sweep(var):
+    """Clear the two ceilings, then open a three-line well on each side."""
+    left, right = [(1,5),(0,4),(2,4),(1,7),(3,5)][var-1]
+    if var == 1:
+        # Bridge the two floor rows in a single wave.
+        cols = ['Y','Y','Y','','','B','B','B']
+        finish = (3,2)
+    elif var <= 3:
+        # One end clears the raised crossing. Its partner drops three rows.
+        cols = ['Y','Y','Y','','Bbb','...B','...B','...B']
+        finish = (3,0)
+    else:
+        # Both rows need the very same cell. Stand the capsule upright.
+        cols = ['Y','Y','Y','','B','B','B','']
+        finish = (3,1)
+    for x in range(8):
+        if x in (left,right):
+            cols[x] = cols[x].ljust(3,'.') + ('Bbb' if x == left else 'Rrr')
+        else:
+            cols[x] = cols[x].ljust(6,'.') + ('BR' if x < 4 else 'RY')
+    queue = ['yb', 'br', 'br', 'yr', 'by' if var == 1 else 'yb']
+    moves = [(3,0),(3,0),(left,1),(right,3),finish]
+    if var in (3,5):
+        queue[2:4] = reversed(queue[2:4])
+        moves[2:4] = reversed(moves[2:4])
+    for h, colors in [(8,'br'),(12,'yb')]:
+        for x in range(8):
+            c = colors[x//4]
+            cols[x] = cols[x].ljust(h if x in (3,4) else h+3,'.')
+            cols[x] += c.upper()+c*2 if x in (3,4) else c.upper()
+    return compose_case(cols,None,queue,moves,OBJ_EMPTY,0,var,2, rows=(0,4,9,9,12 if var in (2,3) else 15))
+
+
 def clean_sweep(diff, var):
     """All germs and all halves must disappear on the same finish."""
     shape = var // 2
@@ -1198,18 +1231,11 @@ def clean_sweep(diff, var):
         queue.insert(0,'rb')
         moves.insert(0,(3,2))
     if diff == 2:
-        pair = None
+        if var:
+            return split_sweep(var)
         cols = ['YyyBbb','...Y','...Y','...Y','...R','...R','...R','RrrYyy']
         queue, moves = ['by','ry'], [(0,1),(7,3)]
         layers = ['by','rb','yr']
-        if shape == 1:
-            cols[4:] = ['','','bbb','Yyy']
-            queue, moves = ['yb','by'], [(6,2),(0,1)]
-            layers = ['rb','yr','by']
-        if shape == 2:
-            cols[:4] = ['Yyy','Rrr','','']
-            queue, moves = ['yr','ry'], [(0,0),(7,3)]
-            layers = ['rb','yr','by']
         for h, colors in enumerate(layers):
             for col,color in enumerate(colors):
                 c = 3+col
@@ -1322,7 +1348,7 @@ def paint_columns(cols, pair, var):
     return b, colors
 
 
-def compose_case(cols, pair, queue, moves, obj, param, var, speed):
+def compose_case(cols, pair, queue, moves, obj, param, var, speed, *, rows=None):
     b, colors = paint_columns(cols, pair, var)
     red, blue = colors["r"], colors["b"]
     if var % 2:
@@ -1336,7 +1362,7 @@ def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     board = b
     sol = []
     for pid, (x,o) in zip(pills, moves):
-        y = max(y for cx,y,co in reachable_locks(board) if (cx,co) == (x,o))
+        y = rows[len(sol)] if rows else max(y for cx,y,co in reachable_locks(board) if (cx,co) == (x,o))
         sol.append((x,y,o))
         board,_,_ = lock_capsule(board,pid,x,y,o)
     assert replay_solution(b,pills,sol,obj,param)[0], (cols,var,sol)
@@ -1480,6 +1506,7 @@ def main():
     solutions = []
     seen_boards = set()
     easy_layouts = set()
+    sweep_layouts = set()
     cues, endings = [], []
     for cat in range(14):
         for diff in range(3):
@@ -1518,6 +1545,11 @@ def main():
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
+                if cat == 11 and diff == 2:
+                    occupied = tuple(i for i,v in enumerate(board) if v)
+                    shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
+                    assert shape not in sweep_layouts, case
+                    sweep_layouts.add(shape)
                 if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):
                     assert obj_param >= 2, case
                 staged = diff == 1 and cat in (1,2,3)
