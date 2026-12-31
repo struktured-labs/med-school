@@ -286,10 +286,13 @@ def main():
     select_lesson(r, 7)
     assert r.r("P1::vcount") == 3, f"expected 3 viruses, got {r.r('P1::vcount')}"
     assert r.nes[0x7818] == 3, f"expected par 3, got {r.nes[0x7818]}"
-    # Wrong plan: trigger the red column before staging anything.
+    # Taking the exposed yellow row immediately spends the second
+    # wave. Follow with the intended blue bridge and red trigger.
+    steer_and_drop(r, target_x=2, target_o=3)
+    assert r.r("P1::vcount") == 2 and r.nes[0x7858] == 1
+    steer_and_drop(r, target_x=5, target_o=0)
     steer_and_drop(r, target_x=1, target_o=1)
-    steer_and_drop(r, target_x=0, target_o=0)
-    steer_and_drop(r, target_x=7, target_o=0)
+    assert r.nes[0x781B] < 3
     assert on_result(r) and r.nes[0x781E] == 2, f"triggering before staging should fail 3x lesson, res={r.nes[0x781E]} waves={r.nes[0x781B]}"
     retry_from_result(r)
     steer_and_drop(r, target_x=1, target_o=0)   # stage red-yellow bridge
@@ -298,7 +301,8 @@ def main():
     assert r.r("mode") == 2, "staging capsule 2 should not end the drill"
     steer_and_drop(r, target_x=1, target_o=1)   # trigger
     assert on_result(r) and r.nes[0x781E] == 1, f"staged 3x combo should PASS, res={r.nes[0x781E]} waves={r.nes[0x781B]} vc={r.r('P1::vcount')}"
-    assert r.nes[0x781B] >= 3, f"expected 3-wave cascade, got {r.nes[0x781B]}"
+    assert r.ram(0x7858,3) == [0,0,3]
+    assert r.nes[0x781B] == 3, f"expected 3-wave cascade, got {r.nes[0x781B]}"
     assert r.r("P1::vcount") == 0
     print(f"OK  Lesson 8 (Build a 3x Combo) staged setup PASSED: max_chain={r.nes[0x781B]}; early trigger failed")
 
@@ -367,6 +371,9 @@ def main():
         assert on_result(r) and r.nes[0x781E] == 1, idx
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
+        if idx in (9,10,11):
+            expected_lines = {9:[2,1], 10:[1,1], 11:[2,2]}
+            assert r.ram(0x7860,2) == expected_lines[idx], idx
         print(f"OK  Lesson {idx+1} failed then passed")
     assert r.nes[0x781B] >= 3
 
