@@ -832,7 +832,23 @@ lock_pill:
   bne @write
 @vertical:
   cpy #8
-  bcc @write                 ; top row keeps only the lower half
+  bcs @linked
+  ; Only the lower half survives at the ceiling. Keep the sprite
+  ; covering the pending background upload consistent with that cell.
+  sta (tmp0),y
+  pha
+  ldy #0
+  cpx #0
+  beq :+
+  ldy #(HOLDN-HOLDB+1)       ; second HOLDB record
+:
+  ora #$80
+  sta HOLDB+1,y
+  lda #$FF
+  sta HOLDB+4,y
+  pla
+  bne @placed                ; original cell color, 1..3
+@linked:
   ora #$10
   sta (tmp0),y
   tya
@@ -842,6 +858,7 @@ lock_pill:
   ora #$20
 @write:
   sta (tmp0),y
+@placed:
   cpx #0
   bne @skip_review
   stx exp_cur_waves            ; P1 starts a fresh chain at lock

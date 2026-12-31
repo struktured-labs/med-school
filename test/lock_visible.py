@@ -37,6 +37,35 @@ def start(mode, pfx):
 def step(r, pfx, b):
     return r.step(b) if pfx == "P1::" else r.step(0, btn2=b)
 
+# Lock upright against a stack at the ceiling. The live upper half
+# belongs in the neck only until the lock clips it. During the split
+# upload the retained sprite must agree with the single in board RAM.
+for name, mode, bx, pfx, bbase in LAYOUTS:
+    r = start(mode, pfx)
+    slot = 0x208 if pfx == "P2::" else 0x200
+    initial = r.nes.save()
+    for button in (0x80, 0x40):
+        for col in (3, 4):
+            r.nes.load(initial)
+            for row in range(1, 16):
+                r.w(bbase+row*8+col, 5+row%3)
+            if col == 4:
+                step(r, pfx, 1)
+            step(r, pfx, button)
+            live = r.ram(slot, 8)
+            assert live[4] == 71 and live[7] == (bx+col)*8
+            for _ in range(2):
+                step(r, pfx, 4)
+                if r.r(pfx+"state") != 1:
+                    break
+            assert r.r(pfx+"state") == 2
+            cell = r.nes[bbase+col]
+            assert cell == live[1] & 3 and cell != 0
+            held = r.ram(slot, 8)
+            check(f"{name} clipped lock column {col} turn {button}",
+                  held[:4] == [79, 0x80+cell, 0, (bx+col)*8] and held[4] == 255,
+                  str(held))
+
 for name, mode, bx, pfx, bbase in LAYOUTS:
     r = start(mode, pfx)
     prev_px = r.r(pfx + "px"); bad_cnt = bad_lag = back = skipped = n = 0
