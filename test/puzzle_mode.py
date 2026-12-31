@@ -506,6 +506,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     if expect_pass and 211 <= pid <= 215:
         assert not any(board)
         assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
+    if expect_pass and pid in (81,83):
+        assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (37,38,39):
         assert r.ram(0x781B,2) == {37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
     if expect_pass and 12 <= pid <= 17:
@@ -577,6 +579,21 @@ def replay_buckets(recs, sols):
                 r.step(0, 12)
                 assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
+                tap(BTN_SEL)
+            if pid in (81,83):
+                # The former solutions only needed one right tap or turn
+                # after an untouched opener. Both now leave the caps intact.
+                last = (4,1,0) if pid == 81 else (3,1,1)
+                solve_active(r,pid,recs[pid],{"solution":[(3,2,0),last]},expect_pass=False)
+                assert r.r("P1::vcount") == 5 and r.nes[0x781B] == 0
+                assert r.nes[0x784D] == 0
+                tap(BTN_SEL)
+                # Clear both caps, then take the wrong side or play flat.
+                # The second lock scores but misses exactly one germ.
+                last = (3,5,2) if pid == 81 else (3,5,0)
+                solve_active(r,pid,recs[pid],{"solution":[(3,2,2),last]},expect_pass=False)
+                assert r.r("P1::vcount") == 1 and r.nes[0x784D] == 1
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 73:
                 from pause_commentary import nt, NT0

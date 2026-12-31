@@ -654,6 +654,19 @@ def medium_edges(cat, var):
             cols[3]='byrbyry'+'bbb'+'Rrr'
             queue[1]='bb'
             moves[1]=(4,1)
+        if var in (3,5):
+            # The reflected neck must also require turning the first pair.
+            queue[0], moves[0] = 'ry', (3,0)
+        if var == 3:
+            # Two matching side towers, only one beside buried yellow.
+            cols[2] = 'rybryryBbb'
+            cols[3] = 'byrbyrbYyyRrr'
+            cols[5] = 'rbybyrybbb'
+            queue[1] = 'yb'
+        if var == 5:
+            # Drop red through the short blue stack into the side row.
+            cols[4:] = ['rbyrbyrBbbYyy','byryrybR','brybybyr','ryrbyryr']
+            queue[1] = 'br'
         obj = OBJ_NECK_CLR
     return compose_case(cols,pair,queue,moves,obj,0,var,1)
 
@@ -1545,16 +1558,18 @@ def tuck_cue(board, target):
     return x, row, suffix
 
 
-def wins_without_steering(board, queue, par, obj, param):
+def wins_without_steering(board, queue, par, obj, param, *, tap=None):
+    """Drop from spawn, optionally changing one opening pose by one tap."""
     route = []
     current = board
-    for pill in queue[:par]:
-        if not can_place(current, 3, 0, 0):
+    for step, pill in enumerate(queue[:par]):
+        x, o = tap[1:] if tap and step == tap[0] else (3, 0)
+        if not can_place(current, 3, 0, 0) or not can_place(current, x, 0, o):
             return False
         y = 0
-        while y < 15 and can_place(current, 3, y+1, 0):
+        while y < 15 and can_place(current, x, y+1, o):
             y += 1
-        route.append((3, y, 0))
+        route.append((x, y, o))
         current, _, _ = lock_capsule(current, pill, *route[-1])
         if not count_viruses(current):
             return replay_solution(board, queue, route, obj, param)[0]
@@ -1668,6 +1683,12 @@ def main():
                 else:
                     raise ValueError(f"No valid layout for {case}")
                 assert not wins_without_steering(board, queue, par, obj_type, obj_param), case
+                if par > 1:
+                    for step in range(par):
+                        for x, turn in ((2,0), (4,0), (3,1), (3,3)):
+                            tap = (step, x, turn)
+                            assert not wins_without_steering(board, queue, par, obj_type,
+                                                             obj_param, tap=tap), (case, tap)
                 # Record a route for optional coaching. The first four rotations
                 # use one byte. The fifth gets a second byte. Each move adds its anchor cell
                 # (left or bottom half) and a flag for an obstructed drop.

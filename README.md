@@ -248,8 +248,10 @@ grades carry over.
 Medium 1-Move Clear has four cascades and two upright slides. Every board
 has at least 24 filled cells and a tempting partial clear. Medium Neck
 Escape starts with two tall stacks hiding the next targets. Both stacks
-have to open on the same drop. The six cases in each set replace the
-earlier layouts in place, keeping earned grades.
+have to open on the same drop. In case 82, check which blue tower
+sits beside the buried yellow germ before committing the second pair.
+In case 84, send the upper half through the stack to complete the side
+row. Earlier grades carry over.
 
 Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
 Every one of these 18 boards offers an opening clear that leaves no way to

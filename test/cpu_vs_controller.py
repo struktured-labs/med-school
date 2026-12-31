@@ -53,6 +53,9 @@ CASES = [
 
 tmpl = open(os.path.join(HERE, "cpu_vs_controller.lua.tmpl")).read()
 work = tempfile.mkdtemp(prefix="ms_cpuvs_")
+# Retain the scripts and match logs, but release six emulator profiles
+# and their desktop caches once all child processes have exited.
+profiles = tempfile.TemporaryDirectory(dir=work, prefix="profiles_")
 procs = []
 for name, ch, diff, _, _ in CASES:
     lua = tmpl
@@ -62,15 +65,16 @@ for name, ch, diff, _, _ in CASES:
               .replace("__TAG__", name).replace("__FRAMES__", str(FRAMES)).replace("__OUT__", work + "/"))
     path = os.path.join(work, name + ".lua")
     open(path, "w").write(lua)
-    home = os.path.join(work, "home_" + name)
+    home = os.path.join(profiles.name, name)
     os.makedirs(home)
-    env = dict(os.environ, HOME=home, QT_QPA_PLATFORM="xcb")
+    env = dict(os.environ, HOME=home, XDG_CACHE_HOME=os.path.join(home, ".cache"), QT_QPA_PLATFORM="xcb")
     env.pop("WAYLAND_DISPLAY", None)
     cmd = ["timeout", "600", "xvfb-run", "-a", "-s", "-screen 0 640x480x24",
            "fceux", "--loadlua", path, ROM]
     procs.append((name, subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
 for _, p in procs:
     p.wait()
+profiles.cleanup()
 
 fails = 0
 for (name, ch, diff, minc, need_soft), _ in zip(CASES, procs):
