@@ -111,6 +111,9 @@ new_round:
   sta score+1
   sta score+2
 @round:
+  ; A retry or the other player winning can interrupt a throw or fall.
+  sta throw_t
+  sta HOLDN
   sta speedups
   sta locked
   sta chain_v
@@ -131,9 +134,7 @@ new_round:
   ldx #1
   lda pills,x
   sta cur_id
-  inx
-  lda pills,x
-  sta nxt_id
+  sta nxt_id                 ; before the first spawn, NEXT is the opening pair
   ldx #PNUM
   lda #0
   sta gq_n,x

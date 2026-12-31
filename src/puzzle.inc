@@ -1234,7 +1234,6 @@ apply_preset_b2:
   sta P1::pidx
   lda pills+1
   sta P1::cur_id
-  lda pills+2
   sta P1::nxt_id
 
   lda exp_mode

@@ -105,6 +105,35 @@ for mode, columns in ((0, (12,)), (2, (4, 20))):
         r.step()
         check(f"{len(columns)}P board upload frame {tick} phase {phase}", read_boards() == expected)
 
+# A VS round can end while the other capsule is falling or still
+# on its throw arc. Watch through the first throw of the next round.
+for side in (1, 2):
+    for flying in (False, True):
+        r = Rom(ROMF, LABF)
+        r.start_game(0, 0, 27, 37, mode=2, level2=0)
+        r.step(0, 14 if flying else 50)
+        player = f"P{side}::"
+        assert bool(r.r(player+"throw_t")) == flying and r.r(player+"state") == 1
+        r.w(r.L[f"P{3-side}::state"], 5)  # opposite bottle just cleared
+        r.step(0, 16)
+        assert r.r("mstate") == 1
+        bx = 4 if side == 1 else 20
+        base = 0x400 if side == 1 else 0x500
+        preview = 0x210 + 8*(side-1)
+        for tick in range(24):
+            r.step(16 if tick == 0 else 0)
+            if r.r("round_no") == 2 and r.r(player+"state") == 1:
+                break
+            before = r.ram(preview, 8)
+        assert r.r("round_no") == 2 and r.r(player+"throw_t") == 24
+        # First visible throw starts exactly at the old NEXT position.
+        thrown = r.ram(0x200+8*(side-1), 8)
+        assert thrown[0] == 55 and thrown[3] == 8*(bx+3)
+        check(f"VS P{side} previous throw={flying} opens with correct NEXT", before == thrown,
+              f"{before} -> {thrown}")
+        check(f"VS P{side} previous throw={flying} no ghost at spawn",
+              not extra_cells(r, r.frame, bx, base))
+
 ok = all(checks)
 print("%d/%d lock/slide render checks passed" % (sum(checks), len(checks)) if ok else "LOCK/SLIDE RENDER CHECKS FAILED")
 sys.exit(0 if ok else 1)

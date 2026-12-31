@@ -404,7 +404,27 @@ def check_case_chart():
     check(r, b"CASE #181    1X OK 0/2", b"PULSE CHECK  EASY", rule)
 
 
+def check_retry_preview():
+    r = start(6)
+    r.step(0, 24)
+    r.press(BTN_LEFT, hold=1, gap=2)
+    assert r.r("P1::px") == 2 and r.frame[80:88,112:128,:3].max() > 60
+    second = r.ram(0x210, 8)
+    for tick in range(16):
+        r.step(BTN_SEL if tick == 0 else 0)
+        if r.r("P1::throw_t") == 24:
+            break
+        preview = r.ram(0x210, 8)
+    # The first visible frame after SELECT used to show the abandoned
+    # pair in the bottle and the second pair waiting in NEXT.
+    assert r.r("P1::throw_t") == 24
+    assert r.frame[80:88,96:160,:3].max() < 60
+    assert preview == r.ram(0x200, 8) and preview != second
+    assert r.ram(0x210, 8) == second
+
+
 def main():
+    check_retry_preview()
     check_long_plan()
     check_pending_goal()
     check_case_chart()
