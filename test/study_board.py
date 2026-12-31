@@ -387,6 +387,16 @@ def main():
         # Check the path offered by each card, then restore the emulator
         # to that card to launch its ordinary lesson as well.
         state = r.nes.save()
+        # A direct launch cannot borrow par or speed from Study.
+        # SELECT reloads the record from gameplay without a coach card.
+        r.press(BTN_START,gap=8)
+        wait_for_play(r)
+        direct = opening(r)
+        r.press(BTN_SEL,gap=8)
+        wait_for_play(r)
+        assert r.nes[0x781D] == 1 and opening(r) == direct, title
+        assert r.ram(0x6000,0x1800) == saved
+        r.nes.load(state)
         # Independent browsing follows the same five titles, including
         # wraparound, without entering the path or changing saved grades.
         following = paths[idx][(paths[idx].index(idx)+1)%5]
@@ -425,6 +435,7 @@ def main():
         else:
             assert not plan.strip(), (title,plan)
         before = opening(r)
+        assert before == direct, title
         assert before[:2] == (board, queue), title
         assert before[2] == [len(queue)-1, objectives.index(objective), param], title
         assert before[3] == speed, title

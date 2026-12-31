@@ -1001,23 +1001,39 @@ trn_coach_draw:
   jmp screen_on
 
 ; trn_budgets packs speed, par and instructor in 2, 3 and 3 bits.
-trn_draw_par:
+trn_prepare_budget:
+  jsr trn_budget
+  sta exp_caps_par
+  sty P1::speed
+  rts
+
+; X = lesson, A = par, Y = speed. Check the index before the bank
+; switch so the header and the board always refer to the same drill.
+trn_budget:
   ldx exp_lesson
+  cpx #TRN_LESSONS
+  bcc :+
+  ldx #0
+  stx exp_lesson
+:
   lda trn_budgets,x
   lsr
   lsr
   lsr
+  pha
+  lsr
+  lsr
+  lsr
+  tay
+  pla
   and #7
+  rts
+
+trn_draw_par:
+  jsr trn_budget
   ora #'0'
   jsr trn_emit
-  ldx exp_lesson
-  lda trn_budgets,x
-  asl
-  rol
-  rol
-  and #3
-  tax
-  lda @speed,x
+  lda @speed,y
   jmp trn_short_text
 @speed: .byte str_coach_low-trn_grad, str_coach_med-trn_grad, str_coach_hi-trn_grad
 
@@ -1241,6 +1257,7 @@ trn_study:
   pha
   lda #EXP_TRAINING
   sta exp_mode
+  jsr trn_prepare_budget
   jsr call_exp_apply_preset
   pla
   sta exp_mode
@@ -1964,7 +1981,7 @@ trn_launch_play:
   jsr trn_load_best
   lda #EXP_TRAINING
   sta exp_mode
-  ldx exp_lesson
+  jsr trn_prepare_budget
   lda trn_budgets,x
   and #7
   sta P1::avatar

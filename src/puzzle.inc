@@ -1024,11 +1024,6 @@ apply_preset_b2:
   cmp #EXP_TRAINING
   bne @case
   ldx exp_lesson
-  cpx #TRN_LESSONS
-  bcc :+
-  ldx #0
-  stx exp_lesson
-:
   lda trn_rec_lo,x
   sta exp_ui_ptr
   lda trn_rec_lo+1,x
@@ -1097,21 +1092,18 @@ apply_preset_b2:
   bne @queue
 @header:
   stx exp_tmp4             ; X reached zero, no shared route
-  lda exp_lesson
-  lsr
-  tax
-  lda trn_goals_packed,x
-  bcc :+
-  lsr
-  lsr
-  lsr
-  lsr
-:
-  and #15
-  sta exp_obj_type
+  ; Bank 1 supplied par and speed on study or launch. SELECT
+  ; during live play keeps both fields and reloads this same record.
   ldy #0
   lda (exp_ui_ptr),y
-  jsr puz_unpack_flags
+  and #15
+  sta exp_obj_type
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  sta exp_obj_param
   iny
 @queue:
   ; Clear board1 & mask1
