@@ -68,6 +68,23 @@ def check_page_steps():
         assert screen[(6+offset)*32+3] == 0x82
 
     check(0)
+    # At the first row UP alone already crosses a page boundary.
+    # SELECT alone starts the next list. Either order must end on
+    # the previous list, even if the first press started a redraw.
+    for page in (0,1,2):
+        if page:
+            tap(r,BTN_SEL)
+        state = r.nes.save()
+        for first in (BTN_UP,BTN_SEL):
+            for stagger in (1,7):
+                r.nes.load(state)
+                r.step(first,stagger)
+                r.step(BTN_UP|BTN_SEL,42)
+                check((page-1)%10)
+        r.nes.load(state)
+    tap(r,BTN_UP|BTN_SEL)
+    tap(r,BTN_UP|BTN_SEL)
+    check(0)
     for page in reversed(range(10)):
         tap(r,BTN_UP|BTN_SEL)
         check(page)

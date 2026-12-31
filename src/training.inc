@@ -237,6 +237,10 @@ trn_path_step = exp_daily_step
 trn_path_pos = exp_puz_list
 PATH_COUNT = TRN_LESSONS / 5
 
+; The second bottle is idle in the list. Keep the position before
+; the first button so slightly staggered UP and SELECT still move one page.
+trn_page_from = $057B
+trn_page_grace = $057C
 trn_picker_enter:
   jsr msr_reset
   lda #3
@@ -247,6 +251,7 @@ trn_picker_enter:
   sta exp_arm
   sta trn_mirror
   sta trn_path_step
+  sta trn_page_grace
   jmp trn_picker_draw
 
 trn_picker_draw:
@@ -509,22 +514,52 @@ trn_find:
   jmp screen_on
 
 trn_picker_tick:
-  jsr call_msr_tick
   lda exp_lesson
   sta exp_tmp7
+  ; Sample real edges before repeat. Allow eight input polls for
+  ; the other button, including when the first press changed pages.
+  ldx #0
+  lda pad1
+  ora pad2
+  and #(BTN_SELECT|BTN_UP)
+  beq @set
+  cmp #(BTN_SELECT|BTN_UP)
+  beq @both
+  lda padnew
+  beq @age
+  and #(BTN_SELECT|BTN_UP)
+  beq @set
+  lda exp_lesson
+  sta trn_page_from
+  ldx #8
+  bne @set
+@age:
+  ldx trn_page_grace
+  beq @normal
+  dex
+@set:
+  stx trn_page_grace
+@normal:
+  jsr call_msr_tick
   lda padnew
   and #BTN_SELECT
-  bne :+
+  bne @forward
   lda padnew
   and #(BTN_LEFT|BTN_RIGHT)
   beq @vertical
   jmp trn_find
-:
-  lda pad1
-  ora pad2
-  and #BTN_UP
-  beq @forward
+@both:
+  lda padnew
+  and #(BTN_SELECT|BTN_UP)
+  beq @set
+  jsr msr_reset
+  ldy trn_page_grace
+  stx trn_page_grace
   lda exp_lesson
+  cpy #0
+  beq @back
+  lda trn_page_from
+@back:
   cmp #TRN_FIRST_PAGE
   bcs :+
   lda #((TRN_LESSONS-1) & $F8)
