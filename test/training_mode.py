@@ -399,7 +399,7 @@ def main():
     # Wrong plan first, then solve the same board on retry. The third
     # coordinate is the entry column. The fourth changes the slide height.
     drills = [
-        ([(5,1),(1,1)], [(1,0),(5,1)]),  # waste red on the short stack
+        ([(2,2),(3,0)], [(1,0),(3,0)]),  # clear two but separate the reds
         ([(6,1),(2,1)], [(6,1),(6,1)]),  # close only the exposed row
         ([(2,0),(2,0)], [(2,2),(2,0)]),  # reverse the cleanup pair
         ([(3,0,4)], [(3,0,4,13)]),       # a floor slide misses the raised gap
@@ -416,6 +416,9 @@ def main():
             play(r, *move)
         r.step(0, 12)
         assert on_result(r) and r.nes[0x781E] == 2, (idx, r.r("mode"), r.nes[0x781E])
+        if idx == 9:
+            assert r.ram(0x7860,2) == [2,1]
+            assert r.r("P1::vcount") == 1 and r.nes[0x400+11*8+1] == 5
         if idx == 10:
             # The exposed end also completes the row, but the germ
             # below the former yellow cap remains at the bottom.
@@ -441,8 +444,19 @@ def main():
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
         if idx in (9,10,11):
-            expected_lines = {9:[2,1], 10:[1,2], 11:[2,2]}
+            expected_lines = {9:[2,2], 10:[1,2], 11:[2,2]}
             assert r.ram(0x7860,2) == expected_lines[idx], idx
+        if idx == 9:
+            assert r.ram(0x7870,2) == [9,9]
+            # The first clear leaves the two-wide shaft open. Drop
+            # through it and slide twice to match from underneath.
+            retry_from_result(r)
+            play(r,1,0)
+            play(r,3,0,1,12)
+            r.step(0,12)
+            assert on_result(r) and r.nes[0x781E] == 1
+            assert r.ram(0x7860,2) == [2,2]
+            assert r.ram(0x7870,2) == [9,13] and r.nes[0x7869] == 4
         print(f"OK  Lesson {idx+1} failed then passed")
     assert r.nes[0x781B] >= 3
 

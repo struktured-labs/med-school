@@ -107,14 +107,17 @@ OBJ_NECK_CLR 0 0 yr yb BANDGE
 
 10 READ THE NEXT
 NEXT IS DOUBLE RED.
-SAVE THE SHORT RED STACK.
-PAIR THE TALL TWO FIRST.
+EITHER SIDE CLEARS TWO.
+LEAVE TWO REDS TOGETHER.
 CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 ry rr yb PILL
-.  .  .  .  y  .  .  .
-r  r  y  .  r  .  .  b
-y  r  y  r  b  r  y  y
-b  R  Y  b  y  R  b  r
+.  r  y  r  r  .  .  .
+b  r  y> r< r  y  .  b
+y  R  Y  R  R  y  b  y
+b  .  .  .  .  b  y  r
+y  r  .  .  b  y  r  b
+r  b  .  y  r  b  b  r
+b  y  .  b  y  r  b  y
 
 11 BURIED RED
 CLEAR THE YELLOW PAIR.
