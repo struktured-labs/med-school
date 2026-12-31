@@ -44,6 +44,14 @@ def result(r):
     raise AssertionError(("no verdict", r.ram(0x7810, 16)))
 
 
+def check_hud(r, pid, paused=False):
+    board = nt(r, NT0)
+    assert board[129:138].strip() == b"STILL"
+    assert board[162:165] == f"{pid+1:02}".rjust(3).encode(), (pid, board[161:170])
+    assert board[225:234].strip() == b"SELECT"
+    assert board[257:266].strip() == (b"RETRY" if paused else b"DROP")
+
+
 def play(r, pid, rec, moves, grade=5):
     board = [0]*128
     for c, value in rec["cells"]:
@@ -54,7 +62,7 @@ def play(r, pid, rec, moves, grade=5):
     for n, move in enumerate(moves):
         wait_pair(r)
         assert r.ram(0x400, 128) == board and r.nes[0x7815] == pid, (pid, n)
-        assert b"STILL" in nt(r, NT0)
+        check_hud(r, pid)
         for row, key in gp.controller_route(board, tuple(move)):
             for y in range(pose(r)[1], row):
                 r.press(BTN_DOWN, hold=1, gap=1)
@@ -75,6 +83,74 @@ def play(r, pid, rec, moves, grade=5):
     return low
 
 
+def check_landing(r):
+    """Hold only the final pair while either half of the bottle updates."""
+    start = r.nes.save()
+    for delay in (0, 1):
+        for turn in (0, BTN_A, BTN_B):
+            r.nes.load(start)
+            r.press(BTN_LEFT)
+            if turn:
+                r.press(turn)
+            r.step(0, 8+delay)
+            # An upright at column 2 starts with the top clipped by the
+            # shoulder. Both halves must become visible on the way down.
+            x, y, rotation = pose(r)
+            assert (x, y) == (2, 0)
+            board = r.ram(0x400, 128)
+            while gp.can_place(board, x, y+1, rotation):
+                y += 1
+            assert y > 1
+            assert r.frame[80:88, 112:120, :3].max() > 60
+            r.step(BTN_SEL)
+            assert pose(r) == (x, y, rotation)
+            r.step()
+            assert r.frame[80:88, 112:128, :3].max() < 60, (delay, turn)
+            for col, row in ((x, y), (x, y-1) if turn else (x+1, y)):
+                px, py = 96+8*col, 80+8*row
+                assert r.frame[py:py+8, px:px+8, :3].max() > 60, (delay, turn, col, row)
+    r.nes.load(start)
+    print("PASS hard drop removes old sprites and shows both landing halves")
+
+
+def check_edges():
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    r.press(BTN_A, gap=11)
+    for _ in range(80):
+        if r.r("P1::throw_t") == 2:
+            break
+        r.step()
+    assert r.r("P1::throw_t") == 2
+    before = r.nes.save()
+    moves = {BTN_LEFT: (2, 0, 0), BTN_RIGHT: (4, 0, 0), BTN_DOWN: (3, 1, 0),
+             BTN_A: (3, 0, 3), BTN_B: (3, 0, 1), BTN_UP: (3, 0, 0), BTN_SEL: None}
+    for port in (1, 2):
+        for key, expected in moves.items():
+            for delay in range(5):
+                r.nes.load(before)
+                if delay:
+                    r.step(0, delay)
+                r.step(key if port == 1 else 0, btn2=key if port == 2 else 0)
+                r.step(0, 5)
+                if key == BTN_SEL:
+                    assert (r.r("P1::state") != 1) == (delay >= 2)
+                else:
+                    assert pose(r) == (expected if delay >= 2 else (3, 0, 0)), (port, delay, key)
+    r.nes.load(before)
+    wait_pair(r)
+    r.press(BTN_START, gap=8)
+    paused = r.nes.save()
+    for port in (1, 2):
+        for key in (BTN_START, BTN_SEL):
+            r.nes.load(paused)
+            r.step(key if port == 1 else 0, 85, btn2=key if port == 2 else 0)
+            assert not r.r("paused") and r.r("P1::state") == 1
+            assert pose(r) == (3, 0, 0) and not r.nes[0x7817]
+            assert r.nes[0x787F] == int(key == BTN_START)
+    print("PASS 70 taps across the throw boundary and held retry/resume on both ports")
+
+
 def check_controls():
     r = picker()
     cases = puzzle_records()
@@ -88,6 +164,7 @@ def check_controls():
     assert b"FALL: STILL" in nt(r, NT0)
     r.press(BTN_A, gap=20)
     wait_pair(r)
+    check_landing(r)
     ready = r.nes.save()
     r.step(0, 600)
     assert pose(r) == (3, 0, 0) and r.nes[0x7817] == 0
@@ -123,6 +200,8 @@ def check_controls():
     r.press(BTN_A, gap=18)
     wait_pair(r)
     r.step(0, 85)
+    assert nt(r, NT0)[225:234].strip() == b"SPEED"
+    assert nt(r, NT0)[257:266].strip() == b"LOW"
     assert pose(r)[1] > 0
     r.press(BTN_SEL, gap=16)
     assert r.nes[0x781D]
@@ -182,7 +261,9 @@ def check_daily():
     for _ in range(3):
         r.press(BTN_START, gap=8)
         assert r.r("paused") and not r.r("pc_view")
+        check_hud(r, pid, paused=True)
         r.press(BTN_START, gap=8)
+        check_hud(r, pid)
     moves = json.loads(Path("test/puzzle_solutions.json").read_text())[pid]["solution"]
     play(r, pid, puzzle_records()[pid], moves, grade=4)
     assert b"PAUSED X03 -06 PTS" in nt(r, NT0)
@@ -224,6 +305,7 @@ def sweep():
 
 
 if __name__ == "__main__":
+    check_edges()
     check_controls()
     check_daily()
     sweep()

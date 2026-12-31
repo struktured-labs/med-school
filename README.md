@@ -381,6 +381,8 @@ Old saves open normally. Grades and streaks are independent of this history.
 On the picker, press **LEFT + SELECT** together to switch FALL between
 NORMAL (the default) and STILL. In STILL the capsule waits for you,
 even when resting on a ledge. Take as long as you need between taps.
+The panel replaces SPEED with the current SELECT action. DROP changes
+to RETRY while paused.
 
 | Tap | Action |
 | --- | --- |

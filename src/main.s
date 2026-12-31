@@ -1576,6 +1576,10 @@ upload_full_vs:
 ; Puzzle pauses never change nametables or construct the assessment.
 ; Keep the last sprites, tile buffers and tutor pose until resume.
 puzzle_pause:
+  lda puz_page
+  beq :+
+  jsr still_action
+:
   lda paused
   bne @enter
   lda pause_nmi
@@ -2069,6 +2073,14 @@ build_first_frame:
   cpx #40                 ; VS ends at 40, solo at 51
   bcc @header
   beq @ready
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @level
+  lda puz_page
+  beq @level
+  jsr still_action
+  jmp build_frame
+@level:
   lda P1::level
 @hundreds:
   cmp #100
@@ -2089,6 +2101,27 @@ build_first_frame:
   .byte 8,$21,$C1, 9,$22,$81, 9,$22,$C1
   .byte 2,$20,$6A, 2,$20,$7A, 1,$20,$8B
   .byte 1,$20,$9B, 8,$20,$A4, 8,$20,$B4
+
+; Combine the normal two- and three-digit transfers into a single
+; eight-tile line. Both paths end at hudbuf+11 with no extra uploads.
+.segment "BANK0"
+still_action:
+  ldy #10
+  lda paused
+  beq :+
+  ldy #21
+:
+  ldx #10
+@copy:
+  lda @actions,y
+  sta hudbuf,x
+  dey
+  dex
+  bpl @copy
+  rts
+@actions:
+  .byte 8,$21,$01,"  DROP  "
+  .byte 8,$21,$01," RETRY  "
 
 ; ------------------------------------------------------------- display build
 .segment "CODE"

@@ -180,10 +180,15 @@ sram_copy_active_to_target:
   ; Skip the slot header. INY wraps to zero for every full page.
   ldy #SRAM_HDR_SIZE
   ldx #>SRAM_SLOT_SIZE
+  ; A launch bookmark shares its frame budget with the board load.
+  ; Copy four bytes per branch. No group crosses the end of a page.
+  .assert SRAM_HDR_SIZE .mod 4 = 0, error, "unaligned save payload"
 @pl:
-  lda (ptr),y
-  sta (SRAM_DST_ZP),y
-  iny
+  .repeat 4
+    lda (ptr),y
+    sta (SRAM_DST_ZP),y
+    iny
+  .endrepeat
   bne @pl
   inc ptr+1
   inc SRAM_DST_ZP+1

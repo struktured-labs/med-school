@@ -622,9 +622,18 @@ fall_tick:
   beq @step
 @drop:
   jsr drop_legal
-  bcc @lock
+  bcc @land
   inc py,x
   jmp @drop
+@land:
+  ; A hard drop skips the final falling frame. Cache the landing
+  ; sprites before lock so the split background upload cannot leave
+  ; a second pair at the previous row, even after a clipped turn.
+  lda #BOARD_X
+  sta tmp0
+  jsr cache_pair
+  ldx #0
+  beq @lock
 @step:
   lda new,x
   and #BTN_DOWN
@@ -1437,6 +1446,7 @@ build_sprites:
   sta oam+OAMOFF+4
   rts
 @pill:
+cache_pair:
   ldx #PLAYER_OFFSET
   ldy #OAMOFF
   jsr ::P1::draw_capsule

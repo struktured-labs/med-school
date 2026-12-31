@@ -56,6 +56,25 @@ b1_preset_labels:
   inx
   dey
   bne @title
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @level
+  lda puz_page
+  beq @level
+  ; STILL has no speed. Draw the number once, freeing both small
+  ; live fields for one SELECT action that changes during pause.
+  b1_text 7, 2, st_still_select
+  lda exp_puz_idx
+  cmp #99
+  bcc :+
+  ui_position 5, 2
+  jmp @id
+:
+  ui_position 5, 3
+@id:
+  jsr ui_case_number
+  jmp @run
+@level:
   lda P1::level
   cmp #100
   bcc @run
