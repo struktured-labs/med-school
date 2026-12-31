@@ -296,11 +296,24 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] <= 6 or rec["cat"] in (12,13)) and rec["diff"] == 0:
+        if (rec["cat"] <= 7 or rec["cat"] in (12,13)) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
             easy_layouts.add(rows)
+            if pid in (127,129,131):
+                # Both sends are necessary. Check that even the triple
+                # cascade cannot replace the second attack.
+                wins = []
+                for first in gp.reachable_locks(board):
+                    after,w,l = gp.lock_capsule(board,rec["queue"][0],*first)
+                    if l < 2:
+                        continue
+                    for last in gp.reachable_locks(after):
+                        final,w2,l2 = gp.lock_capsule(after,rec["queue"][1],*last)
+                        if l2 >= 2 and not gp.count_viruses(final):
+                            wins.append(([first,last],w,w2))
+                assert wins == [(sol, *{127:(1,2),129:(3,1),131:(2,1)}[pid])], (pid,wins)
             if pid in (109,111,113):
                 assert (waves,lines) == (3,3), pid
                 # The doubles may turn either way, but a different
@@ -427,7 +440,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 54
+    assert len(easy_layouts) == 60
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -614,6 +627,9 @@ def replay_buckets(recs, sols):
         95: ([(1,9,0),(1,12,2)], 1),
         111: ([(0,13,1),(6,12,1)], 1),
         113: ([(0,13,1),(6,15,3)], 1),
+        127: ([(5,12,1),(0,12,1)], 1),
+        129: ([(6,12,2),(0,12,2)], 2),
+        131: ([(2,12,2),(3,15,2)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
     }
     for first in range(0, 252, 6):
@@ -726,6 +742,9 @@ def replay_buckets(recs, sols):
                 if pid == 208:
                     # Clearing one crossing leaves the floor entry blocked.
                     assert r.ram(0x781B,2) == [1,2]
+                if pid in (127,129,131):
+                    assert r.ram(0x7877,2) == [0xff,1]
+                    assert b"ATTACKS:      01/02" in nt(r,NT0)
                 if pid == 111:
                     assert b"BEST CHAIN:   03/03" in nt(r,NT0)
                 if pid in (39,111):

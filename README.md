@@ -313,7 +313,8 @@ Watch both goals. Case 110 can lose every germ in a short chain, while
 case 112 can chain three times and still leave a germ. Medium adds a fourth wave and a third capsule. Hard
 requires a five-wave chain in four capsules on boards with over 50 filled cells.
 Cross Fire asks you to make a VS attack on every drop. Clear at least two
-lines with one capsule, either together or in successive waves. Some cases
+lines with one capsule, either together or in successive waves. Even the
+three-wave opener in case 130 counts as one attack. Some cases
 require sliding under a suspended column to complete two lines at an
 intersection.
 

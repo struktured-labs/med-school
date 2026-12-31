@@ -1015,7 +1015,20 @@ def crossfire(diff, var):
     once, just like two lines in successive waves on the same lock.
     """
     shape = var // 2
-    if shape == 0:
+    if not diff and var == 1:
+        # Clear two towers at once, then let the top half turn the corner.
+        cols = ['yyy','Rrr','Yyy','','r','r','R','Bbb']
+        queue, moves = ['yr','br'], [(1,2),(7,1)]
+    elif not diff and var == 3:
+        # A triple cascade is still just one send. Save the two
+        # adjacent columns for the second attack.
+        cols = ['Rrr','Yb','yb','yb','B','','Rrr','Bbb']
+        queue, moves = ['ry','rb'], [(0,1),(6,0)]
+    elif not diff and var == 5:
+        # Sweep the entire entrance before sliding into the crossing.
+        cols = ['R','r','r','.RRR','Bbb','y','y','Y']
+        queue, moves = ['by','rb'], [(4,1),(3,0)]
+    elif shape == 0:
         # Uncover paired columns from the top down. Extra columns on
         # either side invite a plausible one-line play.
         cols = ['', 'Rrr', 'Yyy', '', '', 'Bbb', 'rrr', '']
@@ -1707,13 +1720,13 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat <= 6 or cat in (12,13)) and diff == 0:
+                if (cat <= 7 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if cat in (5,6) and diff == 0 and var % 2:
+                if cat in (5,6,7) and diff == 0 and var % 2:
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
