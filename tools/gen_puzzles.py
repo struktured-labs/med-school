@@ -797,9 +797,16 @@ def pressure_neck(var):
     shape = var // 2
     cols = [''] * 8
     pair = None
-    if shape == 0:
-        cols[1:5] = ['yrbyrbrYyy', 'bryrbyrBbb', 'byrbyryBbbRrr', 'rbyrbyrBbbYyy']
-        queue, moves = ['yr', 'bb', 'yb'], [(3, 2), (3, 0), (1, 0)]
+    if var == 1:
+        # Open the shifted double, then cut through the cap at the wall.
+        cols[:5] = ["byrYyyBbb","rybryryryr","bryrbyrBbb","byrbyryBbbYyy","rbyrbyryybRrr"]
+        cols[5:] = ["brr","rrb","by"]
+        pair = (12,5,"yb")
+        queue, moves = ["yr","bb","yb"], [(3,0),(2,2),(0,3)]
+    elif var == 0:
+        # Cut the short stack upright or leave a bridge for the final turn.
+        cols[2:6] = ["bryrybb","rbyrbyrbbbRrr","byrbrYyyBbYyy","rybyrBbb"]
+        queue, moves = ['yr', 'bb', 'yb'], [(3, 2), (4, 1), (4, 0)]
     elif var == 3:
         # The second double exposes the buried red on the outside.
         cols[2:5] = ['byryRrrBbb', 'rybryryBbbRrr', 'rbyrbyryybYyy']
@@ -2007,6 +2014,16 @@ def main():
                     budget = 0 if par == 1 else 2 if case == (11,0,5) else 1
                 if cat == 0 and diff == 1 and var in (2,3,5):
                     budget = 3  # read the stack and commit to the outer columns
+                if case == (4,2,0):
+                    budget = 4
+                    bridge = [sol[0], (4,5,0), (4,4,3)]
+                    assert replay_solution(board,queue,bridge,obj_type,obj_param)[0]
+                    mid = board
+                    for pill, move in zip(queue,bridge):
+                        controller_route(mid,move)
+                        mid,_,_ = lock_capsule(mid,pill,*move)
+                if case == (4,2,1):
+                    budget = 6
                 if case == (1,1,0):
                     budget = 5
                     for pose in reachable_locks(board):

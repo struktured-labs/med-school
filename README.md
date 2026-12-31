@@ -415,8 +415,11 @@ and four. Open the right shaft first. Swapping the setup drops can
 clear every germ but leave you one wave short.
 
 Hard Neck Escape gives you three drops. Open both stacks at once and
-save room for the finish. The last two cases require a slide under a
-shelf. Each of these 12 boards has only one winning opening cell and
+save room for the finish. In 85, stand the double upright or leave it
+flat as a bridge for a three-line finish. In 86, move the double one
+column right and save the final pair for the wall. The last two
+cases require a slide under a shelf. Each of these 12 boards has only
+one winning opening cell and
 at least one trap that clears germs. Earlier grades carry over.
 
 Easy Tuck & Slide starts with a floor slide and a two-cell opening.

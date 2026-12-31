@@ -705,6 +705,9 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
     if expect_pass and pid in (64,208):
         assert r.ram(0x781B,2) == ([2,2] if pid == 64 else [2,4])
+    if expect_pass and matched is None and pid in (84,85):
+        assert r.ram(0x7860,3) == ([2,1,2] if pid == 84 else [2,2,2])
+        assert r.ram(0x7858,3) == ([1,1,1] if pid == 84 else [1,1,2])
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (8,9,11):
@@ -862,6 +865,23 @@ def replay_buckets(recs, sols):
                     assert r.r("P1::vcount") == 1 and r.nes[0x470] == 5
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
                 tap(BTN_SEL)
+            if pid in (84,85):
+                # The tempting center clear still lets the last pair score
+                # twice. Check the surviving germs and the unsaved grade.
+                miss = ([(3,2,2),(4,5,1),(3,5,2)] if pid == 84 else
+                        [(3,2,2),(3,5,0),(7,6,3)])
+                solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
+                assert r.r("P1::vcount") == (2 if pid == 84 else 1)
+                assert r.ram(0x7858,3) == [1,1,2]
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+                if pid == 84:
+                    # A horizontal bridge also works, but only if the
+                    # last half drops through it to close the third line.
+                    alt = [(3,2,2),(4,5,0),(4,4,3)]
+                    solve_active(r,pid,recs[pid],{"solution":alt},matched=1)
+                    assert r.ram(0x7860,3) == [2,0,3]
+                    tap(BTN_SEL)
             if pid in (34,35,87):
                 # A center flip no longer solves either combo. Even after
                 # opening the neck, repeating the same shift misses a germ.
