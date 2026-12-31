@@ -2081,6 +2081,82 @@ preset_status:
 @goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
 .segment "CODE"
 
+; Both preset modes evaluate the settled bottle before handling
+; mode-specific clocks, volleys or streaks. Negative = fail immediately,
+; zero = goal unmet, positive = cleared. A missed target with no germs
+; left cannot be retried in the same bottle.
+preset_goal:
+  lda P1::state
+  cmp #ST_LOSE
+  beq @fail
+  lda exp_obj_type
+  ldx P1::vcount
+  beq @cleared
+  cmp #OBJ_HOLD
+  bne @pending
+  lda exp_max_lines
+  beq @pending
+@fail:
+  lda #$FF
+  rts
+@cleared:
+  cmp #OBJ_CLEAR_ALL
+  beq @pass
+  cmp #OBJ_HOLD
+  beq @pass
+  cmp #OBJ_TIME             ; deadline checked on lock in Training
+  beq @pass
+  jsr preset_measure
+  ldx exp_obj_type
+  cpx #OBJ_EMPTY
+  beq @zero
+  cpx #OBJ_NECK_CLR
+  beq @zero
+  cmp exp_obj_param
+  bcc @pending
+@pass:
+  lda #1
+  rts
+@zero:
+  cmp #0
+  beq @pass
+@pending:
+  lda P1::state
+  cmp #ST_WIN
+  beq @fail
+  lda #0
+  rts
+
+; A = objective. Result cards and grading use identical counters.
+preset_measure:
+  cmp #OBJ_NECK_CLR
+  beq neck_occupied
+  cmp #OBJ_EMPTY
+  beq occupied_cells
+  cmp #OBJ_CHAIN_2X
+  bne :+
+  lda exp_max_chain
+  rts
+:
+  cmp #OBJ_COMBO_2L
+  bne :+
+  lda exp_max_lines
+  rts
+:
+  lda exp_successes
+  rts
+
+preset_pass:
+  ldx #GR_S
+  lda exp_retries
+  beq :+
+  ldx #GR_A
+:
+  stx exp_grade
+  lda #1
+  sta exp_result
+  rts
+
 ; Count the settled bottle only. Live status and both results use
 ; the same count as the empty-bottle win check.
 occupied_cells:

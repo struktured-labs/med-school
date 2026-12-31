@@ -1926,52 +1926,9 @@ trn_eval_lock:
 @expired:
   jmp @failed
 @germs:
-  lda P1::state
-  cmp #ST_LOSE
-  beq @expired
-  lda P1::vcount
-  beq :+
-  lda exp_obj_type
-  cmp #OBJ_HOLD
-  bne @miss
-  lda exp_max_lines
-  bne @expired
-@miss:
-  jmp @not_met
-:
-  lda exp_obj_type
-  cmp #OBJ_PULSE
-  beq @count
-  cmp #OBJ_RUN
-  beq @count
-  cmp #OBJ_SEND
-  beq @count
-  cmp #OBJ_RELAY
-  bne @empty
-@count:
-  lda exp_successes
-  cmp exp_obj_param
-  bcc @miss
-  jmp @passed
-@empty:
-  cmp #OBJ_EMPTY
-  bne @chain
-  jsr occupied_cells
-  bne @miss
-  jmp @passed
-@chain:
-  cmp #OBJ_CHAIN_2X
-  bne @chk_neck
-  lda exp_max_chain
-  cmp exp_obj_param
-  bcc @miss
-  jmp @passed
-@chk_neck:
-  cmp #OBJ_NECK_CLR
-  bne @passed
-  jsr neck_occupied
-  bne @not_met
-@passed:
+  jsr preset_goal
+  bmi @expired
+  beq @not_met
   ; Resolution is part of the time. Ties keep the old clock.
   lda trn_best
   ora trn_best+1
@@ -1990,21 +1947,11 @@ trn_eval_lock:
   lda #1
   sta trn_faster
 @success:
-  lda #1
-  sta exp_result
-  lda exp_retries
-  bne @ga
-  lda #GR_S
-  sta exp_grade
-  lda #3
-  sta exp_stars
-  jmp @save
-@ga:
-  lda #GR_A
-  sta exp_grade
-  lda #2
-  sta exp_stars
-@save:
+  jsr preset_pass
+  .assert GR_S = 5 .and GR_A = 4, error, "star conversion"
+  dex
+  dex
+  stx exp_stars
   jsr trn_record_clear
   lda #4
   jsr audio_song
@@ -2012,8 +1959,6 @@ trn_eval_lock:
 
 @not_met:
   lda P1::state
-  cmp #ST_WIN
-  beq @failed
   ; A scheduled volley can still win at par (Free Finish, Rain Check).
   cmp #ST_SPAWN
   bne @par

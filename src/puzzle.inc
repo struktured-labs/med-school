@@ -1339,55 +1339,10 @@ puz_eval_lock:
   jsr puz_track_route
   inc exp_caps_used
 
-  ; A clearing lock in Hold Fire must finish every germ, even if
-  ; the matched cells were all loose halves.
-  lda P1::vcount
-  beq :+
-  lda exp_obj_type
-  cmp #OBJ_HOLD
-  bne @pending
-  lda exp_max_lines
-  bne @early
-@pending:
-  jmp @not_met
-@early:
-  jmp @failed
-:
-  lda exp_obj_type
-  cmp #OBJ_EMPTY
-  bne @other_goal
-  jsr occupied_cells
-  bne @debris
-  jmp @passed
-@debris:
-  jmp @failed
-@other_goal:
-  cmp #OBJ_NECK_CLR
-  beq @chk_neck
-  ; Clear-all and Hold Fire both have a non-counting goal.
-  cmp #OBJ_HOLD
-  beq @passed
-  cmp #OBJ_CLEAR_ALL
-  beq @passed
-  jsr puz_measure
-  cmp exp_obj_param
-  bcc @not_met
-  jmp @passed
-@chk_neck:
-  ; Verify rows 0..3 cols 3..4 are all empty
-  jsr neck_occupied
-  bne @not_met
-@passed:
-  lda #1
-  sta exp_result
-  lda exp_retries
-  bne @ga
-  lda #GR_S
-  jmp @sg
-@ga:
-  lda #GR_A
-@sg:
-  sta exp_grade
+  jsr preset_goal
+  bmi @failed
+  beq @not_met
+  jsr preset_pass
   lda exp_in_daily
   beq @nod
   ; SELECT can replay a solved case. Credit each step only once.
@@ -1403,10 +1358,6 @@ puz_eval_lock:
   jmp puz_result_enter
 
 @not_met:
-  ; Out of moves or topped out?
-  lda P1::state
-  cmp #ST_WIN              ; no germs left to continue a missed objective
-  beq @failed
   lda exp_caps_used
   cmp exp_caps_par
   bcc @keep_playing
@@ -1431,21 +1382,6 @@ puz_stat:
   .byte str_case_blocked-str_rec_empty, str_remain-str_rec_empty
   .byte str_puz_attacks-str_rec_empty, 0, str_relay-str_rec_empty, 0, str_beat-str_rec_empty
   .assert *-puz_stat = OBJ_HOLD, error, "puzzle stat table"
-
-; A = counting objective. Keep grading and displayed totals in sync.
-puz_measure:
-  cmp #OBJ_CHAIN_2X
-  bne :+
-  lda exp_max_chain
-  rts
-:
-  cmp #OBJ_COMBO_2L
-  bne :+
-  lda exp_max_lines
-  rts
-:
-  lda exp_successes
-  rts
 
 puz_result_enter:
   lda #3
@@ -1525,18 +1461,7 @@ puz_hold_done:
   beq puz_result_grade
   jsr b2_short_pointer
   lda exp_obj_type
-  cmp #OBJ_NECK_CLR
-  bne :+
-  jsr neck_occupied
-  jmp @progress
-:
-  cmp #OBJ_EMPTY
-  bne @measure
-  jsr occupied_cells
-  jmp @progress
-@measure:
-  jsr puz_measure
-@progress:
+  jsr preset_measure
   pha
   lda #11
   ldx #5
