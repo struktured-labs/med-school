@@ -29,7 +29,9 @@ def dictionary(strings, packed, literals):
                        if max(depth[a],depth[b]) < 8)
         if not freq:
             break
-        (a,b), times = freq.most_common(1)[0]
+        # Break ties by symbol ID so recently built phrases can grow
+        # before equally frequent literals consume the same occurrences.
+        times, (a,b) = max((n, pair) for pair, n in freq.items())
         if times <= 2:
             break
         pairs.extend((a,b))

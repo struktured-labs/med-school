@@ -7,6 +7,7 @@ from training_mode import (Rom, ROM, LAB, TRN_LESSONS, enter_picker, wait_for_pl
 from fellowship import frames
 
 sys.path.insert(0, "tools")
+import gen_puzzles as gp
 from gen_lessons import cards, lessons
 from pause_commentary import nt, NT0
 
@@ -15,6 +16,69 @@ def opening(r):
     par = r.nes[0x7818]
     return (r.ram(0x400, 128), r.ram(0x311, par+1), r.ram(0x7818, 3),
             r.r("P1::speed"), r.r("P1::vcount"))
+
+
+def incoming(screen):
+    """Read each announced batch from the eight columns on the study card."""
+    batches = []
+    for turn, row in enumerate((17,19,21), 1):
+        start = row*32+15
+        if screen[start] != ord(str(turn)):
+            break
+        cells = screen[start+3:start+11]
+        assert all(0xE0 <= v <= 0xE3 for v in cells), cells
+        batch = [(col,v & 3) for col,v in enumerate(cells) if v != 0xE0]
+        assert batch
+        batches.append(batch)
+    return batches
+
+
+def check_par(title, objective, opening, study):
+    board, queue, (par, goal, target), _, _ = opening
+    batches = incoming(study)
+    lesson = int(title[:2])
+    expected = {28:1, 29:1, 30:1, 31:1, 37:2, 38:2, 39:2, 40:3, 56:3}.get(lesson, 0)
+    assert len(batches) == expected, (title, batches)
+    if objective in ("OBJ_RUN", "OBJ_SEND", "OBJ_RELAY", "OBJ_PULSE"):
+        # At most one credit per locked capsule, even for a long chain.
+        assert target == par, title
+        return
+    # Relax the timer and the ban on early matches. Even with those
+    # removed the board must still require every advertised drop.
+    if objective in ("OBJ_HOLD", "OBJ_TIME"):
+        goal = gp.OBJ_CLEAR_ALL
+    if not batches:
+        short = gp.solve_puzzle(board, queue, goal, target, par-1)
+        assert not short, (title,short)
+        return
+
+    # A volley may finish the drill between locks. The normal puzzle
+    # solver has no scheduled junk, so play these short queues directly.
+    assert goal in (gp.OBJ_CLEAR_ALL, gp.OBJ_EMPTY), title
+    def visit(board, path):
+        if len(path) >= par-1:
+            return
+        for lock in gp.reachable_locks(board):
+            post, _, _ = gp.lock_capsule(board, queue[len(path)], *lock)
+            route = path + [lock]
+            if not gp.count_viruses(post):
+                assert goal == gp.OBJ_EMPTY and any(post), (title,route)
+                continue
+            if len(path) < len(batches):
+                for col, color in batches[len(path)]:
+                    if not post[col]:
+                        post[col] = color
+                while True:
+                    post, moved = gp.gravity_step(post)
+                    if not moved:
+                        break
+                post, _, _ = gp.settle_board(post)
+                if not gp.count_viruses(post):
+                    assert goal == gp.OBJ_EMPTY and any(post), (title,route,"volley")
+                    continue
+            if not post[3] and not post[4]:
+                visit(post, route)
+    visit(board, [])
 
 
 def main():
@@ -85,13 +149,9 @@ def main():
             assert not plan.strip(), (title,plan)
         before = opening(r)
         assert before[:2] == (board, queue), title
-        if objective == "OBJ_HOLD":
-            # A complete early clear wins under the cartridge rules.
-            # Even ignoring the hold restriction it must take every drop.
-            from gen_puzzles import OBJ_CLEAR_ALL, solve_puzzle
-            assert not solve_puzzle(before[0],before[1],OBJ_CLEAR_ALL,0,len(queue)-2), title
         assert before[2] == [len(queue)-1, objectives.index(objective), param], title
         assert before[3] == speed, title
+        check_par(title, objective, before, study)
         assert any(before[0]) and before[4] == sum(bool(c & 4) for c in before[0])
         if idx in (0, 18, 39):
             time = frames(r)
@@ -113,7 +173,7 @@ def main():
         assert instructor == coach[idx][2].split()[-1].encode(), title
         assert screen[7*32+4:7*32+10].strip() == instructor, (idx,instructor)
         assert b"COACH: " + instructor in picker[22*32:23*32], (idx,instructor)
-    print("OK  Study Board matches every staged board, queue, objective and speed")
+    print("OK  All Study Board openings match live play and need every drop")
 
 
 if __name__ == "__main__":

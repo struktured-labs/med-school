@@ -433,7 +433,10 @@ compatibility, CRC fallback and recovery to 72 stars. Run `python test/chief_rou
 for missed and successful routes, VS delivery and recovery to 96 stars.
 Run `python test/link_lab.py` for bridge physics and the 144-star save.
 Run `python test/endurance.py` for extended drills and the full 168-star profile.
-Run `python test/study_board.py` to compare all previews with their drills.
+Run `python test/study_board.py` to compare all previews with their drills
+and check for shorter finishes. It searches the opening from the cartridge,
+including volleys shown on the study card. For goals that count qualifying
+drops, it checks that the target requires every capsule.
 Run `python test/personal_best.py` for tie, pause, retry and timing checks.
 Coach text in `src/lessons.txt` uses a generated dictionary of repeated
 character pairs. Bank 2 trains a separate dictionary on Puzzle, Records
