@@ -3147,60 +3147,24 @@ menu_values_build:
 @half_a:
   lda #10
   ldy #0
-  jsr hud_hdr              ; mode name
-  lda cfg_mode
-  asl a
+  jsr hud_field
+  asl
   sta tmp0
-  asl a
-  asl a
+  asl
+  asl
   adc tmp0
   tay
   lda #10
-  sta tmp1
-@mn:
-  lda mode_names,y
-  sta hudbuf,x
-  iny
-  inx
-  dec tmp1
-  bne @mn
-  lda #2
+  jsr hud_copy
   ldy #1
-  jsr hud_hdr
-  lda cfg_level
-  jsr hud_2d
-  lda #3
-  ldy #2
-  jsr hud_hdr
-  lda cfg_speed
-  jsr hud_speed
-  lda #6
-  ldy #3
-  jsr hud_hdr
-  lda cfg_char1
-  ldy #<(char_names-word6)
-  jsr hud_wordn
+  jsr hud_player
   jmp @sde
 @half_b:
   ldy #4
   lda #0
   jsr hud_cpu
-  lda #2
   ldy #5
-  jsr hud_hdr
-  lda cfg_level2
-  jsr hud_2d
-  lda #3
-  ldy #6
-  jsr hud_hdr
-  lda cfg_speed2
-  jsr hud_speed
-  lda #6
-  ldy #7
-  jsr hud_hdr
-  lda cfg_char2
-  ldy #<(char_names-word6)
-  jsr hud_wordn
+  jsr hud_player
   ldy #8
   lda #1
   jsr hud_cpu
@@ -3216,11 +3180,7 @@ menu_values_build:
   adc #9
   tay
   lda #6
-  jsr hud_hdr
-  ldy tmp3
-  lda @config,y
-  tay
-  lda $0300,y
+  jsr hud_field
   pha
   ldy tmp3
   lda @words,y
@@ -3252,7 +3212,6 @@ menu_values_build:
   sta hudbuf,x
   rts
 
-@config: .byte <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 @words: .byte <(boards_names-word6), <(rng_names-word6), <(seedm_names-word6), <(music_names-word6)
 
 ; Only the Bank 0 menu and seed display use these routines.
@@ -3315,14 +3274,9 @@ hud_cpu:
   bne @sp
   rts
 @c:
-  ldy #0
-@l1:
-  lda cpu_lbl,y
-  sta hudbuf,x
-  inx
-  iny
-  cpy #9
-  bne @l1
+  ldy #cpu_lbl-word6
+  lda #9
+  jsr hud_copy
   ldy tmp3
   lda cfg_char1,y
   ldy #<(style_names-word6)
@@ -3334,6 +3288,33 @@ hud_cpu:
   lda cfg_diff1,y
   ldy #<(diff_names-word6)
   jmp hud_wordn
+
+; Both players use three consecutive fields, starting at row 1 or 5.
+hud_player:
+  sty tmp3
+  lda #2
+  jsr hud_field
+  jsr hud_2d
+  ldy tmp3
+  iny
+  lda #3
+  jsr hud_field
+  jsr hud_speed
+  ldy tmp3
+  iny
+  iny
+  lda #6
+  jsr hud_field
+  ldy #char_names-word6
+  jmp hud_wordn
+
+; Read the same configuration byte that editing this row would write.
+hud_field:
+  jsr hud_hdr
+  lda menu_addr,y
+  tay
+  lda $0300,y
+  rts
 
 ; hud entry header: A = length, Y = menu value row index; X = hudbuf write offset (advanced)
 hud_hdr:
@@ -3366,6 +3347,7 @@ hud_wordn:                 ; A = word index, Y = table offset from word6
 @z:
   tay
   lda #6
+hud_copy:
   sta tmp1
 @l:
   lda word6,y
@@ -3425,11 +3407,15 @@ menu_palette:
 ; quilt backdrop colour sets (field, seam bevel, cross): navy, teal, indigo, forest, umber (dark, low contrast)
 stage_pals:  .byte $01,$02,$11, $0C,$0B,$1C, $02,$03,$12, $09,$0A,$1A, $07,$08,$17
 speed_names: .byte "LOWMED HI"
-mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU", "TRAINING  ", "PUZZLE    ", "RECORDS   "
-menu_max:    .byte 6, 20, 2, NCHARS, 2, 20, 2, NCHARS, 2, 1, 1, 1, 3   ; character rows include RANDOM (5)
+pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
+.pushseg
+.segment "BANK0_RO"
+; Only the setup menu in Bank 0 reads these fields and names.
+menu_max:    .byte 6, 20, 2, NCHARS, 2, 20, 2, NCHARS, 2, 1, 1, 1      ; character rows include RANDOM (5)
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
 word6:
+mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU", "TRAINING  ", "PUZZLE    ", "RECORDS   "
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "
 char_names:   .byte "GRAD  MONITRPILL  BANDGEPETRI "
@@ -3437,10 +3423,9 @@ seedm_names:  .byte "RANDOMFIXED "
 music_names:  .byte "ROUNDSPULSE VITALSOFF   RANDOMSWING TRANCEWEIRD "
 style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO RANDOM"   ; RANDOM character: style not known yet
 diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
-pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
-.pushseg
-.segment "BANK0_RO"
+.assert *-word6 <= 256, error, "setup names exceed indexed range"
+.assert seedm_names = char_names + 6*NCHARS, error, "RANDOM shared with seed mode"
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt
 pers_tab:
   .byte 2, 6, 4, 24, 4, 0,  2, 6, 1, 1,  4, 0, 0   ; GRAD   METHODICAL
