@@ -507,7 +507,9 @@ require sliding under a suspended column to complete two lines at an
 intersection.
 
 Link Break adds 18 cases where a suspended pair supplies the second wave.
-Cut one end free or remove its support to drop both halves. In case 148,
+Cut one end free or remove its support to drop both halves. In case 145,
+line up the two towers first. Cut the red link with a flat pair to catch
+the high blue row before yellow falls to the floor. In case 148,
 each half has to complete a different row on landing. Six cases
 require a slide under the overhang. Hard takes four capsules and starts
 with at least 52 filled cells.

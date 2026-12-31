@@ -1157,7 +1157,13 @@ def crossfire(diff, var):
 def link_break(diff, var):
     """Release the overhang, clear the linked pair and trigger a cascade."""
     shape = var // 2
-    if not diff and var == 1:
+    if not diff and var == 0:
+        # A flat double on the right, then cut the pin while
+        # bridging the high row. Yellow falls through the opening.
+        cols = ["Rr","","Y..B","y..B","y..B","","Bbb","Yyy"]
+        pair = (13,0,"ry")
+        queue, moves = ["yb","rb"], [(6,2),(0,0)]
+    elif not diff and var == 1:
         # A split over staggered towers, then a second cascade when
         # the overhang loses one end.
         cols = ['Rr','','Y','y','y','rBbb','Yyy','bb']
@@ -2048,7 +2054,7 @@ def main():
                     budget = 6
                 if case == (4,2,2):
                     budget = 9  # reverse, cross to the wall and stand upright
-                if case in ((1,1,2), (12,0,3)):
+                if case in ((1,1,2), (8,0,0), (12,0,3)):
                     # Check every legal pair of locks, including tucks.
                     wins = []
                     for first in reachable_locks(board):
@@ -2058,7 +2064,18 @@ def main():
                             if check_objective(end,max(w,depth),max(l,lines),obj_type,obj_param):
                                 wins.append([first,last])
                     assert wins == [sol], wins
-                    after, waves, _ = lock_capsule(board,queue[0],*sol[0])
+                    after, waves, opened = lock_capsule(board,queue[0],*sol[0])
+                if case == (8,0,0):
+                    assert sum(map(bool, board)) <= 16 and has_losing_clear(board, queue)
+                    assert (waves,opened) == (1,2)
+                    assert lock_capsule(after,queue[1],*sol[1])[1:] == (2,3)
+                    # The upright pin cut still earns the chain but
+                    # leaves the entire raised blue row behind.
+                    upright = (0,12,1)
+                    controller_route(after,upright)
+                    end, depth, lines = lock_capsule(after,queue[1],*upright)
+                    assert (depth,lines,count_viruses(end)) == (2,2,3)
+                    assert end[idx(12,2):idx(12,5)] == [germ(3)]*3
                 if case == (12,0,3):
                     assert sum(map(bool, board)) <= 16
                     assert waves == 0 and lock_capsule(after,queue[1],*sol[1])[1:] == (3,3)

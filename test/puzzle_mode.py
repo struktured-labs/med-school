@@ -826,6 +826,7 @@ def replay_buckets(recs, sols):
         127: ([(5,12,1),(0,12,1)], 1),
         129: ([(6,12,2),(0,12,2)], 2),
         131: ([(2,12,2),(3,15,2)], 1),
+        144: ([(6,12,2),(0,12,1)], 3),
         145: ([(0,12,0),(6,12,2)], 1),
         147: ([(0,12,0),(2,14,2)], 1),
         149: ([(2,12,2),(3,15,2)], 1),
@@ -1066,7 +1067,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
                 assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
-                assert r.nes[0x784D] == (1 if pid in (26,31) else 0)
+                assert r.nes[0x784D] == (1 if pid in (26,31,144) else 0)
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
                 if pid == 36:
@@ -1077,6 +1078,10 @@ def replay_buckets(recs, sols):
                 if pid in (127,129,131):
                     assert r.ram(0x7877,2) == [0xff,1]
                     assert b"ATTACKS:      01/02" in nt(r,NT0)
+                if pid == 144:
+                    # A vertical cut earns the chain, leaving the upper row.
+                    assert b"BEST CHAIN:   02/02" in nt(r,NT0)
+                    assert r.ram(0x0400+12*8+2,3) == [7,7,7]
                 if pid == 111:
                     assert b"BEST CHAIN:   03/03" in nt(r,NT0)
                 if pid in (39,111):
