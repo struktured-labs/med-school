@@ -299,6 +299,13 @@ def run_scenario(name, mode, b1, b2, expected):
     for e in expected:
         assert e in lines, f"{name}: missing {e!r}\n" + "\n".join(lines)
     raw = nt(r)
+    # A rail drawn after the horizontal dividers erases all six tees.
+    for row in range(2, 28):
+        ends = (raw[row*32+1], raw[row*32+30])
+        if row in (8, 20, 25):
+            assert ends == (0x2A, 0x2B) and raw[row*32+2:row*32+30] == bytes([0x2C])*28
+        else:
+            assert ends == (0x27, 0x27), (name, row, ends)
     # colour-coded virus meters: one small virus icon per colour on the meter rows
     meter_rows = [14] + ([15] if mode else [])
     for y in meter_rows:

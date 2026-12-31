@@ -145,17 +145,6 @@ pc_start:
 
   jsr pc_draw_static
 
-  ; "READING THE CHART..." while the analysis runs
-  lda #5
-  jsr pc_setaddr0
-  ldx #0
-@anl:
-  lda pc_analyzing,x
-  beq @on
-  sta PPUDATA
-  inx
-  bne @anl
-@on:
   lda #1
   sta pc_state
   sta pc_view
@@ -1527,13 +1516,6 @@ pc_cnames:
   .byte "YELLOW",0,0
   .byte "BLUE",0,0,0,0
 
-pc_footer:    .byte "START:RESUME  SEL:BOARD",0
-pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
-pc_analyzing: .byte "READING THE CHART...",0
-
-.segment "BANK1_RO"
-.segment "BANK1"
-
 ; ------------------------------------------------------------- styled chart
 ; Pause screen art lives in BG pattern table 1 (see tools/pause_chr.py).
 PT_TL = $22
@@ -1553,14 +1535,6 @@ PT_VIR_R = $5D
 PT_VIR_Y = $5F
 PT_VIR_B = $60
 PT_PILL = $5C
-
-pc_setaddr0:
-  ldy #2
-pc_addr:
-  jsr pc_location
-  stx PPUADDR
-  sta PPUADDR
-  rts
 
 ; A = row, Y = column -> X:A = address in nametable $2400.
 ; Used for both the static frame and incremental NMI uploads.
@@ -1582,182 +1556,121 @@ pc_location:
   ora pc_t7
   rts
 
-; A = row, Y = column, pc_ptr = zero-terminated tiles
-pc_puts:
-  jsr pc_addr
-  ldy #0
-@l:
-  lda (pc_ptr),y
-  beq @done
-  sta PPUDATA
-  iny
-  bne @l
-@done:
-  rts
-
-; A = row: divider across the frame (columns 1..30)
-pc_divider:
-  ldy #1
-  jsr pc_addr
-  lda #PT_ML
-  sta PPUDATA
-  ldx #28
-  lda #PT_H
-@l:
-  sta PPUDATA
-  dex
-  bne @l
-  lda #PT_MR
-  sta PPUDATA
-  rts
+; Each static draw has a nametable address and either a tile or
+; an offset from pc_title. Y advances to the following record.
+.macro chart_item row, col, value
+  .dbyt $2400 + 32*row + col
+  .byte value
+.endmacro
 
 pc_draw_static:
-  ; outer frame
-  lda #1
-  ldy #1
-  jsr pc_addr
-  lda #PT_TL
-  sta PPUDATA
-  ldx #28
-  lda #PT_H
-@top:
-  sta PPUDATA
-  dex
-  bne @top
-  lda #PT_TR
-  sta PPUDATA
-  lda #28
-  ldy #1
-  jsr pc_addr
-  lda #PT_BL
-  sta PPUDATA
-  ldx #28
-  lda #PT_H
-@bot:
-  sta PPUDATA
-  dex
-  bne @bot
-  lda #PT_BR
-  sta PPUDATA
-  lda #$04                 ; vertical PPU increment
+  ldy #0
+  ; The horizontal tees must replace both vertical rails at every divider.
+  lda #4                    ; vertical increment for both sides
   sta PPUCTRL
-  lda #2
-  ldy #1
-  jsr pc_addr
+@rail:
+  jsr @position
   ldx #26
-  lda #PT_V
-@lv:
-  sta PPUDATA
-  dex
-  bne @lv
-  lda #2
-  ldy #30
-  jsr pc_addr
-  ldx #26
-  lda #PT_V
-@rv:
-  sta PPUDATA
-  dex
-  bne @rv
+  jsr @fill
+  cpy #@banner-@items
+  bcc @rail
   lda #0
   sta PPUCTRL
+@band:
+  jsr @position
+  jsr @wide
+  cpy #@borders-@items
+  bcc @band
 
-  ; gold banner, rows 2-3
-  lda #2
-  jsr @banner
-  lda #3
-  jsr @banner
-  lda #<pc_title
-  sta pc_ptr
-  lda #>pc_title
-  sta pc_ptr+1
-  lda #2
-  ldy #6
-  jsr pc_puts
-
-  ; section labels (bold font)
-  lda #<pc_lbl_vitals
-  sta pc_ptr
-  lda #>pc_lbl_vitals
-  sta pc_ptr+1
-  lda #4
-  ldy #3
-  jsr pc_puts
-  lda #<pc_lbl_p1
-  sta pc_ptr
-  lda #>pc_lbl_p1
-  sta pc_ptr+1
-  lda #14
-  ldy #3
-  jsr pc_puts
+@frame:
+  jsr @position
+  sta PPUDATA
+  lda #PT_H
+  jsr @wide
+  lda @items,y
+  sta PPUDATA
+  iny
+  cpy #@text-@items
+  bcc @frame
+@common:
+  jsr @label
+  cpy #@cpu-@items
+  bcc @common
   lda vs_mode
-  beq @novs
+  beq @footer
   lda game_mode
   cmp #1
-  bne @p2
-  lda #<pc_lbl_cpu
-  ldx #>pc_lbl_cpu
-  bne @set2
-@p2:
-  lda #<pc_lbl_p2
-  ldx #>pc_lbl_p2
-@set2:
-  sta pc_ptr
-  stx pc_ptr+1
-  lda #15
-  ldy #3
-  jsr pc_puts
-@novs:
-  lda #<pc_lbl_rx
-  sta pc_ptr
-  lda #>pc_lbl_rx
-  sta pc_ptr+1
-  lda #21
-  ldy #3
-  jsr pc_puts
-
-  lda #8
-  jsr pc_divider
-  lda #20
-  jsr pc_divider
-  lda #25
-  jsr pc_divider
-
+  beq :+
+  ldy #@p2-@items
+:
+  jsr @label
+@footer:
+  ldy #@regular-@items
   lda exp_mode
-  beq @standard
-  lda #26
-  jsr pc_setaddr0
-  ldx #pc_list-pc_footer
-  bne @ft
-@standard:
-  ; footer with a pill icon
-  lda #26
-  ldy #3
-  jsr pc_addr
-  lda #PT_PILL
-  sta PPUDATA
-  lda #26
-  ldy #6
-  jsr pc_addr
-  ldx #0
-@ft:
-  lda pc_footer,x
+  beq @label
+  ldy #@preset-@items
+@label:
+  jsr @position
+  tax
+@copy:
+  lda pc_title,x
   beq @done
   sta PPUDATA
   inx
-  bne @ft
+  bne @copy
 @done:
   rts
-@banner:
-  ldy #2
-  jsr pc_addr
+
+@wide:
   ldx #28
-  lda #PT_SOLID
-@b:
+@fill:
   sta PPUDATA
   dex
-  bne @b
+  bne @fill
   rts
+
+@position:
+  lda @items,y
+  sta PPUADDR
+  lda @items+1,y
+  sta PPUADDR
+  lda @items+2,y
+  iny
+  iny
+  iny
+  rts
+
+@items:
+  chart_item 2, 1, PT_V
+  chart_item 2, 30, PT_V
+@banner:
+  chart_item 2, 2, PT_SOLID
+  chart_item 3, 2, PT_SOLID
+@borders:
+  chart_item 1, 1, PT_TL
+  .byte PT_TR
+  chart_item 28, 1, PT_BL
+  .byte PT_BR
+  chart_item 8, 1, PT_ML
+  .byte PT_MR
+  chart_item 20, 1, PT_ML
+  .byte PT_MR
+  chart_item 25, 1, PT_ML
+  .byte PT_MR
+@text:
+  chart_item 2, 6, 0
+  chart_item 4, 3, pc_lbl_vitals-pc_title
+  chart_item 14, 3, pc_lbl_p1-pc_title
+  chart_item 21, 3, pc_lbl_rx-pc_title
+  chart_item 5, 2, pc_analyzing-pc_title
+@cpu:
+  chart_item 15, 3, pc_lbl_cpu-pc_title
+@p2:
+  chart_item 15, 3, pc_lbl_p2-pc_title
+@regular:
+  chart_item 26, 3, pc_footer-pc_title
+@preset:
+  chart_item 26, 2, pc_list-pc_title
 
 ; pause palette (rendering off)
 pc_load_pal:
@@ -1948,6 +1861,10 @@ pc_lbl_p1:     .byte $1D,"1",0
 pc_lbl_p2:     .byte $1D,"2",0
 pc_lbl_cpu:    .byte $15,$1D,$62,0
 pc_lbl_rx:     .byte $1E,$64,0
+pc_footer:    .byte PT_PILL,"  START:RESUME  SEL:BOARD",0
+pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
+pc_analyzing: .byte "READING THE CHART...",0
+.assert * - pc_title <= 256, error, "chart label offset overflow"
 ; pause BG palettes: 0 virus colours (meters), 1 white text + cyan frames,
 ; 2 RX card (white text, green frames), 3 gold banner
 pc_palette:
