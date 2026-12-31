@@ -11,7 +11,7 @@ CASES = [
     ([(0,1),(0,0)], [(0,0)], 1),
     ([(2,3),(3,1)], [(6,1)], 4),
     ([(2,1),(3,3),(5,3),(4,1)], [(2,1),(3,3),(4,3)], 2),
-    ([(2,1),(3,1)], [(7,1)], 2),
+    ([(1,1),(0,1)], [(7,1)], 5),
     ([(2,1,3),(4,3),(5,1),(3,3)], [(2,1,3),(3,3)], 2),
 ]
 
@@ -67,6 +67,15 @@ def main():
             assert b"GERMS LEFT: 01" in screen and b"CLEARED TOO SOON" not in screen
             assert not r.nes[active_slot_base(r)+grade]
             retry_from_result(r)
+        if i == 3:
+            # The old flat shortcut and former upright route both
+            # miss the gap. Neither earns a grade.
+            for old in ([(3,0),(2,2)], [(2,1),(3,1)]):
+                attempt(r,old)
+                r.step(0,12)
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 5
+                assert not r.nes[active_slot_base(r)+grade]
+                retry_from_result(r)
         attempt(r,route)
         assert r.ram(active_slot_base(r)+grade,4) == [1,4,len(route),2]
         back_to_picker(r)
@@ -79,7 +88,8 @@ def main():
         if i == 2:
             assert r.ram(0x781B,2) == [2,3]  # red bridge then both blue stacks
         if i == 3:
-            assert r.nes[0x781B] == 2
+            assert r.ram(0x781B,2) == [4,4]
+            assert r.ram(0x7858,2) == [0,4]
         times.append(frames(r))
         assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
         r.step(0,10)
@@ -98,7 +108,7 @@ def main():
     for start,end in ((0x80,0x320),(0x380,0x3C0)):
         assert bytes(r.ram(base+start,end-start)) == profile[start:end]
     for i,t in enumerate(times):
-        assert int.from_bytes(r.ram(base+({0:0x33E,2:0x340}.get(i,0x320+2*i)),2),"little") == t
+        assert int.from_bytes(r.ram(base+({0:0x33E,2:0x340,3:0x346}.get(i,0x320+2*i)),2),"little") == t
     r.w(base+0x3D3,0)
     r.nes.reset()
     r.step(0,40)

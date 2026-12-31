@@ -135,6 +135,6 @@ trn_time_address:
   rts
 ; Append only. These zero-based IDs own slots 85 onward on both sides.
 .assert TRN_LESSONS = 85, error, "revised clocks start at slot 85"
-@revised: .byte 1,2,3,8,5,12,13,14,4,6,80,82,66,33
+@revised: .byte 1,2,3,8,5,12,13,14,4,6,80,82,66,33,83
 @end:
 .assert SV_TRN_TIME + (TRN_LESSONS + @end - @revised)*2 <= $380, error, "time and extended grades overlap"

@@ -1047,14 +1047,14 @@ r b B y r B y y
 y r b b y b r r
 
 84 DELAYED FALL
-BUILD THREE YELLOWS.
-FINISH RED WITH YELLOW
-ON TOP FOR THE CHAIN.
+BLUE ABOVE YELLOW IN GAP.
+CLEAR THE LEFT RED STACK.
+KEEP YELLOW ON TOP.
 NO EARLY CLEARS
 OBJ_HOLD 1 1 yb ry by PILL
-. . . . . . . y
-. . . . . . . y
-Y y . . R r r y
+r . r r . . . y
+r . b b r . . y
+R . Y Y B R . y
 
 85 LAST WORD
 SLIDE UNDER THE PAIR.

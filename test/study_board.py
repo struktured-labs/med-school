@@ -47,6 +47,19 @@ def check_par(title, objective, opening, study):
     # removed the board must still require every advertised drop.
     if objective in ("OBJ_HOLD", "OBJ_TIME"):
         goal = gp.OBJ_CLEAR_ALL
+    if lesson == 84:
+        # Every winning quiet setup must lead to four waves. Check
+        # every reachable landing, including overhangs and wall kicks.
+        wins = []
+        for first in gp.reachable_locks(board):
+            after, waves, _ = gp.lock_capsule(board,queue[0],*first)
+            if waves:
+                continue
+            for last in gp.reachable_locks(after):
+                final, waves, _ = gp.lock_capsule(after,queue[1],*last)
+                if not gp.count_viruses(final):
+                    wins.append((first,last,waves))
+        assert wins == [((1,15,1),(0,12,1),4)], wins
     if lesson == 67:
         # Even without the deadline, neither roof can be bypassed.
         assert not gp.solve_puzzle(board, queue, goal, target, par, max_tucks=1)
