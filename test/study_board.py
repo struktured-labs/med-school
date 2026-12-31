@@ -46,6 +46,14 @@ def main():
         for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
             start = row*32+x
             assert screen[start:start+len(line)] == line.encode(), (title, line, screen[start:start+26])
+        # The briefing and advanced picker must agree with the actual
+        # opening, including HI lessons that allow little setup time.
+        pace = (b"LOW", b"MED", b"HI")[speed]
+        line = f"PAR: {len(queue)-1}  SPEED: ".encode() + pace
+        assert screen[22*32+3:22*32+23] == line.ljust(20), title
+        assert screen[25*32+3:25*32+29] == b"RIGHT:STUDY  SEL: 5 DRILLS", title
+        if idx >= 16:
+            assert picker[19*32+3:19*32+23] == line.ljust(20), title
         # Check the path offered by each card, then restore the emulator
         # to that card to launch its ordinary lesson as well.
         state = r.nes.save()

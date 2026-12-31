@@ -153,9 +153,10 @@ def assemble(source):
     roster = ("GRAD","MONITR","PILL","BANDGE","PETRI")
     lines.append("trn_budgets:")
     for _, _, header, _ in cards(source):
-        _, _, _, *queue, instructor = header.split()
+        _, _, speed, *queue, instructor = header.split()
         budget = len(queue)-1
-        lines.append(f"  .byte {(budget << 3) | roster.index(instructor)}")
+        assert 1 <= budget <= 7 and 0 <= int(speed) <= 2
+        lines.append(f"  .byte {(int(speed) << 6) | (budget << 3) | roster.index(instructor)}")
     paths = [list(map(int, row.split("#")[0].split()))
              for row in Path("src/lesson_paths.txt").read_text().splitlines()
              if row.split("#")[0].strip()]

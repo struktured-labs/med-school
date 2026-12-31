@@ -728,7 +728,7 @@ trn_coach_draw:
   lda exp_tmp4
   jsr trn_print_stars
 @no_grade:
-  b1_text 23, 3, str_study
+  b1_text 25, 3, str_study
   lda trn_path_step
   beq @offer
   ora #'0'
@@ -747,7 +747,7 @@ trn_coach_draw:
   jsr trn_number
   jmp @footer
 @offer:
-  b1_text 23, 17, str_offer
+  b1_text 25, 16, str_offer
 @footer:
 
   ; Footer (row 26)
@@ -763,22 +763,29 @@ trn_coach_draw:
   jsr b1_draw_tutor
   jmp screen_on
 
+; trn_budgets packs speed, par and instructor in 2, 3 and 3 bits.
 trn_draw_par:
   ldx exp_lesson
   lda trn_budgets,x
   lsr
   lsr
   lsr
-  clc
-  adc #'0'
+  and #7
+  ora #'0'
   sta PPUDATA
-  lda #<str_coach_caps
+  lda trn_budgets,x
+  asl
+  rol
+  rol
+  and #3
+  tax
+  lda @lo,x
   sta exp_ui_ptr
-  lda #>str_coach_caps
+  lda @hi,x
   sta exp_ui_ptr+1
-  jsr b1_puts
-
-  rts
+  jmp b1_puts
+@lo: .byte <str_coach_low,<str_coach_med,<str_coach_hi
+@hi: .byte >str_coach_low,>str_coach_med,>str_coach_hi
 
 trn_path_begin:
   ldx #TRN_LESSONS-1

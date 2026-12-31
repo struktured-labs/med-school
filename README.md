@@ -19,7 +19,8 @@ Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT to cycle through the ten lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 keep your place if nothing qualifies. Open the coach card with A.
-Cleared lessons show your best grade and stars beside par. Press RIGHT
+Check par and speed on the coach card or the advanced lesson list.
+Cleared lessons also show your best grade and stars on the card. Press RIGHT
 to study the board without starting the clock. Check the
 first two capsules, speed and par. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
