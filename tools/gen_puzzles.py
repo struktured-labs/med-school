@@ -831,6 +831,12 @@ def hard_case(cat, var):
     obj, param = OBJ_CLEAR_ALL, 0
     if cat == 0:
         return triple_wave(var)
+    elif cat == 1 and var == 2:
+        # Stand over the outside column. The cap clears first, dropping
+        # the other half onto the buried red stack. Repeat on yellow.
+        cols = ['Rrrbbb','Yyyrrr','bbb','','','rrr','bbb','r']
+        queue, moves = ['rb','yr'], [(0,3),(1,3)]
+        obj, param = OBJ_COMBO_2L, 2
     elif cat == 1 and var in (4, 5):
         # The loose red half must complete a buried triple. Drop it
         # through its own blue support or across the edge of the cap.
@@ -932,6 +938,14 @@ def deep_dig(diff, var):
         queue = ['bb', 'yr', 'bb', 'rb']
         moves = [(1, 1), (1, 2), (5, 0), (1, 1)]
         obj, param = OBJ_CHAIN_2X, 3
+    elif var == 4:
+        # Unplug the shaft in three stages. Slide the last pair under
+        # the link to join two different triples across the floor.
+        cols = ['R','r','rb','','rryyrrr','Bbrybbb','b','brrr']
+        pair = (14,2,'by')
+        queue = ['br','yy','rr','rb']
+        moves = [(4,2),(4,1),(4,1),(3,0)]
+        obj, param = OBJ_COMBO_2L, 2
     else:
         # Clear a double lid, peel two different plugs, then split the
         # final capsule between two buried targets in one lock.
@@ -1829,7 +1843,7 @@ def main():
                     short_goal = OBJ_CLEAR_ALL if cat in (4,7,8,12,13) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
-                    dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
+                    dig_tuck = cat == 5 and ((diff, var // 2) in ((0, 1), (2, 0)) or (diff, var) == (2, 4))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
                     if diff == 2 and (cat == 3 or (cat == 13 and var % 2)):
@@ -1852,7 +1866,12 @@ def main():
                                                     par-1), (case, first)
                 # Keep the one-tap introduction. Its partner needs three inputs.
                 intro = case == (11,0,4)
-                budget = 0 if par == 1 else 2 if diff == 2 or case == (11,0,5) else 1
+                if diff == 2:
+                    # Even a free descent through the entire queue should
+                    # need deliberate shifts and turns on Hard.
+                    budget = 2 if par == 1 else 3
+                else:
+                    budget = 0 if par == 1 else 2 if case == (11,0,5) else 1
                 shortcut = cheap_win(board, queue, par, obj_type, obj_param,
                                      budget, spawn_only=intro)
                 assert not shortcut, (case, shortcut)

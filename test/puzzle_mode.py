@@ -208,6 +208,11 @@ def verify_all_puzzles_offline(recs, sols):
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
+            if pid == 32:
+                assert (waves, lines) == (2, 2)
+            if pid == 106:
+                assert (waves, lines) == (1, (2,1,2,2)[step])
+                assert bool(anchor & 128) == (step == 3)
             if 211 <= pid <= 215 and step in (2,3):
                 assert orientation & 1 and (waves, lines) == (1, 3), (pid, step)
             if pid in (19,20,21,23,34,35):
@@ -437,6 +442,12 @@ def verify_all_puzzles_offline(recs, sols):
             assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] == 3 + rec["diff"], pid
             if rec["diff"] == 1:
                 assert len(rec["cells"]) >= 30, pid
+        if pid == 106:
+            assert not gp.solve_puzzle(board, rec["queue"], rec["obj"],
+                                       rec["obj_param"], rec["par"], straight=True)
+        if rec["diff"] == 2:
+            assert not gp.cheap_win(board, rec["queue"], rec["par"], rec["obj"],
+                                    rec["obj_param"], 2 if rec["par"] == 1 else 3), pid
         if rec["cat"] == 5:
             assert rec["par"] == rec["diff"] + 2, pid
         if rec["diff"] == 2 and rec["cat"] >= 2:
@@ -756,6 +767,14 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 0 and r.nes[0x784D] == 0
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid == 106:
+                # The upright finish still makes a line. It leaves both
+                # germs under the lip despite having met the double goal.
+                moves = [(4,8,2),(4,11,1),(4,13,1),(4,15,3)]
+                solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
+                assert r.r("P1::vcount") == 2 and r.ram(0x7860,4) == [2,1,2,1]
+                assert r.nes[0x784D] == 3 and not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid in traps:
                 if pid == 26:
