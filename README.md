@@ -407,8 +407,9 @@ Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
 three-wave chain after digging. In case 102, split the link to set up a
 crossing or bridge the gap and set off a chain. In case 107, peel three layers from
-the shaft and slide under the link to finish both colors on the floor. In Easy cases 92, 94 and 96, watch for a
-clear that scores immediately but leaves the next capsule with no finish.
+the shaft and slide under the link to finish both colors on the floor. All six Easy cases have a tempting clear that strands a germ.
+In 91 and 95, follow the hanging half to see where the next pair fits.
+In 93, one double opens a floor slide and another leaves the shaft blocked.
 
 Cascade Lab has 18 cases. Easy asks for three waves in two capsules.
 Watch both goals. Case 110 can lose every germ in a short chain, while

@@ -406,6 +406,23 @@ def verify_all_puzzles_offline(recs, sols):
                     post,w,_ = gp.lock_capsule(board,rec["queue"][0],*move)
                     assert w < 3 and not gp.solve_puzzle(
                         post,rec["queue"][1:],gp.OBJ_CHAIN_2X,3,1), (pid,move)
+            if pid in (90,92,94):
+                # Both wall stacks clear together, leaving the real
+                # cap in place. No second placement can then win.
+                wall = (0 if pid == 94 else 6,12,0)
+                assert wall in gp.reachable_locks(board)
+                mid, w, hits = gp.lock_capsule(board, rec["queue"][0], *wall)
+                assert (w,hits) == (1,2)
+                assert not gp.solve_puzzle(mid, rec["queue"][1:], rec["obj"], 0, 1)
+                if pid == 92:
+                    assert not gp.solve_puzzle(board, rec["queue"], rec["obj"], 0, 2, straight=True)
+                else:
+                    # The released half falls either one or two rows.
+                    mid, _, _ = gp.lock_capsule(board, rec["queue"][0], *sol[0])
+                    if pid == 90:
+                        assert board[115] == 0x31 and mid[123] == 1 and not mid[115]
+                    else:
+                        assert board[93] == 0x33 and mid[109] == 3 and not mid[93]
             if pid in (91,93,95):
                 assert gp.has_losing_clear(board, rec["queue"]), pid
                 first = gp.lock_capsule(board, rec["queue"][0], *sol[0])
@@ -724,6 +741,9 @@ def replay_buckets(recs, sols):
         26: ([(2,11,0),(0,13,0)], 2),
         42: ([(2,14,2),(0,9,0)], 2),
         64: ([(3,12,0),(0,11,0)], 3),
+        90: ([(6,12,0),(2,13,1)], 1),
+        92: ([(6,12,0),(3,13,0)], 2),
+        94: ([(0,12,0),(4,10,2)], 2),
         91: ([(7,13,1),(3,12,0)], 1),
         93: ([(0,12,0),(2,12,0)], 2),
         95: ([(1,9,0),(1,12,2)], 1),
@@ -926,6 +946,11 @@ def replay_buckets(recs, sols):
                     hint = nt(r,NT0)
                     assert b"MOVE 2 COL 3 ROW 13 TUCK" in hint
                     assert b"FROM 3 A TAP A" in hint and b"BLUE LEFT OF RED" in hint
+                tap(BTN_SEL)
+            if pid == 92:
+                # A different double opens the same floor slide.
+                solve_active(r,pid,recs[pid],{"solution":[(5,15,1),(3,15,0)]}, matched=0)
+                assert r.ram(0x781B,2) == [1,2]
                 tap(BTN_SEL)
             if pid == 95:
                 solve_active(r,pid,recs[pid],{"solution":[(3,9,1),(2,9,3)]}, matched=0)

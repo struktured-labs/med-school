@@ -936,18 +936,22 @@ def deep_dig(diff, var):
             cols = ['rrr', '', 'y', '', 'Bbbrrr', 'Yyybbb', '', '']
             queue, moves = ['rb', 'yb'], [(4, 0), (4, 2)]
         elif layout == 0:
-            # Peel a short cap, then match the exposed stack.
-            cols[2] = 'Rrryy'
+            # Cut the yellow support. The loose red drops into the
+            # far end of a broken row, leaving the shaft open.
+            cols = ['R','r','y','','b','','yyy','yyy']
+            pair = (14, 2, 'yr')
             queue, moves = ['yy', 'rb'], [(2, 1), (2, 1)]
         elif layout == 1:
             # The only entry to the lip is plugged by blue.
-            cols[:3] = ['R', 'r', 'rb']
+            # A vertical drop in the adjacent gap can also open the
+            # shaft by cutting both rows. The wall double cannot.
+            cols = ['R','r','rb','','Bb','','bbb','bbb']
             pair = (14, 2, 'by')
-            cols[4] = 'Bb'
             queue, moves = ['bb', 'ry'], [(4, 1), (3, 0)]
         else:
-            # Double clear the exposed towers after peeling one cap.
-            cols[4:6] = ['Bbbrr', 'Yyy']
+            # Drop the hanging half to level both towers for the double.
+            cols = ['rrr','rrr','','y','Bbbr','Yy','','b']
+            pair = (11, 4, 'ry')
             queue, moves = ['rr', 'yb'], [(4, 1), (4, 2)]
     elif diff == 1:
         if layout == 0:
@@ -1844,6 +1848,8 @@ def main():
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
                 assert sol and len(sol) == par and len(queue) == par + 1, case
+                if cat == 5 and diff == 0 and not var % 2:
+                    assert has_losing_clear(board, queue), case
                 if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
