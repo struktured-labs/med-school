@@ -164,7 +164,10 @@ clears, wall kicks, twin tucks and a four-wave final. Twin Tucks needs two
 different heights. Slide the upright pair left at the floor, then
 slide the flat pair right one row higher. Double Send counts separate
 locks that each clear at least two lines. You can make both attacks with
-simultaneous clears or let a hanging half fall for a second wave each time. Chain Relay offers a cascade on either side.
+simultaneous clears or let a hanging half fall for a second wave each time.
+In Beat the Clock both ends of the row clear both red germs. Cut the
+second row at the same time to drop blue into place for the wall finish.
+Chain Relay offers a cascade on either side.
 Choose the one that opens the blue stack, then start another cascade.
 Two lines cleared at once count as a single wave. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
@@ -263,7 +266,8 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17 and 18 use $32A–$35B in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26 and 19
+use $32A–$361 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.

@@ -222,16 +222,19 @@ b  b  r  y  y  b  y  y
 b  y  r  b  Y  B  b  b
 
 19 BEAT THE CLOCK
-ROTATE EARLY AND USE DOWN.
-THE THROW AND THE CLEAR
-BOTH COST TIME.
+TURN RED BEFORE YOU DROP.
+CUT TWO ROWS TO FREE BLUE.
+RACE TO THE OPPOSITE WALL.
 CLEAR IN 4 SECONDS
 OBJ_TIME 4 1 rr bb yb BANDGE
-.  .  .  .  b  .  .  .
-.  y  .  .  y  .  y  .
-.  r  b  .  r  .  b  .
-r  y  r  b  y  y  r  b
-R  b  y  r  b  b  y  B
+.  R  r  R  .  .  .  .
+.  r  r  r> b< .  .  .
+y  r  b  y  .  B  b  .
+b  b  y  r  y  r  y  y
+y  b  r  b  y  y  r  y
+b  y  r  y  r  b  y  b
+r  y  b  r  y  b  y  r
+y  r  y  y  b  r  b  b
 
 20 WALL KICK
 GO UPRIGHT DOWN THE WALL.

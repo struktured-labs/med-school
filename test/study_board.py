@@ -65,6 +65,21 @@ def check_par(title, objective, opening, study):
                     assert first == (3,11,2) and waves == 2
                     finishes.add((last[0], last[2] % 2, sum(map(bool,end))))
         assert finishes == {(2,0,0),(3,1,3),(7,1,3)}, finishes
+    if lesson == 19:
+        # Both ends of the red row remove both red germs. Only
+        # the double cut releases the linked half over the blue gap.
+        cuts, wins = set(), set()
+        for first in gp.reachable_locks(board):
+            after, _, lines = gp.lock_capsule(board, queue[0], *first)
+            assert gp.count_viruses(after)
+            if gp.count_viruses(after) == 1:
+                cuts.add((first[0], lines, after[10*8+4]))
+            for last in gp.reachable_locks(after):
+                end, _, _ = gp.lock_capsule(after, queue[1], *last)
+                if not gp.count_viruses(end):
+                    wins.add((first[0], first[2]%2, last[0], last[2]%2))
+        assert cuts == {(0,2,3), (4,1,0)}, cuts
+        assert wins == {(0,1,7,1)}, wins
     if lesson == 18:
         # Either two cascades or two simultaneous clears send twice.
         # Count actual lines on each turn, not just germs or total lines.
