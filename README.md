@@ -13,8 +13,8 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 64 lessons and 192 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the seven lists. RIGHT finds the next lesson
+Training has 72 lessons and 216 stars. Choose a lesson with UP/DOWN or use
+SELECT to cycle through the eight lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 keep your place if nothing qualifies. Open the coach card with A,
 then press RIGHT to study the board without starting the clock. Check the
@@ -76,6 +76,12 @@ let a second match fall into place for two. The HUD shows the next wave
 target and how many drops hit it. Finish with two floor slides in Two
 Pockets and a seven-drop sequence in Final Pulse.
 
+Overtime (65–72) puts a four- to six-second clock on high-speed drills.
+Double Dive needs a floor slide on each side. In Late Cut, release a
+hanging half and slide under the opposite roof. Last Second combines a
+vertical clear, a floor slide and a chain. The clock includes the time
+it takes for each match to resolve.
+
 During a drill or case, LEFT includes the current capsule. The bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
@@ -85,7 +91,8 @@ The version 1 save keeps the original 16 grades at slot offset $80.
 Fellowship records at $1C0–$1DF, Chief Rounds at $1E0–$1FF, On Call at
 $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
-Personal bests use two bytes per lesson at $280–$2FF in each slot.
+Overtime grades use $380–$39F. Personal bests use two bytes per lesson
+at $280–$30F in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
@@ -167,7 +174,10 @@ expanded bytes while the solo board loads.
 `python test/drop_review.py` checks every displayed cell in both directions
 for seven-drop wins, a miss and three incoming junk volleys.
 `python test/pulse.py` checks wave order, both floor slides, 192 stars and
-recovery after corrupting the final clock byte.
+recovery after corrupting the clock for lesson 64.
+`python test/overtime.py` checks misses and late clears on every timed
+Overtime board, then earns 216 stars on a 64-lesson save. The new clocks
+start at slot offset `$300` and grades at `$380`.
 
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
 checks drills, grading and loading a nine-lesson save. Run

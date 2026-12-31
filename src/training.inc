@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-64)
+;  Med School Residency: Training / Story Mode (Phase 2, Lessons 1-72)
 ;  Lives in BANK1 / BANK1_RO alongside pause commentary.
 ; =====================================================================
 .segment "BANK1"
@@ -205,6 +205,17 @@ b1_set_rc:
   sta PPUADDR
   rts
 
+.macro b1_text row, col, msg
+  lda #row
+  ldx #col
+  ldy #<msg
+  sty exp_ui_ptr
+  ldy #>msg
+  jsr b1_at
+.endmacro
+b1_at:
+  sty exp_ui_ptr+1
+  jsr b1_set_rc
 b1_puts:
   txa
   pha
@@ -219,14 +230,14 @@ b1_puts:
   pla
   tax
   rts
-; High bytes name two earlier symbols. The generator bounds recursion.
+; Codes $60..$FF name two earlier symbols. The generator bounds recursion.
 @expand:
-  bpl @literal
-  asl
+  cmp #96
+  bcc @literal
   tax
-  lda trn_pairs+1,x
+  lda trn_part1-96,x
   pha
-  lda trn_pairs,x
+  lda trn_part0-96,x
   jsr @expand
   pla
   jmp @expand
@@ -335,66 +346,20 @@ trn_picker_draw:
   jsr b1_draw_shell
 
   ; Gold Banner (row 2)
-  lda #2
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_trn_title
-  sta exp_ui_ptr
-  lda #>str_trn_title
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 2, 5, str_trn_title
 
   ; Curriculum header (row 5)
   lda #5
   ldx #3
   jsr b1_set_rc
   lda exp_lesson
-  cmp #TRN_FIRST_PAGE
-  bcc @basic
-  cmp #TRN_CHIEF
-  bcc @fellow
-  cmp #TRN_CALL
-  bcc :+
-  cmp #TRN_LINK
-  bcc @call
-  cmp #TRN_LONG
-  bcc @link
-  cmp #TRN_PULSE
-  bcc @long
-  lda #<str_pulse
+  lsr
+  lsr
+  lsr
+  tax
+  lda trn_page_lo,x
   sta exp_ui_ptr
-  lda #>str_pulse
-  jmp @subtitle
-@long:
-  lda #<str_long
-  sta exp_ui_ptr
-  lda #>str_long
-  jmp @subtitle
-@link:
-  lda #<str_link
-  sta exp_ui_ptr
-  lda #>str_link
-  jmp @subtitle
-@call:
-  lda #<str_call
-  sta exp_ui_ptr
-  lda #>str_call
-  jmp @subtitle
-:
-  lda #<str_chief
-  sta exp_ui_ptr
-  lda #>str_chief
-  jmp @subtitle
-@fellow:
-  lda #<str_fellow
-  sta exp_ui_ptr
-  lda #>str_fellow
-  jmp @subtitle
-@basic:
-  lda #<str_trn_sub
-  sta exp_ui_ptr
-  lda #>str_trn_sub
-@subtitle:
+  lda trn_page_hi,x
   sta exp_ui_ptr+1
   jsr b1_puts
 
@@ -456,38 +421,14 @@ trn_picker_draw:
   lda exp_tmp6
   cmp #TRN_FIRST_PAGE
   beq @lrow_done
-  cmp #TRN_CHIEF
-  beq :+
-  cmp #TRN_CALL
-  beq :+
-  cmp #TRN_LINK
-  beq :+
-  cmp #TRN_LONG
-  beq :+
-  cmp #TRN_PULSE
-  beq :+
-  cmp #TRN_LESSONS
+  bcc @more_rows
+  and #7
   bne @more_rows
-:
   ; Show the selected advanced objective below the shorter list.
-  lda #16
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_obj
-  sta exp_ui_ptr
-  lda #>str_coach_obj
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 16, 3, str_coach_obj
   ldx exp_lesson
   jsr trn_show_obj
-  lda #19
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_par
-  sta exp_ui_ptr
-  lda #>str_coach_par
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 19, 3, str_coach_par
   jsr trn_draw_par
   jmp @lrow_done
 @more_rows:
@@ -495,14 +436,7 @@ trn_picker_draw:
 @lrow_done:
 
   ; Selected lesson instructor (row 22)
-  lda #22
-  ldx #4
-  jsr b1_set_rc
-  lda #<str_trn_coach
-  sta exp_ui_ptr
-  lda #>str_trn_coach
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 22, 4, str_trn_coach
   ldy exp_lesson
   ldx trn_mascot_id,y
   lda trn_inst_lo,x
@@ -519,23 +453,9 @@ trn_picker_draw:
   ldy #UI_MR
   jsr b1_hline
 
-  lda #25
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_trn_f1
-  sta exp_ui_ptr
-  lda #>str_trn_f1
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 25, 3, str_trn_f1
 
-  lda #26
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_trn_f2
-  sta exp_ui_ptr
-  lda #>str_trn_f2
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 26, 3, str_trn_f2
 
   jmp screen_on
 
@@ -550,6 +470,7 @@ trn_grade:
   sta exp_ui_ptr
   lda sram_slot_ptr+1
   sta exp_ui_ptr+1
+  ; Grade pages skip puzzle flags at 16 and personal clocks at 64.
   txa
   cmp #TRN_FIRST_PAGE
   bcc :+
@@ -557,7 +478,11 @@ trn_grade:
 :
   asl a
   asl a
+  bcc :+
+  inc exp_ui_ptr+1
+  inc exp_ui_ptr+1
   clc
+:
   adc #(SV_TRN_BASE+1)
   bcc :+
   inc exp_ui_ptr+1
@@ -701,6 +626,9 @@ trn_load_best:
   lda exp_lesson
   asl
   adc #<SV_TRN_TIME
+  bcc :+
+  inc exp_ui_ptr+1
+:
   tay
   lda (exp_ui_ptr),y
   sta trn_best
@@ -740,14 +668,7 @@ trn_coach_draw:
   jsr b1_draw_shell
 
   ; Gold Banner (row 2): LESSON X - BRIEFING
-  lda #2
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_coach_hdr
-  sta exp_ui_ptr
-  lda #>str_coach_hdr
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 2, 5, str_coach_hdr
   lda exp_lesson
   jsr trn_number
   lda #<str_coach_hdr2
@@ -819,14 +740,7 @@ trn_coach_draw:
   lda trn_best
   ora trn_best+1
   beq :+
-  lda #17
-  ldx #3
-  jsr b1_set_rc
-  lda #<st_best
-  sta exp_ui_ptr
-  lda #>st_best
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 17, 3, st_best
   jsr trn_print_best
   lda #<st_race
   sta exp_ui_ptr
@@ -843,35 +757,14 @@ trn_coach_draw:
   jsr b1_hline
 
   ; Objective & Par (rows 20, 22)
-  lda #20
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_obj
-  sta exp_ui_ptr
-  lda #>str_coach_obj
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 20, 3, str_coach_obj
   ldx exp_lesson
   jsr trn_show_obj
 
-  lda #22
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_par
-  sta exp_ui_ptr
-  lda #>str_coach_par
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 22, 3, str_coach_par
   jsr trn_draw_par
 
-  lda #23
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_study
-  sta exp_ui_ptr
-  lda #>str_study
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 23, 3, str_study
 
   ; Footer (row 26)
   lda #UI_H
@@ -881,14 +774,7 @@ trn_coach_draw:
   ldy #UI_MR
   jsr b1_hline
 
-  lda #26
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_foot
-  sta exp_ui_ptr
-  lda #>str_coach_foot
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 26, 3, str_coach_foot
 
   ; professor tutor beside the lesson briefing header (idle / talking)
   lda #208
@@ -1793,14 +1679,7 @@ trn_result_draw:
 @pt:
   jsr b1_puts
 
-  lda #5
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_review
-  sta exp_ui_ptr
-  lda #>str_review
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 5, 5, str_review
   jsr trn_clock_result
   ; Lesson name (row 7)
   lda #7
@@ -1810,14 +1689,7 @@ trn_result_draw:
   jsr trn_show_name
 
   ; Capsules used / Par (row 10)
-  lda #10
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_trn_rcaps
-  sta exp_ui_ptr
-  lda #>str_trn_rcaps
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 10, 5, str_trn_rcaps
   lda exp_caps_used
   clc
   adc #'0'
@@ -1830,25 +1702,11 @@ trn_result_draw:
   sta PPUDATA
 
   ; Grade & Stars (row 13 & 16)
-  lda #13
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_trn_rgrade
-  sta exp_ui_ptr
-  lda #>str_trn_rgrade
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 13, 5, str_trn_rgrade
   lda exp_grade
   jsr b1_put_grade
 
-  lda #16
-  ldx #5
-  jsr b1_set_rc
-  lda #<str_trn_rstars
-  sta exp_ui_ptr
-  lda #>str_trn_rstars
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 16, 5, str_trn_rstars
   lda exp_stars
   clc
   adc #'0'
@@ -1885,14 +1743,7 @@ trn_result_draw:
 @pf:
   jsr b1_puts
 
-  lda #26
-  ldx #4
-  jsr b1_set_rc
-  lda #<str_trn_rp2
-  sta exp_ui_ptr
-  lda #>str_trn_rp2
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 26, 4, str_trn_rp2
 
   ; professor tutor on the result card: cheering on a pass, thoughtful on a fail
   lda #208
@@ -1911,14 +1762,7 @@ trn_result_draw:
 ; Keep the objective visible on the result screen. Report what
 ; actually happened, including zero-germ failures.
 trn_feedback:
-  lda #19
-  ldx #3
-  jsr b1_set_rc
-  lda #<str_coach_obj
-  sta exp_ui_ptr
-  lda #>str_coach_obj
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 19, 3, str_coach_obj
   ldx exp_lesson
   jsr trn_show_obj
   lda #21
@@ -2089,14 +1933,7 @@ trn_print_frames:
   rts
 
 trn_clock_result:
-  lda #8
-  ldx #3
-  jsr b1_set_rc
-  lda #<st_elapsed
-  sta exp_ui_ptr
-  lda #>st_elapsed
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  b1_text 8, 3, st_elapsed
   lda gframe+1
   sta exp_tmp1
   lda gframe
@@ -2244,7 +2081,7 @@ trn_result_tick:
 .include "tutor_b1.inc"
 
 ; -------------------------------------------------------------
-;  Phase 2 Residency Lessons 1-64 Data (BANK1_RO)
+;  Phase 2 Residency Lessons 1-72 Data (BANK1_RO)
 ; -------------------------------------------------------------
 ; The shared loader in Bank 2 points at a packed lesson in Bank 1.
 ; Copy exactly its header, capsule queue and compressed board before
@@ -2323,6 +2160,7 @@ trn_mascot_id:
   .byte 2, 1, 1, 3, 4, 1, 4, 0
   .byte 2, 1, 4, 3, 1, 0, 4, 0
   .byte 2, 1, 4, 3, 1, 0, 4, 0
+  .byte 3, 1, 2, 4, 3, 1, 2, 0
 .assert *-trn_mascot_id = TRN_LESSONS, error, "missing instructor"
 trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
 trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
@@ -2356,6 +2194,9 @@ st_sends: .byte "ATTACKS: ",0
 st_relay: .byte "CASCADES: ",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0
+trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime
+trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime
+str_overtime: .byte "OVERTIME     LESSONS 65-72",0
 str_trn_sub:    .byte "RESIDENCY     LESSONS 1-16",0
 str_pulse:      .byte "PULSE LAB    LESSONS 57-64",0
 str_long:       .byte "ENDURANCE    LESSONS 49-56",0

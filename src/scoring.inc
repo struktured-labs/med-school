@@ -85,6 +85,17 @@ b2_set_rc:
   rts
 
 ; Write null-terminated string at (exp_ui_ptr) to PPUDATA. Clobbers A, Y.
+.macro b2_text row, col, msg
+  lda #row
+  ldx #col
+  ldy #<msg
+  sty exp_ui_ptr
+  ldy #>msg
+  jsr b2_at
+.endmacro
+b2_at:
+  sty exp_ui_ptr+1
+  jsr b2_set_rc
 b2_puts:
   ldy #0
 @l:
@@ -442,7 +453,7 @@ exp_record_1p_score:
   rts
 
 ; Record Training lesson completion into SRAM.
-; Inputs: exp_lesson (0..55), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
+; Inputs: exp_lesson (0..71), exp_grade (1..5), exp_caps_used, exp_stars (1..3)
 exp_save_training_b2:
   lda sram_status
   bmi :+
@@ -462,6 +473,9 @@ exp_save_training_b2:
   lda exp_lesson
   asl
   adc #<SV_TRN_TIME
+  bcc :+
+  inc exp_ui_ptr+1
+:
   tay
   lda gframe
   sta (exp_ui_ptr),y
@@ -471,7 +485,7 @@ exp_save_training_b2:
   lda sram_target_ptr+1
   sta exp_ui_ptr+1
 @grades:
-  ; Older records stay in place. Advance the page for Fellowship.
+  ; Skip the solved cases at 16 and the clock table at 64.
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
   bcc :+
@@ -480,7 +494,11 @@ exp_save_training_b2:
   lda exp_lesson
   asl a
   asl a
+  bcc :+
+  inc exp_ui_ptr+1
+  inc exp_ui_ptr+1
   clc
+:
   adc #SV_TRN_BASE
   bcc :+
   inc exp_ui_ptr+1
@@ -523,6 +541,8 @@ exp_save_training_b2:
   sta exp_ui_ptr+1
   ldx #0
 @sum:
+  cpx #64
+  beq @page
   cpx #($100-SV_TRN_BASE)/4
   beq @page
   cpx #TRN_FIRST_PAGE
@@ -531,8 +551,8 @@ exp_save_training_b2:
   inc exp_ui_ptr+1
 :
   txa
-  asl a
-  asl a
+  asl
+  asl
   clc
   adc #SV_TRN_BASE
   tay
@@ -697,24 +717,10 @@ exp_records_draw:
   jsr b2_draw_shell
 
   ; Gold Banner (row 2)
-  lda #2
-  ldx #6
-  jsr b2_set_rc
-  lda #<str_rec_title
-  sta exp_ui_ptr
-  lda #>str_rec_title
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 2, 6, str_rec_title
 
   ; Section 1: 1P HIGH SCORES (rows 4..11)
-  lda #4
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_1p
-  sta exp_ui_ptr
-  lda #>str_rec_1p
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 4, 3, str_rec_1p
 
   ; Draw top 5 1P entries from active SRAM slot
   lda #0
@@ -797,22 +803,11 @@ exp_records_draw:
   ldy #UI_MR
   jsr b2_hline
 
-  ; Section 2: RESIDENCY PROGRESS (rows 13..18)
-  ; Totals followed by five rows of eight grades
-  lda #13
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_clr
-  sta exp_ui_ptr
-  lda #>str_rec_clr
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  ; Section 2: RESIDENCY PROGRESS (rows 13..22)
+  ; Totals followed by nine rows of eight grades
+  b2_text 13, 3, str_rec_clr
   ldy #SV_RES_CLEARED
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put2d
   lda #'/'
   sta PPUDATA
@@ -823,12 +818,8 @@ exp_records_draw:
   lda #>str_rec_stars
   sta exp_ui_ptr+1
   jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_RES_STARS
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
   lda #'/'
   sta PPUDATA
@@ -874,7 +865,11 @@ exp_records_draw:
 :
   asl a
   asl a
+  bcc :+
+  inc exp_ui_ptr+1
+  inc exp_ui_ptr+1
   clc
+:
   adc #(SV_TRN_BASE+1)
   bcc :+
   inc exp_ui_ptr+1
@@ -889,21 +884,10 @@ exp_records_draw:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 22: SOLVED: XXX/216 STREAK: XXX
-  lda #22
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_solv
-  sta exp_ui_ptr
-  lda #>str_rec_solv
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  ; Row 23: SOLVED: XXX/216 STREAK: XXX
+  b2_text 23, 3, str_rec_solv
   ldy #SV_PUZ_SOLVED
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
   lda #'/'
   sta PPUDATA
@@ -914,41 +898,22 @@ exp_records_draw:
   lda #>str_rec_strk
   sta exp_ui_ptr+1
   jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_PUZ_STREAK
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
 
-  ; Row 23: BEST STREAK: XXX  DAILY: X/5
-  lda #23
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_best
-  sta exp_ui_ptr
-  lda #>str_rec_best
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  ; Row 24: BEST STREAK: XXX  DAILY: X/5
+  b2_text 24, 3, str_rec_best
   ldy #SV_PUZ_BEST_STR
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
   lda #<str_rec_daily
   sta exp_ui_ptr
   lda #>str_rec_daily
   sta exp_ui_ptr+1
   jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_DAILY_BEST
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   clc
   adc #'0'
   sta PPUDATA
@@ -965,16 +930,17 @@ exp_records_draw:
   ldy #UI_MR
   jsr b2_hline
 
-  lda #26
-  ldx #4
-  jsr b2_set_rc
-  lda #<str_rec_foot
-  sta exp_ui_ptr
-  lda #>str_rec_foot
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 26, 4, str_rec_foot
 
   jmp screen_on
+
+b2_profile_byte:
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  lda (exp_ui_ptr),y
+  rts
 
 exp_records_tick:
   lda lv20_active

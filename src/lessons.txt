@@ -810,3 +810,91 @@ B  R  .  R  B  .  .  B
 r  y  .  y  r  .  .  y
 r  y  .  y  r  .  .  y
 R  Y  .  Y  R  .  .  Y
+
+65 QUICK TURN
+STAND BOTH PAIRS.
+START ON THE LEFT.
+TURN BEFORE YOU DROP.
+CLEAR IN 4 SECONDS
+OBJ_TIME 4 2 yy rr by
+. . . b . . . .
+. y . y b . r .
+. Y . b y . R .
+
+66 FLIP FLOP
+TURN TWICE.
+RED GOES LEFT.
+KEEP THE NEXT PAIR FLAT.
+CLEAR IN 4 SECONDS
+OBJ_TIME 4 2 yr by ry
+r y . . . . b y
+r y . . . . b y
+R Y b r y b B Y
+
+67 DOUBLE DIVE
+TUCK BOTH PAIRS.
+DROP DOWN THE CENTER.
+SLIDE AT THE FLOOR.
+CLEAR IN 4 SECONDS
+OBJ_TIME 4 2 yy rr by
+b r . . . . y b
+y b> r< . . b> r< y
+Y y . . . . r R
+
+68 STEP DOWN
+CLEAR RED FIRST.
+LET BLUE FALL ONE ROW.
+STAND YELLOW.
+CLEAR IN 4 SECONDS
+OBJ_TIME 4 2 rb yy br
+. r . . . . . .
+. r b . . . . .
+. R b . . . y .
+b y B . r b Y r
+
+69 LATE CUT
+STAND BLUE UNDER RED.
+FREE THE RED ON THE LEFT.
+THEN SLIDE RIGHT.
+CLEAR IN 5 SECONDS
+OBJ_TIME 5 2 br yy ry
+r> b< . . . . . .
+. b . . . . . .
+r B . . . . . .
+r r r . . y> b< .
+R b b . . . y Y
+
+70 SIDE JOB
+START ON THE RIGHT.
+STAND BOTH PAIRS.
+TUCK ON THE LEFT.
+CLEAR IN 6 SECONDS
+OBJ_TIME 6 2 yy bb rr yr
+. . . . . . . b
+. . . . . . . B
+. y> b< . . . y r
+R r . . . . Y b
+
+71 HIGH LOW
+TAKE THE HIGH PAIR.
+PUT BLUE UNDER RED.
+STAND YELLOW LAST.
+CLEAR IN 6 SECONDS
+OBJ_TIME 6 2 by rb yy rb
+b y . . . . . .
+b y . . . . . .
+B Y . . b . . .
+r b . . b . . .
+b r . . B . y y
+y b . . r . Y y
+
+72 LAST SECOND
+STAND BLUE FIRST.
+SLIDE LEFT UNDER RED.
+CHAIN AT THE WALL.
+CLEAR IN 6 SECONDS
+OBJ_TIME 6 2 bb yy br ry
+. . . . . . b .
+. . . . b . b r
+. b> r< . b . B r
+Y y . . B . y R

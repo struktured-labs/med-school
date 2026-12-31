@@ -188,24 +188,10 @@ puz_picker_draw:
   jsr b2_draw_shell
 
   ; Banner (row 2)
-  lda #2
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_title
-  sta exp_ui_ptr
-  lda #>str_puz_title
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 2, 5, str_puz_title
 
   ; Subtitle (row 5)
-  lda #5
-  ldx #4
-  jsr b2_set_rc
-  lda #<str_puz_sub
-  sta exp_ui_ptr
-  lda #>str_puz_sub
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 5, 4, str_puz_sub
 
   lda #0
   pha
@@ -455,20 +441,9 @@ puz_picker_selectors:
   jsr b2_hline
 
   ; Stats (rows 19..21)
-  lda #19
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_solv
-  sta exp_ui_ptr
-  lda #>str_rec_solv
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  b2_text 19, 3, str_rec_solv
   ldy #SV_PUZ_SOLVED
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
   lda #'/'
   sta PPUDATA
@@ -479,40 +454,21 @@ puz_picker_selectors:
   lda #>str_rec_strk
   sta exp_ui_ptr+1
   jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_PUZ_STREAK
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
 
-  lda #21
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_rec_best
-  sta exp_ui_ptr
-  lda #>str_rec_best
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  b2_text 21, 3, str_rec_best
   ldy #SV_PUZ_BEST_STR
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
   lda #<str_rec_daily
   sta exp_ui_ptr
   lda #>str_rec_daily
   sta exp_ui_ptr+1
   jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
   ldy #SV_DAILY_BEST
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   clc
   adc #'0'
   sta PPUDATA
@@ -529,23 +485,9 @@ puz_picker_selectors:
   ldy #UI_MR
   jsr b2_hline
 
-  lda #25
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_puz_f1
-  sta exp_ui_ptr
-  lda #>str_puz_f1
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 25, 3, str_puz_f1
 
-  lda #26
-  ldx #3
-  jsr b2_set_rc
-  lda #<str_puz_f2
-  sta exp_ui_ptr
-  lda #>str_puz_f2
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 26, 3, str_puz_f2
 
   ; professor tutor on the puzzle picker, right side under the stats
   lda #208
@@ -1337,27 +1279,13 @@ puz_result_draw:
   jsr b2_puts
 
   ; Case # & Capsules used / Par (row 7)
-  lda #7
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_rcase
-  sta exp_ui_ptr
-  lda #>str_puz_rcase
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 7, 5, str_puz_rcase
   lda exp_puz_idx
   clc
   adc #1
   jsr b2_put_count
 
-  lda #10
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_rcaps
-  sta exp_ui_ptr
-  lda #>str_puz_rcaps
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 10, 5, str_puz_rcaps
   lda exp_caps_used
   clc
   adc #'0'
@@ -1434,55 +1362,23 @@ puz_result_draw:
   jsr b2_put2d
 @grade:
   ; Grade (row 13)
-  lda #13
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_rgrade
-  sta exp_ui_ptr
-  lda #>str_puz_rgrade
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 13, 5, str_puz_rgrade
   lda exp_grade
   jsr b2_put_grade
 
   ; Streak (row 16)
-  lda #16
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_rstrk
-  sta exp_ui_ptr
-  lda #>str_puz_rstrk
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
+  b2_text 16, 5, str_puz_rstrk
   ldy #SV_PUZ_STREAK
-  lda (exp_ui_ptr),y
+  jsr b2_profile_byte
   jsr b2_put_count
 
-  lda #18
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_case_review
-  sta exp_ui_ptr
-  lda #>str_case_review
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 18, 5, str_case_review
   jsr puz_hint
 
   ; Daily Dose status if active (row 19)
   lda exp_in_daily
   beq @foot
-  lda #19
-  ldx #5
-  jsr b2_set_rc
-  lda #<str_puz_rdaily
-  sta exp_ui_ptr
-  lda #>str_puz_rdaily
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 19, 5, str_puz_rdaily
   lda exp_daily_ok
   clc
   adc #'0'
@@ -1519,14 +1415,7 @@ puz_result_draw:
 @pf:
   jsr b2_puts
 
-  lda #26
-  ldx #4
-  jsr b2_set_rc
-  lda #<str_puz_rp2
-  sta exp_ui_ptr
-  lda #>str_puz_rp2
-  sta exp_ui_ptr+1
-  jsr b2_puts
+  b2_text 26, 4, str_puz_rp2
 
   ; professor tutor on the puzzle result card: cheering when solved
   lda #208

@@ -24,10 +24,11 @@ def coach_text(source):
     labels = ("name", "tip1", "tip2", "tip3", "obj")
     strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
     packed = strings.copy()
-    phrases = [bytes([i]) for i in range(128)]
-    depth = [0]*128
+    phrases = [bytes([i]) for i in range(96)]
+    assert all(max(line) < 96 for line in strings), "coach text must use uppercase tiles"
+    depth = [0]*96
     pairs = []
-    for symbol in range(128, 256):
+    for symbol in range(96, 256):
         freq = Counter((a,b) for s in packed for a,b in zip(s,s[1:])
                        if max(depth[a],depth[b]) < 8)
         if not freq:
@@ -43,13 +44,16 @@ def coach_text(source):
     def data(values):
         return "  .byte " + ", ".join(f"${v:02X}" for v in values)
 
-    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_pairs:']
-    for start in range(0, len(pairs), 16):
-        lines.append(data(pairs[start:start+16]))
+    lines = ['.pushseg', '.segment "BANK1_RO"']
+    for offset in (0, 1):
+        lines.append(f"trn_part{offset}:")
+        part = pairs[offset::2]
+        for start in range(0, len(part), 16):
+            lines.append(data(part[start:start+16]))
     for i, (original, encoded) in enumerate(zip(strings, packed)):
         assert b"".join(phrases[k] for k in encoded) == original
         # Keep the three tips immediately after each title. The coach
-        # advances over each terminator instead of storing 192 pointers.
+        # advances over each terminator instead of storing three pointers per card.
         if i % 5 != 4 or original not in strings[:i]:
             lines += [f"trn_line_{i}:", data(encoded + b"\0")]
     for j in (0, 4):

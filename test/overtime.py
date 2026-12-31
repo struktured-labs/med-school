@@ -1,0 +1,86 @@
+"""Overtime on a complete 64-lesson save, including both new SRAM ranges."""
+from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
+                           select_lesson, retry_from_result, back_to_picker, BTN_START)
+from fellowship import frames, attempt, old_profile
+from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
+from pause_commentary import nt, NT0
+
+ROUTES = [
+    [(1,1),(6,1)],
+    [(0,2),(6,0)],
+    [(2,0,3),(4,0,3)],
+    [(1,0),(6,1)],
+    [(1,1),(4,0,3)],
+    [(6,1),(7,1),(2,0,3)],
+    [(0,0),(4,3),(6,1)],
+    [(4,1),(2,0,3),(6,0)],
+]
+
+def main():
+    r = Rom(ROM, LAB)
+    profile = old_profile(r)
+    profile[0x15:0x17] = bytes([64,192])
+    profile[0x11] = 216
+    profile[0xC0:0x198] = bytes([0x85,0x84])*108
+    for i, caps in enumerate((2,2,2,1,2,2,3,4,3,3,3,3,1,2,2,4,1,2,2,3,
+                              2,3,3,4,1,1,2,2,2,1,3,4,5,5,5,6,6,5,7,7,
+                              2,2,3,4,4,5,5,7)):
+        profile[0x1C0+i*4:0x1C4+i*4] = bytes([1,5,caps,3])
+    for i in range(64):
+        profile[0x280+i*2:0x282+i*2] = (300+i).to_bytes(2,"little")
+    write_sram(r, SLOT_A, profile)
+    write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2,"little"))
+    enter_picker(r)
+    times = []
+    for i, route in enumerate(ROUTES):
+        if i:
+            back_to_picker(r)
+        select_lesson(r,64+i)
+        limit = (4,4,4,4,5,6,6,6)[i]*60
+        grade = 0x380 + 4*i
+        clock = 0x300 + 2*i
+        # A miss on the last placement and a late but complete clear
+        # must both fail without awarding a personal record.
+        attempt(r, route[:-1]+[(3,0)])
+        assert r.nes[0x781E] == 2 and r.r("P1::vcount")
+        retry_from_result(r)
+        attempt(r,route,delay=120)
+        r.step(0,12)
+        print(i+65, "late", frames(r), r.r("P1::vcount"))
+        assert r.nes[0x781E] == 2 and not r.r("P1::vcount")
+        assert frames(r) > limit and b"OVER BY" in nt(r,NT0)
+        base = active_slot_base(r)
+        assert not r.nes[base+grade] and not any(r.ram(base+clock,2))
+        retry_from_result(r)
+        attempt(r,route)
+        assert r.ram(active_slot_base(r)+grade,4) == [1,4,len(route),2]
+        back_to_picker(r)
+        select_lesson(r,64+i)
+        attempt(r,route)
+        assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
+        assert frames(r) <= limit
+        print(i+65, "pass", frames(r))
+        times.append(frames(r))
+        assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
+    r.step(0,8)
+    r.press(BTN_START,gap=12)
+    assert r.ram(0x7811,2) == [1,0]
+    r.nes.reset()
+    r.step(0,40)
+    base = active_slot_base(r)
+    verify_slot(r,base,23)
+    assert r.ram(base+0x15,2) == [72,216]
+    assert bytes(r.ram(base+0x80,0x280)) == profile[0x80:0x300]
+    for i,t in enumerate(times):
+        assert int.from_bytes(r.ram(base+0x300+2*i,2),"little") == t
+    r.w(base+0x39F,0)
+    r.nes.reset()
+    r.step(0,40)
+    other = active_slot_base(r)
+    verify_slot(r,other,22)
+    assert other != base and r.ram(other+0x15,2) == [72,215]
+    print("PASS Overtime, late clears, 216 stars and CRC fallback")
+
+
+if __name__ == "__main__":
+    main()

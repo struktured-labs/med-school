@@ -54,7 +54,7 @@ def main():
         assert r.ram(active_slot_base(r)+offset,4) == [1,5,len(route),3]
     r.step(0,8)
     r.press(BTN_START,gap=12)
-    assert r.ram(0x7811,2) == [1,0]
+    assert r.ram(0x7811,2) == [2,64]
     r.nes.reset()
     r.step(0,40)
     base = active_slot_base(r)
