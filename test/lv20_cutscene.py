@@ -146,13 +146,20 @@ def main():
     r.step(0, 20)
     assert r.r("mode") == 2 and r.r("P1::level") == 21, "A did not advance to Level 21"
     print("OK  A button after grace -> Level 21 gameplay")
-    # Level 21 clear continues to Level 22 (no repeat cutscene)
-    r.w(r.L["P1::vcount"], 0)
-    r.w(r.L["P1::state"], 5)
-    r.step(0, 30)
-    press_start_banner(r)
-    assert not in_cutscene(r) and r.r("P1::level") == 22, f"Level 21 -> {r.r('P1::level')}"
-    print("OK  Level 21 clear -> Level 22 gameplay")
+    # Follow actual round advances after graduation. The old eight-bit
+    # multiplication emptied 63 and underfilled 64 through 83.
+    for level in range(21, 101):
+        expected = min(level, 99)
+        assert r.r("mode") == 2 and r.r("P1::level") == expected
+        board = r.ram(0x400, 128)
+        assert r.r("P1::vcount") == sum(cell in (5, 6, 7) for cell in board) == 84, expected
+        assert not any(board[:40]), expected
+        assert bytes(r.ram(0x6a8+3, 2)) == str(expected).encode()
+        assert bytes(r.ram(0x6a8+14, 2)) == b"84"
+        if level < 100:
+            clear_stage(r)
+            press_start_banner(r)
+    print("OK  Level 21 through 99 and repeat 99 retain all 84 germs")
     print("ALL LV20 CUTSCENE CHECKS PASSED")
 
 if __name__ == "__main__":

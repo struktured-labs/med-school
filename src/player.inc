@@ -222,14 +222,15 @@ cell_at_t4_lx:
   rts
 
 place_viruses:
-  clc
-  adc #1
+  ; Cap before multiplying. Level 63 would wrap 4 * 64 to zero.
+  cmp #20
+  bcc :+
+  lda #20
+:
   asl a
   asl a
-  cmp #85
-  bcc @c
-  lda #84
-@c: sta count
+  adc #4                    ; carry clear for levels 0..20
+  sta count
   clc
   adc #7
   lsr a
