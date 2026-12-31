@@ -103,6 +103,22 @@ pc_present:
   sta nmi_ready
   rts
 
+; START and SELECT held into the first visible frame still belong
+; to that frame. A held input from before the redraw must not repeat.
+; B can abandon a drill, so it needs a fresh tap on the visible chart.
+pc_sample_release:
+  jsr read_pads
+  .assert pad2 = pad1+1 .and padprev2 = padprev+1, error, "pad history layout"
+  ldx #1
+@port:
+  lda padprev,x
+  ora #($FF ^ (BTN_START | BTN_SELECT))
+  and pad1,x
+  sta pad1,x
+  dex
+  bpl @port
+  rts
+
 pc_start:
   jsr pc_blank
   ; Preserve any board/HUD upload that had not reached the PPU yet.
@@ -166,7 +182,7 @@ pc_start:
   sta pc_view
   ; Sample the release while drawing is still blanked. Waiting for
   ; the final vblank first can swallow a fresh START on the chart.
-  jsr read_pads
+  jsr pc_sample_release
 pc_present_chart:
   jsr pc_present
   jsr pc_load_pal
@@ -215,7 +231,7 @@ pc_stop:
 ; 4 verdict, 5 compose line, 6 typewrite, 7 done
 pc_toggle:
   jsr pc_blank
-  jsr read_pads            ; sample SELECT release during the blank frame
+  jsr pc_sample_release
   lda pc_view
   cmp #1
   bne @to_chart

@@ -19,8 +19,10 @@ In Training or Puzzle, press START to pause. On the chart, press B
 to leave the unfinished attempt and return to the list. This ends
 the current path or Daily Dose run. Earned grades, stars and the
 saved streak stay intact. SELECT switches between the chart and the
-paused board. Press START again to resume. The chart shows drops used
-against par. Pause a Training drill to reread the three coach tips below the virus
+paused board. Press START again to resume. If you press SELECT as
+the chart opens, hold it until the chart appears to switch straight
+to the frozen board. To exit, tap B once the chart is visible.
+The chart shows drops used against par. Pause a Training drill to reread the three coach tips below the virus
 meters. Mirror adjusts the directions, columns and turns for the side
 in play. In Puzzle the same rows show
 the case number, category, difficulty and progress on any extra rule.

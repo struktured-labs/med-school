@@ -52,6 +52,29 @@ def check_pause_edges(r, screen, port):
                 want = 1 if action == BTN_SEL and view == 1 else 3
                 assert r.r("paused") and r.r("pc_view") == want, (screen,view,action)
             assert r.ram(0x6000,0x1800) == saved
+        # A second button can start during blanking and stay down
+        # into the new view. Check both ports, including the case
+        # where the first button is still down on the other pad.
+        first = BTN_SEL if view else BTN_START
+        other = BTN_START if view else BTN_SEL
+        for second in (first, other, BTN_B):
+            for pad in (1,2):
+                r.nes.load(state)
+                r.step(first)
+                if pad == 1:
+                    r.step(second,8)
+                else:
+                    r.step(first,8,second)
+                r.step(0,12)
+                # Holding the original key cannot retrigger. The other
+                # port has its own edge even when using the same button.
+                want = 3 if view == 1 else 1
+                if second == other or (pad == 2 and second == first):
+                    want = 0 if second == BTN_START else 4-want
+                assert r.r("mode") == 2 and r.r("pc_view") == want, (
+                    screen,view,second,pad,r.r("pc_view"))
+                assert bool(r.r("paused")) == bool(want)
+                assert r.ram(0x6000,0x1800) == saved
     r.nes.load(active)
 
 
