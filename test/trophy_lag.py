@@ -9,8 +9,37 @@ shelf pixels show exactly those cups. The frame of the poke is frame 0.
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
+from pause_commentary import nt, NT0
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 import numpy as np
+def banners(game):
+    page = nt(game, NT0)
+    return [page[i:i+8] for i in (0xA4, 0xB4)]
+
+
+def check_banners():
+    for side in (1, 2):
+        for wins in (0, 2):
+            game = Rom(ROM, LAB)
+            game.start_game(6, 1, 27, 37, mode=2, level2=6, nocopro=True)
+            game.step(0, 32)
+            assert banners(game) == [b" " * 8] * 2
+            game.w(game.L[f"P{side}::wins"], wins)
+            game.w(game.L[f"P{side}::state"], 5)  # ST_WIN
+            game.step(0, 16)
+            assert game.r("mstate") == (2 if wins else 1)
+            expected = [b"CHAMPION", b"  LOSE  "] if wins else [b"  WIN!  ", b"  LOSE  "]
+            if side == 2:
+                expected.reverse()
+            assert banners(game) == expected, (side, wins, banners(game))
+            if not wins:
+                game.press(0x10)
+                game.step(0, 45)
+                assert game.r("mstate") == 0 and banners(game) == [b" " * 8] * 2
+    print("PASS round and match banners for either winner")
+
+
+check_banners()
 LIMIT = 2
 r = Rom(ROM, LAB); r.start_game(6, 1, 0x12, 0x34, mode=3, level2=6, speed2=1, nocopro=True)
 def run(n=1):

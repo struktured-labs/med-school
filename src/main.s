@@ -2339,6 +2339,23 @@ neck_occupied:
   rts
 
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
+; Message offsets by state and whether this side lost.
+vs_banner:
+  lda @offset,y
+  tay
+  lda #8
+  sta tmp0
+:
+  lda vs_msgs,y
+  sta hudbuf+21,x
+  iny
+  inx
+  dec tmp0
+  bne :-
+  rts
+@offset:
+  .byte 0,0, 8,16, 24,16
+
 hud_vs:
   lda #2
   sta hudbuf
@@ -2385,54 +2402,22 @@ hud_vs:
   sta hudbuf+20
   lda #$B4
   sta hudbuf+31
-  ldy #0                   ; blank
+  ; P1 uses the winner bit directly, P2 the opposite. Ignore
+  ; the previous round's winner while a new round is in progress.
   lda mstate
-  beq @m1
-  ldy #8                   ; WIN / LOSE
-  lda round_winner
-  beq @m1
-  ldy #16
-@m1:
-  lda mstate
-  cmp #2
-  bne @m1b
-  tya
-  clc
-  adc #16                  ; MATCH WIN / MATCH LOSE variants
+  beq :+
+  asl
+  ora round_winner
+:
+  pha
   tay
-@m1b:
   ldx #0
-@ma:
-  lda vs_msgs,y
-  sta hudbuf+21,x
-  iny
-  inx
-  cpx #8
-  bne @ma
-  ldy #0
-  lda mstate
-  beq @m2
-  ldy #16
-  lda round_winner
-  beq @m2
-  ldy #8
-@m2:
-  lda mstate
-  cmp #2
-  bne @m2b
-  tya
-  clc
-  adc #16
+  jsr vs_banner
+  pla
+  eor #1
   tay
-@m2b:
-  ldx #0
-@mb:
-  lda vs_msgs,y
-  sta hudbuf+32,x
-  iny
-  inx
-  cpx #8
-  bne @mb
+  ldx #11
+  jsr vs_banner
   ; match-win trophies (cols 14-17, rows 1-6): 4 tiles per nametable row
   ; [P1 L, P1 R, P2 L, P2 R]; slot k (0..2) is a gold cup once that player has more than k wins.
   ; Normally one row per frame, cycling the 6 rows in order (6-frame refresh, no row sent twice).
@@ -3338,8 +3323,7 @@ messages:
   .byte "  CLEAR! ", "  START  "
   .byte "GAME OVER", "  START  "
 vs_msgs:
-  .byte "        ", "  WIN!  ", "  LOSE  ", "        "
-  .byte "        ", "CHAMPION", " MATCH  ", "        "
+  .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
