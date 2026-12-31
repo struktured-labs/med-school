@@ -67,7 +67,7 @@ def main():
         if idx in (49,53):  # Empty and single-chain goals allow quiet setups.
             assert b"MISSED DROP" not in feedback
         else:
-            assert f"MISSED DROP: {len(start)+1:02d}".encode() in feedback, (idx,feedback)
+            assert f"MISSED DROP {len(start)+1:02d}".encode() in feedback, (idx,feedback)
         retry_from_result(r)
         play(r,idx,start+[good])
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")

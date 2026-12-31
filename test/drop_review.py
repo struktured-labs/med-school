@@ -37,7 +37,7 @@ def check_preview(screen, pill):
     assert screen[0x3EB:0x3ED] == bytes((0x2A,0x8A))
 
 
-def check_drill(idx, route, result):
+def check_drill(idx, route, result, missed=None):
     r = Rom(ROM, LAB)
     enter_picker(r)
     select_lesson(r,idx)
@@ -63,6 +63,19 @@ def check_drill(idx, route, result):
     def press(button):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
+    score = nt(r,NT0)
+    if missed:
+        assert f"DOWN: MISSED DROP {missed:02d}".encode() in score
+        screen = press(BTN_DOWN)
+        before,after,_,_,x,y,preview = history[missed-1]
+        assert screen[6*32+13:6*32+19] == f"DROP{missed:2d}".encode()
+        check_board(screen,4,before)
+        check_board(screen,20,after)
+        check_markers(screen,(x-1,y-1))
+        check_preview(screen,preview)
+        assert press(BTN_LEFT) == score
+    else:
+        assert b"MISSED DROP" not in score and press(BTN_DOWN) == score
     overview = press(BTN_RIGHT)
     check_markers(overview)
     check_board(overview,4,opening)
@@ -154,7 +167,9 @@ def check_case(pid, miss):
 
 if __name__ == "__main__":
     check_drill(63, ROUTES[-1], 1)
-    check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2)
+    check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2, missed=7)
+    check_drill(56, ROUTES[0][::-1], 2, missed=1)
+    check_drill(48, [(0,1),(1,1),(2,1),(5,1),(7,1)], 2, missed=3)
     start,_,tuck = DRILLS[-1]
     check_drill(55, start+[tuck], 1)
     check_case(180, True)

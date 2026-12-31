@@ -155,7 +155,9 @@ slide under a suspended column to leave the bottle empty.
 
 In drills that require a clear, an attack, a chain or a specific wave
 count on every turn, MISSED DROP marks the first turn that fell short.
-Press RIGHT on the result card and step to that drop to inspect the board.
+Press DOWN on the result card to jump to that drop. UP and DOWN step
+through the other placements. LEFT returns to the score. RIGHT on the
+result card still opens the full board comparison.
 
 Endurance (49–56) requires five to seven capsules. Alternate flat and
 upright clears, keep a chain going on seven separate locks, or open

@@ -45,7 +45,7 @@ def main():
         r.step(0,12)
         # Both locks miss in the reversed lesson. Keep the first error.
         missed = 1 if idx == 56 else len(route)
-        assert f"MISSED DROP: {missed:02d}".encode() in nt(r,NT0)[12*32:13*32], idx
+        assert f"MISSED DROP {missed:02d}".encode() in nt(r,NT0)[12*32:13*32], idx
         if idx == 56:
             assert not r.r("P1::vcount") and r.nes[0x781B] == 2 and not r.nes[0x783E]
             assert b"ON BEAT: 00/02" in nt(r,NT0) and b"GERMS LEFT" not in nt(r,NT0)

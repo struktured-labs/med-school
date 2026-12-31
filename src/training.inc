@@ -2354,12 +2354,18 @@ trn_result_tick:
   lda exp_arm
   cmp #2
   beq @review
+  ; A missed per-drop goal has a one-based entry in the lock history.
+  lda padnew
+  and #BTN_DOWN
+  beq @overview
+  lda trn_first_miss
+  bne @set
+@overview:
   lda padnew
   and #BTN_RIGHT
   beq @buttons
   lda #0
-  sta trn_step
-  jmp trn_study
+  beq @set
 @review:
   lda padnew
   and #BTN_DOWN
