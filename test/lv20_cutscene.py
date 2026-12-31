@@ -11,6 +11,7 @@
 import os, sys
 sys.path.insert(0, "test")
 from emu import Rom
+from pause_commentary import nt, NT0
 import numpy as np
 from PIL import Image
 
@@ -19,24 +20,6 @@ BTN_A, BTN_START = 0x80, 0x10
 PREVIEW = os.environ.get("LV20_PREVIEW", "build/lv20_preview.png")
 HONOR = {0: "CUM LAUDE", 1: "MAGNA CUM LAUDE", 2: "SUMMA CUM LAUDE"}
 SPEED = {0: "LOW", 1: "MED", 2: "HI"}
-
-def nt_text(r):
-    nt = r.nes.nametable[0] if hasattr(r.nes, "nametable") else None
-    return nt
-
-def read_nt(r):
-    # cynes exposes PPU memory via r.nes.ppu? fall back to nametable attribute
-    try:
-        return bytes(r.nes.nametable[0])
-    except Exception:
-        pass
-    try:
-        return bytes(r.nes[0x2000 + i] for i in range(0))
-    except Exception:
-        return None
-
-def row_strings_from_frame(img):
-    return None
 
 def clear_stage(r):
     r.w(r.L["P1::vcount"], 0)
@@ -109,15 +92,16 @@ def run_level20(speed, preview=False):
     vis = sum(1 for i in range(0, 256, 4) if snaps[-1][i] < 0xEF)
     assert vis >= 10, f"too few visible sprites: {vis}"
     print(f"OK  {SPEED[speed]} cutscene ran 200 frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
-    # prompt visible? read nametable row 26 from PPU memory if available
-    txt = nt_row(r, 26)
-    if txt is not None:
-        assert "PRESS START FOR LV 21" in txt, f"prompt missing: {txt!r}"
-        row9 = nt_row(r, 9)
-        assert HONOR[speed] in row9, f"honor text wrong for {SPEED[speed]}: {row9!r}"
-        if speed < 2:
-            assert "SUMMA" not in row9
-        print(f"OK  {SPEED[speed]} honor text: {row9.strip()!r}; prompt: {txt.strip()!r}")
+    # Check actual nametable bytes even on emulator builds without a
+    # nametable attribute. The prompt uses the separate live update path.
+    screen = nt(r, NT0)
+    for row, col, text in ((2, 9, "CONGRATULATIONS!"), (5, 8, "LEVEL 20 CLEARED"),
+                           (7, 9, "DEGREE EARNED!"), (9, 12 if speed == 0 else 9, HONOR[speed])):
+        start = row*32+col
+        assert screen[start:start+len(text)] == text.encode(), (speed, row, screen[row*32:row*32+32])
+    assert (b"DEANS LIST!" in screen[11*32:12*32]) == (speed == 2)
+    assert b"PRESS START FOR LV 21" in screen[26*32:27*32], screen[26*32:27*32]
+    print(f"OK  {SPEED[speed]} graduation labels, {HONOR[speed]} and advance prompt")
     r.press(BTN_START, hold=2, gap=6)
     r.step(0, 20)
     assert r.r("mode") == 2 and r.nes[0x7840] == 0, f"Start did not leave cutscene: mode={r.r('mode')}"
@@ -136,15 +120,6 @@ def run_level20(speed, preview=False):
         strip.save(PREVIEW)
         print(f"OK  preview saved to {PREVIEW}")
     return r
-
-def nt_row(r, row):
-    try:
-        nt = r.nes.nametable
-        data = bytes(nt[0])
-    except Exception:
-        return None
-    raw = data[row * 32:(row + 1) * 32]
-    return "".join(chr(b) if 32 <= b < 127 else " " for b in raw)
 
 def main():
     for sp in (0, 1, 2):

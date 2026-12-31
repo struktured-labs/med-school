@@ -367,7 +367,7 @@ puz_picker_selectors:
   sta exp_ui_ptr
   lda #>str_puz_all
   sta exp_ui_ptr+1
-  jsr b2_puts
+  jsr b2_ascii
   jmp @row_case
 @show_diff:
   lda exp_puz_diff
@@ -491,14 +491,14 @@ puz_picker_selectors:
   lda #>str_puz_rnd_desc
 @random:
   sta exp_ui_ptr+1
-  jsr b2_puts
+  jsr b2_ascii
   jmp @info_card
 @case_day:
   lda #<str_puz_day_desc
   sta exp_ui_ptr
   lda #>str_puz_day_desc
   sta exp_ui_ptr+1
-  jsr b2_puts
+  jsr b2_ascii
 
 @info_card:
   lda #16
@@ -1871,7 +1871,6 @@ puz_tuck_cue:
   adc #'1'
   sta PPUDATA
   rts
-str_entry: .byte "FROM ",0
 
 puz_hint:
   lda exp_result
@@ -1962,18 +1961,8 @@ puz_hint:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@ask,<@move,<@col,<@row,<@tuck,<@flat,<@up,<@r,<@y,<@b
-@hi: .byte >@ask,>@move,>@col,>@row,>@tuck,>@flat,>@up,>@r,>@y,>@b
-@ask:  .byte "RIGHT: SHOW MOVE HINT",0
-@move: .byte "MOVE ",0
-@col:  .byte " COL ",0
-@row:  .byte " ROW ",0
-@tuck: .byte " TUCK",0
-@flat: .byte " LEFT OF ",0
-@up:   .byte " OVER ",0
-@r:    .byte "RED",0
-@y:    .byte "YELLOW",0
-@b:    .byte "BLUE",0
+@lo: .byte <str_hint_ask,<str_hint_move,<str_hint_col,<str_hint_row,<str_hint_tuck,<str_hint_flat,<str_hint_up,<str_hint_r,<str_hint_y,<str_hint_b
+@hi: .byte >str_hint_ask,>str_hint_move,>str_hint_col,>str_hint_row,>str_hint_tuck,>str_hint_flat,>str_hint_up,>str_hint_r,>str_hint_y,>str_hint_b
 
 ; Replay only the coach lock at the first deviation. Puzzle drops
 ; have no incoming junk, so the previous resolved snapshot is exact.
@@ -2211,33 +2200,7 @@ puz_diff_names:
   .byte "MED "
   .byte "HARD"
 
-str_puz_title:    .byte "CASE FILES - PUZZLES",0
-str_puz_sub:      .byte "SOLVE WITHIN PAR CAPSULES",0
 str_puz_all:      .byte "MIXED",0
-str_early:        .byte "CLEARED TOO SOON",0
 str_filtered:     .byte "RANDOM / 84",0
 str_puz_rnd_desc: .byte "RANDOM / 252",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
-str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
-str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0
-str_puz_pass:     .byte "CASE SOLVED!",0
-str_puz_fail:     .byte "CASE MISSED",0
-str_remain:       .byte "CELLS LEFT:   ",0
-str_beat:         .byte "ON BEAT:      ",0
-str_relay:        .byte "CASCADES:     ",0
-str_puz_attacks:  .byte "ATTACKS:      ",0
-str_puz_left:     .byte "GERMS LEFT:   ",0
-str_puz_lines:    .byte "BEST LINES:   ",0
-str_puz_chain:    .byte "BEST CHAIN:   ",0
-str_side: .byte "RIGHT: COMPARE",0
-str_case_review: .byte "LEFT: REVIEW DROPS",0
-str_puz_rcase:    .byte "CASE NUMBER:  N",0
-str_puz_rcaps:    .byte "CAPSULES:     ",0
-str_puz_rgrade:   .byte "GRADE:        ",0
-str_puz_rstrk:    .byte "STREAK:       ",0
-str_puz_rdaily:   .byte "DAILY SCORE:  ",0
-str_daily_done:   .byte "A/START: END DAILY DOSE",0
-str_group_wrap:   .byte "A/START: CASE 1/6",0
-str_puz_rp1:      .byte "A/START: NEXT CASE",0
-str_puz_rf1:      .byte "A/START: RETRY CASE",0
-str_puz_rp2:      .byte "SELECT: RETRY   B: LIST",0

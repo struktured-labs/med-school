@@ -380,7 +380,9 @@ Run `python test/endurance.py` for extended drills and the full 168-star profile
 Run `python test/study_board.py` to compare all previews with their drills.
 Run `python test/personal_best.py` for tie, pause, retry and timing checks.
 Coach text in `src/lessons.txt` uses a generated dictionary of repeated
-character pairs. Repeated endings include the end marker, so a single
+character pairs. Bank 2 trains a separate dictionary on Puzzle, Records
+and graduation labels in `src/case_labels.txt`. Strings needed during
+the selector refresh stay uncompressed for timing. Repeated endings include the end marker, so a single
 byte can print the last few letters and finish a line. The maps compile during the build with the same
 packing as puzzle boards. Each arrow points to the linked partner.
 Bank 2 holds every lesson record alongside the loader. Consecutive

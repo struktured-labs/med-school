@@ -19,29 +19,12 @@ def cards(source):
         yield title, tips, header, rows
 
 
-def coach_text(source):
-    """Each dictionary code expands to two earlier symbols. Limit stack use."""
-    strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
-    count = len(strings)
-    ui = []
-    for row in Path("src/lesson_labels.txt").read_text().splitlines():
-        name, literal = row.split(" ",1)
-        assert literal[0] == literal[-1] == '"' and name not in ui
-        ui.append(name)
-        strings.append(literal[1:-1].encode("ascii"))
-    originals = strings
-    # Include the terminator in dictionary phrases. It can only appear at
-    # the end of a phrase, so the decoder never needs to discard a suffix.
-    assert all(32 <= min(line) and max(line) <= 95 for line in strings)
-    strings = [bytes(c-31 for c in line) + b"\0" for line in strings]
-    # Shared objectives occur just once in ROM.
-    goals = dict.fromkeys(strings[4:count:5])
-    packed = [line for i,line in enumerate(strings) if i >= count or i%5 != 4]
-    packed.extend(goals)
-    phrases = [bytes([i]) for i in range(65)]
-    depth = [0]*65
+def dictionary(strings, packed, literals):
+    """Learn pairs from the actual ROM occurrences, then encode every string."""
+    phrases = [bytes([i]) for i in range(literals)]
+    depth = [0]*literals
     pairs = []
-    for symbol in range(65, 256):
+    for symbol in range(literals, 256):
         freq = Counter((a,b) for s in packed for a,b in zip(s,s[1:])
                        if max(depth[a],depth[b]) < 8)
         if not freq:
@@ -66,6 +49,48 @@ def coach_text(source):
             best[j] = min((token+best[j+len(word)] for word,token in options[line[j]]
                            if line.startswith(word,j)),key=len)
         packed[i] = best[0]
+
+    return phrases, pairs, packed
+
+
+def case_text():
+    """Bank 2 accepts ASCII or a two-symbol phrase in the upper half."""
+    labels = {}
+    for line in Path("src/case_labels.txt").read_text().splitlines():
+        name, literal = line.split(" ",1)
+        assert literal[0] == literal[-1] == '"' and name not in labels
+        labels[name] = literal[1:-1].encode("ascii") + b"\0"
+    strings = list(labels.values())
+    phrases, pairs, encoded = dictionary(strings, strings, 128)
+    lines = ['.pushseg', '.segment "BANK2_RO"', 'b2_pairs:']
+    for i in range(0,len(pairs),16):
+        lines.append("  .byte " + ", ".join(map(str,pairs[i:i+16])))
+    for name, data in zip(labels, encoded):
+        assert b"".join(phrases[n] for n in data) == labels[name]
+        lines += [name+":", "  .byte " + ", ".join(map(str,data))]
+    return lines + [".popseg"]
+
+
+def coach_text(source):
+    """Each dictionary code expands to two earlier symbols. Limit stack use."""
+    strings = [line.encode("ascii") for _, tips, _, _ in cards(source) for line in tips]
+    count = len(strings)
+    ui = []
+    for row in Path("src/lesson_labels.txt").read_text().splitlines():
+        name, literal = row.split(" ",1)
+        assert literal[0] == literal[-1] == '"' and name not in ui
+        ui.append(name)
+        strings.append(literal[1:-1].encode("ascii"))
+    originals = strings
+    # Include the terminator in dictionary phrases. It can only appear at
+    # the end of a phrase, so the decoder never needs to discard a suffix.
+    assert all(32 <= min(line) and max(line) <= 95 for line in strings)
+    strings = [bytes(c-31 for c in line) + b"\0" for line in strings]
+    # Shared objectives occur just once in ROM.
+    goals = dict.fromkeys(strings[4:count:5])
+    packed = [line for i,line in enumerate(strings) if i >= count or i%5 != 4]
+    packed.extend(goals)
+    phrases, pairs, packed = dictionary(strings, packed, 65)
 
     # Keep raw ASCII labels valid. Codes 1..31 follow 96..255
     # in the expansion table, with one unused entry for the zero terminator.
@@ -149,7 +174,7 @@ def lessons(source):
 
 
 def assemble(source):
-    lines = coach_text(source)
+    lines = coach_text(source) + case_text()
     roster = ("GRAD","MONITR","PILL","BANDGE","PETRI")
     lines.append("trn_budgets:")
     for _, _, header, _ in cards(source):

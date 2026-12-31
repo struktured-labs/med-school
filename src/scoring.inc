@@ -88,7 +88,42 @@ b2_at:
   sta exp_ui_ptr
   lda b2_labels+3,x
   sta exp_ui_ptr+1
+; Compressed labels outside the picker refresh. Bit 7 selects a
+; two-symbol phrase. A zero terminator can only be its final child.
 b2_puts:
+  txa
+  pha
+  ldy #0
+@token:
+  lda (exp_ui_ptr),y
+  jsr @expand
+  bcs @done
+  iny
+  bne @token
+@done:
+  pla
+  tax
+  rts
+@expand:
+  cmp #0
+  beq @end
+  bpl @literal
+  asl
+  tax
+  lda b2_pairs+1,x
+  pha
+  lda b2_pairs,x
+  jsr @expand
+  pla
+  jmp @expand
+@literal:
+  sta PPUDATA
+  clc
+@end:
+  rts
+
+; Keep the NMI selector path at one byte per glyph.
+b2_ascii:
   ldy #0
 @l:
   lda (exp_ui_ptr),y
@@ -883,15 +918,3 @@ b2_spd2:        .byte "LOMDHI"
 b2_pow10_lo:    .byte <100000, <10000, <1000, <100, <10, <1
 b2_pow10_md:    .byte >100000, >10000, >1000, >100, >10, >1
 b2_pow10_hi:    .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
-
-str_rec_title: .byte "MED SCHOOL RECORDS",0
-str_rec_1p:    .byte "1P HIGH SCORES",0
-str_rec_empty: .byte "--------  ---  --   -",0
-str_rec_flip:  .byte "MIRROR ",0
-str_rec_clr:   .byte "CLEAR: ",0
-str_rec_stars: .byte " STARS: ",0   ; one leading space: "  STARS: " pushed the final digit of xx/15 onto col 30, the right border
-str_rec_solv:  .byte "SOLVED: ",0
-str_rec_strk:  .byte  " STREAK: ",0
-str_rec_best:  .byte "BEST: ",0
-str_rec_daily: .byte "    DAILY: ",0
-str_rec_foot:  .byte "SEL: FLIP   B/START: MENU",0

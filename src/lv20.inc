@@ -108,15 +108,9 @@ lv20_enter:
   jsr b2_draw_shell
   jsr lv20_stars
 
-  lda #2                    ; CONGRATULATIONS! (gold banner row)
-  ldx #9
-  jsr lv20_str_congrats
-  lda #5
-  ldx #8
-  jsr lv20_str_cleared
-  lda #7
-  ldx #9
-  jsr lv20_str_degree
+  b2_text 2, 9, str_lv20_congrats
+  b2_text 5, 8, str_lv20_cleared
+  b2_text 7, 9, str_lv20_degree
   ldx lv20_speed            ; honor by speed
   cpx #3
   bcc @sp
@@ -134,9 +128,7 @@ lv20_enter:
   lda lv20_speed
   cmp #2
   bne @nohi
-  lda #11                   ; HI only: DEANS LIST!
-  ldx #11
-  jsr lv20_str_deans
+  b2_text 11, 11, str_lv20_deans
 @nohi:
   lda #22                   ; stage floor
   ldx #2
@@ -153,35 +145,6 @@ lv20_enter:
   lda #0
   sta hudbuf
   jmp screen_on
-
-lv20_str_congrats:
-  ldy #<str_lv20_congrats
-  sty exp_ui_ptr
-  ldy #>str_lv20_congrats
-  sty exp_ui_ptr+1
-  jsr b2_set_rc
-  jmp b2_puts
-lv20_str_cleared:
-  ldy #<str_lv20_cleared
-  sty exp_ui_ptr
-  ldy #>str_lv20_cleared
-  sty exp_ui_ptr+1
-  jsr b2_set_rc
-  jmp b2_puts
-lv20_str_degree:
-  ldy #<str_lv20_degree
-  sty exp_ui_ptr
-  ldy #>str_lv20_degree
-  sty exp_ui_ptr+1
-  jsr b2_set_rc
-  jmp b2_puts
-lv20_str_deans:
-  ldy #<str_lv20_deans
-  sty exp_ui_ptr
-  ldy #>str_lv20_deans
-  sty exp_ui_ptr+1
-  jsr b2_set_rc
-  jmp b2_puts
 
 lv20_palette:
   bit PPUSTATUS
@@ -643,13 +606,6 @@ lv20_honor_lo:  .byte <str_lv20_cum, <str_lv20_magna, <str_lv20_summa
 lv20_honor_hi:  .byte >str_lv20_cum, >str_lv20_magna, >str_lv20_summa
 lv20_honor_col: .byte 12, 9, 9
 
-str_lv20_congrats: .byte "CONGRATULATIONS!", 0
-str_lv20_cleared:  .byte "LEVEL 20 CLEARED", 0
-str_lv20_degree:   .byte "DEGREE EARNED!", 0
-str_lv20_cum:      .byte "CUM LAUDE", 0
-str_lv20_magna:    .byte "MAGNA CUM LAUDE", 0
-str_lv20_summa:    .byte "SUMMA CUM LAUDE", 0
-str_lv20_deans:    .byte "DEANS LIST!", 0
 str_lv20_prompt:   .byte "PRESS START FOR LV 21", 0
 
 .segment "CODE"
