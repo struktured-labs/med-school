@@ -300,6 +300,36 @@ puz_draw_frame:
   jsr b2_clear_nt
   jmp b2_draw_shell
 
+puz_show_category:
+  asl a
+  asl a
+  sta exp_tmp0             ; *4
+  asl a                    ; *8
+  clc
+  adc exp_tmp0             ; *12
+  tax
+  ldy #12
+@cn:
+  lda puz_cat_names,x
+  sta PPUDATA
+  inx
+  dey
+  bne @cn
+  rts
+
+puz_show_difficulty:
+  asl a
+  asl a                    ; *4
+  tax
+  ldy #4
+@dn:
+  lda puz_diff_names,x
+  sta PPUDATA
+  inx
+  dey
+  bne @dn
+  rts
+
 puz_picker_draw:
   jsr puz_count_tiers
   jsr puz_grades
@@ -319,20 +349,7 @@ puz_picker_selectors:
   jsr puz_selector_label
   ; Category name (12 chars each)
   lda exp_puz_cat
-  asl a
-  asl a
-  sta exp_tmp0             ; *4
-  asl a                    ; *8
-  clc
-  adc exp_tmp0             ; *12
-  tax
-  ldy #12
-@cn:
-  lda puz_cat_names,x
-  sta PPUDATA
-  inx
-  dey
-  bne @cn
+  jsr puz_show_category
 
   ; Row 11: separate difficulty filter for Random and Daily
   ldx #1
@@ -355,16 +372,7 @@ puz_picker_selectors:
 @show_diff:
   lda exp_puz_diff
 @name:
-  asl a
-  asl a                    ; *4
-  tax
-  ldy #4
-@dn:
-  lda puz_diff_names,x
-  sta PPUDATA
-  inx
-  dey
-  bne @dn
+  jsr puz_show_difficulty
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc :+
@@ -679,16 +687,28 @@ puz_next_open:
 @complete: .byte "ALL SOLVED","TIER CLEAR"
 @found:
   stx exp_puz_idx
-  txa
-  ldy #0
+  jsr puz_split_case
+  stx exp_puz_cat
+  sty exp_puz_diff
+  sta exp_puz_sub
+  lda #2
+  sta exp_cursor
+  lda #9
+  jsr audio_sfx
+  jmp puz_picker_refresh
+
+; X category, Y difficulty, A case within the six-case group.
+; In draw modes the picker still points at Random or Daily.
+puz_split_case:
+  lda exp_puz_idx
+  ldx #0
 @cat:
   cmp #18
   bcc @diff
   sbc #18
-  iny
+  inx
   bne @cat
 @diff:
-  sty exp_puz_cat
   ldy #0
 @bucket:
   cmp #6
@@ -697,13 +717,7 @@ puz_next_open:
   iny
   bne @bucket
 @case:
-  sty exp_puz_diff
-  sta exp_puz_sub
-  lda #2
-  sta exp_cursor
-  lda #9
-  jsr audio_sfx
-  jmp puz_picker_refresh
+  rts
 
 puz_picker_tick:
   ; Random and Daily show a description in place of the CASE control.
@@ -1495,14 +1509,7 @@ puz_eval_lock:
   cmp #OBJ_NECK_CLR
   bne @passed
   ; Verify rows 0..3 cols 3..4 are all empty
-  lda board1+3
-  ora board1+4
-  ora board1+11
-  ora board1+12
-  ora board1+19
-  ora board1+20
-  ora board1+27
-  ora board1+28
+  jsr neck_occupied
   bne @not_met
 @passed:
   lda #1
@@ -1580,6 +1587,19 @@ puz_result_draw:
   clc
   adc #1
   jsr b2_put_count
+
+  lda #8
+  ldx #5
+  jsr b2_set_rc
+  jsr puz_split_case
+  tya
+  pha
+  txa
+  jsr puz_show_category
+  lda #' '
+  sta PPUDATA
+  pla
+  jsr puz_show_difficulty
 
   b2_text 10, 5, str_puz_rcaps
   lda exp_caps_used
@@ -1725,18 +1745,27 @@ puz_result_draw:
   cmp #1
   beq :+
   b2_text 25, 4, str_puz_rf1
-  jmp :+++
+  jmp @footer
 :
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs @draw
+  lda exp_puz_sub
+  cmp #PUZ_PER_BUCKET-1
+  bne @next
+  b2_text 25, 4, str_group_wrap
+  jmp @footer
+@draw:
   lda exp_in_daily
-  beq :+
+  beq @next
   lda exp_daily_step
   cmp #4
-  bne :+
+  bne @next
   b2_text 25, 4, str_daily_done
-  jmp :++
-:
+  jmp @footer
+@next:
   b2_text 25, 4, str_puz_rp1
-:
+@footer:
   b2_text 26, 4, str_puz_rp2
 
   ; professor tutor on the puzzle result card: cheering when solved
@@ -2208,6 +2237,7 @@ str_puz_rgrade:   .byte "GRADE:        ",0
 str_puz_rstrk:    .byte "STREAK:       ",0
 str_puz_rdaily:   .byte "DAILY SCORE:  ",0
 str_daily_done:   .byte "A/START: END DAILY DOSE",0
+str_group_wrap:   .byte "A/START: CASE 1/6",0
 str_puz_rp1:      .byte "A/START: NEXT CASE",0
 str_puz_rf1:      .byte "A/START: RETRY CASE",0
 str_puz_rp2:      .byte "SELECT: RETRY   B: LIST",0

@@ -95,6 +95,8 @@ overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish
 Under the Lip uses the blue stack as a landing two rows above the floor.
 In Fast Return, turn upright before you drop so both rows clear together.
 Critical Neck asks you to shave two towers together before heading to the wall.
+In both modes, NECK 2X4 marks a rescue goal. BLOCKED counts occupied cells
+in the top four rows of the center two columns. Clear those cells and all germs.
 Both drills retain earlier grades and start fresh race clocks.
 
 Every successful drill records your fastest time. On a coach card with
@@ -189,6 +191,10 @@ to setup. Release and press LEFT or RIGHT again to scroll after a jump.
 The picker shows six grades for the selected tier. A dash means unsolved.
 The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.
+
+The result shows the category and difficulty of the case you played,
+including Random Case and Daily Dose draws. After case 6 in a regular
+set, A or START returns to case 1 of the same category and difficulty.
 
 The first five categories have 30 distinct Easy layouts. Case 6 ends
 two rows with one upright capsule. In case 23, resist clearing the

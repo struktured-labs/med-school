@@ -2039,6 +2039,20 @@ preset_status:
   bpl @budget
 
   lda exp_obj_type
+  cmp #OBJ_NECK_CLR
+  bne :+
+  jsr neck_occupied
+  ora #'0'
+  sta hudbuf+50
+  ldx #7
+@occupied:
+  lda @blocked,x
+  sta hudbuf+42,x
+  dex
+  bpl @occupied
+  rts
+@blocked: .byte "BLOCKED "
+:
   cmp #OBJ_TIME
   beq @time
   cmp #OBJ_COMBO_2L
@@ -2146,6 +2160,28 @@ preset_status:
 @goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
 @clock: .byte "TIME 0.0S"
 .segment "CODE"
+
+; Both preset modes check the same eight cells shown on the live HUD.
+; The falling capsule is outside board1 until lock.
+neck_occupied:
+  ldy #0
+  ldx #27
+@row:
+  lda board1,x
+  beq :+
+  iny
+:
+  lda board1+1,x
+  beq :+
+  iny
+:
+  txa
+  sec
+  sbc #8
+  tax
+  bpl @row
+  tya
+  rts
 
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
 hud_vs:

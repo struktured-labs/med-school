@@ -19,7 +19,7 @@ def start(idx):
 
 
 def main():
-    for idx, label in ((16, b"EMPTY"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
+    for idx, label in ((16, b"EMPTY"), (24, b"1L/DROP"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
         panel = nt(start(idx), NT0)
         assert panel[18*32+2:18*32+2+len(label)] == label, panel[18*32:19*32]
 
@@ -34,6 +34,19 @@ def main():
         wait_for_play(r)
         r.step(0, 8)
         assert rows(r) == ("LEFT    3", label+" 0/3"), rows(r)
+
+    # The adjacent yellow tower is outside the neck. Clearing both tall
+    # stacks empties its three occupied cells while the last germ remains.
+    r = start(14)
+    assert nt(r,NT0)[18*32+2:18*32+10] == b"NECK 2X4"
+    assert rows(r) == ("LEFT    2", "BLOCKED 3"), rows(r)
+    steer_and_drop(r, 2, 2)
+    r.step(0, 8)
+    assert r.r("P1::vcount") == 1 and rows(r) == ("LEFT    1", "BLOCKED 0"), rows(r)
+    r.press(BTN_SEL, hold=2, gap=10)
+    wait_for_play(r)
+    r.step(0, 8)
+    assert rows(r) == ("LEFT    2", "BLOCKED 3")
 
     # The target follows the turn even after a mistimed cascade.
     for x, hits in ((0, 1), (6, 0)):

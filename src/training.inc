@@ -81,51 +81,35 @@ b1_preset_labels:
   jmp trn_print_best
 :
   lda exp_obj_type
-  ldy #0
-  cmp #OBJ_RELAY
-  beq @label
-  cmp #OBJ_PULSE
-  beq @pulse
-  ldy #16
-  cmp #OBJ_SEND
-  beq @label
-  ldy #24
-  cmp #OBJ_EMPTY
-  beq @label
-  ldy #46
-  cmp #OBJ_HOLD
-  beq @label
-  ldy #30
-  cmp #OBJ_COMBO_2L
-  bne @other
-  lda exp_obj_param
-  cmp #3
-  bcc @label
-  ldy #38
-  bne @label
-@pulse:
-  ldy #8
-@label:
-  tya
-  pha
-  lda #18
-  ldx #2
-  jsr b1_set_rc
-  pla
-  clc
-  adc #<@relay
-  sta exp_ui_ptr
-  lda #>@relay
-  adc #0
-  sta exp_ui_ptr+1
-  jmp b1_puts
-@relay: .byte "2X/DROP",0,"PULSE  ",0
-        .byte "2L/DROP",0,"EMPTY",0,"2L ONCE",0,"3L ONCE",0,"END ONLY",0
-@other:
+  beq @done
   cmp #OBJ_CHAIN_2X
   beq @goal
   cmp #OBJ_TIME
-  bne @done
+  beq @goal
+  tay
+  cmp #OBJ_COMBO_2L
+  bne @label
+  lda exp_obj_param
+  cmp #3
+  bcc @label
+  ldy #OBJ_HOLD+1
+@label:
+  lda #18
+  ldx #2
+  jsr b1_set_rc
+  tya
+  asl
+  tax
+  lda @labels-4,x
+  sta exp_ui_ptr
+  lda @labels-3,x
+  sta exp_ui_ptr+1
+  jmp b1_puts
+; Objectives 2 through 10, then the three-line version of objective 2.
+; Timed goals print their parameter separately.
+@labels:
+  .word st_hud_combo, st_hud_neck, st_hud_empty, st_hud_send, 0
+  .word st_hud_relay, st_hud_run, st_hud_pulse, st_hud_hold, st_hud_triple
 @goal:
   lda #18
   ldx #2
@@ -1720,14 +1704,7 @@ trn_eval_lock:
 @chk_neck:
   cmp #OBJ_NECK_CLR
   bne @passed
-  lda board1+3
-  ora board1+4
-  ora board1+11
-  ora board1+12
-  ora board1+19
-  ora board1+20
-  ora board1+27
-  ora board1+28
+  jsr neck_occupied
   bne @not_met
 @passed:
   ; Resolution is part of the time. Ties keep the old clock.

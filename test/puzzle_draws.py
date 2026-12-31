@@ -124,6 +124,8 @@ def check_hard_run():
     base = active_slot_base(r)
     assert r.nes[0x781E] == 2 and r.ram(base+0x11,4) == [5,0,5,5]
     assert r.nes[base+0x18] == 0
+    from puzzle_mode import check_case_label
+    check_case_label(r, 17)
     check_tutor(r, 208, 72)
     # Another miss changes neither the active slot nor the rollback copy.
     before = r.ram(0x6000,0x1800)
@@ -135,6 +137,9 @@ def check_hard_run():
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,12)
     assert r.ram(active_slot_base(r)+0x11,4) == [5,1,5,5]
+    assert b"A/START: CASE 1/6" in nt(r,NT0)[25*32:26*32]
+    r.press(BTN_START,hold=2,gap=14)
+    assert r.r("mode") == 2 and r.ram(0x7813,4) == [0,2,12,0]
     print("PASS Hard run, replay credit across reset and restart after a miss")
 
 
@@ -142,7 +147,8 @@ def check_repeat_draws():
     import json
     import sys
     sys.path.insert(0, "tools")
-    from puzzle_mode import puzzle_records, solve_active
+    from puzzle_mode import puzzle_records, solve_active, check_case_label
+    from pause_commentary import nt, NT0
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
     # Each seed draws the same case twice before the expected next one.
@@ -153,6 +159,8 @@ def check_repeat_draws():
         r = launch(seed,14,diff)
         solve_active(r,first,cases[first],solutions[first])
         r.step(0,14)
+        check_case_label(r, first)
+        assert b"NEXT CASE" in nt(r,NT0)[25*32:26*32]
         r.press(BTN_A,hold=2,gap=14)
         assert r.nes[0x7815] == second, (diff, r.nes[0x7815], second)
         assert r.ram(0x7822,2) == [state&255,state>>8]

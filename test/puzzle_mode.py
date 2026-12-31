@@ -483,6 +483,17 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
         assert r.nes[0x781B] >= rec["obj_param"], pid
 
 
+def check_case_label(r, pid):
+    from pause_commentary import nt, NT0
+    names = (b"1-MOVE CLEAR", b"2-MOVE COMBO", b"CHAIN SETUP", b"TUCK & SLIDE",
+             b"NECK ESCAPE", b"DEEP DIG", b"CASCADE LAB", b"CROSS FIRE",
+             b"LINK BREAK", b"CHAIN RELAY", b"PULSE CHECK", b"CLEAN SWEEP",
+             b"TRIPLE PLAY", b"HOLD FIRE")
+    tier = (b"EASY", b"MED ", b"HARD")[pid // 6 % 3]
+    line = nt(r, NT0)[8*32:9*32]
+    assert line[5:22] == names[pid//18].ljust(13) + tier, (pid, line)
+
+
 def replay_buckets(recs, sols):
     """Drive the real picker and result advance. No writes to game RAM."""
     r = Rom(ROM, LAB)
@@ -654,6 +665,10 @@ def replay_buckets(recs, sols):
             solve_active(r, pid, recs[pid], sols[pid])
             # A preset must never spend frames placing a throwaway random board.
             assert r.ram(r.L["attempts"], 2) == initial_attempts, pid
+        from pause_commentary import nt, NT0
+        r.step(0, 10)
+        check_case_label(r, first+5)
+        assert b"A/START: CASE 1/6" in nt(r,NT0)[25*32:26*32]
         assert r.nes[active_slot_base(r) + 0x11] == first + 6
         print(f"OK  Controller routes {first} through {first+5}", flush=True)
 
@@ -677,6 +692,7 @@ def replay_buckets(recs, sols):
         assert r.nes[0x7821] == step + 1
         assert r.nes[active_slot_base(r) + 0x14] == step + 1
         r.step(0,12)
+        check_case_label(r, pid)
         label = b"END DAILY DOSE" if step == 4 else b"NEXT CASE"
         assert b"A/START: " + label in nt(r,NT0)[25*32:26*32], step
     tap(BTN_A)
@@ -753,6 +769,9 @@ def main():
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # cat=4
     assert r.nes[0x7815] == 72, f"expected puz_idx=72, got {r.nes[0x7815]}"
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
+    from preset_status import rows
+    r.step(0, 6)
+    assert rows(r) == ("LEFT    1", "BLOCKED 1"), rows(r)
     steer_and_drop(r, target_x=0, target_o=0)  # wrong column -> out of moves!
     r.step(0, 8)
     assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 2, f"expected FAIL, res={r.nes[0x781E]}"
