@@ -11,7 +11,51 @@ def tap(r,btn):
     return nt(r,NT0)
 
 
+def check_scrolling():
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    r.step(0,8)
+    saved = r.ram(0x6000,0x1800)
+
+    def hold(btn, frames, port=1):
+        changes = []
+        last = r.nes[0x7812]
+        for tick in range(frames):
+            if port == 1:
+                r.step(btn)
+            else:
+                r.step(0,btn2=btn)
+            now = r.nes[0x7812]
+            if now != last:
+                assert now == (last + (1 if btn == BTN_DOWN else -1)) % 85
+                changes.append(tick)
+                last = now
+        return changes
+
+    assert len(hold(BTN_DOWN,18)) == 1
+    r.step(0,8)
+    down = hold(BTN_DOWN,200)
+    assert 16 <= len(down) <= 22 and 18 <= down[1] <= 24, down
+    assert all(7 <= b-a <= 14 for a,b in zip(down[1:],down[2:])), down
+    assert b"FELLOWSHIP" in nt(r,NT0)
+    up = hold(BTN_UP,40)
+    assert 2 <= len(up) <= 4 and up[1]-up[0] >= 18, up
+    r.step(0,12)
+    assert len(hold(BTN_UP,18,2)) == 1
+    r.step(0,12)
+    hold(BTN_DOWN,36)
+    r.step(BTN_DOWN|BTN_SEL,6)
+    page = r.nes[0x7812]
+    assert page in (16,24)
+    r.step(BTN_DOWN,60)
+    assert r.nes[0x7812] == page, "held direction leaked across SELECT"
+    r.step(0,12)
+    assert len(hold(BTN_DOWN,6)) == 1
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def main():
+    check_scrolling()
     r = Rom(ROM,LAB)
     enter_picker(r)
     saved = r.ram(0x6000,0x1800)

@@ -15,11 +15,12 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
-Training has 85 lessons and 255 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the ten lists. RIGHT finds the next lesson
+Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
+hold to scroll, or press SELECT to cycle through the ten lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
-keep your place if nothing qualifies. Open the coach card with A,
-then press RIGHT to study the board without starting the clock. Check the
+keep your place if nothing qualifies. Open the coach card with A.
+Cleared lessons show your best grade and stars beside par. Press RIGHT
+to study the board without starting the clock. Check the
 first two capsules, speed and par. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
@@ -151,7 +152,8 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot.
+at $280–$329 in each slot. Mirror totals, grades and clocks use the same
+offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 

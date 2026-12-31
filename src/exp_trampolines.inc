@@ -9,83 +9,50 @@ exp_init_ram:
   bpl @l
   rts
 
+; Tick targets occupy entries 0..5 in screen order. The three
+; entry points follow in menu order. Share one fixed-bank return.
+.assert ESCR_TRN_PICK = 1 .and ESCR_RECORDS = 6, error, "screen range"
 call_exp_enter_mode:
   lda cfg_mode
+  cmp #7
+  bcc :+
+  lda #6
+:
   sta exp_orig_mode
-  cmp #4
-  beq @trn
-  cmp #5
-  beq @puz
-  ; 6 = RECORDS (Bank 2)
-  lda #2
-  jsr mmc1_set_bank
-  jsr exp_records_enter
-  lda #0
-  jmp mmc1_set_bank
-@trn:
-  lda #1
-  jsr mmc1_set_bank
-  jsr trn_picker_enter
-  lda #0
-  jmp mmc1_set_bank
-@puz:
-  lda #2
-  jsr mmc1_set_bank
-  jsr puz_picker_enter
-  lda #0
-  jmp mmc1_set_bank
+  clc
+  adc #2                    ; modes 4..6 -> entries 6..8
+  tax
+  bne exp_dispatch
 
 call_exp_ui_tick:
-  lda exp_screen
-  cmp #ESCR_TRN_PICK
-  beq @b1_pick
-  cmp #ESCR_TRN_COACH
-  beq @b1_coach
-  cmp #ESCR_TRN_RES
-  beq @b1_res
-  cmp #ESCR_PUZ_PICK
-  beq @b2_pick
-  cmp #ESCR_PUZ_RES
-  beq @b2_res
-  cmp #ESCR_RECORDS
-  beq @b2_rec
+  ldx exp_screen
+  dex
+  cpx #6
+  bcc exp_dispatch
   rts
-@b1_pick:
-  lda #1
+
+exp_dispatch:
+  lda @banks,x
   jsr mmc1_set_bank
-  jsr trn_picker_tick
+  txa
+  asl
+  tax
+  lda @targets,x
+  sta exp_ui_ptr
+  lda @targets+1,x
+  sta exp_ui_ptr+1
+  ; Keep the two return addresses expected by puz_picker_refresh.
+  jsr @invoke
   lda #0
   jmp mmc1_set_bank
-@b1_coach:
-  lda #1
-  jsr mmc1_set_bank
-  jsr trn_coach_tick
-  lda #0
-  jmp mmc1_set_bank
-@b1_res:
-  lda #1
-  jsr mmc1_set_bank
-  jsr trn_result_tick
-  lda #0
-  jmp mmc1_set_bank
-@b2_pick:
-  lda #2
-  jsr mmc1_set_bank
-  jsr puz_picker_tick
-  lda #0
-  jmp mmc1_set_bank
-@b2_res:
-  lda #2
-  jsr mmc1_set_bank
-  jsr puz_result_tick
-  lda #0
-  jmp mmc1_set_bank
-@b2_rec:
-  lda #2
-  jsr mmc1_set_bank
-  jsr exp_records_tick
-  lda #0
-  jmp mmc1_set_bank
+@invoke:
+  jmp (exp_ui_ptr)
+@banks:
+  .byte 1,1,1,2,2,2,1,2,2
+@targets:
+  .word trn_picker_tick, trn_coach_tick, trn_result_tick
+  .word puz_picker_tick, puz_result_tick, exp_records_tick
+  .word trn_picker_enter, puz_picker_enter, exp_records_enter
 
 ; Study opens in Bank 1 and must restore that bank after reading the board.
 call_stage_b1:

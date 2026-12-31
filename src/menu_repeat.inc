@@ -1,4 +1,4 @@
-; Left/Right hold-to-repeat for the setup menu and the puzzle picker.
+; Hold Left/Right in setup and puzzles, or Up/Down in the lesson list.
 ; $0577-$0578 are unused gaps in the menu's borrowed board RAM.
 msr_timer = $0577          ; 0 = inactive; otherwise elapsed held frames + 1
 msr_last  = $0578          ; nmi_count at the previous input tick
@@ -7,7 +7,8 @@ MSR_DELAY = 18
 MSR_SLOW  = 8
 MSR_FAST_AT = 90
 MSR_FAST  = 3
-MSR_WRAP  = 120            ; multiple of 6: preserves fast steps and sound cadence
+MSR_WRAP  = 2*MSR_FAST     ; alternate fast steps are silent
+.assert MSR_SLOW = 8, error, "slow repeat mask"
 
 .segment "CODE"
 call_msr_tick:
@@ -32,23 +33,41 @@ msr_reset:
   rts
 
 .segment "BANK2"
+msr_clear:
+  lda #0
+  sta msr_timer
+  rts
+
 msr_tick:
-  lda pad1
-  ora pad2
-  and #(BTN_LEFT|BTN_RIGHT)
-  beq msr_clear
-  cmp #(BTN_LEFT|BTN_RIGHT)
-  beq msr_clear            ; conflicting controllers: retain original edge behavior
-  sta tmp0
+  ; Training redraws a full card. Stay at the readable slow cadence.
+  lda exp_screen
+  cmp #ESCR_TRN_PICK
+  bne @normal
+  lda padnew
+  and #(BTN_LEFT|BTN_RIGHT|BTN_SELECT|BTN_A|BTN_START|BTN_B)
+  bne msr_clear
+  lda #(BTN_UP|BTN_DOWN)
+  bne @axis
+@normal:
   lda padnew
   and #(BTN_UP|BTN_DOWN)
-  bne msr_vertical
+  bne msr_clear
+  lda #(BTN_LEFT|BTN_RIGHT)
+@axis:
+  sta tmp1
+  lda pad1
+  ora pad2
+  and tmp1
+  beq msr_clear
+  cmp tmp1
+  beq msr_clear            ; conflicting controllers: retain original edge behavior
+  sta tmp0
   lda padnew
   and tmp0
   bne msr_begin
   lda padprev
   ora padprev2
-  and #(BTN_LEFT|BTN_RIGHT)
+  and tmp1
   cmp tmp0
   bne msr_begin            ; direction changed across controllers; restart timing
   lda msr_timer
@@ -66,16 +85,31 @@ msr_tick:
 @loop:
   inc msr_timer
   lda msr_timer
-  cmp #(MSR_FAST_AT + 1 + MSR_WRAP)
-  bcc @nowrap
-  sec
-  sbc #MSR_WRAP
+  cmp #(MSR_DELAY+1)
+  bcc @next
+  cmp #(MSR_FAST_AT+1)
+  bcc @slow
+  ldy exp_screen
+  cpy #ESCR_TRN_PICK
+  bne @fast
+  lda #(MSR_DELAY+1)       ; 90 frames coincides with a slow step
   sta msr_timer
-@nowrap:
-  ldy msr_timer
-  lda msr_table,y
-  and #1
-  beq @next
+@slow:
+  and #(MSR_SLOW-1)
+  cmp #((MSR_DELAY+1) .mod MSR_SLOW)
+  bne @next
+  beq @step
+@fast:
+  cmp #(MSR_FAST_AT+1+MSR_WRAP)
+  bcc :+
+  lda #(MSR_FAST_AT+1)
+  sta msr_timer
+:
+  cmp #(MSR_FAST_AT+1)
+  beq @step
+  cmp #(MSR_FAST_AT+1+MSR_FAST)
+  bne @next
+@step:
   lda padnew
   ora tmp0
   sta padnew
@@ -85,13 +119,6 @@ msr_tick:
 msr_done:
   rts
 
-msr_vertical:
-  ; A simultaneous fresh horizontal press still acts once, as before.
-  ; Suppress any held repeat until the horizontal button is pressed again.
-  lda #0
-  sta msr_timer
-  rts
-
 msr_begin:
   lda #1
   sta msr_timer
@@ -99,77 +126,23 @@ msr_begin:
   sta msr_last
   rts
 
-msr_clear:
-  lda #0
-  sta msr_timer
-  rts
-
 ; Throttle fast-scroll value ticks and repeated boundary bumps.
 ; A = sound id. Initial taps always retain their original sound.
 msr_sfx:
   ldx msr_timer
-  cpx #2
-  bcc @play
-  cpx #(MSR_FAST_AT + 1)
-  bcc @play
-  pha
-  lda msr_table,x
-  and #2
-  beq @skip
-  pla
-@play:
+  cpx #(MSR_FAST_AT+2)
+  bcs :+
   jmp audio_sfx
-@skip:
-  pla
+:
   rts
 
 .segment "BANK2_RO"
-; bit 0 = repeat this frame, bit 1 = allow a fast-scroll sound
-msr_table:
-.repeat 256, I
-  .if I = 0
-    .byte 0
-  .elseif (I-1) < MSR_DELAY
-    .byte 0
-  .elseif (I-1) < MSR_FAST_AT
-    .if ((I-1-MSR_DELAY) .mod MSR_SLOW) = 0
-      .byte 1
-    .else
-      .byte 0
-    .endif
-  .else
-    .if ((I-1-MSR_FAST_AT) .mod 6) = 0
-      .byte 3
-    .elseif ((I-1-MSR_FAST_AT) .mod MSR_FAST) = 0
-      .byte 1
-    .else
-      .byte 0
-    .endif
-  .endif
-.endrepeat
-
 puz_tutor_img_load:          ; TUTORIMG2 is linked right after BANK2_RO
 .segment "BANK0"
-; Main-menu equivalent of msr_sfx, avoiding a fixed-bank trampoline.
 msr_main_sfx:
   ldx msr_timer
-  cpx #(MSR_FAST_AT + 1)
-  bcc @play
-  pha
-  txa
-  sec
-  sbc #(MSR_FAST_AT + 1)
-@mod:
-  cmp #6
-  bcc @check
-  sbc #6                   ; carry remains set
-  bcs @mod
-@check:
-  cmp #0
-  bne @skip
-  pla
-@play:
+  cpx #(MSR_FAST_AT+2)
+  bcs :+
   jmp audio_sfx
-@skip:
-  pla
+:
   rts

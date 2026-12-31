@@ -753,28 +753,19 @@ enter_title:
 
 .segment "BANK0"
 title_tick:
-  lda #8                   ; live controller bytes (diagnostic): "1P xx 2P yy" row 27
-  sta hudbuf
-  lda #>($2000+27*32+10)
-  sta hudbuf+1
-  lda #<($2000+27*32+10)
-  sta hudbuf+2
-  lda #'1'
-  sta hudbuf+3
-  lda #'P'
-  sta hudbuf+4
+  ; The live pad display has a constant header, labels and terminator.
+  ldx #11
+@pad:
+  lda @pad_row,x
+  sta hudbuf,x
+  dex
+  bpl @pad
   lda raw1
   ldx #5
   jsr hud_hex2
-  lda #'2'
-  sta hudbuf+7
-  lda #'P'
-  sta hudbuf+8
   lda raw2
   ldx #9
   jsr hud_hex2
-  lda #0
-  sta hudbuf+11
   jsr title_parade
   lda #2
   sta nmi_ready
@@ -822,6 +813,9 @@ title_tick:
   sta s1
   jmp start_match
 @r: rts
+
+@pad_row:
+  .byte 8, >($2000+27*32+10), <($2000+27*32+10), "1P002P00", 0
 
   ; Every unordered pairing once, two appearances per side per mascot.
 @left:  .byte 0,1,2,3,4,0,1,2,3,4
@@ -2944,30 +2938,31 @@ menu_values_build:
   jsr hud_cpu
   jmp @sde
 @half_c:
+  ; The four option rows are all six characters. Keep the source
+  ; byte and word table offset together, indexed by row minus nine.
+  ldy #0
+@option:
+  sty tmp3
+  tya
+  clc
+  adc #9
+  tay
   lda #6
-  ldy #9
   jsr hud_hdr
-  lda cfg_boards
-  ldy #<(boards_names-word6)
+  ldy tmp3
+  lda @config,y
+  tay
+  lda $0300,y
+  pha
+  ldy tmp3
+  lda @words,y
+  tay
+  pla
   jsr hud_wordn
-  lda #6
-  ldy #10
-  jsr hud_hdr
-  lda cfg_rng
-  ldy #<(rng_names-word6)
-  jsr hud_wordn
-  lda #6
-  ldy #11
-  jsr hud_hdr
-  lda cfg_seedm
-  ldy #<(seedm_names-word6)
-  jsr hud_wordn
-  lda #6
-  ldy #12
-  jsr hud_hdr
-  lda cfg_music
-  ldy #<(music_names-word6)
-  jsr hud_wordn
+  ldy tmp3
+  iny
+  cpy #4
+  bcc @option
   lda #7
   ldy #13
   jsr hud_hdr
@@ -2988,6 +2983,9 @@ menu_values_build:
   lda #0
   sta hudbuf,x
   rts
+
+@config: .byte <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
+@words: .byte <(boards_names-word6), <(rng_names-word6), <(seedm_names-word6), <(music_names-word6)
 
 .include "audio.inc"
 .include "mmc1.inc"

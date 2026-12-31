@@ -370,6 +370,7 @@ trn_path_pos = exp_puz_list
 PATH_COUNT = TRN_LESSONS / 5
 
 trn_picker_enter:
+  jsr msr_reset
   lda #3
   sta mode
   lda #ESCR_TRN_PICK
@@ -588,6 +589,7 @@ trn_picker_tick:
 @wait:
   rts
 @armed:
+  jsr call_msr_tick
   lda padnew
   and #BTN_SELECT
   bne :+
@@ -792,6 +794,26 @@ trn_coach_draw:
   b1_text 22, 3, str_coach_par
   jsr trn_draw_par
 
+  ; Show stored grade and stars together. Pre-clock saves still
+  ; have both values even when LEFT cannot start a race.
+  ldx exp_lesson
+  jsr trn_grade
+  beq @no_grade
+  pha
+  iny
+  iny
+  lda (exp_ui_ptr),y
+  sta exp_tmp4
+  lda #22
+  ldx #23
+  jsr b1_set_rc
+  pla
+  jsr b1_put_grade
+  lda #' '
+  sta PPUDATA
+  lda exp_tmp4
+  jsr trn_print_stars
+@no_grade:
   b1_text 23, 3, str_study
   lda trn_path_step
   beq @offer
@@ -1893,6 +1915,10 @@ trn_result_draw:
 @pt:
   jsr b1_puts
 
+  lda trn_mirror
+  beq :+
+  b1_text 2, 23, st_mirror
+:
   b1_text 5, 5, str_review
   jsr trn_clock_result
   ; Lesson name (row 7)
@@ -1922,13 +1948,7 @@ trn_result_draw:
 
   b1_text 16, 5, str_trn_rstars
   lda exp_stars
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'3'
-  sta PPUDATA
+  jsr trn_print_stars
   jsr trn_feedback
 
   lda #23
@@ -2217,6 +2237,16 @@ trn_clock_result:
 @done:
   rts
 
+
+trn_print_stars:
+  clc
+  adc #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda #'3'
+  sta PPUDATA
+  rts
 
 trn_put_number:
   ldx #'0'

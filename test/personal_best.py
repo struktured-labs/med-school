@@ -17,6 +17,7 @@ def main():
     old_profile(r)
     enter_picker(r)
     r.press(BTN_A, gap=12)
+    assert nt(r,NT0)[22*32+23:22*32+28] == b"S 3/3"
     assert not best(r) and b"LEFT: RACE" not in nt(r, NT0)
     r.press(BTN_LEFT, gap=9)
     assert r.ram(0x7811,2) == [2,0]

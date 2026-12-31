@@ -126,6 +126,7 @@ def main():
             r.step()
         r.step(0,12)
         assert on_result(r) and r.ram(0x781E,2) == [1,5], title
+        assert b"MIRROR" in nt(r,NT0)[64:96], title
         clocks.append(frames(r))
         base = active_slot_base(r)
         assert bytes(r.ram(base+16,0x3F0)) == regular[16:0x400], title
