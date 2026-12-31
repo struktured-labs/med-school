@@ -4,7 +4,7 @@ RECORDS screen rendering, AND 6-panel Phase 1 Showcase PNG capture!
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom
+from emu import Rom, setup_combo
 from mmc1_sram import verify_slot
 import numpy as np
 from PIL import Image, ImageDraw
@@ -75,17 +75,18 @@ def check_frame_alignment(img, label):
     print(f"OK  {label}: frame borders aligned and unbroken (x=10..243, rows {top}..{bot})")
 
 
-def check_grade_pages():
+def check_grade_pages(scores):
     from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
     from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
     profile = bytearray(SLOT_SIZE)
     profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
     # Check every decimal column and the carries between score bytes.
-    scores = (999999, 65536, 65535, 256, 1)
+    large = {0xffffff: "1677721K", 1234567: " 123456K", 1000000: " 100000K",
+             9999999: " 999999K", 10000000: "1000000K"}
     for i, units in enumerate(scores):
         off = 0x20 + 8*i
-        profile[off:off+8] = units.to_bytes(3,"little") + bytes((20-i,1,5,i,1))
+        profile[off:off+8] = units.to_bytes(3,"little") + bytes((20-i,1,5,i%5,1))
     expected = []
     for page in (0, 0x400):
         grades = bytearray()
@@ -106,7 +107,8 @@ def check_grade_pages():
         screen = nt(r, NT0)
         for i, units in enumerate(scores):
             row = (6+i)*32
-            assert screen[row+7:row+19] == f"{units*100:08} L{20-i:02}".encode(), screen[row:row+32]
+            label = large.get(units, f"{units*100:08}")
+            assert screen[row+7:row+19] == f"{label} L{20-i:02}".encode(), screen[row:row+32]
         for i in range(0, 85, 8):
             row = (13 + i//8)*32
             assert screen[row+3:row+9] == f"{i+1:02}-{min(85,i+8):02} ".encode()
@@ -116,22 +118,53 @@ def check_grade_pages():
     # Exercise the live HUD on the same boundaries, including zero.
     r = Rom(ROM, LAB)
     r.start_game(1,0,37,41)
-    for units in (*scores, 255, 0):
+    for units in (*scores, 9999999, 10000000, 256, 255, 1, 0):
         for i, part in enumerate(units.to_bytes(3,"little")):
             r.w(r.L["P1::score"]+i, part)
         r.step(0,5)
-        assert nt(r,NT0)[0x1C1:0x1C9] == f"{units*100:08}".encode(), units
+        assert nt(r,NT0)[0x1C1:0x1C9] == large.get(units, f"{units*100:08}").encode(), units
     print("OK  Live scores and all 85 grade positions on both Records pages")
 
 
+def check_score_cap():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37)
+    r.step(0,36)
+    setup_combo(r,1,2)
+    state = r.nes.save()
+    for start in (999940, 0xffffff - 64, 0xffffff - 62, 0xffffff):
+        r.nes.load(state)
+        addr = r.L["P1::score"]
+        for i, part in enumerate(start.to_bytes(3,"little")):
+            r.w(addr+i, part)
+        r.step(BTN_DOWN,90)
+        assert r.r("P1::vcount") == 1
+        # Six germs at LOW earn 1+2+4+8+16+32 hundreds.
+        total = min(0xffffff, start+63)
+        assert bytes(r.ram(addr,3)) == total.to_bytes(3,"little")
+        assert nt(r,NT0)[0x1C1:0x1C9] == f"{total//10:7}K".encode()
+        r.w(r.L["P1::state"],6)
+        wait_for_record(r)
+        assert bytes(r.ram(active_slot_base(r)+0x20,3)) == total.to_bytes(3,"little")
+    print("OK  Real double clears across display and storage boundaries")
+
 def check_full_board():
-    from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
     # Exercise both byte carries, a tied score, last place, and a miss
     # on either side of counter saturation. Give every old row its own avatar/level.
     scores = [65536, 65535, 256, 255, 100, 20]
+    check_insertions(scores, ((65537,1),(65536,2),(257,3),(101,4),(21,255),(20,254),(19,255)))
+    # All six display as 100000K. Rank by the exact hundreds, even
+    # when the visible score cannot distinguish a tie from a win.
+    check_insertions([1000008,1000006,1000005,1000004,1000002,1000001],
+                     ((1000009,1),(1000007,2),(1000005,3),(1000000,255)))
+
+
+def check_insertions(scores, cases):
+    from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
     entries = [score.to_bytes(3,"little") + bytes((i+5,1,5,i%5,1))
                for i,score in enumerate(scores)]
-    for score,games in ((65537,1),(65536,2),(257,3),(101,4),(21,255),(20,254),(19,255)):
+    for score,games in cases:
         r = Rom(ROM, LAB)
         profile = bytearray(SLOT_SIZE)
         profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
@@ -197,7 +230,9 @@ def check_puzzle_counters():
 def main():
     check_puzzle_counters()
     check_full_board()
-    check_grade_pages()
+    check_grade_pages((999999, 65536, 65535, 256, 1))
+    check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536))
+    check_score_cap()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

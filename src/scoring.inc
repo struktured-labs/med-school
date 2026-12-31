@@ -97,7 +97,7 @@ b2_best_daily:
   jsr b2_profile_byte
   jmp ui_fifths
 
-; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 ASCII digits in PPUDATA
+; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 display tiles in PPUDATA
 b2_put_score8:
   ldy #2
 @load:

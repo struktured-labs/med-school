@@ -1201,6 +1201,11 @@ apply_clear:
   inc score+1
   bne @c2
   inc score+2
+  bne @c2
+  lda #$FF                   ; a long run must never wrap back to zero
+  sta score
+  sta score+1
+  sta score+2
 @c2:
   dex
   bpl @add

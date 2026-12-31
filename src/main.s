@@ -2839,20 +2839,31 @@ score_digits:
 ; (least significant byte first) into the eight display tiles.
 format_score:
   .assert tmp2 = tmp0+2 .and tmp1 = tmp0+1, error, "score scratch layout"
+  ; Beyond eight point digits show whole thousands with a K.
+  ; Keep all three score bytes for ranking, including the hidden hundreds.
   ldx #0
+  ldy #2
+  lda tmp0
+  cmp #<1000000
+  lda tmp1
+  sbc #>1000000
+  lda tmp2
+  sbc #^1000000
+  bcc @d
+  ldy #0
 @d:
   lda #'0'
   sta digits,x
 @s:
   lda tmp0
   sec
-  sbc pow10_0,x
+  sbc pow10_0,y
   sta tmp3
   lda tmp1
-  sbc pow10_1,x
+  sbc pow10_1,y
   sta tmp4
   lda tmp2
-  sbc pow10_2,x
+  sbc pow10_2,y
   bcc @nx
   sta tmp2
   lda tmp4
@@ -2863,8 +2874,21 @@ format_score:
   jmp @s
 @nx:
   inx
-  cpx #6
+  iny
+  cpy #8
+  beq @units
+  cpx #7
   bne @d
+  lda #'K'
+  sta digits+7
+  lda digits
+  cmp #'0'
+  bne :+
+  lda #' '
+  sta digits
+:
+  rts
+@units:
   lda #'0'
   sta digits+6
   sta digits+7
@@ -3657,9 +3681,9 @@ messages:
 vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 speed_up_text: .byte "SPEED UP"
-pow10_0: .byte <100000, <10000, <1000, <100, <10, <1
-pow10_1: .byte >100000, >10000, >1000, >100, >10, >1
-pow10_2: .byte ^100000, ^10000, ^1000, ^100, ^10, ^1
+pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
+pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
+pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
 speed_base:  .byte 15, 25, 31    ; LOW / MED / HI (spec: MECHANICS_NES.md §4 / tuck_enum SPEED_BASE)
 ; gravity: counter value that must be exceeded to drop one row, indexed by
 ; speed_base + speedups (0..80).  Timing parameters taken from the rule spec.

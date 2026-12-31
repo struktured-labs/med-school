@@ -737,6 +737,9 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Solo and versus
 
+At 100 million points, SCORE and Records switch to whole thousands (K).
+Rankings still use every hundred points up to the cap of 1,677,721,500.
+
 In 1P, the panel below SCORE shows COMBO! for simultaneous lines.
 If falling pieces clear again, it shows the chain depth and total lines
 through the next throw.
