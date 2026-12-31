@@ -71,8 +71,62 @@ def check_drill(idx, route, result):
     print("OK drop review",idx+1,result)
 
 
+
+def check_case(pid, miss):
+    import json
+    from puzzle_mode import to_menu, puzzle_records, solve_active, BTN_START, BTN_A
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    def tap(btn):
+        r.press(btn, hold=2, gap=14)
+        return nt(r,NT0)
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*3:
+        tap(btn)
+    if pid == 197:
+        for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
+            tap(btn)
+    assert r.nes[0x7815] == pid
+    rec = puzzle_records()[pid]
+    sol = json.load(open("test/puzzle_solutions.json"))[pid]
+    if miss:
+        sol["solution"].reverse()
+    tap(BTN_A)
+    solve_active(r,pid,rec,sol,expect_pass=not miss)
+    r.step(0,15)
+    saved = r.ram(0x6000,0x1800)
+    score = nt(r,NT0)
+    assert b"LEFT: REVIEW DROPS" in score
+    board = [0]*128
+    for i,v in rec["cells"]:
+        board[i] = v
+    overview = tap(BTN_LEFT)
+    assert f"CASE REVIEW   N{pid+1}".encode() in overview
+    check_board(overview,4,board)
+    check_board(overview,20,r.ram(0x400,128))
+    for pill, move in zip(rec["queue"], sol["solution"]):
+        screen = tap(BTN_DOWN)
+        locked = gp.place_capsule(board,pill,*move)
+        check_board(screen,4,locked)
+        board,waves,lines = gp.settle_board(locked)
+        check_board(screen,20,board)
+        assert f"WAVE{waves:2d}".encode() in screen
+    assert tap(BTN_DOWN) == overview
+    tap(BTN_UP)
+    assert tap(BTN_LEFT) == score
+    tap(BTN_LEFT)
+    if miss:
+        assert b"MOVE 1 COL 1 ROW 13" in tap(BTN_RIGHT)
+    assert saved == r.ram(0x6000,0x1800)
+    tap(BTN_A)
+    wait_for_play(r)
+    assert r.nes[0x7815] == (pid if miss else 192)
+    print("OK case review",pid+1,miss)
+
+
 if __name__ == "__main__":
     check_drill(63, ROUTES[-1], 1)
     check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2)
     start,_,tuck = DRILLS[-1]
     check_drill(55, start+[tuck], 1)
+    check_case(180, True)
+    check_case(197, False)

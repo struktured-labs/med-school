@@ -766,8 +766,7 @@ lock_pill:
 .if PNUM = 0
   ; Capture the actual link orientation before even the first clear.
   lda exp_mode
-  cmp #EXP_TRAINING
-  bne @skip_review
+  beq @skip_review
   ldx exp_caps_used
   cpx #6
   bcs @last

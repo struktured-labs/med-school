@@ -30,6 +30,7 @@ def main():
                 r.press(BTN_SEL, gap=8)
         for _ in range(idx-r.nes[0x7812]):
             r.press(BTN_DOWN, hold=1, gap=6)
+        picker = nt(r, NT0)
         saved = r.ram(0x6000, 0x1800)
         r.press(BTN_A, gap=10)
         assert r.ram(0x7810, 3) == [0, 2, idx]
@@ -60,6 +61,9 @@ def main():
         wait_for_play(r)
         assert r.ram(0x7810, 3) == [1, 0, idx] and frames(r) < 15
         assert opening(r) == before, idx
+        instructor = (b"GRAD",b"MONITR",b"PILL",b"BANDGE",b"PETRI")[r.r("P1::avatar")]
+        assert screen[7*32+4:7*32+10].strip() == instructor, (idx,instructor)
+        assert b"COACH: " + instructor in picker[22*32:23*32], (idx,instructor)
     print("OK  Study Board matches every staged board, queue, objective and speed")
 
 

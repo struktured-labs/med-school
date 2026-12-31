@@ -452,24 +452,8 @@ trn_picker_draw:
   jsr b1_set_rc
   lda #'('
   sta PPUDATA
-  lda sram_slot_ptr
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
-  lda exp_tmp6
-  cmp #TRN_FIRST_PAGE
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  asl a
-  asl a
-  clc
-  adc #(SV_TRN_BASE+1)
-  bcc :+
-  inc exp_ui_ptr+1
-:
-  tay
-  lda (exp_ui_ptr),y
+  ldx exp_tmp6
+  jsr trn_grade
   jsr b1_put_grade
   lda #')'
   sta PPUDATA
@@ -530,7 +514,8 @@ trn_picker_draw:
   lda #>str_trn_coach
   sta exp_ui_ptr+1
   jsr b1_puts
-  ldx exp_lesson
+  ldy exp_lesson
+  ldx trn_mascot_id,y
   lda trn_inst_lo,x
   sta exp_ui_ptr
   lda trn_inst_hi,x
@@ -565,6 +550,66 @@ trn_picker_draw:
 
   jmp screen_on
 
+; X = lesson. Return best grade without disturbing the scan index.
+trn_grade:
+  lda sram_status
+  bmi :+
+  lda #0
+  rts
+:
+  lda sram_slot_ptr
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  txa
+  cmp #TRN_FIRST_PAGE
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  asl a
+  asl a
+  clc
+  adc #(SV_TRN_BASE+1)
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  tay
+  lda (exp_ui_ptr),y
+  rts
+
+; RIGHT finds the next ungraded lesson. LEFT finds a completed drill
+; that can still earn stars. Never leave the current lesson on no match.
+trn_find:
+  and #BTN_LEFT
+  sta exp_tmp4
+  ldx exp_lesson
+@next:
+  inx
+  cpx #TRN_LESSONS
+  bcc :+
+  ldx #0
+:
+  cpx exp_lesson
+  beq @none
+  jsr trn_grade
+  ldy exp_tmp4
+  bne @improve
+  cmp #GR_NONE
+  bne @next
+  beq @found
+@improve:
+  cmp #GR_NONE
+  beq @next
+  cmp #GR_S
+  bcs @next
+@found:
+  stx exp_lesson
+  lda #9
+  jsr audio_sfx
+  jmp trn_picker_draw
+@none:
+  rts
+
 trn_picker_tick:
   lda exp_arm
   bne @armed
@@ -579,7 +624,12 @@ trn_picker_tick:
 @armed:
   lda padnew
   and #BTN_SELECT
+  bne :+
+  lda padnew
+  and #(BTN_LEFT|BTN_RIGHT)
   beq @vertical
+  jmp trn_find
+:
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
   bcc @fellow
@@ -732,7 +782,8 @@ trn_coach_draw:
   lda #7
   ldx #4
   jsr b1_set_rc
-  ldx exp_lesson
+  ldy exp_lesson
+  ldx trn_mascot_id,y
   lda trn_inst_lo,x
   sta exp_ui_ptr
   lda trn_inst_hi,x
@@ -980,8 +1031,8 @@ trn_study:
   jsr screen_off
   jsr hide_sprites
   lda exp_screen
-  cmp #ESCR_TRN_RES
-  beq @display
+  cmp #ESCR_TRN_COACH
+  bne @display
   lda exp_mode
   pha
   lda #EXP_TRAINING
@@ -1016,6 +1067,25 @@ trn_study:
   lda #2
   ldx #3
   jsr b1_set_rc
+  lda exp_screen
+  cmp #ESCR_PUZ_RES
+  bne @lesson
+  lda #3
+  sta exp_arm
+  ldx #14
+  jsr @text
+  lda exp_puz_idx
+  clc
+  adc #1
+  cmp #100
+  bcc :+
+  sbc #100
+  ldx #'1'
+  stx PPUDATA
+:
+  jsr trn_put_number
+  jmp @boards
+@lesson:
   lda exp_lesson
   jsr trn_number
   lda #'.'
@@ -1029,9 +1099,10 @@ trn_study:
   sta exp_ui_ptr+1
   jsr b1_puts
 
+@boards:
   lda exp_screen
-  cmp #ESCR_TRN_RES
-  bne @opening
+  cmp #ESCR_TRN_COACH
+  beq @opening
   lda #4
   ldx #5
   jsr b1_set_rc
@@ -1197,19 +1268,35 @@ trn_study:
   lda #25
   ldx #3
   jsr b1_set_rc
+  lda exp_screen
+  cmp #ESCR_PUZ_RES
+  bne @drill
+  ldx #15
+  jsr @text
+  lda exp_caps_used
+  ora #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda exp_caps_par
+  ora #'0'
+  sta PPUDATA
+  jmp @controls_row
+@drill:
   ldx exp_lesson
   lda trn_obj_lo,x
   sta exp_ui_ptr
   lda trn_obj_hi,x
   sta exp_ui_ptr+1
   jsr b1_puts
+@controls_row:
   lda #27
   ldx #3
   jsr b1_set_rc
   ldx #10
   lda exp_screen
-  cmp #ESCR_TRN_RES
-  bne :+
+  cmp #ESCR_TRN_COACH
+  beq :+
   ldx #12
 :
   jsr @text
@@ -1394,8 +1481,8 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps
 @first: .byte "FIRST    ",0
 @next: .byte "NEXT     ",0
 @par: .byte "PAR ",0
@@ -1407,6 +1494,8 @@ trn_study:
 @link: .byte "LINK    ",0
 @after: .byte "AFTER DROP",0
 @compare: .byte "BEFORE          AFTER",0
+@case: .byte "CASE REVIEW   N",0
+@caps: .byte "CAPSULES: ",0
 @locked: .byte "LOCKED          AFTER",0
 @back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
 @controls: .byte "LEFT: TIPS  A/START: PLAY",0
@@ -1445,12 +1534,7 @@ trn_launch_play:
 ; -------------------------------------------------------------
 ;  Live Training Objective Evaluator
 ; -------------------------------------------------------------
-trn_eval_lock:
-  ; An incoming volley can finish the board without another capsule.
-  lda exp_lock_flag
-  bne :+
-  jmp @germs
-:
+record_drop:
   ldx exp_caps_used
   lda exp_cur_waves
   sta trn_waves,x
@@ -1478,6 +1562,14 @@ trn_eval_lock:
   dey
   bpl @copy
 @saved:
+  rts
+
+trn_eval_lock:
+  ; An incoming volley can finish the board without another capsule.
+  lda exp_lock_flag
+  bne :+
+  jmp @germs
+:
   ; Count qualifying locks, not lines within a single attack.
   lda exp_obj_type
   cmp #OBJ_PULSE
@@ -2142,7 +2234,6 @@ b1_coach_attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
 
 b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
-; Mascot avatar IDs: 0=GRAD, 1=PILL, 2=MONITR, 3=BANDGE, 4=PETRI
 ; First frame past each whole-second limit (NTSC).
 trn_limit_lo:
 .repeat 7, secno
@@ -2152,33 +2243,25 @@ trn_limit_hi:
 .repeat 7, secno
   .byte >(60*secno+1)
 .endrepeat
-trn_mascot_id:  .byte 0, 3, 1, 2, 2, 4, 0, 1, 3, 1, 2, 2, 3, 3, 3, 0, 0, 4, 3, 2, 2, 1, 3, 0, 1, 4, 3, 4, 0, 2, 4, 0, 2, 4, 3, 1, 0, 4, 3, 0, 1, 2, 2, 3, 4, 2, 4, 0
-  .byte 1, 2, 4, 3, 2, 0, 4, 0
-
-  .byte 1, 2, 4, 3, 2, 0, 4, 0
-trn_inst_lo: .byte <trn_i0, <trn_i1, <trn_i2, <trn_i3, <trn_i4, <trn_i5, <trn_i6, <trn_i7, <trn_i8, <trn_i2, <trn_i4, <trn_i3, <trn_i1, <trn_i1, <trn_i1, <trn_i0
-  .byte <trn_i0, <trn_i5, <trn_i1, <trn_i3, <trn_i3, <trn_i2, <trn_i1, <trn_i0
-  .byte <trn_i2, <trn_i5, <trn_i1, <trn_i5, <trn_i0, <trn_i3, <trn_i5, <trn_i0
-  .byte <trn_i3, <trn_i5, <trn_i1, <trn_i2, <trn_i0, <trn_i5, <trn_i1, <trn_i0
-  .byte <trn_i2, <trn_i3, <trn_i3, <trn_i1, <trn_i5, <trn_i3, <trn_i5, <trn_i0
-  .byte <trn_i2, <trn_i3, <trn_i5, <trn_i1, <trn_i3, <trn_i0, <trn_i5, <trn_i0
-  .byte <trn_i2, <trn_i3, <trn_i5, <trn_i1, <trn_i3, <trn_i0, <trn_i5, <trn_i0
-trn_inst_hi: .byte >trn_i0, >trn_i1, >trn_i2, >trn_i3, >trn_i4, >trn_i5, >trn_i6, >trn_i7, >trn_i8, >trn_i2, >trn_i4, >trn_i3, >trn_i1, >trn_i1, >trn_i1, >trn_i0
-  .byte >trn_i0, >trn_i5, >trn_i1, >trn_i3, >trn_i3, >trn_i2, >trn_i1, >trn_i0
-  .byte >trn_i2, >trn_i5, >trn_i1, >trn_i5, >trn_i0, >trn_i3, >trn_i5, >trn_i0
-  .byte >trn_i3, >trn_i5, >trn_i1, >trn_i2, >trn_i0, >trn_i5, >trn_i1, >trn_i0
-  .byte >trn_i2, >trn_i3, >trn_i3, >trn_i1, >trn_i5, >trn_i3, >trn_i5, >trn_i0
-  .byte >trn_i2, >trn_i3, >trn_i5, >trn_i1, >trn_i3, >trn_i0, >trn_i5, >trn_i0
-  .byte >trn_i2, >trn_i3, >trn_i5, >trn_i1, >trn_i3, >trn_i0, >trn_i5, >trn_i0
-trn_i0: .byte "GRAD   - DIRECTOR",0
-trn_i1: .byte "BANDGE - ER SPEC.",0
-trn_i2: .byte "PILL   - TRIAGE",0
-trn_i3: .byte "MONITR - FLOOR",0
-trn_i4: .byte "MONITR - FLOOR",0
-trn_i5: .byte "PETRI  - DISPOSAL",0
-trn_i6: .byte "GRAD   - DIRECTOR",0
-trn_i7: .byte "PILL   - TRIAGE",0
-trn_i8: .byte "BANDGE - ER SPEC.",0
+; Same order as char_names. The two cards and the active player
+; all use this single roster.
+trn_mascot_id:
+  .byte 0, 3, 2, 1, 1, 4, 0, 2
+  .byte 3, 2, 1, 1, 3, 3, 3, 0
+  .byte 0, 4, 3, 1, 1, 2, 3, 0
+  .byte 2, 4, 3, 4, 0, 1, 4, 0
+  .byte 1, 4, 3, 2, 0, 4, 3, 0
+  .byte 2, 1, 1, 3, 4, 1, 4, 0
+  .byte 2, 1, 4, 3, 1, 0, 4, 0
+  .byte 2, 1, 4, 3, 1, 0, 4, 0
+.assert *-trn_mascot_id = TRN_LESSONS, error, "missing instructor"
+trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
+trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
+trn_grad:   .byte "GRAD   - DIRECTOR",0
+trn_monitr: .byte "MONITR - FLOOR",0
+trn_pill:   .byte "PILL   - TRIAGE",0
+trn_bandge: .byte "BANDGE - ER SPEC.",0
+trn_petri:  .byte "PETRI  - DISPOSAL",0
 
 trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay,<st_run,<st_pulse
 trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay,>st_run,>st_pulse
@@ -2214,7 +2297,7 @@ str_chief:      .byte "CHIEF ROUNDS LESSONS 25-32",0
 str_fellow:     .byte "FELLOWSHIP   LESSONS 17-24",0
 str_trn_coach:  .byte "COACH: ",0
 str_trn_f1:     .byte "A/START: BRIEFING  B: MENU",0
-str_trn_f2:     .byte "SELECT: SWAP LESSON LISTS",0
+str_trn_f2:     .byte "SEL:PAGE  L:IMPROVE  R:NEW",0
 str_coach_hdr:  .byte "LESSON ",0
 str_coach_hdr2: .byte " - COACH CARD",0
 str_coach_obj:  .byte "GOAL: ",0

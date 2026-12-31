@@ -102,12 +102,23 @@ call_exp_apply_preset:
   lda #0
   jmp mmc1_set_bank
 
+call_case_review:
+  lda #1
+  jsr mmc1_set_bank
+  jsr trn_study
+  lda #2
+  jmp mmc1_set_bank
+
 call_exp_eval_lock:
+  lda #1
+  jsr mmc1_set_bank
+  lda exp_lock_flag
+  beq :+
+  jsr record_drop
+:
   lda exp_mode
   cmp #EXP_TRAINING
   bne @puz
-  lda #1
-  jsr mmc1_set_bank
   jsr trn_eval_lock
   lda #0
   jmp mmc1_set_bank

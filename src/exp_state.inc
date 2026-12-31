@@ -69,7 +69,7 @@ exp_lock_flag   = $7827  ; 1 = capsule just finished resolving (st_check @none)
 exp_orig_mode   = $7828  ; saved cfg_mode
 exp_stars       = $7829  ; stars earned on current lesson (1..3)
 exp_puz_list    = $782A  ; [5] 5 puzzle IDs for Daily Dose gauntlet
-exp_arm         = $782F  ; 1 after button release, 2 on Training study page
+exp_arm         = $782F  ; 1 after button release, 2 for study or hints, 3 for case review
 exp_tmp0        = $7830
 exp_tmp1        = $7831
 exp_tmp2        = $7832
@@ -150,7 +150,7 @@ SV_TRN_TIME = $280
 trn_best     = $784E ; [2] time to beat when this attempt started
 trn_race     = $7850 ; voluntary strict time goal
 trn_faster   = $7851 ; 1 new best, $FF missed the race time
-; Solo Training only. The CPU search buffers are idle. Six pages hold
+; Training and Puzzle only. The CPU search buffers are idle. Six pages hold
 ; pairs of snapshots (lock, resolved). Drop seven uses $7880 and board1.
 trn_step    = $7857      ; zero for overview, otherwise one-based drop
 trn_waves   = $7858      ; [7]

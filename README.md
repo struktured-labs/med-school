@@ -14,7 +14,9 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 ## Residency and Case Files
 
 Training has 64 lessons and 192 stars. Choose a lesson with UP/DOWN or use
-SELECT to cycle through the seven lists. Open the coach card with A,
+SELECT to cycle through the seven lists. RIGHT finds the next lesson
+with no grade. LEFT finds a completed lesson below S. Both wrap and
+keep your place if nothing qualifies. Open the coach card with A,
 then press RIGHT to study the board without starting the clock. Check the
 first two capsules, speed and par. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
@@ -116,6 +118,10 @@ Start with one wave, then two, alternating for two, three or five drops.
 Six boards need a tuck. Clearing everything in the wrong order still
 misses the goal. The first 180 cases and their grades carry over. Daily
 Dose draws five distinct categories in a random order each run.
+
+On a puzzle result card, press LEFT to review the drops. UP and DOWN
+step through each placement just as in Training. LEFT returns to the
+score. A or START advances a solved case or retries a missed one.
 
 After a miss, press RIGHT on the result card to see one suggested move.
 The coach follows a verified route up to the first different placement.

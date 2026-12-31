@@ -1053,10 +1053,7 @@ apply_preset_b2:
   inc exp_tmp1
   cpy exp_tmp0
   bne @cl
-  lda exp_mode
-  cmp #EXP_TRAINING
-  bne :+
-  ; Solo drills leave P2's match mask idle. Keep the opening
+  ; Solo presets leave P2's match mask idle. Keep the opening
   ; position there for the side-by-side review after a miss.
   ldx #127
 @copy:
@@ -1064,6 +1061,9 @@ apply_preset_b2:
   sta mask2,x
   dex
   bpl @copy
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne :+
   lda exp_lesson
   jmp @number
 :
@@ -1375,6 +1375,14 @@ puz_result_draw:
   lda (exp_ui_ptr),y
   jsr b2_put_count
 
+  lda #18
+  ldx #5
+  jsr b2_set_rc
+  lda #<str_case_review
+  sta exp_ui_ptr
+  lda #>str_case_review
+  sta exp_ui_ptr+1
+  jsr b2_puts
   jsr puz_hint
 
   ; Daily Dose status if active (row 19)
@@ -1594,6 +1602,46 @@ puz_result_tick:
 @wait:
   rts
 @armed:
+  lda exp_arm
+  cmp #3
+  beq @review
+  lda padnew
+  and #BTN_LEFT
+  beq @hint
+  lda #0
+  sta trn_step
+  jmp call_case_review
+@review:
+  lda padnew
+  and #BTN_LEFT
+  bne @score
+  lda padnew
+  and #BTN_DOWN
+  beq @up
+  lda trn_step
+  cmp exp_caps_used
+  bcc @advance
+  lda #0
+  beq @set
+@advance:
+  inc trn_step
+  jmp call_case_review
+@up:
+  lda padnew
+  and #BTN_UP
+  beq @hint
+  lda trn_step
+  beq @last
+  dec trn_step
+  jmp call_case_review
+@last:
+  lda exp_caps_used
+@set:
+  sta trn_step
+  jmp call_case_review
+@score:
+  jmp puz_result_enter
+@hint:
   lda exp_result
   cmp #2
   bne @buttons
@@ -1739,6 +1787,7 @@ str_beat:         .byte "ON BEAT:      ",0
 str_relay:        .byte "CASCADES:     ",0
 str_puz_attacks:  .byte "ATTACKS:      ",0
 str_puz_chain:    .byte "BEST CHAIN:   ",0
+str_case_review: .byte "LEFT: REVIEW DROPS",0
 str_puz_rcase:    .byte "CASE NUMBER:  N",0
 str_puz_rcaps:    .byte "CAPSULES:     ",0
 str_puz_rgrade:   .byte "GRADE:        ",0
