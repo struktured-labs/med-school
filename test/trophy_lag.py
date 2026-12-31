@@ -302,6 +302,43 @@ def check_falling_warning():
     print("PASS neck and mascot warnings track settled stacks through incoming junk")
 
 
+def check_simultaneous_clear():
+    # Both last germs can disappear before either cascade finishes.
+    # Only a finish on the same tick uses the first-player tiebreak.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+    game.step(0, 40)
+    for player in (1, 2):
+        setup_combo(game, player, 2, finish=True)
+    initial = game.nes.save()
+    for prior in (0, 2):
+        for late in (0, 1, 2):
+            game.nes.load(initial)
+            game.w(game.L["P1::wins"], prior)
+            game.w(game.L["P2::wins"], prior)
+            for tick in range(150):
+                game.step(0 if late == 1 and tick < 2 else 4, 1,
+                          0 if late == 2 and tick < 2 else 4)
+                if game.r("mstate"):
+                    break
+            game.step(0, 8)
+            winner = int(late == 1)
+            assert game.r("mstate") == (2 if prior else 1)
+            assert game.r("round_winner") == winner
+            for side in (0, 1):
+                player = f"P{side+1}::"
+                assert game.r(player+"vcount") == 0
+                assert game.r(player+"wins") == prior + (side == winner)
+                assert (game.r(player+"state") == 5) == (not late or side == winner)
+            expected = [b"CHAMPION" if prior else b"  WIN!  ",
+                        b"  LOSE  " if late else b"TIE > 1P"]
+            if winner:
+                expected.reverse()
+            assert banners(game) == expected, (prior,late,banners(game))
+    print("PASS simultaneous last clears and staggered zero-germ finishes")
+
+
+check_simultaneous_clear()
 check_falling_warning()
 check_exhibition_exit()
 check_decider()

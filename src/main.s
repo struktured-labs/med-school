@@ -2942,6 +2942,13 @@ vs_banner:
   beq :+
   lda P2::state
 :
+  ; A losing bottle in ST_WIN finished on the same tick. Two
+  ; zero germ counters alone do not imply that both cascades ended.
+  cmp #ST_WIN
+  bne :+
+  ldy #(vs_tie-vs_msgs)
+  bne @write
+:
   cmp #ST_LOSE
   bne @write
   ldy #(vs_top_out-vs_msgs)
@@ -4000,6 +4007,7 @@ vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 speed_up_text: .byte "SPEED UP"
 vs_top_out: .byte "TOP OUT!"
+vs_tie: .byte "TIE > 1P"
 pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
