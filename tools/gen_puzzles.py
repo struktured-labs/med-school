@@ -364,14 +364,6 @@ def build_cat1(diff, var):
             b[idx(15, (col1 + 2) % 8)] = single(c3)
         q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)], PILL_ID[(c1, c2)]]
         return b, q, 2, OBJ_CLEAR_ALL, 0, 0
-    elif diff == 1:
-        col = 1 + (var % 4)
-        b[idx(15, col)] = germ(c1)
-        b[idx(14, col)] = single(c1)
-        b[idx(15, col + 1)] = germ(c2)
-        b[idx(14, col + 1)] = single(c2)
-        q = [PILL_ID[(c1, c2)], PILL_ID[(c2, c1)], PILL_ID[(c3, c3)]]
-        return b, q, 2, OBJ_COMBO_2L, 2, 1
 
 def build_cat2(diff, var):
     b = [0] * 128
@@ -398,19 +390,6 @@ def build_cat2(diff, var):
         b[idx(13, c0 + 3)] = single(c2)
         q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)]]
         return b, q, 1, OBJ_CHAIN_2X, 2, 0
-    elif diff == 1:
-        c0 = 1 + (var % 3)
-        b[idx(15, c0)] = germ(c1)
-        b[idx(14, c0)] = single(c1)
-        b[idx(13, c0)] = link_l(c1)
-        b[idx(13, c0 + 1)] = link_r(c2)
-        b[idx(15, c0 + 2)] = germ(c2)
-        b[idx(15, c0 + 3)] = single(c2)
-        b[idx(15, c0 + 4)] = single(c2)
-        if var >= 3:
-            b[idx(15, 0)] = single(c3)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)]]
-        return b, q, 1, OBJ_CHAIN_2X, 2, 1
 
 def build_cat3(diff, var):
     b = [0] * 128
@@ -436,25 +415,6 @@ def build_cat3(diff, var):
             b[idx(13, 4)] = link_l(c2)
             pid = PILL_ID[(c2, c1)]
         return b, [pid, PILL_ID[(c3, c3)]], 1, OBJ_CLEAR_ALL, 0, 0
-    elif diff == 1:
-        side = var % 2
-        if side == 0:
-            b[idx(15, 0)] = germ(c1)
-            b[idx(15, 1)] = germ(c1)
-            b[idx(15, 2)] = single(c1)
-            b[idx(14, 1)] = single(c3)
-            b[idx(14, 2)] = link_l(c3)
-            b[idx(14, 3)] = link_r(c2)
-            pid = PILL_ID[(c1, c3)]
-        else:
-            b[idx(15, 7)] = germ(c1)
-            b[idx(15, 6)] = germ(c1)
-            b[idx(15, 5)] = single(c1)
-            b[idx(14, 6)] = single(c3)
-            b[idx(14, 5)] = link_r(c3)
-            b[idx(14, 4)] = link_l(c2)
-            pid = PILL_ID[(c3, c1)]
-        return b, [pid, PILL_ID[(c2, c2)]], 1, OBJ_CLEAR_ALL, 0, 1
 
 def build_cat4(diff, var):
     b = [0] * 128
@@ -504,11 +464,11 @@ def replay_solution(board, queue, sol, obj_type, obj_param):
             break
     return check_objective(b, mw, ml, obj_type, obj_param, sends), b, mw, ml, cleared
 
-def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed):
+def add_busy_clutter(board, queue, par, obj_type, obj_param, sol, diff, seed, minimum=0):
     """Add non-interfering clutter for Medium/Hard. Keeps the recorded solution,
     and keeps the board settled. Check shortcuts and tucks on the final board."""
     rng = random.Random(seed)
-    target = 12 if diff == 1 else 52 - sum(bool(v) for v in board)
+    target = max(12, minimum-sum(map(bool,board))) if diff == 1 else 52 - sum(bool(v) for v in board)
     b = list(board)
     added = 0
     attempts = 0
@@ -623,6 +583,60 @@ def controller_route(board, target):
                 nx = x-1
             todo.append(((nx,y,no), route + ((y,key),), taps+1))
     raise ValueError(f"No timed path to {target}")
+
+
+def has_losing_clear(board, queue):
+    """A reachable scoring move that strands a germ even with optimal follow-up."""
+    for move in sorted(reachable_locks(board)):
+        post, waves, _ = lock_capsule(board, queue[0], *move)
+        if waves and count_viruses(post) and not solve_puzzle(post, queue[1:], OBJ_CLEAR_ALL, 0, 1):
+            controller_route(board, move)
+            return True
+    return False
+
+
+def medium_setup(cat, var):
+    """Two-drop studies between the exposed Easy triggers and Hard excavations."""
+    k = var // 2
+    cols = [''] * 8
+    pair = None
+    if cat == 1:
+        # Form two parallel rows on end, or split one component off
+        # a column to reach the germ on the floor.
+        if k == 0:
+            cols[:2] = ['RY','ry']
+            queue, moves = ['yr','ry'], [(2,3),(3,1)]
+        elif k == 1:
+            cols[1:5] = ['Rr','','Y','y']
+            cols[5] = 'y'
+            queue, moves = ['yr','br'], [(1,2),(1,3)]
+        else:
+            cols[2:6] = ['Ry','','','rY']
+            queue, moves = ['ry','yr'], [(3,1),(4,3)]
+        obj, param = OBJ_COMBO_2L, 2
+        cols[7] = 'yyy'
+    elif cat == 2:
+        # The first capsule must survive intact until red clears. Its
+        # loose yellow end then falls into the gap ahead of the row.
+        x = 1 + k
+        cols[x:x+5] = ['Rr' if k != 1 else 'R', '', 'Y', 'y', 'y']
+        queue = ['ry' if k == 0 else 'yr', ('rb','rr','br')[k]]
+        moves = [(x,0 if k == 0 else 2),(x,1 if k != 2 else 3)]
+        cols[0] = 'yyy'
+        obj, param = OBJ_CHAIN_2X, 2
+    else:
+        # A germ occupies the approach. Excavate a one- or two-cell
+        # landing before entering under a horizontal pair.
+        span = 3 if k == 0 else 2
+        cols[:span] = ['R'] + ['r']*(span-1)
+        pair = (14,span-1,'by')
+        cols[span+1] = 'Bb' if k != 2 else 'Bbb'
+        queue = ['bb' if k != 2 else 'by','rb' if k == 0 else 'rr']
+        if k == 2:
+            cols[span+2] = 'Yyy'
+        moves = [(span+1,0 if k == 2 else 1),(span,0)]
+        obj, param = OBJ_CLEAR_ALL, 0
+    return compose_case(cols, pair, queue, moves, obj, param, var, 1)
 
 
 def hard_case(cat, var):
@@ -1164,6 +1178,8 @@ def main():
                     board, queue, par, obj_type, obj_param, speed, sol = cascade_lab(diff, var)
                 elif cat == 5:
                     board, queue, par, obj_type, obj_param, speed, sol = deep_dig(diff, var)
+                elif diff == 1 and cat in (1,2,3):
+                    board, queue, par, obj_type, obj_param, speed, sol = medium_setup(cat, var)
                 elif diff == 2:
                     board, queue, par, obj_type, obj_param, speed, sol = hard_case(cat, var)
                 else:
@@ -1173,14 +1189,23 @@ def main():
                 assert sol and len(sol) == par and len(queue) == par + 1, case
                 if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):
                     assert obj_param >= 2, case
+                staged = diff == 1 and cat in (1,2,3)
                 base = board
                 for attempt in range(20):
                     if diff and cat != 11:
                         seed = 10000 * attempt + 1000 * cat + 100 * diff + var
                         board, _ = add_busy_clutter(base, queue, par, obj_type, obj_param,
-                                                    sol, diff, seed)
+                                                    sol, diff, seed, minimum=24 if staged else 0)
                     assert is_board_clean(board) and count_viruses(board), case
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
+                    if staged:
+                        if sum(map(bool,board)) < 24 or not has_losing_clear(board, queue):
+                            continue
+                        after, waves, _ = lock_capsule(board, queue[0], *sol[0])
+                        if cat in (1,2) and (waves or solve_puzzle(board, queue, OBJ_CLEAR_ALL, 0, 1)):
+                            continue
+                        if cat == 3 and (not waves or is_straight_drop_reachable(after, *sol[1])):
+                            continue
                     if diff == 2 and sum(bool(v) for v in board) < 48:
                         continue
                     # Check for early germ clears even if the player

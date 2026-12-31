@@ -151,6 +151,30 @@ def verify_all_puzzles_offline(recs, sols):
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
+        if rec["diff"] == 1 and rec["cat"] in (1,2,3):
+            # Test the actual encoded board. Find a legal opening clear
+            # whose *best* second move still leaves at least one germ.
+            assert rec["par"] == 2 and len(rec["cells"]) >= 24, pid
+            first, second = rec["queue"][:2]
+            for move in gp.reachable_locks(board):
+                post, hit, _ = gp.lock_capsule(board, first, *move)
+                if not hit or not gp.count_viruses(post):
+                    continue
+                replies = gp.reachable_locks(post)
+                if replies and all(gp.count_viruses(gp.lock_capsule(post, second, *m)[0])
+                                   for m in replies):
+                    gp.controller_route(board, move)
+                    break
+            else:
+                raise AssertionError(f"No losing opening clear on {pid}")
+            post, hit, _ = gp.lock_capsule(board, first, *sol[0])
+            if rec["cat"] == 3:
+                assert hit and rec["targets"][1] & 128
+                assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL,
+                                           0, 2, straight=True), pid
+            else:
+                assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
+                assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
         if rec["cat"] == 11:
             assert rec["obj"] == gp.OBJ_EMPTY and not any(current), pid
             assert rec["par"] == (2,3,5)[rec["diff"]], pid
@@ -272,6 +296,12 @@ def replay_buckets(recs, sols):
         tap(BTN_RIGHT)
     tap(BTN_START)
     initial_attempts = r.ram(r.L["attempts"], 2)
+    # These opening clears remove a germ but ruin the two-drop finish.
+    traps = {
+        26: ([(2,11,0),(0,13,0)], 2),
+        42: ([(2,14,2),(0,9,0)], 2),
+        64: ([(3,12,1),(0,11,0)], 3),
+    }
     for first in range(0, 216, 6):
         if first:
             tap(BTN_B)
@@ -283,6 +313,13 @@ def replay_buckets(recs, sols):
             tap(BTN_RIGHT)      # wrap case 6 to 1
         for pid in range(first, first+6):
             tap(BTN_A)
+            if pid in traps:
+                moves, left = traps[pid]
+                solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
+                assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                assert r.nes[0x784D] == 0
+                tap(BTN_SEL)
             if pid == 200:
                 # Stand the last capsule up. Every germ is gone, but the
                 # unconnected halves still have to be removed.

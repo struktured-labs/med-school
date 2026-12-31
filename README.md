@@ -4,6 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
+    .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
 
@@ -100,8 +101,14 @@ Puzzle has 216 cases in twelve categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
-chain length. A chain counts successive waves from one lock. Hard includes
-three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
+chain length. A chain counts successive waves from one lock.
+
+Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
+Every one of these 18 boards offers an opening clear that leaves no way to
+finish in par. Try leaving the first capsule intact for a combo or chain.
+For a tuck, clear the approach lane before sliding under the roof.
+
+Hard includes three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
 three-wave chain after digging.
