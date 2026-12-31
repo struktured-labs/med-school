@@ -1477,34 +1477,18 @@ puz_eval_lock:
 @debris:
   jmp @failed
 @other_goal:
-  cmp #OBJ_PULSE
-  beq @multi
-  cmp #OBJ_RELAY
-  beq @multi
-  cmp #OBJ_SEND
-  bne :+
-@multi:
-  lda exp_successes
-  cmp exp_obj_param
-  bcc @not_met
-  jmp @passed
-:
-  cmp #OBJ_CHAIN_2X
-  bne @chk_combo
-  lda exp_max_chain
-  cmp exp_obj_param
-  bcc @not_met
-  jmp @passed
-@chk_combo:
-  cmp #OBJ_COMBO_2L
-  bne @chk_neck
-  lda exp_max_lines
+  cmp #OBJ_NECK_CLR
+  beq @chk_neck
+  ; Clear-all and Hold Fire both have a non-counting goal.
+  cmp #OBJ_HOLD
+  beq @passed
+  cmp #OBJ_CLEAR_ALL
+  beq @passed
+  jsr puz_measure
   cmp exp_obj_param
   bcc @not_met
   jmp @passed
 @chk_neck:
-  cmp #OBJ_NECK_CLR
-  bne @passed
   ; Verify rows 0..3 cols 3..4 are all empty
   jsr neck_occupied
   bne @not_met
@@ -1557,6 +1541,26 @@ puz_eval_lock:
 ; -------------------------------------------------------------
 ;  Puzzle Result Card (ESCR_PUZ_RES)
 ; -------------------------------------------------------------
+puz_stat:
+  .word 0, str_puz_chain, str_puz_lines, str_case_blocked, str_remain
+  .word str_puz_attacks, 0, str_relay, 0, str_beat
+  .assert *-puz_stat = OBJ_HOLD*2, error, "puzzle stat table"
+
+; A = counting objective. Keep grading and displayed totals in sync.
+puz_measure:
+  cmp #OBJ_CHAIN_2X
+  bne :+
+  lda exp_max_chain
+  rts
+:
+  cmp #OBJ_COMBO_2L
+  bne :+
+  lda exp_max_lines
+  rts
+:
+  lda exp_successes
+  rts
+
 puz_result_enter:
   lda #3
   sta mode
@@ -1628,23 +1632,23 @@ puz_before_par:
 puz_hold_done:
   jmp puz_result_grade
 :
-  cmp #OBJ_COMBO_2L
-  bne :+
-  lda #<str_puz_lines
-  sta exp_ui_ptr
-  lda #>str_puz_lines
+  ; Index the same rule used during play. A null pointer means the
+  ; germ count alone describes this result.
+  asl
+  tax
+  lda puz_stat+1,x
+  beq puz_result_grade
   sta exp_ui_ptr+1
-  lda exp_max_lines
+  lda puz_stat,x
+  sta exp_ui_ptr
+  lda exp_obj_type
+  cmp #OBJ_NECK_CLR
+  bne :+
+  jsr neck_occupied
   jmp @progress
 :
-  cmp #OBJ_CHAIN_2X
-  beq @chain
   cmp #OBJ_EMPTY
-  bne :+
-  lda #<str_remain
-  sta exp_ui_ptr
-  lda #>str_remain
-  sta exp_ui_ptr+1
+  bne @measure
   ldx #127
   ldy #0
 @count_cells:
@@ -1656,36 +1660,8 @@ puz_hold_done:
   bpl @count_cells
   tya
   jmp @progress
-:
-  cmp #OBJ_PULSE
-  bne :+
-  lda #<str_beat
-  sta exp_ui_ptr
-  lda #>str_beat
-  jmp @total
-:
-  cmp #OBJ_RELAY
-  bne :+
-  lda #<str_relay
-  sta exp_ui_ptr
-  lda #>str_relay
-  jmp @total
-:
-  cmp #OBJ_SEND
-  bne @grade
-  lda #<str_puz_attacks
-  sta exp_ui_ptr
-  lda #>str_puz_attacks
-@total:
-  sta exp_ui_ptr+1
-  lda exp_successes
-  jmp @progress
-@chain:
-  lda #<str_puz_chain
-  sta exp_ui_ptr
-  lda #>str_puz_chain
-  sta exp_ui_ptr+1
-  lda exp_max_chain
+@measure:
+  jsr puz_measure
 @progress:
   pha
   lda #11
@@ -1698,7 +1674,6 @@ puz_hold_done:
   sta PPUDATA
   lda exp_obj_param
   jsr b2_put2d
-@grade:
 puz_result_grade:
   ; A line or chain target can be met while the case still fails.
   lda P1::vcount

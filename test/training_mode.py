@@ -305,11 +305,21 @@ def main():
     # Lesson 9 Neck Rescue (index 8)
     back_to_picker(r)
     select_lesson(r, 8)
+    from pause_commentary import nt, NT0
+    opening = r.nes.save()
+    steer_and_drop(r, target_x=3, target_o=0)
+    r.step(0,14)
+    assert b"NECK BLOCKED: 03" in nt(r,NT0)[11*32:12*32]
+    assert b"GERMS LEFT: 02" in nt(r,NT0)[21*32:22*32]
+    r.nes.load(opening)
     reject_center_drop(r)
     assert r.r("P1::vcount") == 2
     # A center flip frees the neck but strands the yellow germ.
     steer_and_drop(r, target_x=3, target_o=2)
     assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+    r.step(0,14)
+    assert b"NECK BLOCKED: 00" in nt(r,NT0)[11*32:12*32]
+    assert b"GERMS LEFT: 01" in nt(r,NT0)[21*32:22*32]
     retry_from_result(r)
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
     assert r.r("mode") == 2, "in-game SELECT should instant-retry"

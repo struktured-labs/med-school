@@ -1970,11 +1970,16 @@ trn_result_draw:
   adc #'0'
   sta PPUDATA
 
-  ; Simple clears and neck rescues already show germs on row 21.
+  ; The neck and remaining germs are independent parts of the goal.
   lda exp_obj_type
   beq trn_result_grade
   cmp #OBJ_NECK_CLR
-  beq trn_result_grade
+  bne :+
+  b1_text 11, 5, st_blocked
+  jsr neck_occupied
+  jsr trn_put_number
+  jmp trn_result_grade
+:
   cmp #OBJ_HOLD
   bne trn_report_germs
   lda exp_caps_used

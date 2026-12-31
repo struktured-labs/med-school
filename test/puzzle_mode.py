@@ -835,12 +835,18 @@ def main():
     base = active_slot_base(r)
     assert r.nes[base + 0x12] == 0, f"expected current streak reset to 0, got {r.nes[base+0x12]}"
     assert r.nes[base + 0x13] == 4, f"expected best streak preserved at 4, got {r.nes[base+0x13]}"
+    from pause_commentary import nt, NT0
+    assert b"NECK BLOCKED: 01/00" in nt(r,NT0)[11*32:12*32]
+    assert b"GERMS LEFT:   02" in nt(r,NT0)[12*32:13*32]
     # Retry with SELECT and solve!
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
     for (tx, ty, to) in sols[72]["solution"]:
         steer_and_drop(r, tx, to)
     assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1
     assert r.nes[0x781F] == 4  # Grade A after retry
+    r.step(0,12)
+    assert b"NECK BLOCKED: 00/00" in nt(r,NT0)[11*32:12*32]
+    assert b"GERMS LEFT" not in nt(r,NT0)
     print("OK  Cat 4 (NECK ESCAPE) #73 fail->streak-reset->SELECT retry->PASS verified")
 
     # Test 6: Verify RANDOM CASE & DAILY DOSE 5 launch cleanly
