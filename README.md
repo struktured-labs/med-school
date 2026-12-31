@@ -335,7 +335,9 @@ needs a third wave to clear the last germ. Case 41
 uses a linked pair and case 42 a suspended row. In Neck Escape, 76
 uses a raised shelf and 78 asks you to reach the high row.
 
-Every case needs steering or rotation. In case 3, use the upper half
+Every case needs steering or rotation. The wall doubles in cases 1 and 2
+clear only junk. In case 2 even a two-wave cascade can miss the far
+tower. In case 3, use the upper half
 to finish the floor row. Case 4 needs a simultaneous clear across two
 stacks. In case 5, clear the tower that lets the loose half reach the
 floor. Each board has a decoy stack with no germ.

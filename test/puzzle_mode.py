@@ -745,6 +745,15 @@ def replay_buckets(recs, sols):
             tap(BTN_RIGHT)      # wrap case 6 to 1
         for pid in range(first, first+6):
             tap(BTN_A)
+            if pid in (0,1):
+                # Both wall doubles clear junk only. Turning the second
+                # pair upright triggers a cascade but misses the far tower.
+                misses = [((6,12,0),1,1)] if not pid else [((0,12,0),1,2), ((1,12,1),2,1)]
+                for miss,waves,left in misses:
+                    solve_active(r,pid,recs[pid],{"solution":[miss]},expect_pass=False)
+                    assert r.ram(0x781B,2) == [waves,2] and r.r("P1::vcount") == left, (pid,miss)
+                    assert not r.nes[active_slot_base(r)+0xC0+pid]
+                    tap(BTN_SEL)
             if pid in (2,47,72,74,76,79):
                 # Each of these used to solve itself with DOWN held.
                 for _ in range(100):

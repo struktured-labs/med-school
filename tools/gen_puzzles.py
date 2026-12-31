@@ -363,8 +363,13 @@ def build_cat0(diff, var):
             # Clear the right tower and let its partner fall into the gap.
             return easy_columns(var, ['rrr','by','y','Y','y','','Rrr','b'], ['yr','bb'], OBJ_CLEAR_ALL)
         if var == 0:
-            return easy_columns(var, ['','Rrr','','','','','',''], ['ry','yb'], OBJ_CLEAR_ALL)
-        return easy_columns(var, ['','','R','r','r','','',''], ['rb','yb'], OBJ_CLEAR_ALL)
+            # The first case accepts several angles at the marked
+            # tower. The two-line clear at the wall is all loose junk.
+            return easy_columns(var, ['','Rrr','','','b','','rrr','yyy'], ['ry','yb'], OBJ_CLEAR_ALL)
+        # Bridge the raised stripe to the tower. The upright
+        # cascade on the left still misses the germ on the right.
+        return easy_columns(var, ['rrr','bbb','...R','','yby','','Bbb','y'],
+                            ['rb','yb'], OBJ_CLEAR_ALL, (12,3,'rr'))
 
 
 def build_cat1(diff, var):
@@ -1839,7 +1844,7 @@ def main():
                 if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
-                if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (0,1,2,3))):
+                if diff == 0 and ((cat == 0 and var in (1,3,4)) or (cat == 2 and var in (0,1,2,3))):
                     wins = [move for move in reachable_locks(board)
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
