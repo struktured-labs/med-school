@@ -139,7 +139,7 @@ moved: .res 1
 count: .res 1
 placed: .res 1
 vtop: .res 1
-vrange: .res 1
+  .res 1                  ; keep player state addresses stable
 attempts: .res 2
 max_att: .res 2
 thresh: .res 2
@@ -170,6 +170,17 @@ pl_row: .res 1
   .res 1                 ; spare, keep subsequent player state addresses stable
 
 .segment "BANK0"
+; 16-bit LFSR. Inlined for the two draws per placement attempt.
+; Feedback = bit 1 of s0 XOR bit 1 of s1. Shift both bytes right.
+.macro advance_rng
+  lda s0
+  eor s1
+  and #2
+  cmp #1
+  ror s0
+  ror s1
+.endmacro
+
 ; ------------------------------------------------------------- players
 .scope P1
   PNUM = 0
@@ -879,15 +890,8 @@ two_digits:
 @d: ora #'0'
   rts
 
-; 16-bit LFSR: feedback = bit1(s0) xor bit1(s1); both bytes shift right,
-; s0 bit0 -> s1 bit7.  Returns A = s0.
 rng_step:
-  lda s0
-  eor s1
-  and #2
-  cmp #1
-  ror s0
-  ror s1
+  advance_rng
   lda s0
   rts
 

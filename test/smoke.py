@@ -1,5 +1,6 @@
 """Boot and soft-drop two horizontal capsules in a fresh solo game."""
 import os
+import zlib
 from pathlib import Path
 
 from PIL import Image
@@ -34,22 +35,22 @@ Image.fromarray(r.frame).save(shots / "smoke_game.png")
 print("PASS title, solo spawn, 24 germs, two linked drops and next throw")
 
 
-def fixed_opening(seed, mode, rng):
+def fixed_opening(seed, mode, rng, level=20, limit=240):
     # Set the four visible digits, leaving the harness seed lock off.
     r = Rom("build/medschool.nes", "build/medschool.labels")
     r.step(0, 30)
     r.press(0x10)
     r.step(0, 10)
-    r.w(0x300, 20)
+    r.w(0x300, level)
     r.w(0x305, mode)
-    r.w(0x306, 20)
+    r.w(0x306, level)
     r.w(0x308, 1)  # independent boards
     r.w(0x309, 1)  # fixed
     r.w(0x3A2, rng)
     for i, digit in enumerate(f"{seed:04X}"):
         r.w(0x30A+i, int(digit, 16))
     r.step(0x10)
-    for _ in range(240):
+    for _ in range(limit):
         if r.r("mode") == 2:
             break
         r.step()
@@ -57,7 +58,7 @@ def fixed_opening(seed, mode, rng):
     boards = []
     for player in range(1, 3 if mode else 2):
         cells = r.ram(0x300+256*player, 128)
-        assert sum(bool(c) for c in cells) == r.r(f"P{player}::vcount") == 84, (seed, mode, rng)
+        assert sum(bool(c) for c in cells) == r.r(f"P{player}::vcount") == 4*(level+1), (seed, mode, rng)
         boards.append(cells)
     if mode:
         assert boards[0] != boards[1]
@@ -74,6 +75,21 @@ for mode in (0, 2):
         if not mode and not rng:
             assert neighbor[2] == (0x65, 0x2D)  # unchanged CLASSIC opening
 print("PASS fixed seeds 0000 and 0001 deal full boards and queues in solo and VS")
+
+
+# Slow openings from a sweep of the fixed seeds. Before the lookup
+# these spent 124-132 frames in setup. Preserve both the exact deals
+# (queue followed by board) and the stream used for later rounds.
+for rng, level, seed, checksum, end in (
+    (0, 19, 0x6F3A, 0x597B1BB5, (0x5A, 0xA8)),
+    (0, 20, 0x5336, 0xA2F21662, (0xAA, 0xD3)),
+    (1, 19, 0xAA6E, 0x7210336E, (0x5A, 0xA8)),
+    (1, 20, 0xB252, 0x31ABAA52, (0xAA, 0xD3)),
+):
+    boards, queue, stream = fixed_opening(seed, 0, rng, level, limit=60)
+    assert zlib.crc32(bytes(queue + boards[0])) == checksum
+    assert stream == end
+print("PASS dense openings preserve boards, queues and streams within 60 frames")
 
 
 def versus_opening(level1, level2, same=False):

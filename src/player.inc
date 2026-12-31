@@ -244,11 +244,32 @@ place_viruses:
   cmp #7
   bcc @vt
   lda #6
-@vt: sta vtop
-  lda #16
-  sec
-  sbc vtop
-  sta vrange
+@vt:
+  ; The column is the low three bits of the next RNG byte.
+  ; A right shift puts bits 1..3 of the row sample there, so
+  ; precompute both coordinates together. Rendering is off and
+  ; draw_nt reuses and clears this scratch page before play.
+  asl
+  asl
+  asl
+  sta vtop                    ; first eligible row offset
+  sta tmp0
+  ldx #0
+@positions:
+  txa
+  lsr
+  and #7
+  ora tmp0
+  sta oam,x
+  lda tmp0
+  clc
+  adc #8
+  bpl :+
+  lda vtop
+:
+  sta tmp0
+  inx
+  bne @positions
   lda #0
   sta max_att
   sta max_att+1
@@ -274,40 +295,36 @@ place_viruses:
 @m2: dex
   bne @mul
 @loop:
-  lda placed
-  cmp count
-  bcs @out
-  lda attempts+1
-  cmp max_att+1
-  bcc @go
-  bne @out
   lda attempts
   cmp max_att
-  bcs @out
+  bne @go
+  lda attempts+1
+  cmp max_att+1
+  bne @go
+  lda placed
+  rts
 @go:
   inc attempts
   bne @ai
   inc attempts+1
 @ai:
-  lda vrange
-  sta tmp5
-  jsr rng_step
-  jsr mod_a
-  clc
-  adc vtop
-  sta ly
-  jsr rng_step
-  and #7
-  sta lx
-  lda ly
-  asl a
-  asl a
-  asl a
-  ora lx
-  sta cellidx
-  tay
+  ; Advance both samples even for occupied cells. Late in a
+  ; full bottle thousands of attempts can take this path.
+  advance_rng
+  ldx s0
+  advance_rng
+  ldy oam,x
   lda (ptr),y
   bne @loop
+  sty cellidx
+  tya
+  and #7
+  sta lx
+  tya
+  lsr
+  lsr
+  lsr
+  sta ly
   lda #3
   sta tmp5
   jsr rng_step
@@ -342,9 +359,11 @@ place_viruses:
   ora #4
   sta (ptr),y
   inc placed
-  jmp @loop
-@out:
   lda placed
+  cmp count
+  bcs :+
+  jmp @loop
+:
   rts
 
 .endif
