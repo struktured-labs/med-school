@@ -151,17 +151,49 @@ def check_edges():
     print("PASS 70 taps across the throw boundary and held retry/resume on both ports")
 
 
+def check_selector():
+    for port in (1, 2):
+        r = picker()
+        for key in (BTN_RIGHT, BTN_DOWN, BTN_RIGHT, BTN_DOWN, BTN_RIGHT):
+            r.press(key, gap=10)
+        selection = r.ram(0x7813, 4)
+        assert selection == [1,1,25,1], selection
+        for stationary in (True, False):
+            # A held START must change the setting once without launching.
+            r.step(BTN_START if port == 1 else 0, 50, BTN_START if port == 2 else 0)
+            r.step(0, 10)
+            assert r.r("mode") == 3 and r.nes[0x7811] == 4
+            assert r.ram(0x7813, 4) == selection
+            page = nt(r, NT0)
+            label = b"START: FALL NORMAL >STILL" if stationary else b"START: FALL>NORMAL  STILL"
+            assert page[132:157] == label, page[128:160]
+            # Each two-column group uses the selected gold or inactive cyan.
+            def color(x):
+                return (page[968+x//4] >> (x & 2)) & 3
+            assert all(color(x) == 1 for x in range(4,9))
+            assert all(color(x) == (2 if stationary else 1) for x in range(16,22))
+            assert all(color(x) == (1 if stationary else 2) for x in range(24,29))
+            verify_slot(r, active_slot_base(r))
+            cold = picker(r.ram(0x6000,0x1800))
+            assert nt(cold,NT0)[132:157] == label
+            cold.press(BTN_A, gap=18)
+            wait_pair(cold)
+            cold.step(0, 110)
+            assert (pose(cold)[1] == 0) == stationary
+    print("PASS one-button fall choice on both ports, colors, cold boot, motion")
+
+
 def check_controls():
     r = picker()
     cases = puzzle_records()
     sols = json.loads(Path("test/puzzle_solutions.json").read_text())
-    assert b"FALL: NORMAL" in nt(r, NT0)
-    r.press(BTN_LEFT | BTN_SEL, gap=20)
-    assert b"FALL: STILL" in nt(r, NT0)
+    assert b"START: FALL>NORMAL  STILL" in nt(r, NT0)
+    r.press(BTN_START, gap=20)
+    assert b"START: FALL NORMAL >STILL" in nt(r, NT0)
     assert b"DOWN:STEP A/B:TURN SEL:DROP" in nt(r, NT0)
     # A cold boot carries only the two CRC slots, never the input latch.
     r = picker(r.ram(0x6000, 0x1800))
-    assert b"FALL: STILL" in nt(r, NT0)
+    assert b"START: FALL NORMAL >STILL" in nt(r, NT0)
     r.press(BTN_A, gap=20)
     wait_pair(r)
     check_landing(r)
@@ -195,8 +227,8 @@ def check_controls():
     # flags, solved count and streak must be independent.
     r = picker(r.ram(0x6000, 0x1800))
     assert b"#01 (S)" in nt(r, NT0)
-    r.press(BTN_LEFT | BTN_SEL, gap=20)
-    assert b"#01 (-)" in nt(r, NT0) and b"FALL: NORMAL" in nt(r, NT0)
+    r.press(BTN_START, gap=20)
+    assert b"#01 (-)" in nt(r, NT0) and b"START: FALL>NORMAL  STILL" in nt(r, NT0)
     r.press(BTN_A, gap=18)
     wait_pair(r)
     r.step(0, 85)
@@ -212,7 +244,7 @@ def check_controls():
     verify_slot(r, base)
     assert r.nes[base+0xC0] == 0x84 and r.nes[base+0x9C0] == 0x85
     assert r.ram(base+0x11, 3) == r.ram(base+0x911, 3) == [1, 1, 1]
-    assert b"FALL: NORMAL" in nt(picker(r.ram(0x6000, 0x1800)), NT0)
+    assert b"START: FALL>NORMAL  STILL" in nt(picker(r.ram(0x6000, 0x1800)), NT0)
     r.nes.load(ready)
     r.press(BTN_SEL, gap=8)
     assert b"CASE MISSED" in result(r)
@@ -285,7 +317,7 @@ def check_records():
     # Save a STILL Daily win, leave for setup, then visit Records.
     # Switching to NORMAL must show zeroes and never update the profile.
     r = picker()
-    r.press(BTN_LEFT | BTN_SEL, gap=20)
+    r.press(BTN_START, gap=20)
     r.press(BTN_LEFT, gap=12)
     r.press(BTN_A, gap=16)
     pid = r.nes[0x7815]
@@ -320,7 +352,7 @@ def check_records():
     check(False, True)
     for btn in (BTN_B, BTN_LEFT, BTN_START):
         r.press(btn, gap=20)
-    assert b"FALL: STILL" in nt(r, NT0) and r.nes[0x7815] == pid
+    assert b"START: FALL NORMAL >STILL" in nt(r, NT0) and r.nes[0x7815] == pid
     assert r.ram(0x6000, 0x1800) == saved
     print("PASS Records compares fall settings independently of Training without changing the next case")
 
@@ -350,6 +382,7 @@ def sweep():
 
 if __name__ == "__main__":
     check_edges()
+    check_selector()
     check_controls()
     check_daily()
     check_records()

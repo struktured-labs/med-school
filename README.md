@@ -381,8 +381,9 @@ Old saves open normally. Grades and streaks are independent of this history.
 
 ### Puzzle fall setting
 
-On the picker, press **LEFT + SELECT** together to switch FALL between
-NORMAL (the default) and STILL. In STILL the capsule waits for you,
+On the CASE FILES picker, tap **START** to switch FALL between
+NORMAL (the default) and STILL. The arrow and gold text mark the active
+choice. Press **A** to play. LEFT + SELECT still works as a shortcut. In STILL the capsule waits for you,
 even when resting on a ledge. Take as long as you need between taps.
 The panel replaces SPEED with the current SELECT action. DROP changes
 to RETRY while paused.
@@ -428,8 +429,8 @@ the same range for a solved case graded D through A. It can wrap back
 to the current case. NONE D-A means no grades in that range qualify.
 Add A or START to the search to play the match immediately.
 B cancels the search and returns to setup. UP and DOWN skip the
-read-only case count on Random and Daily Dose. A or START plays the case on display even if you are still
-holding a direction when the next automatic step falls due. B returns
+read-only case count on Random and Daily Dose. A plays the case on display. While holding a direction, A or START
+plays the current case even when an automatic step falls due. B returns
 to setup. A fresh direction there works immediately after leaving
 Training, Puzzle or Records. Release and press LEFT or RIGHT again to scroll after a jump.
 On a numbered case, PLAN shows every playable capsule from left to right
@@ -707,7 +708,11 @@ the wave and line counts with the Python solver, counts permutations
 of the coach placements, then plays every winning path through the
 controller. Timed boards report late finishes separately. Puzzle IDs
 are 1–252, Training 1001–1085 and Mirror 2001–2085. Pass `--offline`
-to skip the controller replays.
+to skip the controller replays. Use `--still` to replay every winning
+Puzzle route with stationary controls. Each route starts before the first
+drop with no saved grade. It must earn S, keep the NORMAL grade empty,
+and match the expected clears on every drop. Both replay modes accept
+`--jobs 1` through `--jobs 4` and use one emulator by default.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes

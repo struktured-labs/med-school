@@ -84,16 +84,18 @@ sram_compute_slot_crc:
   ; Keep the high byte in A. Alternate low-byte storage so each
   ; pair ends with the low byte back in tmp0, including at page wrap.
   .assert tmp1 = tmp0 + 1, error, "CRC needs consecutive temporaries"
-  .assert SRAM_HDR_SIZE .mod 2 = 0, error, "CRC needs byte pairs"
+  .assert SRAM_HDR_SIZE .mod 8 = 0, error, "CRC needs aligned groups"
   lda tmp1
 @pl:
-  .repeat 2, half
+  ; Eight bytes per branch keep first-attempt bookmarks within the
+  ; launch budget even when input lands early in the picker redraw.
+  .repeat 8, i
     eor (ptr),y
     tax
     lda sram_crc_lo,x
-    sta tmp1-half
+    sta tmp1-(i .mod 2)
     lda sram_crc_hi,x
-    eor tmp0+half
+    eor tmp0+(i .mod 2)
     iny
   .endrepeat
   bne @pl
@@ -181,10 +183,10 @@ sram_copy_active_to_target:
   ldy #SRAM_HDR_SIZE
   ldx #>SRAM_SLOT_SIZE
   ; A launch bookmark shares its frame budget with the board load.
-  ; Copy four bytes per branch. No group crosses the end of a page.
-  .assert SRAM_HDR_SIZE .mod 4 = 0, error, "unaligned save payload"
+  ; Copy eight bytes per branch. No group crosses the end of a page.
+  .assert SRAM_HDR_SIZE .mod 8 = 0, error, "unaligned save payload"
 @pl:
-  .repeat 4
+  .repeat 8
     lda (ptr),y
     sta (SRAM_DST_ZP),y
     iny

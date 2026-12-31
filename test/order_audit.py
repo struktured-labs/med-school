@@ -174,6 +174,31 @@ def emulate(groups):
         print(i, len(wins)-late, late, flush=True)
 
 
+def emulate_still(groups):
+    """Replay each stationary win from a fresh, ungraded attempt."""
+    from still import picker, play, BTN_LEFT, BTN_SEL, BTN_A, active_slot_base, nt, NT0
+    records = puzzle_records()
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    menu = r.nes.save()
+    for i, wins in groups:
+        pid = i - 1
+        r.nes.load(menu)
+        for off, value in enumerate((pid//18, pid//6 % 3, pid, pid % 6)):
+            r.w(0x7813+off, value)
+        r.press(BTN_A, gap=12)
+        assert not r.nes[active_slot_base(r)+0x9C0+pid] & 0x7F, i
+        start = r.nes.save()
+        for path, stats in wins:
+            r.nes.load(start)
+            play(r, pid, records[pid], path)
+            actual = list(zip(r.ram(0x7858, len(path)), r.ram(0x7860, len(path))))
+            assert actual == list(map(tuple, stats)), (i, path, stats, actual)
+            assert b"MISSED DROP" not in nt(r, NT0), (i, path)
+            assert r.nes[active_slot_base(r)+0xC0+pid] == 0, (i, path)
+        print("STILL", i, len(wins), flush=True)
+
+
 def report(groups):
     """Count every distinct reordering of the supplied solution, by lock position and orientation."""
     from itertools import permutations
@@ -207,7 +232,11 @@ def main():
     import subprocess
     import tempfile
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--offline", action="store_true", help="omit headless controller replay")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--still", action="store_true", help="replay only stationary Puzzle routes")
+    parser.add_argument("--jobs", type=int, choices=range(1, 5), default=1,
+                        help="number of independent emulator processes")
+    mode.add_argument("--offline", action="store_true", help="omit headless controller replay")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir="build") as temp:
         exe = Path(temp)/"search"
@@ -222,8 +251,24 @@ def main():
             groups = list(verify(results))
     assert len(groups) == 252+2*85
     report(groups)
-    if not args.offline:
-        emulate(groups)
+    if args.offline:
+        return
+    replay = emulate_still if args.still else emulate
+    if args.still:
+        groups = [(i, wins) for i, wins in groups if i <= 252]
+        assert len(groups) == 252
+    if args.jobs == 1:
+        replay(groups)
+    else:
+        from multiprocessing import Pool
+        # Keep paths for one board together so its shared prefixes
+        # can use the same emulator snapshots.
+        parts = [[] for _ in range(args.jobs)]
+        for entry in sorted(groups, key=lambda item: -len(item[1])):
+            min(parts, key=lambda part: sum(len(w) for _, w in part)).append(entry)
+        with Pool(args.jobs) as pool:
+            pool.map(replay, parts)
+    print("PASS", len(groups), "boards,", sum(len(w) for _, w in groups), "controller routes")
 
 
 if __name__ == "__main__":

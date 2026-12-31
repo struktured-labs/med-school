@@ -468,11 +468,29 @@ puz_picker_draw:
   b2_text 2, 5, str_puz_title
   lda puz_page
   bne @still
-  b2_text 3, 5, str_fall_normal
-  jmp @ready
+  b2_text 4, 4, str_fall_normal
+  b2_text 18, 4, str_fall_help
+  ldy #0
+  beq @highlight
 @still:
-  b2_text 3, 5, str_fall_still
-  b2_text 4, 3, str_fall_keys
+  b2_text 4, 4, str_fall_still
+  b2_text 18, 3, str_fall_keys
+  ldy #8
+@highlight:
+  ; Highlight START and the selected fall choice. Keep the goal
+  ; visually separate on the next attribute row.
+  ui_position 30, 8
+  ldx #8
+@colors:
+  lda @attributes,y
+  sta PPUDATA
+  iny
+  dex
+  bne @colors
+  beq @ready
+@attributes:
+  .byte $AA,$05,$01,$04,$05,$05,$0A,$8A
+  .byte $AA,$05,$01,$00,$0A,$06,$05,$85
 @ready:
 
   lda #0
@@ -595,9 +613,9 @@ puz_picker_selectors:
   jsr puz_write_value
 
 @info_card:
-  ; Rows 5 and 16 are always fully replaced. Index by the actual
+  ; Rows 6 and 16 are always fully replaced. Index by the actual
   ; objective, since a change of case alone can change the rule.
-  ui_position 5, 7
+  ui_position 6, 7
   ldx #PUZ_RULE_POS
   ldy #5
   jsr puz_upload_tail
@@ -733,12 +751,13 @@ puz_clear_selector:
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
 ; six cases per category and skip the other two tiers.
 puz_next_open:
-  jsr msr_reset
   lda pad1
   ora pad2
   and #$0F
   cmp #BTN_LEFT
-  bne @search
+  bne puz_search_open
+puz_toggle_fall:
+  jsr msr_reset
   lda sram_status
   bpl @exit
   jsr b2_begin_save
@@ -753,7 +772,8 @@ puz_next_open:
   jmp puz_picker_draw
 @exit:
   rts
-@search:
+puz_search_open:
+  jsr msr_reset
   ; Allow DOWN to be held before SELECT. Conflicting directions
   ; leave SELECT on its usual unsolved search.
   lda pad1
@@ -942,6 +962,22 @@ puz_picker_tick:
   and #BTN_SELECT
   beq :+
   jmp puz_next_open
+:
+  ; Plain START changes FALL. A plays. A held direction still
+  ; permits the scroll-and-start shortcut on either controller.
+  lda padnew
+  cmp #BTN_START
+  bne :+
+  lda pad1
+  ora pad2
+  and #$0F
+  bne :+
+  ; A quick START on the release of SELECT confirms the search.
+  lda padprev
+  ora padprev2
+  and #BTN_SELECT
+  bne :+
+  jmp puz_toggle_fall
 :
   jsr msr_tick
   lda #0

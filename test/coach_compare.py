@@ -91,6 +91,13 @@ def check_list_edges(rom, lab):
                     assert r.r("mode") == 1, (screen,key,port)
                 elif key == BTN_SEL:
                     assert b"MIRROR" in nt(r,NT0)
+                elif key == BTN_START and screen == 4:
+                    assert r.r("mode") == 3 and r.nes[0x7811] == screen
+                    assert b"FALL NORMAL >STILL" in nt(r,NT0)
+                    r.press(BTN_A, gap=20)
+                    assert r.r("mode") == 2 and r.nes[0x7815] == 0
+                    r.step(0, 100)
+                    assert r.r("P1::py") == 0
                 elif key in (BTN_A,BTN_START):
                     if screen == 1:
                         assert r.nes[0x7811] == 2

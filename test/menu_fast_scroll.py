@@ -334,7 +334,7 @@ local function main()
   end
   local function rule(goal)
     if goal==6 or goal==8 then checkPlan(nil) else checkPlan(PLANS[rd(0x7815)+1]) end
-    local line=rowtext(5)
+    local line=rowtext(6)
     check(line:match("^%s*(.-)%s*$")==rules[1+goal],line.." goal "..goal)
   end
   rule(OBJECTIVES[rd(0x7815)+1])
