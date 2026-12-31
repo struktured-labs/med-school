@@ -162,7 +162,8 @@ up before clearing the last germ. Split Fall uses towers of different
 heights, Low Bridge needs a floor slide to free a hanging pair, and Final
 Sweep stacks two crosses above three pairs of columns.
 
-Finals (81–85) teaches Hold Fire. Even a line of loose halves ends the
+Finals (81–85) teaches Hold Fire. In Level First, raise the short tower
+before finishing both towers and the crossing row with one flat pair. Even a line of loose halves ends the
 attempt if a germ survives the drop. Build from opposite ends, save a
 gap for NEXT and trigger the whole cascade with one lock. Last Word
 combines an upright slide with two rows that have to finish together.
@@ -181,7 +182,7 @@ $200–$21F, Link Lab at $220–$23F, Endurance at $240–$25F and Pulse Lab
 at $260–$27F use the same CRC and dual-slot recovery as the rest of the profile.
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
-at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5 and 7 use $32A–$33D in that order. Mirror totals, grades and clocks use the same
+at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7 and 81 use $32A–$33F in that order. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.

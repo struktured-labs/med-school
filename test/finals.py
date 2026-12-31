@@ -44,14 +44,15 @@ def main():
         retry_from_result(r)
         if i == 0:
             # The same clear after a quiet first drop is incomplete, not early.
-            attempt(r, [(5,0),(0,0)])
+            # Play the former floor-row shortcut, then take the crossing.
+            attempt(r, [(2,0),(0,0)])
             r.step(0,12)
             assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
-            assert r.nes[0x7817] == 2 and r.nes[0x781C] == 1
+            assert r.nes[0x7817] == 2 and r.nes[0x781C] == 2
             screen = nt(r,NT0)
             assert b"GERMS LEFT: 01" in screen[21*32:22*32]
             assert screen.count(b"GERMS LEFT") == 1
-            assert b"LINES: 01  WAVES: 01" in screen[11*32:12*32]
+            assert b"LINES: 02  WAVES: 01" in screen[11*32:12*32]
             assert b"CLEARED TOO SOON" not in nt(r,NT0)
             assert not r.nes[active_slot_base(r)+grade]
             retry_from_result(r)
@@ -61,6 +62,9 @@ def main():
         select_lesson(r,80+i)
         attempt(r,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
+        if i == 0:
+            assert r.ram(0x7860,2) == [0,3]
+            assert r.ram(0x7858,2) == [0,1]
         if i == 3:
             assert r.nes[0x781B] == 2
         times.append(frames(r))
@@ -81,7 +85,7 @@ def main():
     for start,end in ((0x80,0x320),(0x380,0x3C0)):
         assert bytes(r.ram(base+start,end-start)) == profile[start:end]
     for i,t in enumerate(times):
-        assert int.from_bytes(r.ram(base+0x320+2*i,2),"little") == t
+        assert int.from_bytes(r.ram(base+(0x33E if i==0 else 0x320+2*i),2),"little") == t
     r.w(base+0x3D3,0)
     r.nes.reset()
     r.step(0,40)

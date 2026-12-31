@@ -14,9 +14,16 @@ def best(r):
 
 def revised_drill(idx, name, moves, clock):
     from mmc1_sram import SLOT_A, write_sram, slot_crc_python
-    from training_mode import BTN_DOWN
+    from training_mode import BTN_DOWN, BTN_UP
     r = Rom(ROM, LAB)
     profile = old_profile(r)
+    if idx == 80:
+        # The original Level First allowed an S in one drop.
+        write_sram(r,SLOT_A+0x3C0,bytes([1,5,1,3]))
+        write_sram(r,SLOT_A+0x15,bytes([17,51]))
+        write_sram(r,SLOT_A+0x7C0,bytes([1,4,1,2]))
+        write_sram(r,SLOT_A+0x415,bytes([1,2]))
+        write_sram(r,SLOT_A+0x720,bytes([47,0]))
     # Keep the old clock intact without using it as a target on a new board.
     original = 0x280+2*idx
     old = (40 if idx >= 12 else 88).to_bytes(2, "little")
@@ -24,11 +31,16 @@ def revised_drill(idx, name, moves, clock):
     write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
     for visit in range(2):
         enter_picker(r)
-        for _ in range(idx):
-            r.press(BTN_DOWN,gap=9)
+        for _ in range(5 if idx == 80 else idx):
+            r.press(BTN_UP if idx == 80 else BTN_DOWN,gap=9)
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
         assert name in card and b"S 3/3" in card
+        if idx == 80:
+            r.press(BTN_UP,gap=14)
+            study = nt(r,NT0)
+            assert b"MIRROR GRADE A" in study and b"DOWN: RACE" not in study
+            r.press(BTN_LEFT,gap=12)
         if visit:
             assert b"LEFT: RACE" in card
             assert f"BEST {time/60:05.2f}S".encode() in card
@@ -43,6 +55,12 @@ def revised_drill(idx, name, moves, clock):
         r.nes.reset()
     base = active_slot_base(r)
     verify_slot(r,base,8)
+    if idx == 80:
+        assert r.ram(base+0x3C0,4) == [1,5,1,3]
+        assert r.ram(base+0x15,2) == [17,51]
+        assert r.ram(base+0x720,2) == [47,0]
+        assert r.ram(base+0x7C0,4) == [1,4,1,2]
+        assert r.ram(base+0x73E,2) == [0,0]
     assert bytes(r.ram(base+original,2)) == old
     assert bytes(r.ram(base+clock,2)) == time.to_bytes(2,"little")
     assert bytes(r.ram(base+0x80,64)) == profile[0x80:0xC0]
@@ -122,6 +140,7 @@ def study_race():
 def main():
     study_race()
     grade_only()
+    revised_drill(80, b"LEVEL FIRST", [(0,1),(0,0)], 0x33E)
     revised_drill(12, b"UNDER THE LIP", [(3,0,4,13)], 0x334)
     revised_drill(13, b"FAST RETURN", [(4,3,3)], 0x336)
     revised_drill(14, b"CRITICAL NECK", [(2,2),(7,1)], 0x338)

@@ -141,7 +141,7 @@ def main():
     for i, clock in enumerate(clocks):
         offset = 0x480 + 4*i + (0 if i < 16 else 0x100 if i < 64 else 0x200)
         assert r.ram(base+offset,4) == [1,5,len(plans[i]),3], i
-        clock_id = {1:85, 2:86, 3:87, 5:89, 8:88, 12:90, 13:91, 14:92, 4:93, 6:94}.get(i,i)
+        clock_id = {1:85, 2:86, 3:87, 5:89, 8:88, 12:90, 13:91, 14:92, 4:93, 6:94, 80:95}.get(i,i)
         assert r.ram(base+0x680+2*clock_id,2) == list(clock.to_bytes(2,"little")), i
     for _ in range(6):
         r.press(BTN_RIGHT,gap=10)

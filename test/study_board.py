@@ -83,6 +83,11 @@ def main():
             assert not plan.strip(), (title,plan)
         before = opening(r)
         assert before[:2] == (board, queue), title
+        if objective == "OBJ_HOLD":
+            # A complete early clear wins under the cartridge rules.
+            # Even ignoring the hold restriction it must take every drop.
+            from gen_puzzles import OBJ_CLEAR_ALL, solve_puzzle
+            assert not solve_puzzle(before[0],before[1],OBJ_CLEAR_ALL,0,len(queue)-2), title
         assert before[2] == [len(queue)-1, objectives.index(objective), param], title
         assert before[3] == speed, title
         assert any(before[0]) and before[4] == sum(bool(c & 4) for c in before[0])

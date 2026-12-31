@@ -1010,14 +1010,15 @@ R B . . . . R Y
 . . B y . . . .
 
 81 LEVEL FIRST
-RAISE THE SHORT RED.
-SAVE THE PAIR FOR BOTH.
-CLEAR BOTH AT ONCE.
+STAND RED ON SHORT RED.
+LEVEL BOTH TOWERS FIRST.
+FINISH FLAT FOR 3 LINES.
 NO EARLY CLEARS
 OBJ_HOLD 1 0 rr rr yb MONITR
-. r . . . . . .
-. r . . . . . .
-R R . . . . . .
+. . r r R . . .
+. r y b b . . .
+. r b y b . . .
+R R y b y . b y
 
 82 DOUBLE BRIDGE
 SKIP THE YELLOW STACK.
