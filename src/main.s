@@ -3254,63 +3254,42 @@ gar2: .byte 1,5, 2,6, 3,7
 gar3: .byte 1,3,6, 2,5,7
 gar4: .byte 1,3,5,7, 2,3,6,7
 ; cell byte = colour | germ<<2 | link<<4 (link 0 none,1 up,2 down,3 left,4 right)
+; A germ is never linked, so each phase reads offsets 0..7 and
+; four 4-byte groups at 16, 32, 48 and 64. Start each new phase
+; 20 bytes later to fit in those gaps without changing the play loop.
+.macro cell_group base
+  .byte $80, base+1, base+2, base+3
+.endmacro
 cell_tile:
-  .repeat 80, v
-    .if (v & 3) = 0
-      .byte $80
-    .elseif (v & 4)
-      .byte $94 + (v & 3)
-    .elseif (v >> 4) = 0
-      .byte $80 + (v & 3)
-    .elseif (v >> 4) = 1
-      .byte $90 + (v & 3)
-    .elseif (v >> 4) = 2
-      .byte $8C + (v & 3)
-    .elseif (v >> 4) = 3
-      .byte $88 + (v & 3)
-    .else
-      .byte $84 + (v & 3)
-    .endif
-  .endrepeat
-cell_tile1:
-  .repeat 80, v
-    .if (v & 3) = 0
-      .byte $80
-    .elseif (v & 4)
-      .byte $60 + (v & 3)
-    .elseif (v >> 4) = 0
-      .byte $80 + (v & 3)
-    .elseif (v >> 4) = 1
-      .byte $90 + (v & 3)
-    .elseif (v >> 4) = 2
-      .byte $8C + (v & 3)
-    .elseif (v >> 4) = 3
-      .byte $88 + (v & 3)
-    .else
-      .byte $84 + (v & 3)
-    .endif
-  .endrepeat
-cell_tile2:
-  .repeat 80, v
-    .if (v & 3) = 0
-      .byte $80
-    .elseif (v & 4)
-      .byte $64 + (v & 3)
-    .elseif (v >> 4) = 0
-      .byte $80 + (v & 3)
-    .elseif (v >> 4) = 1
-      .byte $90 + (v & 3)
-    .elseif (v >> 4) = 2
-      .byte $8C + (v & 3)
-    .elseif (v >> 4) = 3
-      .byte $88 + (v & 3)
-    .else
-      .byte $84 + (v & 3)
-    .endif
-  .endrepeat
+  cell_group $80
+  cell_group $94
 ; germ wiggle: phase 0,1,0,2 every 8 frames
 ctp_lo: .byte <cell_tile, <cell_tile1, <cell_tile, <cell_tile2
 ctp_hi: .byte >cell_tile, >cell_tile1, >cell_tile, >cell_tile2
+  cell_group $90
+cell_tile1:
+  cell_group $80
+  cell_group $60
+  .res 4, 0
+  cell_group $8C
+  cell_group $90
+cell_tile2:
+  cell_group $80
+  cell_group $64
+  cell_group $88
+  cell_group $8C
+  cell_group $90
+  .res 4, 0
+  cell_group $84
+  cell_group $88
+  cell_group $8C
+  .res 8, 0
+  cell_group $84
+  cell_group $88
+  .res 12, 0
+  cell_group $84
+.assert cell_tile1-cell_tile = 20 .and cell_tile2-cell_tile1 = 20, error, "tile phase stride"
+.assert *-cell_tile2 = 68, error, "tile lookup length"
 .segment "BANK0_RO"
 .include "throw_tab.inc"
 copro_enc:

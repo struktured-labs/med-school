@@ -92,7 +92,38 @@ def check_preview():
         r.step(0)
 
 
+def check_play_tiles():
+    # All colors and all four link directions in both tile buffers over
+    # a complete wiggle cycle. Reverse the second board to catch aliasing.
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,1,3,mode=2,speed2=0)
+    r.step(0,30)
+    cells = [0,1,2,3,5,6,7]+[16*link+c for link in range(1,5) for c in (1,2,3)]
+    for i,c in enumerate(cells):
+        r.w(0x450+i,c)
+        r.w(0x550+i,cells[-1-i])
+    r.step(0,2)
+    phases = []
+    for _ in range(40):
+        r.step(0)
+        first = r.ram(0x750,len(cells))
+        second = r.ram(0x7D0,len(cells))
+        assert second == first[::-1], (first,second)
+        # The center germ identifies the animation frame independently
+        # of the current NMI, which may be one ahead of the buffer.
+        base = first[5]-2
+        assert base in (0x94,0x60,0x64), first
+        if not phases or phases[-1] != base:
+            phases.append(base)
+        assert first[:4] == [0x80,0x81,0x82,0x83]
+        assert first[4:7] == [base+1,base+2,base+3]
+        assert first[7:] == [tile+c for tile in (0x90,0x8C,0x88,0x84) for c in (1,2,3)]
+    cycle = [0x94,0x60,0x94,0x64]*3
+    assert len(phases) >= 5 and any(phases == cycle[i:i+len(phases)] for i in range(4)), phases
+
+
 def main():
+    check_play_tiles()
     check_preview()
     check_exit()
     for idx, label in ((16, b"EMPTY"), (24, b"1L/DROP"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
