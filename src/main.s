@@ -377,8 +377,7 @@ reset:
   bit PPUSTATUS
 @v1: bit PPUSTATUS
   bpl @v1
-  lda #0
-  tax
+  ; mmc1_init returned A = X = 0.
 @clr:
   sta $00,x
   sta $0100,x

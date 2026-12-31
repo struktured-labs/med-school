@@ -246,7 +246,7 @@ audio_bank_enter:
   cmp #MUSIC_BANK
   beq @go
   lda #MUSIC_BANK
-  jsr audio_bank_fast
+  jsr mmc1_write_prg
 @go:
   lda #0
   rts
@@ -257,22 +257,7 @@ audio_bank_leave:
   lda audio_saved_bank
   cmp #MUSIC_BANK
   beq @r
-  jmp audio_bank_fast
+  jmp mmc1_write_prg
 @r:
-  rts
-; Minimal NMI-side PRG bank switch. NMI cannot nest, and the caller only gets
-; here when the main thread is not mid-switch (mmc1_busy = 0), so the plain
-; five serial writes are safe and cheaper than mmc1_set_bank.
-audio_bank_fast:
-  sta mmc1_bank
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
   rts
 .endif

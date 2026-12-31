@@ -12,35 +12,41 @@ mmc1_nmi_retries = $03FE   ; diagnostic counter: NMI-interrupted MMC1 retries
 
 .segment "CODE"
 
-; Cold-boot MMC1 init (call from reset with NMI/IRQ disabled)
+; Cold boot only, NMI/IRQ disabled. Return A = X = 0.
 mmc1_init:
   lda #$80
-  sta $8000                ; reset shift register, lock PRG mode 3 ($C000 fixed)
-  lda #$0E                 ; vertical mirror (2), PRG mode 3 (3<<2), 8K CHR (0<<4)
+  sta $8000                ; reset shift register, lock PRG mode 3
+  lda #$0E                 ; vertical mirror, fixed $C000, 8K CHR
+  ldx #5
+@control:
   sta $8000
   lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lsr a
-  sta $8000
-  lda #0
-  sta $A000                ; CHR bank 0 = 0
+  dex
+  bne @control
+  ldx #5                   ; A is now zero
+@chr:
   sta $A000
-  sta $A000
-  sta $A000
-  sta $A000
-  sta $E000                ; PRG bank 0 at $8000-$BFFF, bit 4 = 0 (PRG-RAM enabled)
-  sta $E000
-  sta $E000
-  sta $E000
-  sta $E000
-  sta mmc1_bank
+  dex
+  bne @chr
   sta mmc1_busy
   sta mmc1_nmi_hit
   sta mmc1_nmi_retries
+  ; Fall through to map bank zero and enable PRG-RAM.
+
+; Caller owns the serial port. Main sets busy before calling. Audio
+; only enters from a non-nesting NMI after checking that busy is clear.
+mmc1_write_prg:
+  sta mmc1_bank
+mmc1_shift_prg:
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
+  lsr a
+  sta $E000
   rts
 
 ; Switch $8000-$BFFF to bank in A (0..2). Preserves X and Y.
@@ -55,16 +61,7 @@ mmc1_set_bank:
   lda #1
   sta mmc1_busy
   lda mmc1_bank
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lsr a
-  sta $E000
-  lda #0
+  jsr mmc1_shift_prg       ; zero after shifting out all four bank bits
   sta mmc1_busy
   lda mmc1_nmi_hit
   beq @done
