@@ -35,6 +35,39 @@ Image.fromarray(r.frame).save(shots / "smoke_game.png")
 print("PASS title, solo spawn, 24 germs, two linked drops and next throw")
 
 
+def check_random_openings():
+    # Vary just the title wait, keeping the confirm cadence identical.
+    # Then move the same wait into setup. These used to cancel when
+    # the title counter and frame counter were combined with XOR.
+    r = Rom("build/medschool.nes", "build/medschool.labels")
+    r.step(0, 60)
+    title = r.nes.save()
+    for wait_in_title in (True, False):
+        boards, queues = set(), set()
+        for delay in range(32):
+            r.nes.load(title)
+            if wait_in_title and delay:
+                r.step(0, delay)
+            r.press(0x10, gap=17 if wait_in_title else 17+delay)
+            r.step(0x10)
+            for _ in range(60):
+                if r.r("mode") == 2:
+                    break
+                r.step()
+            assert r.r("mode") == 2 and not r.nes[0x309]
+            boards.add(bytes(r.ram(0x400, 128)))
+            queues.add(bytes(r.ram(0x310, 128)))
+        assert len(boards) == len(queues) == 32, (wait_in_title, len(boards), len(queues))
+        # Re-enter the displayed seed. A different wait must not
+        # change either the deal or the stream for the next round.
+        seed = 0
+        for digit in r.ram(0x30A, 4):
+            seed = 16*seed + digit
+        replay = fixed_opening(seed, 0, 0, level=r.nes[0x300])
+        assert replay == ([r.ram(0x400, 128)], r.ram(0x310, 128), (r.r("s0"), r.r("s1")))
+    print("PASS RANDOM deals vary with either title or setup timing")
+
+
 def fixed_opening(seed, mode, rng, level=20, limit=240):
     # Set the four visible digits, leaving the harness seed lock off.
     r = Rom("build/medschool.nes", "build/medschool.labels")
@@ -65,6 +98,7 @@ def fixed_opening(seed, mode, rng, level=20, limit=240):
     return boards, r.ram(0x310, 128), (r.r("s0"), r.r("s1"))
 
 
+check_random_openings()
 for mode in (0, 2):
     for rng in (0, 1):
         fallback = fixed_opening(0x8988, mode, rng)

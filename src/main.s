@@ -1312,9 +1312,13 @@ menu_tick:
   beq @keep                ; harness-supplied seed
   lda cfg_seedm
   bne @fixed
+  ; The two counters advance together on the title. Keep their
+  ; samples in separate bytes so a steady setup cadence cannot
+  ; cancel the wait. The first RNG draw discards bit 0 of s1.
   lda nmi_count
-  eor title_idle
   sta seed_s0
+  lda title_idle
+  asl
   eor #$5A
   adc gframe
   sta seed_s1
