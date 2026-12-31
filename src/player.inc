@@ -89,7 +89,14 @@ new_round:
   sta mask,x
   inx
   bpl @cb
-  jsr place_viruses
+  ; Both boards start at page boundaries. ptr is free until draw_nt.
+  .assert <board = 0, error, "placement requires a page-aligned board"
+  sta ptr                   ; A is still zero from clearing both buffers
+  lda #>board
+  sta ptr+1
+  lda level
+  jsr ::P1::place_viruses
+  sta vcount
   lda #0
 .if PNUM = 0
   ; start_match zeros the solo score once. Carry it across later levels.
@@ -136,6 +143,9 @@ new_round:
   jmp build_tiles
 
 ; ------------------------------------------------------------- virus placement
+.if PNUM = 0
+; One placement routine serves both players. All working variables
+; are shared scratch. Input A is the level, output A the germ count.
 runs:
   lda #1
   sta tmp2
@@ -195,7 +205,7 @@ cell_at_ly_x:
   asl a
   ora tmp1
   tay
-  lda board,y
+  lda (ptr),y
   rts
 cell_at_t4_lx:
   lda tmp4
@@ -204,11 +214,10 @@ cell_at_t4_lx:
   asl a
   ora lx
   tay
-  lda board,y
+  lda (ptr),y
   rts
 
 place_viruses:
-  lda level
   clc
   adc #1
   asl a
@@ -291,7 +300,7 @@ place_viruses:
   ora lx
   sta cellidx
   tay
-  lda board,y
+  lda (ptr),y
   bne @loop
   lda #3
   sta tmp5
@@ -325,13 +334,14 @@ place_viruses:
   ldy cellidx
   lda vcolor
   ora #4
-  sta board,y
+  sta (ptr),y
   inc placed
   jmp @loop
 @out:
   lda placed
-  sta vcount
   rts
+
+.endif
 
 ; ------------------------------------------------------------- legality
 legal:

@@ -86,26 +86,24 @@ def coach_text(source):
     # Include the terminator in dictionary phrases. It can only appear at
     # the end of a phrase, so the decoder never needs to discard a suffix.
     assert all(32 <= min(line) and max(line) <= 95 for line in strings)
-    strings = [bytes(c-31 for c in line) + b"\0" for line in strings]
+    alphabet = bytes(sorted(set(b"".join(strings))))
+    code = {c:i for i,c in enumerate(alphabet, 1)}
+    strings = [bytes(code[c] for c in line) + b"\0" for line in strings]
     # Shared objectives occur just once in ROM.
     goals = dict.fromkeys(strings[4:count:5])
     packed = [line for i,line in enumerate(strings) if i >= count or i%5 != 4]
     packed.extend(goals)
-    phrases, pairs, packed = dictionary(strings, packed, 65)
-
-    # Keep raw ASCII labels valid. Codes 1..31 follow 96..255
-    # in the expansion table, with one unused entry for the zero terminator.
-    def wire(v):
-        return 0 if not v else (v+31 if v < 225 else v-224)
+    literals = len(alphabet) + 1
+    phrases, pairs, packed = dictionary(strings, packed, literals)
 
     def data(values):
-        return "  .byte " + ", ".join(f"${wire(v):02X}" for v in values)
+        return "  .byte " + ", ".join(f"${v:02X}" for v in values)
 
-    lines = ['.pushseg', '.segment "BANK1_RO"']
+    lines = ['.pushseg', '.segment "BANK1_RO"', 'trn_alphabet:', data(alphabet),
+             f"TRN_LITERALS = {literals}"]
     for offset in (0, 1):
         lines.append(f"trn_part{offset}:")
         part = pairs[offset::2]
-        part.insert(160,0)
         for start in range(0, len(part), 16):
             lines.append(data(part[start:start+16]))
     for i, (original, encoded) in enumerate(zip(strings, packed)):

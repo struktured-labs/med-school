@@ -32,3 +32,36 @@ for row,pill in ((5,first),(4,second)):
 assert r.ram(0x400,128) == expected
 Image.fromarray(r.frame).save(shots / "smoke_game.png")
 print("PASS title, solo spawn, 24 germs, two linked drops and next throw")
+
+
+def versus_opening(level1, level2, same=False):
+    r = Rom("build/medschool.nes", "build/medschool.labels")
+    r.start_game(level1, 1, 0x12, 0x34, mode=2, level2=level2,
+                 boards=0 if same else 1, nocopro=True)
+    for _ in range(180):
+        if r.r("P1::state") == r.r("P2::state") == 1:
+            break
+        r.step()
+    else:
+        raise AssertionError(("VS spawn", level1, level2))
+    rows = []
+    for player, level in enumerate((level1, level2), 1):
+        board = r.ram(0x300 + player*0x100, 128)
+        germs = {i:c for i,c in enumerate(board) if c}
+        assert set(germs.values()) <= {5,6,7}
+        assert len(germs) == r.r(f"P{player}::vcount") == 4*(level+1)
+        rows.append(germs)
+    return rows, (r.r("s0"),r.r("s1"))
+
+
+# The same seed must advance past both placements, including when the
+# second board gets replaced by a copy. Use the pre-refactor openings.
+(light, heavy), seed = versus_opening(0, 20)
+assert light == {49:7, 50:7, 64:7, 90:7} and seed == (0x18,0x48)
+(heavy, light), seed = versus_opening(20, 0)
+assert light == {53:6, 72:5, 73:5, 84:5} and seed == (0xC0,0xC1)
+(left, right), seed = versus_opening(11, 11)
+copies, copied_seed = versus_opening(11, 11, same=True)
+assert left != right and copies == [left,left]
+assert seed == copied_seed == (0x4E,0xA0)
+print("PASS asymmetric VS placement, shared boards and seed progression")

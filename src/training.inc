@@ -191,27 +191,22 @@ b1_puts:
   pla
   tax
   rts
-; Codes $01..$1F and $60..$FF name two earlier symbols. The generator bounds recursion.
-; Carry returns set at the final symbol. Only a right child can end
-; the string. The literal path inherits clear carry from CMP #96.
+; Zero terminates, then come the glyphs in use, then two-symbol phrases.
+; A terminator can only appear at the end, so its carry propagates.
 @expand:
   cmp #0
   beq @done
-  cmp #32
-  bcc :+
-  cmp #96
-  bcc @literal
-:
-  sec
-  sbc #96
   tax
-  lda trn_part1,x
+  cmp #TRN_LITERALS
+  bcc @literal
+  lda a:trn_part1-TRN_LITERALS,x
   pha
-  lda trn_part0,x
+  lda a:trn_part0-TRN_LITERALS,x
   jsr @expand
   pla
   jmp @expand
 @literal:
+  lda trn_alphabet-1,x
   sta PPUDATA
 @done:
   rts

@@ -458,8 +458,10 @@ and check for shorter finishes. It searches the opening from the cartridge,
 including volleys shown on the study card. For goals that count qualifying
 drops, it checks that the target requires every capsule.
 Run `python test/personal_best.py` for tie, pause, retry and timing checks.
-Coach text in `src/lessons.txt` uses a generated dictionary of repeated
-character pairs. Bank 2 trains a separate dictionary on Puzzle, Records
+Training uses one code per distinct glyph in `src/lessons.txt` and
+`src/lesson_labels.txt`, plus zero for the end of a line. The remaining
+codes stand for pairs of earlier symbols, including whole words and
+phrases. Bank 2 trains a separate dictionary on Puzzle, Records
 and graduation labels in `src/case_labels.txt`. Strings needed during
 the selector refresh stay uncompressed for timing. Repeated endings include the end marker, so a single
 byte can print the last few letters and finish a line. The maps compile during the build with the same
