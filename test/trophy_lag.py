@@ -8,7 +8,7 @@ shelf pixels show exactly those cups. The frame of the poke is frame 0.
 """
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom
+from emu import Rom, setup_combo
 from pause_commentary import nt, NT0, pause
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 import numpy as np
@@ -38,6 +38,53 @@ def check_warning():
                     expected.add((80,210) if side else (82,208))
                 assert samples == expected, (side, row, col, samples)
     print("PASS mascot shake follows each bottle's own center")
+
+
+def check_incoming():
+    # One human soft-drops into two columns while the other waits.
+    # Add a crossing and then a delayed fourth line to grow the volley.
+    for sender in (0,1):
+        for count in (2,3,4):
+            game = Rom(ROM, LAB)
+            game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+            game.step(0, 36)
+            side = f"P{sender+1}::"
+            setup_combo(game, sender+1, count)
+            recv = 1-sender
+            queue = 0x390+recv
+            base = 0x400+256*recv
+            for _ in range(240):
+                game.step(0 if sender else 4, 1, 4 if sender else 0)
+                if game.nes[queue]:
+                    break
+            assert game.nes[queue] == count and game.nes[0x390+sender] == 0
+            cols = game.ram(0x392+4*recv, count)
+            colors = game.ram(0x39a+4*recv, count)
+            assert len(set(cols)) == count and all(1 <= v <= 3 for v in colors)
+            expected = [b" "*8]*2
+            expected[recv] = f"JUNK   {count}".encode()
+            game.step(0, 3)
+            assert banners(game) == expected, (sender,count,banners(game))
+            if count == 4:
+                pause(game, p2=bool(recv))
+                game.step(0, 32)
+                pause(game, p2=bool(recv))
+                game.step(0, 5)
+                assert banners(game) == expected
+                pending = game.nes.save()
+                game.w(game.L[side+"state"], 5)
+                game.step(0, 8)
+                assert banners(game)[recv] == b"  LOSE  "
+                game.nes.load(pending)
+            for _ in range(100):
+                game.step(4 if sender else 0, 1, 0 if sender else 4)
+                if not game.nes[queue]:
+                    break
+            assert game.nes[queue] == 0
+            assert [game.nes[base+x] for x in cols] == colors
+            game.step(0, 3)
+            assert banners(game) == [b" "*8]*2
+    print("PASS VS queued attack counts, pause, result priority and delivery")
 
 
 def check_headers():
@@ -98,6 +145,7 @@ def check_banners():
     print("PASS round and match banners for either winner")
 
 
+check_incoming()
 check_headers()
 check_banners()
 check_warning()

@@ -424,30 +424,14 @@ def check_retry_preview():
 
 
 def check_solo_clears():
+    from emu import setup_combo
     from pause_commentary import pause
     empty = (b" "*9, b" "*9)
     for chain, finish in ((False, False), (True, False), (True, True)):
         r = Rom(ROM, LAB)
         r.start_game(3, 0, 27, 37, chars=(1, 0))
         r.step(0, 36)
-        # Two columns under the opening pair. Extend the left column
-        # into a cross to release a blue single onto a third stack.
-        a, b = r.r("P1::cur_a"), r.r("P1::cur_b")
-        assert a != b
-        c = 6 - a - b
-        board = [0]*128
-        if not finish:
-            board[127] = 7
-        for y in range(13, 16):
-            board[8*y+3:8*y+5] = [4+a, 4+b]
-            if chain:
-                board[8*y+1] = 4+c
-        if chain:
-            board[96:99] = [4+a]*3
-            board[89] = c
-        for i, cell in enumerate(board):
-            r.w(0x400+i, cell)
-        r.w(r.L["P1::vcount"], sum(v >= 5 for v in board))
+        setup_combo(r, 1, 4 if chain else 2, finish=finish)
         changes = []
         tops = set()
         for tick in range(180):

@@ -93,3 +93,26 @@ def check_next_box(r):
         assert 0x85 <= tile <= 0x8B and y == 47
         assert x+8 <= left, (x,left)
     return cheering,top
+
+
+def setup_combo(r, player, lines, *, finish=False):
+    """Stage a double, a crossing or a crossing followed by a cascade."""
+    assert player in (1, 2) and lines in (2, 3, 4)
+    side = f"P{player}::"
+    a, b = r.r(side+"cur_a"), r.r(side+"cur_b")
+    assert a != b
+    c = 6 - a - b
+    board = [0]*128
+    if not finish:
+        board[127] = 7
+    for y in range(13, 16):
+        board[8*y+3:8*y+5] = [4+a, 4+b]
+        if lines == 4:
+            board[8*y+1] = 4+c
+    if lines >= 3:
+        board[96:99] = [4+a]*3
+    if lines == 4:
+        board[89] = c  # falls onto the third stack after the cross
+    for i, cell in enumerate(board):
+        r.w(0x400+256*(player-1)+i, cell)
+    r.w(r.L[side+"vcount"], sum(v >= 5 for v in board))

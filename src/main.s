@@ -2603,6 +2603,25 @@ neck_occupied:
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
 ; Message offsets by state and whether this side lost.
 vs_banner:
+  ; During play Y is the receiver number. A result always takes
+  ; priority, even when the final clear sent a batch on this tick.
+  cpy #2
+  bcs @result
+  lda gq_n,y
+  beq @result
+  ora #'0'
+  sta hudbuf+28,x
+  ldy #0
+@incoming:
+  lda @junk,y
+  sta hudbuf+21,x
+  inx
+  iny
+  cpy #7
+  bne @incoming
+  rts
+@junk: .byte "JUNK   "
+@result:
   lda @offset,y
   tay
   lda #8
