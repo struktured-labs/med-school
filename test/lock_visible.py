@@ -37,6 +37,90 @@ def start(mode, pfx):
 def step(r, pfx, b):
     return r.step(b) if pfx == "P1::" else r.step(0, btn2=b)
 
+# Clear one half only. The other half must visibly split off even
+# when the PPU has not reached its row yet. A vertical at row 8
+# straddles two uploads. Test horizontal pairs on the floor too.
+for name, mode, bx, pfx, bbase in LAYOUTS[1:]:
+    r = start(mode, pfx)
+    initial = r.nes.save()
+    for turn in (0, 0x80, 0x40):
+        phases = set()
+        gaps = []
+        for delay in range(4):
+            r.nes.load(initial)
+            step(r, pfx, turn)
+            row = 8 if turn else 15
+            r.w(r.L[pfx+"py"], row)
+            color = r.r(pfx+("cur_b" if r.r(pfx+"po") >= 2 else "cur_a"))
+            for i in range(128):
+                r.w(bbase+i, 0)
+            for col in range(3):
+                r.w(bbase+8*row+col, 4+color)
+            if turn:
+                for y in range(9, 16):
+                    r.w(bbase+8*y+3, 5+y%3)
+            r.w(bbase+127, 7)
+            r.step(0, 6+delay)
+            phases.add(r.r("nmi_count") % 4)
+            r.w(r.L[pfx+"pcnt"], 69)
+            r.step()
+            assert r.r(pfx+"state") == 2
+            cells = ((3, row), (3, row-1) if turn else (4, row))
+            for tick in range(7):
+                frame = r.step()
+                assert r.r(pfx+"state") == 3
+                if tick < 2:
+                    # A stale linked pair would also light both cells.
+                    slot = 0x208 if pfx == "P2::" else 0x200
+                    col, y = cells[1]
+                    assert r.nes[slot+1] == 0x98+color
+                    assert r.nes[slot+5] == 0x80+r.nes[bbase+8*y+col]
+                for half, (col, y) in enumerate(cells):
+                    x0, y0 = (bx+col)*8, (10+y)*8
+                    if frame[y0:y0+8, x0:x0+8, :3].max() < 60:
+                        gaps.append((delay, tick, half))
+            assert not r.nes[bbase+8*row+3]
+            col, y = cells[1]
+            assert r.nes[bbase+8*y+col] in (1, 2, 3)
+        check(f"{name} one-half clear turn {turn}", len(phases) == 4 and not gaps, str(gaps))
+
+# A blocked spawn or a junk delivery can occur on the third frame
+# of a VS lock, before that bottle's top rows have reached the PPU.
+# Sample actual pixels through every phase of the four-frame upload.
+for name, mode, bx, pfx, bbase in LAYOUTS[1:]:
+    r = start(mode, pfx)
+    for row in range(1, 16):
+        r.w(bbase+row*8+3, 5+row%3)
+    r.step(0, 6)
+    initial = r.nes.save()
+    side = int(pfx == "P2::")
+    for delivery in (False, True):
+        for turn in (0, 0x80, 0x40):
+            phases = set()
+            dark = []
+            for delay in range(4):
+                r.nes.load(initial)
+                if delivery:
+                    r.w(0x390+side, 1)
+                    r.w(0x392+4*side, 0)
+                    r.w(0x39a+4*side, 1)
+                step(r, pfx, turn)
+                if delay:
+                    r.step(0, delay)
+                phases.add(r.r("nmi_count") % 4)
+                r.w(r.L[pfx+"pcnt"], 69)
+                r.step()
+                assert r.r(pfx+"state") == 2
+                for tick in range(7):
+                    frame = r.step()
+                    for col in ((3,) if turn else (3, 4)):
+                        x = (bx+col)*8
+                        if frame[82:86, x+2:x+6, :3].max() < 60:
+                            dark.append((delay, tick, col))
+                assert r.r(pfx+"state") == (4 if delivery else 6)
+            check(f"{name} final lock through {'junk' if delivery else 'top-out'} turn {turn}",
+                  len(phases) == 4 and not dark, str(dark))
+
 # Lock upright against a stack at the ceiling. The live upper half
 # belongs in the neck only until the lock clips it. During the split
 # upload the retained sprite must agree with the single in board RAM.

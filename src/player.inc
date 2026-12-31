@@ -1456,7 +1456,7 @@ neck_place:
 ; bottle in halves (1P: every 2nd frame) or quarters (VS: every 4th), so for up to 1 (1P) / 3 (VS)
 ; frames after the lock the BG still shows the old cells and the capsule would vanish for those
 ; frames. HOLD keeps the last sprite pair on screen over the not-yet-uploaded cells (identical
-; pixels to the tiles that replace it). Not held when the lock starts a clear (flash tiles).
+; pixels to the tiles that replace it), including when only one half clears.
 HOLDB = $03E4 + PNUM*9      ; 8 OAM bytes, then the frames left ($03E4-$03F5 is free)
 HOLDN = HOLDB + 8
 build_sprites:
@@ -1467,15 +1467,41 @@ build_sprites:
   ldx HOLDN
   beq @hide
   dec HOLDN
-  lda state
-  cmp #ST_CLEARWAIT
-  bcs @hide
+  ; A blocked spawn, junk delivery or clear can start before
+  ; the last lock reaches the screen. Finish the full hold.
   ldx #7
 @hr:
   lda HOLDB,x
   sta oam+OAMOFF,x
   dex
   bpl @hr
+  lda state
+  cmp #ST_CLEARWAIT
+  bne @done
+  ; build_tiles already resolved each half into a flash or a
+  ; surviving single. Use those same tiles during the upload.
+  lda py
+  asl
+  asl
+  asl
+  ora px
+  tay
+  lda tilebuf,y
+  sta oam+OAMOFF+1
+  lda po
+  lsr
+  bcs @vertical
+  iny
+  bne @second
+@vertical:
+  tya
+  sbc #8                      ; carry set by the orientation test
+  bcc @done                   ; upper half clipped
+  tay
+@second:
+  lda tilebuf,y
+  sta oam+OAMOFF+5
+@done:
   rts
 @hide:
   lda #0
