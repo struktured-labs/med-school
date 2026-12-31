@@ -102,7 +102,7 @@ Personal bests use two bytes per lesson at $280–$31F in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
-Puzzle has 216 cases in twelve categories. On the picker, SELECT jumps
+Puzzle has 234 cases in thirteen categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
@@ -145,12 +145,16 @@ misses the goal.
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
 it leaves behind. Hard starts with 51 or 54 cells and five drops. Look
-for a pair of crossings that can clear four lines together. The first
-198 cases and saved grades carry over. Daily Dose draws five distinct
-categories in a random order each run.
+for a pair of crossings that can clear four lines together.
+
+Triple Play requires at least three lines from one capsule. Each row and
+column counts once, including later waves from that lock. Easy takes two
+drops, Medium three and Hard four. Six cases require sliding a vertical
+capsule beneath a suspended column. The first 216 cases and saved grades
+carry over. Daily Dose draws five distinct categories each run.
 
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
-from the 72 cases in that tier. MIXED draws from all 216. The filter
+from the 78 cases in that tier. MIXED draws from all 234. The filter
 is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
@@ -173,7 +177,7 @@ winning route earns the same grade. Viewing a hint leaves your save alone.
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 216 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 234 cases with controller
 input and checks the board after every lock. Six cases share one goal and one byte for
 target, speed and capsule budget. Mixed groups point to six individual
 entries. The difference between consecutive record addresses gives the
@@ -183,8 +187,10 @@ use a second byte. The queue packs two capsule IDs per byte, low nibble first, f
 per move with a high bit for obstructed drops. Board records use byte-pair compression. Codes $C0–$FF expand into pairs
 of earlier symbols. Each expanded tag uses the high five bits for the
 cell type and colors and the low three for a gap from the previous tag’s
-starting cell plus one. Gap seven introduces an absolute index. Linked
-halves share one tag. The second player's idle match mask holds the
+starting cell plus one. The scan goes up each column from the floor,
+starting on the left. Gap six introduces an absolute index and seven
+skips to the next column floor. Linked halves share a tag at the left
+or bottom half. The second player's idle match mask holds the
 expanded bytes while the solo board loads.
 
 `python test/drop_review.py` checks every displayed cell in both directions

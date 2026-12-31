@@ -50,12 +50,12 @@ def main():
 
     r = boot("_pastel", save)
     to_menu(r)
-    # Clean Sweep, Hard, final case. Both selectors wrap to their last item.
+    # Triple Play, Hard, final case. Both selectors wrap to their last item.
     for b in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*3 + [
             BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_A]:
         r.press(b, hold=2, gap=12)
     solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
-    solve_active(r,215,puzzle_records()[215],solutions[215])
+    solve_active(r,233,puzzle_records()[233],solutions[233])
     save = committed(r)
 
     r = boot("_silent", save)
@@ -73,7 +73,7 @@ def main():
     assert r.ram(base+0x380,4) == [1,5,2,3]
     assert r.ram(base+0x39C,4) == [1,5,3,3]
     assert int.from_bytes(r.ram(base+0x30E,2),"little") == time
-    assert r.nes[base+0x11] == 1 and r.nes[base+0xC0+215] == 0x85
+    assert r.nes[base+0x11] == 1 and r.nes[base+0xC0+233] == 0x85
     print("PASS cross-variant Training and Puzzle saves and copro cartridge payload")
 
 

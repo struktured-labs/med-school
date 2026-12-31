@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (216 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (234 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -11,7 +11,7 @@ hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
 puz_filter  = $7849     ; mixed, easy, medium, hard
-PUZ_RANDOM = 12
+PUZ_RANDOM = 13
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -53,7 +53,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 216-case bucket fits in a byte. Reject the partial tail.
+; One full 234-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -118,7 +118,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..215) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..233) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -285,7 +285,9 @@ puz_picker_selectors:
   bne @dn
   lda exp_puz_cat
   cmp #PUZ_RANDOM
-  bcs @row_case
+  bcc :+
+  jmp @row_case
+:
   jsr puz_bucket
   ldy exp_puz_sub
   jsr puz_rules
@@ -303,9 +305,14 @@ puz_picker_selectors:
   sta PPUDATA
   lda puz_goals,x
   ldy puz_flags,x
-  ldx #12
   cmp #OBJ_COMBO_2L
-  beq @send
+  bne :+
+  ldx #12
+  cpy #96
+  bcc @send
+  ldx #16
+  bne @send
+:
   ldx #8
   cmp #OBJ_PULSE
   beq @send
@@ -323,7 +330,7 @@ puz_picker_selectors:
   and #3
   bne @send
   beq @row_case
-@send_text: .byte " 2L+"," 2X+"," 1-2"," 2L "
+@send_text: .byte " 2L+"," 2X+", " 1-2"," 2L "," 3L "
 :
   cmp #OBJ_CHAIN_2X
   bne @row_case
@@ -667,7 +674,7 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Categories 9 to 12 use a second mask.
+  ; run can start with any specialty. Categories 9 to 13 use a second mask.
   sta exp_tmp2
   sta exp_tmp3
   ldx #0
@@ -1051,31 +1058,53 @@ apply_preset_b2:
   tax
   pla
   and #7
-  cmp #7
+  cmp #6
   bcc @near
+  beq @absolute
+  ; Gap 7 starts at the next column floor.
+  lda exp_tmp1
+  clc
+  adc #15
+  and #$F0
+  jmp @place
+@absolute:
   lda mask2,y
   iny
   jmp @place
 @near:
-  adc exp_tmp1             ; carry clear from gap comparison
+  adc exp_tmp1
 @place:
+  ; Stream offset = 16*column + height from floor. Map to board1.
   sta exp_tmp1
+  lsr
+  lsr
+  lsr
+  lsr
+  sta exp_tmp3
+  lda exp_tmp1
+  and #15
+  eor #15
+  asl
+  asl
+  asl
+  ora exp_tmp3
+  sta exp_tmp3
   cpx #6
   bcc @single
   stx exp_tmp2
   lda puz_partner-6,x
   cpx #15
-  ldx exp_tmp1
+  ldx exp_tmp3
   bcs @vertical
   sta board1+1,x
   jmp @origin
 @vertical:
-  sta board1+8,x
+  sta board1-8,x
 @origin:
   ldx exp_tmp2
 @single:
   lda puz_cell_value,x
-  ldx exp_tmp1
+  ldx exp_tmp3
 @write:
   sta board1,x
   and #4
@@ -1766,14 +1795,14 @@ puz_cell_value:
     .byte $41 + pid / 3
   .endrepeat
   .repeat 9, pid
-    .byte $21 + pid / 3
+    .byte $11 + pid / 3
   .endrepeat
 puz_partner:
   .repeat 9, pid
     .byte $31 + pid .mod 3
   .endrepeat
   .repeat 9, pid
-    .byte $11 + pid .mod 3
+    .byte $21 + pid .mod 3
   .endrepeat
 puz_cat_bits: .byte 1, 2, 4, 8, 16, 32, 64, 128
 puz_cat_names:
@@ -1789,6 +1818,7 @@ puz_cat_names:
   .byte "CHAIN RELAY "
   .byte "PULSE CHECK "
   .byte "CLEAN SWEEP "
+  .byte "TRIPLE PLAY "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1804,8 +1834,8 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_filtered:     .byte "RANDOM / 72",0
-str_puz_rnd_desc: .byte "RANDOM / 216",0
+str_filtered:     .byte "RANDOM / 78",0
+str_puz_rnd_desc: .byte "RANDOM / 234",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0

@@ -5,7 +5,7 @@ from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, BT
 def launch(seed, category, difficulty=0):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(14-category):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(15-category):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     if difficulty:
@@ -29,7 +29,7 @@ def check_hard_run():
                              steer_and_drop)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
-    r = launch(17,13,3)
+    r = launch(17,14,3)
     order = [157,105,179,140,17]
     for turn,pid in enumerate(order):
         if turn:
@@ -69,47 +69,46 @@ def check_hard_run():
 
 
 def main():
-    # $E5 falls outside the complete bucket. $8F maps to case 144.
-    random_case = launch(0x0482, 12)
-    assert random_case.ram(0x7822, 2) == [0xBA, 0x8F]
+    # $FB falls outside the complete bucket. $8F maps to case 144.
+    random_case = launch(3226, 13)
+    assert random_case.ram(0x7822, 2) == [0xA9, 0x8F]
     assert random_case.nes[0x7815] == 143
     assert random_case.nes[0x7818] == 4 and random_case.nes[0x781A] == 4
     assert random_case.r("P1::vcount") > 0
 
-    # $DB is rejected and $D7 reaches the very last case.
-    last = launch(3191, 12)
-    assert last.ram(0x7822, 2) == [0xFA,0xD7]
-    assert last.nes[0x7815] == 215 and last.ram(0x7818,3) == [5,4,0]
+    # $FC is rejected and $E9 reaches the very last case.
+    last = launch(10422, 13)
+    assert last.ram(0x7822, 2) == [0x52,0xE9]
+    assert last.nes[0x7815] == 233 and last.ram(0x7818,3) == [4,2,3]
 
     # $BA now belongs to Pulse Check. Accept four distinct high categories.
-    daily = launch(0x23, 13)
-    assert daily.ram(0x782A, 5) == [186,179,79,199,158]
-    assert daily.ram(0x7822, 2) == [0x86,0x9E]
+    daily = launch(0x23, 14)
+    assert daily.ram(0x782A, 5) == [186,179,79,199,221]
+    assert daily.ram(0x7822, 2) == [0x8A,0xDD]
 
-    # Reject repeated category 47 after accepting 181.
-    daily = launch(1, 13)
-    assert daily.ram(0x782A, 5) == [129, 96, 46, 181, 69]
+    # The last case can appear in the middle of a mixed run.
+    daily = launch(1, 14)
+    assert daily.ram(0x782A, 5) == [129, 96, 233, 46, 181]
     assert daily.nes[0x7815] == 129
-    assert daily.ram(0x7822, 2) == [0xF9, 0x45]
-    # Accept both high categories then reject 170, 163 and 154,
-    # which would duplicate them before the fourth pick.
-    daily = launch(17, 13)
-    assert daily.ram(0x782A, 5) == [157, 105, 179, 200, 140]
+    assert daily.ram(0x7822, 2) == [0x9E, 0xB5]
+    # Pick from both category masks in one run, including Triple Play.
+    daily = launch(17, 14)
+    assert daily.ram(0x782A, 5) == [157, 105, 179, 220, 200]
     assert daily.nes[0x7815] == 157
-    assert daily.ram(0x7822, 2) == [0x5F, 0x8C]
+    assert daily.ram(0x7822, 2) == [0x36, 0xC8]
     # All five Daily slots must obey the chosen band, even after removing
     # a duplicate specialty. Random uses exactly the same first draw.
     for diff, (picks,final) in enumerate((
-            ([163,200,147,90,110], 0x6EFB),
-            ([170,154,45,187,97], 0x6172),
+            ([220,163,200,147,90], 0x5A2A),
+            ([170,227,154,45,187], 0xBBBD),
             ([157,105,179,140,17], 0x11FB)),1):
-        daily = launch(17,13,diff)
+        daily = launch(17,14,diff)
         assert daily.ram(0x782A,5) == picks
         assert daily.ram(0x7822,2) == [final & 255,final >> 8]
         assert daily.r("P1::speed") == diff-1
-        random_case = launch(17,12,diff)
+        random_case = launch(17,13,diff)
         assert random_case.nes[0x7815] == picks[0]
-    print("PASS Random Case rejection, case 216 and Daily Dose without replacement")
+    print("PASS Random Case rejection, case 234 and Daily Dose without replacement")
 
 
 if __name__ == "__main__":

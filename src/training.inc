@@ -95,7 +95,11 @@ b1_preset_labels:
   ldy #30
   cmp #OBJ_COMBO_2L
   bne @other
-  beq @label
+  lda exp_obj_param
+  cmp #3
+  bcc @label
+  ldy #38
+  bne @label
 @pulse:
   ldy #8
 @label:
@@ -113,7 +117,7 @@ b1_preset_labels:
   sta exp_ui_ptr+1
   jmp b1_puts
 @relay: .byte "2X/DROP",0,"PULSE  ",0
-        .byte "2L/DROP",0,"EMPTY",0,"2L ONCE",0
+        .byte "2L/DROP",0,"EMPTY",0,"2L ONCE",0,"3L ONCE",0
 @other:
   cmp #OBJ_CHAIN_2X
   beq @goal

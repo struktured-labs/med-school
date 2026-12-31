@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 216 verified puzzles: 12 categories x 3 difficulties x 6 puzzles each:
+Generates 234 verified puzzles: 13 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
@@ -16,6 +16,7 @@ Generates 216 verified puzzles: 12 categories x 3 difficulties x 6 puzzles each:
   Cat 9: CHAIN RELAY   (2, 3 or 5 cascades)
   Cat 10: PULSE CHECK (alternate one and two waves)
   Cat 11: CLEAN SWEEP (no debris)
+  Cat 12: TRIPLE PLAY (three lines in one lock)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -1072,6 +1073,55 @@ def clean_sweep(diff, var):
     return compose_case(cols,pair,queue,moves,OBJ_EMPTY,0,var,diff)
 
 
+def triple_play(diff, var):
+    """Complete three lines on one lock, including a mandatory upright tuck."""
+    shape = var // 2
+    if shape == 0:
+        # One end fills a cross and its partner completes the third line.
+        cols = ['...R','...R','...R','Rrr','Yyy' if diff else 'yyy','','','Bb']
+        queue, moves = ['bb','yr'], [(7,1),(3,2)]
+        if diff:
+            cols[3] += 'Bbb'
+            cols[4] += 'Rrr'
+            queue.insert(0,'br')
+            moves.insert(0,(3,0))
+        if diff == 2:
+            cols[7] += 'Yyy'
+            queue.insert(0,'yy')
+            moves.insert(0,(7,1))
+    elif shape == 1:
+        # Two vertical matches drop the suspended yellow into its row.
+        cols = ['Y','y','','yRr','yBbb','','','Yy']
+        # Cut the red end by matching the blue tower with a horizontal
+        # pair. The loose yellow completes a row on the floor.
+        pair = (12,2,'yr')
+        queue, moves = ['yy','rb'], [(7,1),(3,0)]
+        if diff:
+            cols[6:8] = ['Bbb','Yyy']
+            queue = ['rb','by','rb']
+            moves = [(6,0),(6,0),(3,0)]
+            cols[6] += 'Rrr'
+            cols[7] += 'Bbb'
+        if diff == 2:
+            cols[6] += 'Yyy'
+            cols[7] += 'Rrr'
+            queue.insert(0,'ry')
+            moves.insert(0,(6,2))
+    else:
+        # Clear the shaft then slide upright underneath the yellow pin.
+        cols = ['RY','ry','ry','..YYY','Bb','','','']
+        queue, moves = ['bb','ry'], [(4,1),(3,1)]
+        if diff:
+            cols[6:8] = ['Rrr','Yyy']
+            queue.insert(0,'yr')
+            moves.insert(0,(6,2))
+        if diff == 2:
+            cols[4] += 'Rrr'
+            queue.insert(0,'rr')
+            moves.insert(0,(4,1))
+    return compose_case(cols, pair if shape == 1 else None, queue, moves, OBJ_COMBO_2L, 3, var, diff)
+
+
 def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
@@ -1110,42 +1160,46 @@ def pack_queue(queue):
     return [a + (b << 4) for a,b in zip(queue[::2], queue[1::2]+[0])]
 
 
-# Frequent adjacent bytes from the original 180 cases and 64 lessons.
-# Codes $C0..$FF expand into two earlier symbols. Keeping this table
-# fixed makes a lesson build independent of the puzzle generator run.
+# Frequent adjacent byte pairs in the column streams of 216 cases and
+# 80 lessons. Fixed so assembling a lesson never requires running the solver.
 CELL_PAIRS = bytes([
-    0, 16, 0, 8, 16, 8, 8, 8, 16, 0, 0, 0, 16, 16, 8, 0,
-    8, 16, 8, 32, 16, 40, 6, 8, 17, 8, 22, 0, 16, 24, 0, 24,
-    192, 8, 0, 40, 32, 16, 14, 16, 40, 16, 40, 24, 9, 0, 1, 16,
-    0, 193, 9, 16, 24, 40, 1, 8, 32, 32, 32, 0, 18, 8, 194, 16,
-    17, 0, 22, 8, 192, 0, 10, 0, 5, 8, 40, 40, 8, 193, 24, 32,
-    14, 0, 6, 16, 16, 193, 0, 192, 16, 194, 8, 192, 24, 193, 18, 0,
-    32, 40, 24, 197, 2, 8, 17, 9, 203, 211, 40, 32, 40, 0, 32, 8,
-    24, 0, 33, 195, 194, 192, 1, 0, 24, 8, 9, 8, 15, 92, 2, 16,
+    0, 0, 16, 16, 8, 8, 8, 16, 0, 16, 0, 8, 24, 192, 47, 193,
+    32, 194, 39, 194, 40, 193, 31, 192, 195, 195, 192, 0, 23, 8, 40, 16,
+    193, 16, 32, 8, 7, 16, 197, 197, 24, 0, 194, 8, 196, 196, 16, 0,
+    15, 0, 8, 0, 32, 32, 27, 35, 15, 16, 31, 0, 23, 0, 24, 24,
+    40, 40, 47, 16, 39, 8, 15, 196, 195, 0, 24, 7, 7, 192, 32, 15,
+    16, 8, 23, 193, 23, 47, 15, 194, 30, 96, 7, 8, 204, 204, 15, 198,
+    206, 0, 23, 196, 192, 24, 15, 202, 35, 43, 15, 39, 168, 1, 209, 32,
+    38, 48, 7, 195, 38, 49, 200, 202, 30, 49, 16, 192, 1, 8, 32, 209,
 ])
 
 
 def pack_cells(cells):
-    """Encode six single types and eighteen linked pairs with three gap bits."""
+    """Scan up each column starting at the floor. Encode a pair once,
+    at the bottom of a vertical pair or the left of a horizontal pair."""
     board = dict(cells)
     cursor = 0
     data = []
-    for i, value in cells:
+    for j in range(128):
+        i = (15-j%16)*8 + j//16
+        value = board.get(i,0)
         link = value >> 4
-        if link in (1, 3):
+        if not value or link in (2,3):
             continue
-        skip = i - cursor
-        assert 0 <= skip and i < 128 and value & 3
         tag = value - (1 if value < 4 else 2)
         if link:
             partner = board[i + LINK_DELTA[link]]
-            assert (link, partner >> 4) in ((4,3), (2,1))
+            assert (link, partner >> 4) in ((4,3),(1,2))
             tag = (6 if link == 4 else 15) + PILL_ID[value & 3, partner & 3]
-        assert 0 <= tag < 24
-        data.append(tag << 3 | min(7, skip))
-        if skip >= 7:
-            data.append(i)
-        cursor = i + 1
+        assert 0 <= tag < 24 and cursor <= j
+        gap = j-cursor
+        if gap >= 6 and j == (cursor+15) & ~15:
+            data.append(tag << 3 | 7)
+        else:
+            data.append(tag << 3 | min(6,gap))
+            if gap >= 6:
+                data.append(j)
+        cursor = j+1
     assert 0 < len(data) <= 128  # mask2 scratch
     packed = bytes(data)
     depth = [0]*192
@@ -1161,10 +1215,12 @@ def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(12):
+    for cat in range(13):
         for diff in range(3):
             for var in range(6):
-                if cat == 11:
+                if cat == 12:
+                    board, queue, par, obj_type, obj_param, speed, sol = triple_play(diff,var)
+                elif cat == 11:
                     board, queue, par, obj_type, obj_param, speed, sol = clean_sweep(diff, var)
                 elif cat == 10:
                     board, queue, par, obj_type, obj_param, speed, sol = pulse_check(diff, var)
@@ -1210,11 +1266,11 @@ def main():
                         continue
                     # Check for early germ clears even if the player
                     # ignores the attack or chain objective.
-                    short_goal = OBJ_CLEAR_ALL if cat in (7,8) else obj_type
+                    short_goal = OBJ_CLEAR_ALL if cat in (7,8,12) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
-                    end_tuck = cat in (7,8,9,10) and var // 2 == 2
+                    end_tuck = cat in (7,8,9,10,12) and var // 2 == 2
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
                     if (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
@@ -1267,7 +1323,7 @@ def main():
     total_bytes = len(CELL_PAIRS) + 2*len(headers) + 1
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (12 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (13 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",
