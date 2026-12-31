@@ -737,6 +737,7 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Solo and versus
 
+Records shows all six saved solo scores with level, speed and grade.
 At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
 

@@ -86,7 +86,7 @@ def check_grade_pages(scores):
              9999999: " 999999K", 10000000: "1000000K"}
     for i, units in enumerate(scores):
         off = 0x20 + 8*i
-        profile[off:off+8] = units.to_bytes(3,"little") + bytes((20-i,1,5,i%5,1))
+        profile[off:off+8] = units.to_bytes(3,"little") + bytes((20-i,i%3,5-i%5,i%5,1))
     expected = []
     for page in (0, 0x400):
         grades = bytearray()
@@ -105,10 +105,18 @@ def check_grade_pages(scores):
     r.press(BTN_START, gap=16)
     for grades in expected:
         screen = nt(r, NT0)
-        for i, units in enumerate(scores):
-            row = (6+i)*32
-            label = large.get(units, f"{units*100:08}")
-            assert screen[row+7:row+19] == f"{label} L{20-i:02}".encode(), screen[row:row+32]
+        assert screen[4*32+3:4*32+17] == b"1P HIGH SCORES"
+        for i in range(6):
+            row = (5+i)*32
+            fields = "-------- --- --  -"
+            if i < len(scores):
+                units = scores[i]
+                label = large.get(units, f"{units*100:08}")
+                speed = ("LO","MD","HI")[i%3]
+                grade = "SABCD"[i%5]
+                fields = f"{label} L{20-i:02} {speed}  {grade}"
+            assert screen[row+3:row+25] == f"{i+1}.  {fields}".encode(), screen[row:row+32]
+        assert screen[11*32+2:11*32+29] == b","*27
         for i in range(0, 85, 8):
             row = (13 + i//8)*32
             assert screen[row+3:row+9] == f"{i+1:02}-{min(85,i+8):02} ".encode()
@@ -231,7 +239,7 @@ def main():
     check_puzzle_counters()
     check_full_board()
     check_grade_pages((999999, 65536, 65535, 256, 1))
-    check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536))
+    check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536, 65535))
     check_score_cap()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)

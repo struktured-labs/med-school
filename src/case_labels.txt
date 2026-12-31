@@ -1,6 +1,6 @@
 str_rec_title "MED SCHOOL RECORDS"
 str_rec_1p "1P HIGH SCORES"
-str_rec_empty "--------  ---  --   -"
+str_rec_empty "-------- --- --  -"
 str_rec_flip "MIRROR "
 str_rec_clr "CLEAR: "
 str_rec_stars " STARS: "

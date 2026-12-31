@@ -483,13 +483,13 @@ exp_records_draw:
   ; Section 1: 1P HIGH SCORES (rows 4..11)
   b2_text 4, 3, str_rec_1p
 
-  ; Draw top 5 1P entries from active SRAM slot
+  ; Show every saved rank above the row 11 divider
   lda #0
-  sta exp_tmp6             ; entry index 0..4
+  sta exp_tmp6             ; entry index 0..5
 @r1p:
   lda exp_tmp6
   clc
-  adc #6                   ; screen row 6..10
+  adc #5                   ; screen row 5..10
   ldx #3
   jsr ui_set_rc
   lda exp_tmp6
@@ -541,7 +541,7 @@ exp_records_draw:
 @next_1p:
   inc exp_tmp6
   lda exp_tmp6
-  cmp #5
+  cmp #SV_1P_SLOTS
   beq @r1p_done
   jmp @r1p
 @r1p_done:
