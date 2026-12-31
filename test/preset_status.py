@@ -3,6 +3,7 @@ from training_mode import (Rom, ROM, LAB, BTN_SEL, BTN_START, BTN_B, BTN_LEFT, B
                            select_lesson, wait_for_play, on_result)
 from puzzle_mode import steer_and_drop
 from fellowship import frames
+from pause_commentary import nt, NT0
 
 
 def rows(r):
@@ -18,6 +19,10 @@ def start(idx):
 
 
 def main():
+    for idx, label in ((16, b"EMPTY"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
+        panel = nt(start(idx), NT0)
+        assert panel[18*32+2:18*32+2+len(label)] == label, panel[18*32:19*32]
+
     for idx, label, move in ((24, "DROPS", (1,1)), (25, "SENDS", (0,2)),
                              (26, "RELAY", (0,0))):
         r = start(idx)

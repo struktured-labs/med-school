@@ -82,7 +82,15 @@ b1_preset_labels:
   cmp #OBJ_RELAY
   beq @label
   cmp #OBJ_PULSE
-  bne @send
+  beq @pulse
+  ldy #16
+  cmp #OBJ_SEND
+  beq @label
+  ldy #24
+  cmp #OBJ_EMPTY
+  bne @other
+  beq @label
+@pulse:
   ldy #8
 @label:
   tya
@@ -99,19 +107,8 @@ b1_preset_labels:
   sta exp_ui_ptr+1
   jmp b1_puts
 @relay: .byte "2X/DROP",0,"PULSE  ",0
-@send:
-  cmp #OBJ_SEND
-  bne :+
-  lda #18
-  ldx #2
-  jsr b1_set_rc
-  lda #<@attack
-  sta exp_ui_ptr
-  lda #>@attack
-  sta exp_ui_ptr+1
-  jmp b1_puts
-@attack: .byte "2L/DROP",0
-:
+        .byte "2L/DROP",0,"EMPTY",0
+@other:
   cmp #OBJ_CHAIN_2X
   beq @goal
   cmp #OBJ_TIME
@@ -436,11 +433,7 @@ trn_picker_draw:
   sta PPUDATA
   ; Lesson name (up to 17 characters)
   ldx exp_tmp6
-  lda trn_name_lo,x
-  sta exp_ui_ptr
-  lda trn_name_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_name
 
   ; Advanced records are one page above the linear offset.
   lda exp_tmp6
@@ -486,11 +479,7 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
   ldx exp_lesson
-  lda trn_obj_lo,x
-  sta exp_ui_ptr
-  lda trn_obj_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_obj
   lda #19
   ldx #3
   jsr b1_set_rc
@@ -772,11 +761,7 @@ trn_coach_draw:
   ldx #4
   jsr b1_set_rc
   ldx exp_lesson
-  lda trn_name_lo,x
-  sta exp_ui_ptr
-  lda trn_name_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_name
 
   ; Instructor role line (row 7)
   lda #7
@@ -867,11 +852,7 @@ trn_coach_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
   ldx exp_lesson
-  lda trn_obj_lo,x
-  sta exp_ui_ptr
-  lda trn_obj_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_obj
 
   lda #22
   ldx #3
@@ -1095,11 +1076,7 @@ trn_study:
   lda #' '
   sta PPUDATA
   ldx exp_lesson
-  lda trn_name_lo,x
-  sta exp_ui_ptr
-  lda trn_name_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_name
 
 @boards:
   lda exp_screen
@@ -1286,11 +1263,7 @@ trn_study:
   jmp @controls_row
 @drill:
   ldx exp_lesson
-  lda trn_obj_lo,x
-  sta exp_ui_ptr
-  lda trn_obj_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_obj
 @controls_row:
   lda #27
   ldx #3
@@ -1834,11 +1807,7 @@ trn_result_draw:
   ldx #5
   jsr b1_set_rc
   ldx exp_lesson
-  lda trn_name_lo,x
-  sta exp_ui_ptr
-  lda trn_name_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_name
 
   ; Capsules used / Par (row 10)
   lda #10
@@ -1951,22 +1920,38 @@ trn_feedback:
   sta exp_ui_ptr+1
   jsr b1_puts
   ldx exp_lesson
-  lda trn_obj_lo,x
-  sta exp_ui_ptr
-  lda trn_obj_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  jsr trn_show_obj
   lda #21
   ldx #3
   jsr b1_set_rc
+  lda trn_race
+  beq @regular
+  lda trn_faster
+  beq @regular              ; missed the underlying objective
+  lda trn_best
+  ldx trn_best+1
+  jmp trn_margin
+@regular:
   ldx exp_obj_type
+  cpx #OBJ_TIME
+  bne @stat
+  ldy exp_obj_param
+  ; The tables hold the first failing frame, not the last legal one.
+  lda trn_limit_lo,y
+  sec
+  sbc #1
+  pha
+  lda trn_limit_hi,y
+  sbc #0
+  tax
+  pla
+  jmp trn_margin
+@stat:
   lda trn_stat_lo,x
   sta exp_ui_ptr
   lda trn_stat_hi,x
   sta exp_ui_ptr+1
   jsr b1_puts
-  cpx #OBJ_TIME
-  beq @time
   cpx #OBJ_EMPTY
   beq @debris
   cpx #OBJ_PULSE
@@ -1999,12 +1984,70 @@ trn_feedback:
   dex
   bpl @cell
   jmp trn_put_number
-@time:
-  ; Divide active frames by 60. Round the fractional part to
-  ; hundredths so even one frame over the limit is visible.
-  lda gframe+1
+trn_show_name:
+  lda trn_name_lo,x
+  sta exp_ui_ptr
+  lda trn_name_hi,x
+  sta exp_ui_ptr+1
+  jmp b1_puts
+
+trn_show_obj:
+  lda trn_obj_lo,x
+  sta exp_ui_ptr
+  lda trn_obj_hi,x
+  sta exp_ui_ptr+1
+  jmp b1_puts
+
+; Report the absolute difference in active frames before rounding.
+trn_margin:
+  sec
+  sbc gframe
+  sta exp_tmp0
+  txa
+  sbc gframe+1
   sta exp_tmp1
-  lda gframe
+  bcc @behind
+  ora exp_tmp0
+  bne @ahead
+  lda trn_faster
+  bmi @race_tie
+  lda #<@exact
+  ldx #>@exact
+  bne @text
+@race_tie:
+  lda #<@tie
+  ldx #>@tie
+@text:
+  sta exp_ui_ptr
+  stx exp_ui_ptr+1
+  jmp b1_puts
+@behind:
+  lda #0
+  sec
+  sbc exp_tmp0
+  sta exp_tmp0
+  lda #0
+  sbc exp_tmp1
+  sta exp_tmp1
+  lda #<@over
+  sta exp_ui_ptr
+  lda #>@over
+  jmp @show
+@ahead:
+  lda #<@spare
+  sta exp_ui_ptr
+  lda #>@spare
+@show:
+  sta exp_ui_ptr+1
+  jsr b1_puts
+  lda exp_tmp0
+  jmp trn_print_frames
+@exact: .byte "ON TIME",0
+@tie: .byte "TIED BEST",0
+@over: .byte "OVER BY ",0
+@spare: .byte "UNDER BY ",0
+
+; Divide active frames by 60, rounding to the nearest hundredth.
 trn_print_frames:
   ldx #0
 @sec:
@@ -2289,8 +2332,8 @@ trn_pill:   .byte "PILL   - TRIAGE",0
 trn_bandge: .byte "BANDGE - ER SPEC.",0
 trn_petri:  .byte "PETRI  - DISPOSAL",0
 
-trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_time,<st_relay,<st_run,<st_pulse
-trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_time,>st_relay,>st_run,>st_pulse
+trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_germs,<st_relay,<st_run,<st_pulse
+trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_germs,>st_relay,>st_run,>st_pulse
 ; VS patterns, packed color * 8 + column, zero padded
 trn_hits:
   .byte 2*8+1,3*8+5,0,0
@@ -2310,7 +2353,6 @@ st_germs: .byte "GERMS LEFT: ",0
 st_waves: .byte "BEST CHAIN: ",0
 st_cells: .byte "CELLS LEFT: ",0
 st_sends: .byte "ATTACKS: ",0
-st_time:  .byte "TIME: ",0
 st_relay: .byte "CASCADES: ",0
 
 str_trn_title:  .byte "MED SCHOOL RESIDENCY",0

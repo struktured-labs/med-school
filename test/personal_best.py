@@ -39,6 +39,13 @@ def main():
     r.step(0,12)
     assert frames(r) == t and r.nes[0x781E] == 2 and not r.r("P1::vcount")
     assert b"TIME NOT BEATEN" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
+    assert b"TIED BEST" in nt(r,NT0)
+    retry_from_result(r)
+    attempt(r, MOVES, delay=61)
+    r.step(0,12)
+    assert frames(r) == t+2 and r.nes[0x781E] == 2
+    assert b"OVER BY 00.03S" in nt(r,NT0)
+    assert r.ram(0x6000,0x1800) == saved
     retry_from_result(r)
     assert b"RACE " in nt(r,NT0)
     before = frames(r)
@@ -49,6 +56,7 @@ def main():
     attempt(r, MOVES)
     r.step(0,12)
     new = frames(r)
+    assert f"UNDER BY {(t-new)/60:05.2f}S".encode() in nt(r, NT0)
     assert new < t and best(r) == new and r.nes[0x781E] == 1
     assert r.ram(active_slot_base(r)+0x80,4) == [1,5,2,3]
     verify_slot(r, active_slot_base(r))

@@ -3,6 +3,7 @@ from training_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_DOWN, BTN_RIGHT,
                            BTN_SEL, BTN_START, active_slot_base, enter_picker,
                            back_to_picker, select_lesson, retry_from_result, on_result,
                            wait_for_play)
+from pause_commentary import nt, NT0
 from puzzle_mode import steer_and_drop
 from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, write_sram, verify_slot, slot_crc_python
 
@@ -58,7 +59,42 @@ def attempt(r, moves, delay=0):
     raise AssertionError((moves, r.ram(0x7810, 16)))
 
 
+def check_deadline():
+    # The drop cadence can skip odd finish times. Offset only the active
+    # clock, keeping both placements and all resolution frames identical.
+    for target, message in ((None, None), (239, b"UNDER BY 00.02S"),
+                            (240, b"ON TIME"), (241, b"OVER BY 00.02S")):
+        r = Rom(ROM, LAB)
+        enter_picker(r)
+        select_lesson(r, 18)
+        steer_and_drop(r, 0, 1)
+        for _ in range(80):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        r.press(BTN_A, hold=1, gap=1)
+        for _ in range(4):
+            r.press(BTN_RIGHT, hold=1, gap=1)
+        for _ in range(50):
+            if r.r("P1::state") != 1:
+                break
+            r.step(BTN_DOWN)
+        assert r.r("P1::state") != 1 and not on_result(r)
+        if target:
+            r.w(r.L["gframe"], frames(r) + target - baseline)
+        attempt(r, [])
+        r.step(0, 12)
+        if target is None:
+            baseline = frames(r)
+            continue
+        assert frames(r) == target and not r.r("P1::vcount"), (baseline, target, frames(r))
+        assert r.nes[0x781E] == (1 if target <= 240 else 2)
+        assert message in nt(r, NT0)
+    print("OK four-second deadline and adjacent frames")
+
+
 def main():
+    check_deadline()
     r = Rom(ROM, LAB)
     profile = old_profile(r)
     enter_picker(r)
@@ -89,14 +125,20 @@ def main():
         if idx in (16, 17, 18, 21, 22):
             assert r.r("P1::vcount") == 0  # clearing germs alone is insufficient
         if idx in (18, 22):
-            assert frames(r) > (240 if idx == 18 else 360)
+            limit = 240 if idx == 18 else 360
+            assert frames(r) > limit
+            r.step(0, 12)
+            assert f"OVER BY {abs(frames(r)-limit)/60:05.2f}S".encode() in nt(r, NT0)
         assert not r.nes[active_slot_base(r)+0x1C0+4*(idx-16)]
         retry_from_result(r)
         attempt(r, good)
         print("Pass", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
         if idx in (18, 22):
-            assert frames(r) <= (240 if idx == 18 else 360)
+            limit = 240 if idx == 18 else 360
+            assert frames(r) <= limit
+            r.step(0, 12)
+            assert f"UNDER BY {abs(frames(r)-limit)/60:05.2f}S".encode() in nt(r, NT0)
         if idx == 16:
             assert not any(r.ram(0x400, 128))
         if idx in (17, 21):
