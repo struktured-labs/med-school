@@ -1425,8 +1425,19 @@ build_sprites:
   sta HOLDN
   rts
 @nh:
-  lda #0
-  sta HOLDN
+  ; In VS the first throw tick can overlap the last held tick.
+  ; The throw owns the active pair, so use slots 24-27 for the lock.
+  ; build_frame hides them again before the following sprite pass.
+  lda HOLDN
+  beq @done
+  ldx #7
+@handoff:
+  lda HOLDB,x
+  sta oam+24*4+OAMOFF,x
+  dex
+  bpl @handoff
+  dec HOLDN
+@done:
   rts
 
 .if PNUM = 0

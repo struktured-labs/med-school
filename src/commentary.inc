@@ -122,12 +122,12 @@ pc_sample_release:
 
 pc_start:
   jsr pc_blank
-  ; Preserve any board/HUD upload that had not reached the PPU yet.
-  beq @nopend
-  and #1
-  beq @pendhud
+  ; A completed NMI only guarantees one section of the bottle.
+  ; Finish the rest before freezing the board or rebuilding sprites.
+  pha
   jsr upload_full_1p_or_vs
-@pendhud:
+  pla
+  beq @nopend
   ldx #0
 @he:
   ldy hudbuf,x

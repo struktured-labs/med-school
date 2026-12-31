@@ -83,6 +83,55 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
             if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
     check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
 
+# ST_CHECK and ST_SPAWN only cover two of the three frames the VS
+# upload can take. Check the exact locked cells through the next throw.
+def check_throw_handoff(stop):
+    from pause_commentary import pause
+    r = start(2, "P1::")
+    state = r.nes.save()
+    phases = set()
+    for delay in range(4):
+        for row in (7, 15):
+            r.nes.load(state)
+            r.step(0, delay+1)
+            for side in (1,2):
+                p = f"P{side}::"
+                base = 0x300+256*side
+                for i in range(128):
+                    r.w(base+i, 5 if i == 120 else 0)
+                if row == 7:
+                    r.w(base+8*8+3, 6)
+                r.w(r.L[p+"vcount"], 1 + (row == 7))
+                r.w(r.L[p+"py"], row)
+                r.w(r.L[p+"pcnt"], 0)
+            r.step(0, 6)
+            phase = r.r("nmi_count") % 4
+            phases.add(phase)
+            for side in (1,2):
+                r.w(r.L[f"P{side}::pcnt"], 69)
+            for tick in range(7):
+                if tick == stop:
+                    pause(r, p2=bool(delay % 2))
+                    r.step(0,6)
+                    assert r.r("paused")
+                    pause(r, p2=bool(delay % 2))
+                fr = r.step()
+                for side, left in ((1,7),(2,23)):
+                    p = f"P{side}::"
+                    if tick == 0:
+                        assert r.r(p+"state") == 2
+                    if tick == 2:
+                        assert r.r(p+"throw_t") == 24
+                    for col in (left,left+1):
+                        y, x = (10+row)*8, col*8
+                        assert fr[y+2:y+6,x+2:x+6].max() > 60, (side,phase,row,col,tick)
+    assert phases == set(range(4))
+    print("PASS both locked pairs visible through next VS throw on every upload phase")
+
+
+for stop in (None, 1, 2, 3):
+    check_throw_handoff(stop)
+
 # Distinct tiles at every source address catch crossed players, swapped
 # halves and off-by-one loads. Check all rows after each individual NMI.
 for mode, columns in ((0, (12,)), (2, (4, 20))):
