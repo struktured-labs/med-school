@@ -423,7 +423,65 @@ def check_retry_preview():
     assert r.ram(0x210, 8) == second
 
 
+def check_solo_clears():
+    from pause_commentary import pause
+    empty = (b" "*9, b" "*9)
+    for chain, finish in ((False, False), (True, False), (True, True)):
+        r = Rom(ROM, LAB)
+        r.start_game(3, 0, 27, 37, chars=(1, 0))
+        r.step(0, 36)
+        # Two columns under the opening pair. Extend the left column
+        # into a cross to release a blue single onto a third stack.
+        a, b = r.r("P1::cur_a"), r.r("P1::cur_b")
+        assert a != b
+        c = 6 - a - b
+        board = [0]*128
+        if not finish:
+            board[127] = 7
+        for y in range(13, 16):
+            board[8*y+3:8*y+5] = [4+a, 4+b]
+            if chain:
+                board[8*y+1] = 4+c
+        if chain:
+            board[96:99] = [4+a]*3
+            board[89] = c
+        for i, cell in enumerate(board):
+            r.w(0x400+i, cell)
+        r.w(r.L["P1::vcount"], sum(v >= 5 for v in board))
+        changes = []
+        tops = set()
+        for tick in range(180):
+            r.step(BTN_DOWN if r.r("P1::pidx") == 2 else 0)
+            # NEXT occupies rows 32..39, even during the victory bounce.
+            x, y = r.nes[0x243], r.nes[0x240]+1
+            assert 208 <= x <= 216 and 40 <= y <= 56, (x,y)
+            tops.add(y)
+            page = nt(r, NT0)
+            label = page[641:650], page[705:714]
+            if not changes or changes[-1] != label:
+                changes.append(label)
+                if label[0] == b" 2X CHAIN" and not finish:
+                    pause(r)
+                    r.step(0, 36)
+                    assert r.r("paused")
+                    pause(r)
+                    r.step(0, 3)
+                    assert nt(r, NT0)[641:650] == label[0]
+            if r.r("P1::pidx") == 3 and r.r("P1::throw_t") == 8:
+                assert label != empty
+        expected = [empty, (b"  COMBO! ", b" 3 LINES " if chain else b" 2 LINES ")]
+        if chain:
+            expected.append((b" 2X CHAIN", b" 4 LINES "))
+        expected.append((b"  CLEAR! ", b"  START  ") if finish else empty)
+        assert changes == expected, changes
+        assert r.r("P1::vcount") == int(not finish)
+        if finish:
+            assert len(tops) >= 8, tops
+    print("PASS solo double, crossing, chain, pause, expiry and victory bounce")
+
+
 def main():
+    check_solo_clears()
     check_retry_preview()
     check_long_plan()
     check_pending_goal()

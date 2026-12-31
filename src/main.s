@@ -2046,7 +2046,7 @@ build_frame:
   jsr hud_1p
   lda #208                 ; upper right, beside the next-capsule preview
   sta tmp2
-  ldx #39
+  ldx #47              ; even a seven-pixel victory hop stays below NEXT
   ldy #0
   jsr P1::avatar_anim
   jmp @fin
@@ -2158,14 +2158,63 @@ hud_1p:
   lda #0
   sta hudbuf+51
   lda exp_mode
-  beq :+
-  jmp preset_status
+  bne :+
+  jmp solo_clear_status
 :
-  rts
+  jmp preset_status
 
 ; The solo HUD already uploads two nine-tile message rows every frame.
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
+solo_clear_status:
+  lda P1::state
+  cmp #ST_WIN
+  bcs @done                    ; CLEAR and GAME OVER always take priority
+  cmp #ST_FALL
+  bne @check
+  lda P1::throw_t
+  beq @done                    ; blank again before player control
+@check:
+  lda P1::lines
+  cmp #2
+  bcc @done
+  ldy #0
+  lda exp_cur_waves
+  cmp #2
+  bcc @copy
+  ldy #9
+@copy:
+  ldx #0
+@label:
+  lda @combo,y
+  sta hudbuf+30,x
+  lda @lines,x
+  sta hudbuf+42,x
+  iny
+  inx
+  cpx #9
+  bne @label
+  lda exp_cur_waves
+  cmp #2
+  bcc @total
+  jsr two_digits
+  sta hudbuf+31
+  cpx #'0'
+  beq @total
+  stx hudbuf+30
+@total:
+  lda P1::lines
+  jsr two_digits
+  sta hudbuf+43
+  cpx #'0'
+  beq @done
+  stx hudbuf+42
+@done:
+  rts
+@combo: .byte "  COMBO! "
+@chain: .byte "  X CHAIN"
+@lines: .byte "   LINES "
+
 preset_status:
   lda exp_caps_par
   sec

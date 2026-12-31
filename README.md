@@ -731,6 +731,10 @@ Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
 Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Versus
+In 1P, the panel below SCORE shows COMBO! for simultaneous lines.
+If falling pieces clear again, it shows the chain depth and total lines
+through the next throw.
+
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
 with three wins. Each bottle shows who controls it, the starting level and
 its speed above the germ and win counts. Both players can use the built-in CPU. Each side with a

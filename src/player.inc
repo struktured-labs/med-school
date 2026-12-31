@@ -456,7 +456,10 @@ st_spawn:
 :
   lda #0
   sta exp_cur_lines
+  ldy exp_mode
+  beq :+                       ; keep the solo chain visible during the throw
   sta exp_cur_waves
+:
 .endif
   lda board+3
   ora board+4
@@ -779,6 +782,7 @@ lock_pill:
   sta (tmp0),y
   cpx #0
   bne @skip_review
+  stx exp_cur_waves            ; P1 starts a fresh chain at lock
   ; Capture the actual link orientation before even the first clear.
   ldy exp_mode
   beq @skip_review
