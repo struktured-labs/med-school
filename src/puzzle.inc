@@ -527,40 +527,10 @@ puz_picker_selectors:
 
   ; Stats (rows 19..21)
   b2_text 19, 3, str_rec_solv
-  ldy #SV_PUZ_SOLVED
-  jsr b2_profile_byte
-  jsr b2_put_count
-  lda #'/'
-  sta PPUDATA
-  lda #PUZ_COUNT
-  jsr b2_put_count
-  lda #<str_rec_strk
-  sta exp_ui_ptr
-  lda #>str_rec_strk
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  ldy #SV_PUZ_STREAK
-  jsr b2_profile_byte
-  jsr b2_put_count
+  jsr b2_solved_streak
 
   b2_text 21, 3, str_rec_best
-  ldy #SV_PUZ_BEST_STR
-  jsr b2_profile_byte
-  jsr b2_put_count
-  lda #<str_rec_daily
-  sta exp_ui_ptr
-  lda #>str_rec_daily
-  sta exp_ui_ptr+1
-  jsr b2_puts
-  ldy #SV_DAILY_BEST
-  jsr b2_profile_byte
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'5'
-  sta PPUDATA
+  jsr b2_best_daily
 
   ; Divider row 24 + Footer rows 25..26
   lda #24

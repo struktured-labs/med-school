@@ -142,7 +142,32 @@ def check_full_board():
         assert bytes(r.ram(base+0x50,8)) == b"reserved"
 
 
+def check_puzzle_counters():
+    from pause_commentary import nt, NT0
+    # Variable-width totals share a row. At full width the last digit
+    # sits directly beside the border, on both screens.
+    for page,rows in ((5,(19,21)), (6,(24,25))):
+        for totals in ((99,9,100,0), (100,99,199,2), (252,200,255,5)):
+            r = Rom(ROM, LAB)
+            to_menu(r)
+            base = active_slot_base(r)
+            for i,value in enumerate(totals):
+                r.w(base+0x11+i,value)
+            saved = r.ram(0x6000,0x1800)
+            for key in [BTN_RIGHT]*page+[BTN_START]:
+                r.press(key,gap=16)
+            solved,streak,best,daily = totals
+            lines = (f"SOLVED: {solved:02}/252 STREAK: {streak:02}",
+                     f"BEST: {best:02}    DAILY: {daily}/5")
+            screen = nt(r,NT0)
+            for row,line in zip(rows,lines):
+                actual = screen[row*32:row*32+32]
+                assert actual == f" ' {line:<27}' ".encode(), (page,row,actual)
+            assert r.ram(0x6000,0x1800) == saved
+
+
 def main():
+    check_puzzle_counters()
     check_full_board()
     check_grade_pages()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment

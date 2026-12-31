@@ -666,7 +666,7 @@ trn_coach_enter:
   sta exp_arm
   jmp trn_coach_draw
 
-trn_coach_draw:
+trn_card_frame:
   jsr screen_off
   jsr hide_sprites
   jsr b1_load_ui_pal
@@ -675,7 +675,10 @@ trn_coach_draw:
   lda #>b1_coach_attr
   sta exp_ui_ptr+1
   jsr b1_clear_nt
-  jsr b1_draw_shell
+  jmp b1_draw_shell
+
+trn_coach_draw:
+  jsr trn_card_frame
 
   ; Gold Banner (row 2): LESSON X - BRIEFING
   b1_text 2, 5, str_coach_hdr
@@ -1916,15 +1919,7 @@ trn_result_enter:
   jmp trn_result_draw
 
 trn_result_draw:
-  jsr screen_off
-  jsr hide_sprites
-  jsr b1_load_ui_pal
-  lda #<b1_coach_attr
-  sta exp_ui_ptr
-  lda #>b1_coach_attr
-  sta exp_ui_ptr+1
-  jsr b1_clear_nt
-  jsr b1_draw_shell
+  jsr trn_card_frame
 
   lda #2
   ldx #6
