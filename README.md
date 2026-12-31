@@ -109,7 +109,11 @@ coach tips. LEFT returns to the score. RIGHT opens the board comparison.
 The retry grade and your place in a skill path stay the same. Mirror keeps
 the board comparison because the tips can name original columns.
 
-After a drill, press UP to inspect the last drop or RIGHT to compare the opening bottle with your final
+For ordinary germ clears in Training and Puzzle, the scorecard shows
+the lines and waves from the last drop. Two lines at once count as one
+wave. Press UP to see how that drop landed.
+
+After a drill, press RIGHT to compare the opening bottle with your final
 board. DOWN steps from the first drop forward. UP steps back from the
 last drop. LOCKED shows the capsule before any clears. The arrow marks
 the row of its left or bottom half. AFTER shows the board once the

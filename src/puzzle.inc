@@ -1439,14 +1439,16 @@ puz_result_draw:
   b2_text 10, 5, str_puz_rcaps
   jsr preset_put_caps
 
-  ; Show the actual goal even on a missed all-germ clear.
+  ; Keep the last drop visible on clears without a secondary goal.
   lda exp_obj_type
+  beq puz_last_drop
   cmp #OBJ_HOLD
   bne :+
   lda exp_caps_used
   cmp exp_caps_par
   bcc puz_before_par
-  finish_stats b2_text, ui_put2d, str_case_lines, str_case_waves
+puz_last_drop:
+  jsr ui_last_drop
   jmp puz_result_grade
 puz_before_par:
   lda P1::vcount

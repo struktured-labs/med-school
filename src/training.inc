@@ -2109,7 +2109,7 @@ trn_result_draw:
 
   ; The neck and remaining germs are independent parts of the goal.
   lda exp_obj_type
-  beq trn_result_grade
+  beq trn_finish_stats
   cmp #OBJ_NECK_CLR
   bne :+
   b1_text 11, 5, st_blocked
@@ -2126,7 +2126,7 @@ trn_result_draw:
   beq trn_result_grade
   bne trn_report_germs
 trn_finish_stats:
-  finish_stats b1_text, ui_put2d, str_lesson_lines, str_lesson_waves
+  jsr ui_last_drop
   jmp trn_result_grade
 trn_report_germs:
   lda P1::vcount

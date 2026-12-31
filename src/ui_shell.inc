@@ -4,17 +4,6 @@
   .byte $0F, $10, $30, $2C  ; shade, coat, scrubs
 .endmacro
 
-; Hold Fire ends at the first match. Both maxima therefore describe
-; the same finishing lock, including simultaneous and cascading clears.
-.macro finish_stats draw, put2, lines_label, waves_label
-  draw 11, 5, lines_label
-  lda exp_max_lines
-  jsr put2
-  draw 11, 16, waves_label
-  lda exp_max_chain
-  jsr put2
-.endmacro
-
 ; The fixed bank serves Training, Puzzles, Records and the cutscene.
 ; Row attributes and strings remain in the calling bank.
 .pushseg
@@ -140,6 +129,40 @@ ui_put2d:
   stx PPUDATA
   sta PPUDATA
   rts
+
+; Show the same last lock that UP opens in the review. An earlier
+; cascade can have higher totals. Neither a blocked spawn nor incoming
+; debris adds a new entry to the drop history. Both UI calls preserve Y.
+ui_last_drop:
+  ldy exp_caps_used
+  beq @done
+  lda #11
+  ldx #2
+  jsr ui_set_rc
+  ldx #0
+@left:
+  lda @lines,x
+  sta PPUDATA
+  inx
+  cpx #@waves-@lines
+  bcc @left
+  lda trn_lines-1,y
+  jsr ui_put2d
+  ldx #0
+@right:
+  lda @waves,x
+  sta PPUDATA
+  inx
+  cpx #@end-@waves
+  bcc @right
+  lda trn_waves-1,y
+  jmp ui_put2d
+@done:
+  rts
+@lines: .byte "LAST LINES: "
+@waves: .byte " WAVES: "
+@end:
+  .assert @end-@lines+4 = 24, error, "last drop must end before the tutor"
 
 ui_put_grade:
   cmp #6

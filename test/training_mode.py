@@ -220,6 +220,7 @@ def check_picker_release():
 
 def main():
     check_picker_release()
+    from pause_commentary import nt, NT0
     check_picker_edges()
     r = Rom(ROM, LAB)
     enter_picker(r)
@@ -277,10 +278,13 @@ def main():
     assert on_result(r) and r.nes[0x781E] == 2, f"vertical drop should fail Horizontal Clear, res={r.nes[0x781E]}"
     r.step(0, 12)
     check_tutor(r, 208, 72)
+    assert nt(r,NT0)[354:378] == b"LAST LINES: 00 WAVES: 00"
     retry_from_result(r)
     steer_and_drop(r, target_x=3, target_o=2)   # flat R-Y across cols 3-4
     assert on_result(r) and r.nes[0x781E] == 1, f"flat drop should pass Horizontal Clear, res={r.nes[0x781E]} vc={r.r('P1::vcount')}"
     assert r.r("P1::vcount") == 0
+    r.step(0,12)
+    assert nt(r,NT0)[354:378] == b"LAST LINES: 02 WAVES: 01"
     print("OK  Lesson 4 (Horizontal Clear) flat drop PASSED, upright drop failed")
 
     # Lesson 5 Vertical Drill (index 4)
@@ -362,7 +366,6 @@ def main():
     # Lesson 9 Neck Rescue (index 8)
     back_to_picker(r)
     select_lesson(r, 8)
-    from pause_commentary import nt, NT0
     opening = r.nes.save()
     steer_and_drop(r, target_x=3, target_o=0)
     r.step(0,14)

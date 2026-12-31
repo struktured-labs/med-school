@@ -52,7 +52,7 @@ def main():
             screen = nt(r,NT0)
             assert b"GERMS LEFT: 01" in screen[21*32:22*32]
             assert screen.count(b"GERMS LEFT") == 1
-            assert b"LINES: 02  WAVES: 01" in screen[11*32:12*32]
+            assert b"LAST LINES: 02 WAVES: 01" in screen[11*32:12*32]
             assert b"CLEARED TOO SOON" not in nt(r,NT0)
             assert not r.nes[active_slot_base(r)+grade]
             retry_from_result(r)
