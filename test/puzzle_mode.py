@@ -241,6 +241,16 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
+        if rec["cat"] == 3 and rec["diff"] == 2:
+            # The second and third entries must land a row above
+            # the previous one, including after debris settles.
+            required = 3 if pid >= 70 else 2
+            assert all(a & 128 for a in rec["targets"][-required:]), pid
+            steps = sol[-required:]
+            for (x,y,_),(nx,ny,_) in zip(steps,steps[1:]):
+                assert x == nx and ny == y-1, pid
+            assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0,
+                                       rec["par"], max_tucks=required-1), pid
         if rec["cat"] == 13:
             assert rec["obj"] == gp.OBJ_HOLD and rec["par"] == rec["diff"]+2
             if pid % 6 >= 4:
@@ -419,6 +429,17 @@ def replay_buckets(recs, sols):
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
                 if pid == 26:
                     assert b"BEST LINES:   02/02" in nt(r,NT0)
+                tap(BTN_SEL)
+            if pid == 70:
+                # Hit both lower rows. A straight drop in the correct
+                # column lands above the roof, leaving three germs.
+                miss = {"solution": [(3,15,0),(3,14,0),(3,5,0)]}
+                solve_active(r, pid, recs[pid], miss, expect_pass=False)
+                assert r.r("P1::vcount") == 3 and r.nes[0x784D] == 2
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_RIGHT)
+                hint = nt(r,NT0)
+                assert b"MOVE 3" in hint and b"TUCK" in hint
                 tap(BTN_SEL)
             if pid == 234:
                 from pause_commentary import nt, NT0

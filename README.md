@@ -190,6 +190,11 @@ save room for the finish. The last two cases require a slide under a
 shelf. Each of these 12 boards has only one winning opening cell and
 at least one trap that clears germs. Earlier grades carry over.
 
+In Hard Tuck & Slide, the first four cases require at least two tucks.
+The last two need three, one above the next. Leave the loose half
+beside the gap to support your next entry. These six replacements
+keep the original case numbers and grades.
+
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
 three-wave chain after digging.

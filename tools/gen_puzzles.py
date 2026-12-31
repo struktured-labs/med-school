@@ -277,16 +277,23 @@ def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
         return True
     return True
 
-def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
-    def dfs(b, depth, max_waves, max_lines, sends, path):
+def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False, *, max_tucks=None):
+    """Search all winning routes within the capsule and optional tuck budgets."""
+    if straight:
+        max_tucks = 0
+
+    def dfs(b, depth, max_waves, max_lines, sends, path, remaining):
         if depth == max_caps or (obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE) and sends + max_caps - depth < obj_param):
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
             if o >= 2 and PILL_A[pid] == PILL_B[pid]:
                 continue  # both orientations leave exactly the same cells
-            if straight and not is_straight_drop_reachable(b, x, y, o):
-                continue
+            budget = remaining
+            if budget is not None and not is_straight_drop_reachable(b, x, y, o):
+                if not budget:
+                    continue
+                budget -= 1
             nb, w, l = lock_capsule(b, pid, x, y, o)
             if obj_type == OBJ_HOLD and w and count_viruses(nb):
                 continue
@@ -298,11 +305,11 @@ def solve_puzzle(board, queue, obj_type, obj_param, max_caps, straight=False):
                 return npath
             if depth + 1 < max_caps and count_viruses(nb):
                 if nb[idx(0, 3)] == 0 and nb[idx(0, 4)] == 0:
-                    res = dfs(nb, depth + 1, nw, nl, attacks, npath)
+                    res = dfs(nb, depth + 1, nw, nl, attacks, npath, budget)
                     if res is not None:
                         return res
         return None
-    return dfs(board, 0, 0, 0, 0, [])
+    return dfs(board, 0, 0, 0, 0, [], max_tucks)
 
 def is_straight_drop_reachable(board, x, y, o):
     (x1, y1), (x2, y2) = capsule_cells(x, y, o)
@@ -720,6 +727,36 @@ def pressure_neck(var):
     return compose_case(cols, pair, queue, moves, OBJ_NECK_CLR, 0, var, 2)
 
 
+def layered_slide(var):
+    # A germ on each upper row holds the shelf up when its support
+    # vanishes. Leave a half beside the gap to support the next entry.
+    if var == 0:
+        cols = ['RY', 'rY', 'rY', '', '', 'Bb', '', '']
+        pair = (13, 2, 'br')
+        queue, moves = ['bb', 'rb', 'yb'], [(5,1), (3,0), (3,0)]
+    elif var == 1:
+        cols = ['', 'RY', 'rY', 'rY', '', '', 'Rr', '']
+        pair = (13, 3, 'yr')
+        queue, moves = ['rr', 'br', 'by'], [(6,1), (4,2), (4,2)]
+    elif var == 2:
+        cols = ['RY', 'rY', 'rY', '', 'Bbb', 'Rrr', '', '']
+        pair = (13, 2, 'by')
+        queue, moves = ['rb', 'br', 'yb'], [(4,2), (3,2), (3,0)]
+    elif var == 3:
+        cols = ['bRY', 'yrY', 'brY', 'y', 'b', 'yBbb', 'rYyy', '']
+        pair = (12, 2, 'rb')
+        queue, moves = ['by', 'rb', 'by'], [(5,0), (3,0), (3,2)]
+    elif var == 4:
+        cols = ['RYR', 'rYR', 'rYR', '', '', '', '', '']
+        pair = (12, 2, 'br')
+        queue, moves = ['rb', 'yb', 'rb'], [(3,0), (3,0), (3,0)]
+    else:
+        cols = ['', 'ybRYB', 'ryrYB', 'byrYB', 'br', 'ry', 'by', '']
+        pair = (10, 3, 'yb')
+        queue, moves = ['br', 'yr', 'br'], [(4,2), (4,0), (4,0)]
+    return compose_case(cols, pair, queue, moves, OBJ_CLEAR_ALL, 0, var, 2)
+
+
 def hard_case(cat, var):
     """Compose the working part of a Hard board, bottom-up. Lowercase
     halves are loose, uppercase are germs. Reflect each layout as a pair.
@@ -748,14 +785,7 @@ def hard_case(cat, var):
             queue[:2], moves[:2] = queue[1::-1], moves[1::-1]
         obj, param = OBJ_CHAIN_2X, 3
     elif cat == 3:
-        # Excavate the entry shaft before sliding under the fixed lip.
-        cols[:3] = ['R','r','rb']
-        pair = (14, 2, 'by')
-        cols[4] = 'Bb'
-        cols[7] = 'Yy'
-        queue, moves = ['bb','rb','yy'], [(4,1),(3,0),(7,1)]
-        if k == 1:
-            queue[1:], moves[1:] = queue[:0:-1], moves[:0:-1]
+        return layered_slide(var)
     else:
         return pressure_neck(var)
 
@@ -1400,7 +1430,11 @@ def main():
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
-                    if (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(
+                    if cat == 3 and diff == 2:
+                        required = 3 if var >= 4 else 2
+                        if solve_puzzle(board, queue, obj_type, obj_param, par, max_tucks=required-1):
+                            continue
+                    elif (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
                         continue
                     break
