@@ -239,31 +239,38 @@ lv20_exit:
 ; -------------------------------------------------------------
 ;  Sprites
 ; -------------------------------------------------------------
-; add sprite: exp_tmp0 = x, exp_tmp1 = y, exp_tmp2 = tile, exp_tmp3 = attr
+; X always indexes the dancer or prop. Only Y indexes the bob
+; offsets and OAM. Even HI uses at most 3+4+3+6+5+6+4 sprites.
+lv20_plain:
+  sta exp_tmp2
+  lda #0
 lv20_spr:
-  ldx lv20_idx
-  cpx #252
-  bcs @full
+  ldy lv20_idx
+  sta oam+2,y
   lda exp_tmp1
-  sta oam,x
+  sta oam,y
   lda exp_tmp2
-  sta oam+1,x
-  lda exp_tmp3
-  sta oam+2,x
+  sta oam+1,y
   lda exp_tmp0
-  sta oam+3,x
-  txa
+  sta oam+3,y
+  tya
   clc
   adc #4
   sta lv20_idx
-@full:
   rts
 
-; bob offset for phase A (0..7) -> A = 0..4
+lv20_eighth:
+  lda lv20_t
+  lsr a
+  lsr a
+  lsr a
+  clc
+  rts
+
 lv20_bob:
   and #7
-  tax
-  lda lv20_bob_tab,x
+  tay
+  lda lv20_bob_tab,y
   rts
 
 lv20_build_sprites:
@@ -274,11 +281,7 @@ lv20_build_sprites:
 @v:
   stx lv20_phase
   ; x = base + sway
-  lda lv20_t
-  lsr a
-  lsr a
-  lsr a
-  clc
+  jsr lv20_eighth
   adc lv20_phase
   adc lv20_phase
   and #7
@@ -288,11 +291,7 @@ lv20_build_sprites:
   adc lv20_vir_x,x
   sta exp_tmp0
   ; y = base - bob (offset phases per virus)
-  lda lv20_t
-  lsr a
-  lsr a
-  lsr a
-  clc
+  jsr lv20_eighth
   adc lv20_vph,x
   jsr lv20_bob
   sta exp_tmp4
@@ -301,11 +300,7 @@ lv20_build_sprites:
   sbc exp_tmp4
   sta exp_tmp1
   ; tile = frame[(t/8 + i) mod 3] + colour
-  lda lv20_t
-  lsr a
-  lsr a
-  lsr a
-  clc
+  jsr lv20_eighth
   adc lv20_phase
 @m3:
   cmp #3
@@ -317,11 +312,7 @@ lv20_build_sprites:
   lda lv20_vir_frames,y
   clc
   adc lv20_vir_col,x
-  sta exp_tmp2
-  lda #0
-  sta exp_tmp3
-  jsr lv20_spr
-  ldx lv20_phase
+  jsr lv20_plain
   inx
   cpx #3
   bne @v
@@ -336,11 +327,7 @@ lv20_build_sprites:
   tax
   lda pose_tile,x
   sta lv20_phase            ; first tile of win pose
-  lda lv20_t
-  lsr a
-  lsr a
-  lsr a
-  clc
+  jsr lv20_eighth
   adc #2
   jsr lv20_bob
   asl a
@@ -351,21 +338,16 @@ lv20_build_sprites:
   sta exp_tmp1
   lda #120
   sta exp_tmp0
-  lda #0
-  sta exp_tmp3
   ldx #0
 @q:
-  stx exp_tmp5
-  lda lv20_phase
-  ora exp_tmp5
-  sta exp_tmp2
-  jsr lv20_spr
+  txa
+  ora lv20_phase
+  jsr lv20_plain
   lda exp_tmp0
   clc
   adc #8
   sta exp_tmp0
-  lda exp_tmp5
-  cmp #1
+  cpx #1
   bne @qn
   lda exp_tmp0
   sec
@@ -376,7 +358,6 @@ lv20_build_sprites:
   adc #8
   sta exp_tmp1
 @qn:
-  ldx exp_tmp5
   inx
   cpx #4
   bne @q
@@ -384,13 +365,12 @@ lv20_build_sprites:
   ; ---- juggled capsules arcing over the viruses
   ldx #0
 @c:
-  stx lv20_phase
   lda lv20_t
   lsr a
   lsr a
   clc
   adc lv20_cph,x
-  and #31
+  and #15
   tay
   lda lv20_arc_tab,y
   sta exp_tmp4
@@ -402,18 +382,17 @@ lv20_build_sprites:
   lsr a
   clc
   adc lv20_cx,x
-  ; wrap x within 40..200
+  ; The rightmost capsule crosses 255 at tick 212. Subtract
+  ; the stage width with carry still set on either crossing.
+  bcs @wrap
   cmp #200
   bcc @cx
+@wrap:
   sbc #160
 @cx:
   sta exp_tmp0
   lda lv20_ctile,x
-  sta exp_tmp2
-  lda #0
-  sta exp_tmp3
-  jsr lv20_spr
-  ldx lv20_phase
+  jsr lv20_plain
   inx
   cpx #3
   bne @c
@@ -422,11 +401,7 @@ lv20_build_sprites:
   ldx #0
 @k:
   stx lv20_phase
-  lda lv20_t
-  lsr a
-  lsr a
-  lsr a
-  clc
+  jsr lv20_eighth
   adc lv20_phase
   and #3
   beq @knext                ; twinkle off
@@ -437,10 +412,8 @@ lv20_build_sprites:
   lda #$5E
   sta exp_tmp2
   lda lv20_kpal,x
-  sta exp_tmp3
   jsr lv20_spr
 @knext:
-  ldx lv20_phase
   inx
   cpx #6
   bne @k
@@ -448,7 +421,6 @@ lv20_build_sprites:
   ; ---- floating confetti (capsule singles) drifting down
   ldx #0
 @f:
-  stx lv20_phase
   lda lv20_t
   clc
   adc lv20_fph,x
@@ -472,11 +444,7 @@ lv20_build_sprites:
   adc lv20_fx,x
   sta exp_tmp0
   lda lv20_ftile,x
-  sta exp_tmp2
-  lda #0
-  sta exp_tmp3
-  jsr lv20_spr
-  ldx lv20_phase
+  jsr lv20_plain
   inx
   cpx #5
   bne @f
@@ -487,13 +455,12 @@ lv20_build_sprites:
   bne @hide
   ldx #0
 @h:
-  stx lv20_phase
   lda lv20_t
   lsr a
   lsr a
   clc
   adc lv20_hph,x
-  and #31
+  and #15
   tay
   lda lv20_arc_tab,y
   lsr a
@@ -507,15 +474,12 @@ lv20_build_sprites:
   lda #$5E
   sta exp_tmp2
   lda #1
-  sta exp_tmp3
   jsr lv20_spr
-  ldx lv20_phase
   inx
   cpx #6
   bne @h
   ldx #0
 @hc:
-  stx lv20_phase
   lda lv20_t
   clc
   adc lv20_hcph,x
@@ -530,11 +494,7 @@ lv20_build_sprites:
   lda lv20_hcx,x
   sta exp_tmp0
   lda lv20_hct,x
-  sta exp_tmp2
-  lda #0
-  sta exp_tmp3
-  jsr lv20_spr
-  ldx lv20_phase
+  jsr lv20_plain
   inx
   cpx #4
   bne @hc
@@ -581,7 +541,7 @@ LV20_NSTARS = 16
 
 lv20_bob_tab:  .byte 0, 2, 4, 5, 4, 2, 0, 1
 lv20_sway_tab: .byte 0, 1, 2, 3, 3, 2, 1, 0
-lv20_arc_tab:  .byte 0, 3, 6, 9, 12, 14, 16, 17, 18, 17, 16, 14, 12, 9, 6, 3, 0, 3, 6, 9, 12, 14, 16, 17, 18, 17, 16, 14, 12, 9, 6, 3
+lv20_arc_tab:  .byte 0, 3, 6, 9, 12, 14, 16, 17, 18, 17, 16, 14, 12, 9, 6, 3
 lv20_vir_x:    .byte 56, 88, 176
 LV20_VIR_Y = 167
 lv20_vph:      .byte 0, 3, 5

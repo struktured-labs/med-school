@@ -4,7 +4,7 @@
   1. Real 1P stage clears on Level 19 (LOW/MED/HI) do NOT show the cutscene; Start advances to Level 20.
   2. Level 20 clears on LOW / MED / HI show the cutscene after the stage-clear banner, with the
      matching honor (CUM LAUDE / MAGNA CUM LAUDE / SUMMA CUM LAUDE) in the nametable.
-  3. 180+ frames of cutscene: sprites animate (OAM changes), NMI keeps running, no crash.
+  3. 256 frames of cutscene: sprites animate (OAM changes), NMI keeps running, no crash.
   4. Start pressed during the grace period is ignored; Start after it enters Level 21 with the score kept.
   5. Saves a 3-panel HI preview (early / mid / late) to preview PNG.
 """
@@ -75,23 +75,31 @@ def run_level20(speed, preview=False):
     assert in_cutscene(r), "Start during grace period skipped the cutscene"
     frames, snaps, shots = [], [], {}
     nmi0 = r.r("nmi_count")
-    total = 36
-    for f in range(200):
+    start_tick = r.nes[0x7841]
+    for f in range(256):
         img = r.step(0, 1)
         assert in_cutscene(r), f"cutscene left unexpectedly at frame {f}"
         snaps.append(oam(r))
+        # The three colors stay in their own animation tiles as they bob.
+        t = r.nes[0x7841]
+        for i, phase in enumerate((0,3,5)):
+            tile = (0x94,0x60,0x64)[(t//8+i)%3]+1+i
+            y = 167 - (0,2,4,5,4,2,0,1)[(t//8+phase)%8]
+            assert snaps[-1][4*i:4*i+3] == bytes([y,tile,0]), (t,i,tile,snaps[-1][4*i:4*i+3])
+        for i, base in enumerate((44,100,150)):
+            x = snaps[-1][4*(7+i)+3]
+            assert x == 40+(base-40+t//2)%160, (t,i,x)
         if preview and f in (10, 80, 170):
             shots[f] = np.array(img).copy()
-        total += 1
+        assert t == (start_tick+f+1) % 256, (speed,f,t)
+        assert r.r("nmi_count") == (nmi0+f+1) % 256
     distinct = len(set(snaps))
     assert distinct >= 20, f"sprites barely animate: {distinct} distinct OAM states"
     moved = sum(1 for a, b in zip(snaps, snaps[1:]) if a != b)
-    assert moved >= 60, f"OAM changed on only {moved} of 199 frame steps"
-    nmi1 = r.r("nmi_count")
-    assert nmi1 != nmi0, "NMI stopped"
+    assert moved >= 60, f"OAM changed on only {moved} of 255 frame steps"
     vis = sum(1 for i in range(0, 256, 4) if snaps[-1][i] < 0xEF)
     assert vis >= 10, f"too few visible sprites: {vis}"
-    print(f"OK  {SPEED[speed]} cutscene ran 200 frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
+    print(f"OK  {SPEED[speed]} cutscene ran 256 frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
     # Check actual nametable bytes even on emulator builds without a
     # nametable attribute. The prompt uses the separate live update path.
     screen = nt(r, NT0)
