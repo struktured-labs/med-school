@@ -1729,7 +1729,7 @@ trn_eval_lock:
   lda #2
   sta exp_stars
 @save:
-  jsr call_save_training_b2
+  jsr trn_record_clear
   lda #4
   jsr audio_song
   jmp trn_result_enter
@@ -1778,6 +1778,30 @@ trn_eval_lock:
   jmp trn_result_enter
 @keep:
   rts
+
+; Replaying a passed lesson can improve any one of four records.
+; Leave both save slots alone if the entire result is already covered.
+trn_record_clear:
+  lda trn_faster
+  bne @save
+  ldx exp_lesson
+  jsr trn_grade             ; Y points at the grade in the active profile
+  cmp exp_grade
+  bcc @save
+  iny
+  lda (exp_ui_ptr),y
+  beq @save                 ; older profile missing a capsule count
+  cmp exp_caps_used
+  beq @stars
+  bcs @save
+@stars:
+  iny
+  lda (exp_ui_ptr),y
+  cmp exp_stars
+  bcc @save
+  rts
+@save:
+  jmp call_save_training_b2
 
 ; -------------------------------------------------------------
 ;  Training Result Card (ESCR_TRN_RES)

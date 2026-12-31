@@ -48,7 +48,34 @@ def revised_drill(idx, name, moves, clock):
     assert bytes(r.ram(base+0x80,64)) == profile[0x80:0xC0]
 
 
+def grade_only():
+    from mmc1_sram import SLOT_A, write_sram, slot_crc_python
+    r = Rom(ROM, LAB)
+    profile = old_profile(r)
+    # A retry earned a fast A. A slower first try must still raise both
+    # the lesson grade and total stars without replacing that clock.
+    profile[0x16] = 47
+    profile[0x80:0x84] = bytes([1,4,2,2])
+    profile[0x280:0x282] = (205).to_bytes(2,"little")
+    write_sram(r,SLOT_A,profile)
+    write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+    enter_picker(r)
+    r.press(BTN_A,gap=12)
+    r.press(BTN_START,gap=9)
+    wait_for_play(r)
+    attempt(r,MOVES,delay=60)
+    r.step(0,12)
+    assert frames(r) > 205 and r.nes[0x781E] == 1
+    r.nes.reset()
+    r.step(0,40)
+    base = active_slot_base(r)
+    verify_slot(r,base,8)
+    assert r.ram(base+0x80,4) == [1,5,2,3]
+    assert r.ram(base+0x15,2) == [16,48] and best(r) == 205
+
+
 def main():
+    grade_only()
     revised_drill(8, b"NECK RESCUE", [(2,0)], 0x330)
     revised_drill(5, b"JUNK CAPSULE PARK", [(0,0),(0,0)], 0x332)
     r = Rom(ROM, LAB)
@@ -99,6 +126,7 @@ def main():
     assert new < t and best(r) == new and r.nes[0x781E] == 1
     assert r.ram(active_slot_base(r)+0x80,4) == [1,5,2,3]
     verify_slot(r, active_slot_base(r))
+    saved = r.ram(0x6000,0x1800)
     # A slower ordinary clear must still pass and preserve the faster clock.
     back_to_picker(r)
     r.press(BTN_A, gap=12)
@@ -108,6 +136,7 @@ def main():
     r.step(0,12)
     assert frames(r) > t and best(r) == new and r.nes[0x781E] == 1
     assert b"NEW BEST" not in nt(r,NT0)
+    assert r.ram(0x6000,0x1800) == saved
     print("PASS personal clock, tie, retry, pause, reset and slower ordinary clear")
 
 

@@ -98,6 +98,8 @@ compares your time with your previous best to the nearest hundredth. A or
 START on the coach card still plays the ordinary drill.
 
 An S earns three stars. A successful retry earns two and preserves a higher best.
+A slower clear can still improve your grade. Replaying a lesson without
+improving the time, grade, stars or capsule count leaves both save slots intact.
 
 Fellowship (17–24) adds an empty-bottle challenge, consecutive attacks, timed
 clears, wall kicks, twin tucks and a four-wave final. Double Send counts separate
