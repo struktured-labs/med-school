@@ -900,17 +900,7 @@ pc_case:
   lda #S_CASE_SMALL
 :
   jsr pc_emit
-  lda exp_obj_type
-  beq @done
-  ldy #0
-@status:
-  lda hudbuf+42,y
-  jsr pc_putc
-  iny
-  cpy #9
-  bcc @status
-@done:
-  jmp pc_composed
+  jmp pc_status
 @goal:
   cmp #7
   bne :+
@@ -931,14 +921,37 @@ pc_case:
   .byte S_GERMS,S_WAVES,S_LINES,S_NECK,S_BOTTLE,S_ATTACK
   .byte 0,S_RELAY,0,S_PULSE,S_HOLD
 
+pc_status:
+  lda exp_obj_type
+  beq @done
+  ldy #0
+@status:
+  lda hudbuf+42,y
+  jsr pc_putc
+  iny
+  cpy #9
+  bcc @status
+@done:
+  jmp pc_composed
+
 ; ---- stage 5: compose one line
-; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2, case or coach, 10 advice
+; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2, case or coach, 10 advice, 11 drill goal
 pc_compose:
   lda #0
   sta pc_len
   lda pc_line
   cmp #11
   bcc @ok
+  bne @done
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @done
+  lda #S_DRILL_GOAL
+  jsr pc_emit
+  ldx exp_lesson
+  jsr trn_show_obj
+  jmp pc_composed
+@done:
   jmp pc_finish
 @ok:
   cmp #2
@@ -953,7 +966,9 @@ pc_compose:
   bcc @player
   ldx exp_mode
   cpx #EXP_PUZZLE
-  beq pc_case
+  bne :+
+  jmp pc_case
+:
   cpx #EXP_TRAINING
   bne @player
   ; The second bottle's four rows fit the lesson name and three tips.
@@ -961,10 +976,20 @@ pc_compose:
   cmp #6
   bne @tip
   jsr trn_show_name
-  jmp @advance
+  ; Save the next tip before touching Y. Keep the last nine tiles
+  ; beside the title for the same progress readout as the bottle.
+  jsr trn_next_text
+  lda exp_obj_type
+  beq pc_status
+@pad:
+  lda pc_len
+  cmp #PC_WIDTH-9
+  bcs pc_status
+  lda #' '
+  jsr pc_putc
+  bcc @pad
 @tip:
   jsr b1_puts
-@advance:
   jsr trn_next_text
   jmp pc_composed
 @player:
@@ -1476,7 +1501,7 @@ pc_typewrite:
   sta nmi_ready
   rts
 
-pc_rows: .byte 5,6, 10,11,12,13, 16,17,18,19, 22
+pc_rows: .byte 5,6, 10,11,12,13, 16,17,18,19, 22,24
 
 ; ---- text expansion
 pc_emit:                   ; chart IDs follow lesson IDs in the same index

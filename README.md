@@ -23,7 +23,9 @@ paused board. Press START again to resume. If you press SELECT as
 the chart opens, hold it until the chart appears to switch straight
 to the frozen board. To exit, tap B once the chart is visible.
 The chart shows drops used against par. Pause a Training drill to reread the three coach tips below the virus
-meters. Mirror adjusts the directions, columns and turns for the side
+meters. Progress appears beside the lesson title when there is an extra
+goal. The goal itself sits below the advice, so you can check the rule
+while the clock is stopped. Mirror adjusts the directions, columns and turns for the side
 in play. In Puzzle the same rows show
 the case number, category, difficulty and progress on any extra rule.
 Random and Daily Dose show the category and difficulty of the current draw.

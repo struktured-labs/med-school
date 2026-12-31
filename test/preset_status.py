@@ -3,7 +3,7 @@ from training_mode import (Rom, ROM, LAB, BTN_SEL, BTN_START, BTN_A, BTN_LEFT, B
                            select_lesson, wait_for_play, on_result)
 from puzzle_mode import steer_and_drop
 from fellowship import frames
-from pause_commentary import nt, NT0
+from pause_commentary import nt, NT0, NT1, wait_done
 
 
 def rows(r):
@@ -253,7 +253,6 @@ def check_chart_goals():
 
 def check_coach_chart():
     from training_mode import BTN_UP
-    from pause_commentary import NT1, wait_done
     for mirror in (False, True):
         r = Rom(ROM, LAB)
         enter_picker(r)
@@ -282,6 +281,7 @@ def check_coach_chart():
         wait_done(r)
         panel = nt(r, NT1)
         lines = [panel[y*32+2:y*32+30].rstrip() for y in range(16,20)]
+        assert panel[24*32+2:24*32+30] == b"GOAL: TUCK & CLEAR THE GERM".ljust(28)
         if mirror:
             assert lines == [b"ROTATION & TUCKS", b"NO TURNS FOR RED RIGHT.",
                              b"DROP LEFT OF THE ROOF.", b"LET GO OF DOWN. TAP RIGHT."], lines
@@ -293,7 +293,6 @@ def check_coach_chart():
 
 
 def check_pending_goal():
-    from pause_commentary import NT1, wait_done
     from training_mode import BTN_RIGHT, BTN_B
     # Double Bridge. A premature yellow clear previously advertised
     # a red follow-up on a turn that will never be playable.
@@ -329,6 +328,9 @@ def check_pending_goal():
         wait_done(r)
         chart = nt(r,NT1)
         assert chart[5*32+2:5*32+30] == b"GERMS CLEARED - GOAL PENDING"
+        expected = b"2X OK 1/2" if verdict == 1 else b"2X OK 0/2"
+        assert chart[16*32+2:16*32+30] == b"FIND THE BEAT".ljust(19)+expected
+        assert chart[24*32+2:24*32+30] == b"GOAL: WAVES 1-2".ljust(28)
         assert b"DROP 2 STILL RESOLVING" in chart[13*32:14*32]
         assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
         assert (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800)) == frozen
@@ -339,7 +341,6 @@ def check_pending_goal():
 
 def check_case_chart():
     from puzzle_draws import launch
-    from pause_commentary import NT1, wait_done
 
     def check(r, header, category, rule):
         frozen = frames(r), r.ram(0x400,128)
@@ -393,6 +394,17 @@ def main():
         steer_and_drop(r, *move)
         r.step(0, 8)
         assert rows(r) == ("LEFT    2", label+" 1/3"), rows(r)
+        title, rule = {24: (b"NO DEAD DROPS", b"CLEAR ON EVERY DROP"),
+                       25: (b"TRIPLE OFFENSE", b"2+ LINES EACH DROP"),
+                       26: (b"AFTERSHOCKS", b"2+ WAVES EACH DROP")}[idx]
+        frozen = frames(r)
+        r.press(BTN_START,gap=8)
+        wait_done(r)
+        panel = nt(r,NT1)
+        assert panel[16*32+2:16*32+30] == title.ljust(19)+(label+" 1/3").encode()
+        assert panel[24*32+2:24*32+30] == (b"GOAL: "+rule).ljust(28)
+        assert frames(r) == frozen
+        r.press(BTN_START,gap=8)
         r.press(BTN_SEL, hold=2, gap=10)
         wait_for_play(r)
         r.step(0, 8)
