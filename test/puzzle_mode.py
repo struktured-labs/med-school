@@ -683,6 +683,11 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
                 tap(BTN_SEL)
             solve_active(r, pid, recs[pid], sols[pid])
+            if pid in (247,249,251):
+                r.step(0,12)
+                expected = {247:b"LINES: 03  WAVES: 02", 249:b"LINES: 03  WAVES: 01",
+                            251:b"LINES: 04  WAVES: 02"}
+                assert expected[pid] in nt(r,NT0)[11*32:12*32]
             # A preset must never spend frames placing a throwaway random board.
             assert r.ram(r.L["attempts"], 2) == initial_attempts, pid
         from pause_commentary import nt, NT0

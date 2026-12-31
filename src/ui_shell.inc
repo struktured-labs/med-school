@@ -110,3 +110,14 @@ draw:
 @rows:
   .byte $FF,$FF,7,7,15,15 ; OAM stores screen Y minus one
 .endmacro
+
+; Hold Fire ends at the first match. Both maxima therefore describe
+; the same finishing lock, including simultaneous and cascading clears.
+.macro finish_stats draw, put2, lines_label, waves_label
+  draw 11, 5, lines_label
+  lda exp_max_lines
+  jsr put2
+  draw 11, 16, waves_label
+  lda exp_max_chain
+  jsr put2
+.endmacro

@@ -1627,17 +1627,19 @@ puz_result_draw:
   lda exp_obj_type
   cmp #OBJ_HOLD
   bne :+
-  lda P1::vcount
-  beq @hold_done
-  ; A partial clear on the last allowed drop is late enough.
   lda exp_caps_used
   cmp exp_caps_par
-  bcs @hold_done
+  bcc puz_before_par
+  finish_stats b2_text, b2_put2d, str_case_lines, str_case_waves
+  jmp puz_result_grade
+puz_before_par:
+  lda P1::vcount
+  beq puz_hold_done
   lda exp_max_lines
-  beq @hold_done
+  beq puz_hold_done
   b2_text 11, 5, str_early
-@hold_done:
-  jmp @grade
+puz_hold_done:
+  jmp puz_result_grade
 :
   cmp #OBJ_COMBO_2L
   bne :+
@@ -1710,6 +1712,7 @@ puz_result_draw:
   lda exp_obj_param
   jsr b2_put2d
 @grade:
+puz_result_grade:
   ; A line or chain target can be met while the case still fails.
   lda P1::vcount
   beq :+

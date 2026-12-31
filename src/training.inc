@@ -1983,23 +1983,29 @@ trn_result_draw:
   adc #'0'
   sta PPUDATA
 
-  ; A fast attempt or a qualifying chain can still leave germs.
-  ; Simple clears and neck rescues already give the count on row 21.
-  lda P1::vcount
-  beq @grade
+  ; Simple clears and neck rescues already show germs on row 21.
   lda exp_obj_type
-  beq @grade
+  beq trn_result_grade
   cmp #OBJ_NECK_CLR
-  beq @grade
+  beq trn_result_grade
   cmp #OBJ_HOLD
-  bne @report
+  bne trn_report_germs
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcs trn_finish_stats
   lda exp_max_lines
-  beq @grade
-@report:
+  beq trn_result_grade
+  bne trn_report_germs
+trn_finish_stats:
+  finish_stats b1_text, trn_put_number, str_lesson_lines, str_lesson_waves
+  jmp trn_result_grade
+trn_report_germs:
+  lda P1::vcount
+  beq trn_result_grade
   b1_text 11, 5, st_germs
   lda P1::vcount
   jsr trn_put_number
-@grade:
+trn_result_grade:
   ; Grade & Stars (row 13 & 16)
   b1_text 13, 5, str_trn_rgrade
   lda exp_grade
