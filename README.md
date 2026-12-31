@@ -337,7 +337,8 @@ one order earns credit.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
-it leaves behind. In case 209, clear the higher crossing first to
+it leaves behind. In case 204, turn under the roof and finish upright
+between the two rows. In case 209, clear the higher crossing first to
 drop the other half into the lower one. Hard starts with 48 to 54
 cells and five drops.
 In cases 212 through 216, open both sides with upright three-line clears.

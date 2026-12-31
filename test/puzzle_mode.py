@@ -296,7 +296,7 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] <= 10 or rec["cat"] in (12,13)) and rec["diff"] == 0:
+        if rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
@@ -452,7 +452,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 78
+    assert len(easy_layouts) == 84
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -543,10 +543,13 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         target = tuple(move)
         if expect_pass and rec["targets"][index] & 128:
             target = gp.tuck_target(board, pill, target)
+            if pid == 203 and index == 0:
+                # Enter upright and turn under the linked roof.
+                assert gp.controller_route(board,target) == ((14,"A"),(14,"R"),(15,"A"))
             if pid == 185 and index == 0:
                 # The second turn must wait until the pair clears the lip.
                 assert gp.controller_route(board,target) == ((13,"A"),(15,"A"))
-            if (pid+1,index+1) in {(52,1),(66,2),(198,5),(204,1),(210,2)}:
+            if (pid+1,index+1) in {(52,1),(66,2),(198,5),(210,2)}:
                 # Same-color pairs can arrive unturned even when the
                 # reflected header encodes a half turn.
                 keys = "".join(k for _,k in gp.controller_route(board,target))
@@ -852,10 +855,16 @@ def replay_buckets(recs, sols):
                 assert not r.r("P1::vcount") and b"BEST LINES:   02/03" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
-            if pid == 200:
-                # Stand the last capsule up. Every germ is gone, but the
-                # unconnected halves still have to be removed.
-                miss = {"solution": [sols[pid]["solution"][0], (7,12,3)]}
+            if pid in (199,201):
+                # A scoring opening can strand a germ even after a second clear.
+                wrong = [(6,9,2),(1,12,2)] if pid == 199 else [(1,9,0),(1,12,0)]
+                solve_active(r,pid,recs[pid],{"solution":wrong},expect_pass=False)
+                assert r.r("P1::vcount") == 1 and r.nes[0x784D] == 0
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid in (200,203):
+                # Clear every germ but strand four halves on the wrong side.
+                miss = {"solution": [sols[pid]["solution"][0], (7,12,3) if pid == 200 else (0,15,3)]}
                 solve_active(r,pid,recs[pid],miss,expect_pass=False)
                 assert not r.r("P1::vcount") and sum(map(bool,r.ram(0x400,128))) == 4
                 assert not r.nes[active_slot_base(r)+0xC0+pid]

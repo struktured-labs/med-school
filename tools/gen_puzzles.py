@@ -1319,7 +1319,16 @@ def clean_sweep(diff, var):
     """All germs and all halves must disappear on the same finish."""
     shape = var // 2
     pair = None
-    if shape == 0:
+    if not diff and var == 1:
+        cols, pair = ['BbbYyy', '', '', '', '', 'Rrr', 'Yyy', ''], None
+        queue, moves = ['yb', 'ry'], [(0, 1), (5, 0)]
+    elif not diff and var == 3:
+        cols, pair = ['Br', 'br', '', 'br', '', 'YyyRrr', '', ''], None
+        queue, moves = ['br', 'ry'], [(2, 1), (5, 1)]
+    elif not diff and var == 5:
+        cols, pair = ['Ry', 'r', '', '', 'B', 'b', 'b', ''], (14, 1, 'yy')
+        queue, moves = ['rr', 'yb'], [(2, 0), (3, 1)]
+    elif shape == 0:
         cols = ['YyyBbb','','','','','','','RrrYyy']
         queue, moves = ['by','ry'], [(0,1),(7,3)]
     elif shape == 1:
@@ -1759,13 +1768,13 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat <= 10 or cat in (12,13)) and diff == 0:
+                if diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if 5 <= cat <= 10 and diff == 0 and var % 2:
+                if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
                     assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
@@ -1843,9 +1852,9 @@ def main():
                         if waves < 2:
                             assert not solve_puzzle(after, queue[1:], obj_type, obj_param,
                                                     par-1), (case, first)
-                # The first two Clean Sweep slides teach a single timed tap.
-                intro = cat == 11 and diff == 0 and var in (4,5)
-                budget = 0 if par == 1 else 2 if diff == 2 else 1
+                # Keep the one-tap introduction. Its partner needs three inputs.
+                intro = case == (11,0,4)
+                budget = 0 if par == 1 else 2 if diff == 2 or case == (11,0,5) else 1
                 shortcut = cheap_win(board, queue, par, obj_type, obj_param,
                                      budget, spawn_only=intro)
                 assert not shortcut, (case, shortcut)
