@@ -1708,8 +1708,11 @@ puzzle_pause:
 :
   lda paused
   bne @enter
+  ; The last play frame already uploaded its half before pause.
+  ; Resume with the other half as the landing sprites retire.
   lda pause_nmi
   sta nmi_count
+  inc nmi_count
   jmp build_frame
 @enter:
   lda puz_pauses

@@ -113,6 +113,37 @@ def check_landing(r):
     print("PASS hard drop removes old sprites and shows both landing halves")
 
 
+def check_lock_resume():
+    # Case 19 has a second turn. Pause immediately after hard drop,
+    # before both halves of the bottle have reached the background.
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    r.press(BTN_RIGHT, gap=18)
+    assert r.nes[0x7815] == 18
+    r.press(BTN_A, gap=11)
+    wait_pair(r)
+    r.press(BTN_LEFT)
+    initial = r.nes.save()
+    for delay in (0, 1):
+        r.nes.load(initial)
+        r.step(0, 8+delay)
+        r.step(BTN_SEL)
+        x, y, orientation = pose(r)
+        assert x == 2 and y >= 8 and orientation == 0
+        assert r.r("P1::state") == 2
+        cells = r.ram(0x400+y*8+x, 2)
+        assert all(cells)
+        for tick, key in enumerate((BTN_START, 0, 0, 0, 0, BTN_START, 0, 0, 0)):
+            frame = r.step(key)
+            assert bool(r.r("paused")) == (tick < 5)
+            for col in (x, x+1):
+                pixels = frame[80+y*8:88+y*8, 96+col*8:104+col*8, :3]
+                assert pixels.max() > 60, (delay, col, r.r("paused"), r.r("P1::state"))
+        assert not r.r("paused") and r.r("P1::state") == 1
+        assert r.ram(0x400+y*8+x, 2) == cells
+    print("PASS Puzzle pause at lock keeps both halves visible through resume")
+
+
 def check_edges():
     r = picker()
     r.press(BTN_LEFT | BTN_SEL, gap=18)
@@ -427,6 +458,7 @@ def sweep():
 
 
 if __name__ == "__main__":
+    check_lock_resume()
     check_picker_ink()
     check_edges()
     check_selector()
