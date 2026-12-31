@@ -1,0 +1,229 @@
+"""Exercise STILL using pad input only, including every numbered case."""
+import json
+from pathlib import Path
+import sys
+
+sys.path[:0] = ["test", "tools"]
+import gen_puzzles as gp
+from mmc1_sram import verify_slot, write_sram
+from pause_commentary import nt, NT0
+from puzzle_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_LEFT, BTN_RIGHT, BTN_UP,
+                         BTN_DOWN, BTN_SEL, BTN_START, to_menu, active_slot_base,
+                         puzzle_records)
+
+
+def picker(image=None):
+    r = Rom(ROM, LAB)
+    if image:
+        write_sram(r, 0x6000, image)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5+[BTN_START]:
+        r.press(key, gap=14)
+    return r
+
+
+def pose(r):
+    return tuple(r.r("P1::"+k) for k in ("px", "py", "po"))
+
+
+def wait_pair(r):
+    for _ in range(1200):
+        if r.r("mode") == 2 and r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+            assert pose(r) == (3, 0, 0)
+            return
+        r.step()
+    raise AssertionError(("no pair", r.ram(0x7810, 16)))
+
+
+def result(r):
+    for _ in range(1200):
+        if r.nes[0x7811] == 5:
+            r.step(0, 16)
+            return nt(r, NT0)
+        r.step()
+    raise AssertionError(("no verdict", r.ram(0x7810, 16)))
+
+
+def play(r, pid, rec, moves, grade=5):
+    board = [0]*128
+    for c, value in rec["cells"]:
+        board[c] = value
+    assert len(moves) == rec["par"]
+    buttons = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
+    low = 0
+    for n, move in enumerate(moves):
+        wait_pair(r)
+        assert r.ram(0x400, 128) == board and r.nes[0x7815] == pid, (pid, n)
+        assert b"STILL" in nt(r, NT0)
+        for row, key in gp.controller_route(board, tuple(move)):
+            for y in range(pose(r)[1], row):
+                r.press(BTN_DOWN, hold=1, gap=1)
+                assert pose(r)[1] == y+1, (pid, n, move, pose(r))
+            assert pose(r)[1] == row
+            low += row > 0
+            r.press(buttons[key], hold=1, gap=1)
+        r.step(BTN_SEL)
+        r.step()
+        assert pose(r) == tuple(move), (pid, n, pose(r), move)
+        board, _, _ = gp.lock_capsule(board, rec["queue"][n], *move)
+    card = result(r)
+    assert b"STILL MODE" in card and b"CASE SOLVED!" in card, (pid, card)
+    assert r.ram(0x400, 128) == board and r.ram(0x781E, 2) == [1, grade], pid
+    assert r.nes[0x7817] == len(moves) and not r.nes[0x787E], pid
+    base = active_slot_base(r)
+    assert r.nes[base+0x9C0+pid] == (0x80 | grade), pid
+    return low
+
+
+def check_controls():
+    r = picker()
+    cases = puzzle_records()
+    sols = json.loads(Path("test/puzzle_solutions.json").read_text())
+    assert b"FALL: NORMAL" in nt(r, NT0)
+    r.press(BTN_LEFT | BTN_SEL, gap=20)
+    assert b"FALL: STILL" in nt(r, NT0)
+    assert b"DOWN:STEP A/B:TURN SEL:DROP" in nt(r, NT0)
+    # A cold boot carries only the two CRC slots, never the input latch.
+    r = picker(r.ram(0x6000, 0x1800))
+    assert b"FALL: STILL" in nt(r, NT0)
+    r.press(BTN_A, gap=20)
+    wait_pair(r)
+    ready = r.nes.save()
+    r.step(0, 600)
+    assert pose(r) == (3, 0, 0) and r.nes[0x7817] == 0
+    r.step(0, 90, btn2=BTN_LEFT)
+    assert pose(r) == (2, 0, 0)
+    r.press(BTN_RIGHT, hold=90)
+    assert pose(r) == (3, 0, 0)
+    r.press(BTN_B, hold=90)
+    assert pose(r) == (3, 0, 1)
+    r.press(BTN_A, hold=90)
+    assert pose(r) == (3, 0, 0)
+    r.press(BTN_DOWN, hold=90)
+    r.press(BTN_UP)
+    assert pose(r) == (3, 1, 0)
+    r.press(BTN_LEFT)
+    r.press(BTN_LEFT)
+    for y in range(2, 13):
+        r.press(BTN_DOWN, hold=1, gap=1)
+        assert pose(r) == (1, y, 0)
+    r.step(BTN_DOWN, 180)
+    assert pose(r) == (1, 12, 0) and r.r("P1::state") == 1
+    assert r.nes[0x7817] == 0 and not r.nes[0x781E]
+    r.step()
+    r.step(0, btn2=BTN_SEL)
+    assert b"CASE SOLVED!" in result(r)
+    assert r.nes[active_slot_base(r)+0x9C0] == 0x85
+    # A fresh NORMAL solve is still available. Its picker, attempted
+    # flags, solved count and streak must be independent.
+    r = picker(r.ram(0x6000, 0x1800))
+    assert b"#01 (S)" in nt(r, NT0)
+    r.press(BTN_LEFT | BTN_SEL, gap=20)
+    assert b"#01 (-)" in nt(r, NT0) and b"FALL: NORMAL" in nt(r, NT0)
+    r.press(BTN_A, gap=18)
+    wait_pair(r)
+    r.step(0, 85)
+    assert pose(r)[1] > 0
+    r.press(BTN_SEL, gap=16)
+    assert r.nes[0x781D]
+    from puzzle_mode import solve_active
+    solve_active(r, 0, cases[0], sols[0])
+    r.step(0, 20)
+    base = active_slot_base(r)
+    verify_slot(r, base)
+    assert r.nes[base+0xC0] == 0x84 and r.nes[base+0x9C0] == 0x85
+    assert r.ram(base+0x11, 3) == r.ram(base+0x911, 3) == [1, 1, 1]
+    assert b"FALL: NORMAL" in nt(picker(r.ram(0x6000, 0x1800)), NT0)
+    r.nes.load(ready)
+    r.press(BTN_SEL, gap=8)
+    assert b"CASE MISSED" in result(r)
+    assert not r.nes[active_slot_base(r)+0x9C0]
+    r.press(BTN_B, gap=20)
+    assert b"#01 (!)" in nt(r, NT0)
+    r.press(BTN_A, gap=14)
+    wait_pair(r)
+    r.press(BTN_START, gap=10)
+    assert r.r("paused") and not r.r("pc_view")
+    r.press(BTN_SEL, gap=16)
+    assert not r.r("paused") and r.nes[0x781D] and not r.nes[0x787F]
+    play(r, 0, cases[0], sols[0]["solution"], grade=4)
+    # Pulse case 181 accepts a double first. Hold SELECT through the
+    # cascade and the next throw to prove it cannot spend both turns.
+    r.press(BTN_B, gap=20)
+    for _ in range(6):
+        r.press(BTN_LEFT, gap=7)
+    assert r.nes[0x7815] == 180
+    r.press(BTN_A, gap=16)
+    wait_pair(r)
+    launch = r.nes.save()
+    first, second = reversed(sols[180]["solution"])
+    for row, key in gp.controller_route(r.ram(0x400, 128), tuple(first)):
+        for _ in range(pose(r)[1], row):
+            r.press(BTN_DOWN)
+        assert pose(r)[1] == row
+        r.press(dict(L=BTN_LEFT, R=BTN_RIGHT, A=BTN_A, B=BTN_B)[key])
+    r.step(BTN_SEL, 360)
+    assert r.nes[0x7817] == 1 and pose(r) == (3, 0, 0) and not r.nes[0x781E]
+    r.nes.load(launch)
+    play(r, 180, cases[180], [first, second])
+    assert r.ram(0x7858, 2) == [2, 1] and r.ram(0x7877, 2) == [1, 1]
+    print("PASS idle, grounded steps, both pads, retry, cold boot, split grades and reordered win")
+
+
+def check_daily():
+    """Charge a pause deduction on a Daily draw without touching NORMAL."""
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    r.press(BTN_LEFT, gap=12)
+    assert r.nes[0x7813] == 15
+    r.press(BTN_A, gap=20)
+    wait_pair(r)
+    pid = r.nes[0x7815]
+    for _ in range(3):
+        r.press(BTN_START, gap=8)
+        assert r.r("paused") and not r.r("pc_view")
+        r.press(BTN_START, gap=8)
+    moves = json.loads(Path("test/puzzle_solutions.json").read_text())[pid]["solution"]
+    play(r, pid, puzzle_records()[pid], moves, grade=4)
+    assert b"PAUSED X03 -06 PTS" in nt(r, NT0)
+    r.press(BTN_LEFT, gap=16)
+    assert b"PAUSED X03 -06 PTS A" in nt(r, NT0)
+    base = active_slot_base(r)
+    verify_slot(r, base)
+    assert r.ram(base+0x911, 4) == [1, 1, 1, 1]
+    assert r.ram(base+0x11, 4) == [0, 0, 0, 0]
+    assert r.nes[base+0xB00+pid] == 1 and not r.nes[base+0x800+pid]
+    r = picker(r.ram(0x6000, 0x1800))
+    assert r.nes[0x7815] == pid and b" (A)" in nt(r, NT0)
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    assert r.nes[0x7815] == pid and b" (-)" in nt(r, NT0)
+    print("PASS STILL Daily, pause deduction, review and cold-boot history")
+
+
+def sweep():
+    cases = puzzle_records()
+    sols = json.loads(Path("test/puzzle_solutions.json").read_text())
+    assert len(cases) == len(sols) == 252
+    r = picker()
+    r.press(BTN_LEFT | BTN_SEL, gap=18)
+    low = 0
+    for pid in range(252):
+        rec = cases[pid]
+        r.press(BTN_RIGHT if pid else BTN_A, gap=12)
+        low += play(r, pid, rec, sols[pid]["solution"])
+        if pid % 18 == 17:
+            print("STILL solved through", pid+1, flush=True)
+    base = active_slot_base(r)
+    verify_slot(r, base)
+    assert r.ram(base+0x911, 3) == [252]*3
+    assert r.ram(base+0x11, 3) == [0]*3
+    assert r.ram(base+0xC0, 252) == [0]*252
+    assert r.ram(base+0x9C0, 252) == [0x85]*252
+    assert low > 0
+    print("PASS all 252 STILL cases with", low, "below-spawn actions")
+
+
+if __name__ == "__main__":
+    check_controls()
+    check_daily()
+    sweep()

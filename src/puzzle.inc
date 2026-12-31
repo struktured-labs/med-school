@@ -123,6 +123,8 @@ puz_grade_at_y:
   lda #SV_PUZ_BASE
   sta exp_ui_ptr
   lda sram_slot_ptr+1
+  clc
+  adc puz_page
   sta exp_ui_ptr+1
   lda (exp_ui_ptr),y
   rts
@@ -219,7 +221,7 @@ puz_grades:
   bcc :+
 @empty:
   ; Y is the case ID on an unsolved entry. Solved grades take priority.
-  lda #SV_TRIED_PAGE
+  jsr puz_attempt_page
   jsr b2_page_keep_x
   cmp #1
   bne @new
@@ -258,7 +260,23 @@ puz_last:
   cpx #PUZ_COUNT
   rts
 
+puz_attempt_page:
+  lda puz_page
+  beq :+
+  lda #STILL_TRIED
+  rts
+:
+  lda #SV_TRIED_PAGE
+  rts
+
 puz_picker_enter:
+  ldy #SV_FALL
+  jsr b2_profile_byte
+  cmp #STILL_PAGE
+  beq :+
+  lda #0
+:
+  sta puz_page
   lda exp_mode
   bne :+
   jsr puz_last
@@ -444,6 +462,14 @@ puz_picker_draw:
 
   ; Banner (row 2)
   b2_text 2, 5, str_puz_title
+  lda puz_page
+  bne @still
+  b2_text 3, 5, str_fall_normal
+  jmp @ready
+@still:
+  b2_text 3, 5, str_fall_still
+  b2_text 4, 3, str_fall_keys
+@ready:
 
   lda #0
   pha
@@ -704,6 +730,26 @@ puz_clear_selector:
 ; six cases per category and skip the other two tiers.
 puz_next_open:
   jsr msr_reset
+  lda pad1
+  ora pad2
+  and #$0F
+  cmp #BTN_LEFT
+  bne @search
+  lda sram_status
+  bpl @exit
+  jsr b2_begin_save
+  ldy #SV_FALL
+  lda puz_page
+  eor #STILL_PAGE
+  sta (exp_ui_ptr),y
+  sta puz_page
+  jsr sram_commit_save
+  lda #0
+  sta exp_arm
+  jmp puz_picker_draw
+@exit:
+  rts
+@search:
   ; Allow DOWN to be held before SELECT. Conflicting directions
   ; leave SELECT on its usual unsolved search.
   lda pad1
@@ -1022,16 +1068,22 @@ puz_bookmark:
   bpl @done
   jsr puz_last
   cpx exp_puz_idx
+  bne @save
+  ldy exp_puz_idx
+  jsr puz_attempt_page
+  jsr b2_page
+  cmp #1
   beq @done
+@save:
   jsr b2_begin_save
   ldy #SV_LAST_PUZZLE
   lda exp_puz_idx
   clc
   adc #1
   sta (exp_ui_ptr),y
-  lda sram_target_ptr+1
+  jsr puz_attempt_page
   clc
-  adc #SV_TRIED_PAGE
+  adc sram_target_ptr+1
   sta exp_ui_ptr+1
   ldy exp_puz_idx
   lda #1
@@ -1648,6 +1700,10 @@ puz_result_draw:
   b2_text 2, 7, str_puz_fail
 :
 
+  lda puz_page
+  beq :+
+  b2_text 3, 7, str_still_grade
+:
   ; Case # & Capsules used / Par (row 7)
   b2_text 7, 5, str_puz_rcase
   jsr ui_case_number

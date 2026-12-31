@@ -1637,6 +1637,12 @@ game_tick:
   lda padnew
   and #BTN_SELECT
   beq @noretry
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne :+
+  lda puz_page
+  bne @noretry              ; SELECT locks in STILL, pause + SELECT retries
+:
   lda #1
   sta exp_retries
   jmp start_round

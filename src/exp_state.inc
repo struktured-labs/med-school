@@ -95,6 +95,11 @@ SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)
 SV_RES_CLEARED  = $15    ; 1B Residency lessons cleared (0..85)
 SV_RES_STARS    = $16    ; 1B Residency total stars (0..255)
 SV_VS_WINS      = $17    ; 1B VS CPU total match wins
+SV_FALL         = $1A    ; zero NORMAL or STILL_PAGE
+STILL_PAGE      = 9      ; +$910 profile, +$9C0 grades
+STILL_TRIED     = 11     ; +$B00 attempted cases
+puz_page        = $786F  ; gap after seven drop columns
+.assert STILL_TRIED*$100 + PUZ_COUNT <= SRAM_SLOT_SIZE, error, "STILL history exceeds slot"
 SV_LAST_PUZZLE  = $19    ; one-based, zero for old saves
 SV_TRIED_PAGE   = 8      ; +$800..+$8FB, $01 for cases played
 .assert SV_TRIED_PAGE*$100 >= $7D4 .and SV_TRIED_PAGE*$100 + PUZ_COUNT <= SRAM_SLOT_SIZE, error, "case history outside slot"

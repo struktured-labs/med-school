@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
-    .venv/bin/python tools/check_release.py    # 42 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 43 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -373,8 +373,38 @@ Training coach card or play the newly selected puzzle.
 On entering Puzzle from setup, the picker opens on the last case played,
 including the numbered case behind a Random or Daily Dose draw. UP + SELECT
 jumps back to it after browsing. Starting a case saves its number at slot
-offset $19 and marks it played at $800 plus the zero-based case index.
+offset $19. NORMAL marks attempts at $800 plus the zero-based case index.
 Old saves open normally. Grades and streaks are independent of this history.
+
+### Puzzle fall setting
+
+On the picker, press **LEFT + SELECT** together to switch FALL between
+NORMAL (the default) and STILL. In STILL the capsule waits for you,
+even when resting on a ledge. Take as long as you need between taps.
+
+| Tap | Action |
+| --- | --- |
+| LEFT or RIGHT | Move one column |
+| A or B | Rotate in either direction |
+| DOWN | Step one row if clear, without locking |
+| SELECT | Drop straight to the first support and lock |
+| START | Pause with the board visible |
+| START then SELECT | Retry from pause |
+
+Release between taps. A touch controller can send one pressed frame
+followed by a neutral frame for each action. Wait for the throw to
+finish before the first tap. For a tuck, step down beside the overhang,
+slide or turn underneath, then lock. UP cannot lift the capsule.
+After locking, the same clears, cascades, goals and par apply.
+
+The picker shows grades and totals for the selected setting. Results
+and the live panel identify STILL. The Records screen keeps the NORMAL
+totals. The last case number is shared. Each setting keeps its own
+attempts, grades, solved count, streak and Daily best. In each CRC slot,
+$1A stores FALL, $911–$918 hold the STILL counters, $9C0–$ABB hold
+grades and $B00–$BFB mark attempts. Zero in the setting byte preserves
+NORMAL for older profiles. Run `python test/still.py` to play all
+252 cases through the controller and check save isolation.
 
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above

@@ -607,6 +607,36 @@ fall_tick:
 @done:
   rts
 @thr0:
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @normal_fall
+  lda puz_page
+  beq @normal_fall
+  ; Consume only fresh pad edges. Holding a button across a throw
+  ; cannot move or lock the next pair. Reuse normal collision, kicks
+  ; and lock processing, including a clipped half in the neck.
+  lda padnew
+  sta new,x
+  sta btn,x
+  and #BTN_SELECT
+  beq @step
+@drop:
+  jsr drop_legal
+  bcc @lock
+  inc py,x
+  jmp @drop
+@step:
+  lda new,x
+  and #BTN_DOWN
+  beq @shift
+  jsr drop_legal
+  bcc @rest
+  inc py,x
+@rest:
+  rts
+@shift:
+  jmp fall_input
+@normal_fall:
   lda gframe
   lsr
   bcc @natural

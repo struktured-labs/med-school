@@ -77,24 +77,24 @@ b2_emit:
 ; The picker and Records place these counters on different rows.
 b2_solved_streak:
   ldy #SV_PUZ_SOLVED
-  jsr b2_profile_byte
+  jsr b2_puzzle_byte
   ldy #PUZ_COUNT
   jsr ui_total
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
   ldy #SV_PUZ_STREAK
-  jsr b2_profile_byte
+  jsr b2_puzzle_byte
   jmp ui_put_count
 
 b2_best_daily:
   ldy #SV_PUZ_BEST_STR
-  jsr b2_profile_byte
+  jsr b2_puzzle_byte
   jsr ui_put_count
   lda #(str_rec_daily-str_rec_empty)
   jsr b2_short_text
   ldy #SV_DAILY_BEST
-  jsr b2_profile_byte
+  jsr b2_puzzle_byte
   jmp ui_fifths
 
 ; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 display tiles in PPUDATA
@@ -361,7 +361,7 @@ exp_save_puzzle_b2:
   ; Avoid copying and checksumming a whole slot for an unchanged result.
   ; Keep both copies intact until a grade, streak or Daily best changes.
   ldy #SV_STREAK_CASE
-  jsr b2_profile_byte
+  jsr b2_puzzle_byte
   ldx exp_tmp7
   bne @win
   cmp #0
@@ -392,6 +392,10 @@ exp_save_puzzle_b2:
   rts
 @save:
   jsr b2_begin_save
+  lda exp_ui_ptr+1
+  clc
+  adc puz_page
+  sta exp_ui_ptr+1
   lda exp_tmp7
   bne @solved
   ; Failed: reset current streak to 0
@@ -611,6 +615,9 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
+  ; Records reports the original NORMAL scores.
+  lda #0
+  sta puz_page
   ; Row 24: SOLVED: XXX/252 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
@@ -627,6 +634,9 @@ records_totals:
 
   jmp screen_on
 
+b2_puzzle_byte:
+  lda puz_page
+  jmp b2_page
 b2_training_byte:
   lda trn_mirror
   jmp b2_page

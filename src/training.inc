@@ -31,7 +31,12 @@ b1_preset_labels:
   ldx #0
   lda exp_mode
   cmp #EXP_TRAINING
+  beq :+
+  lda puz_page
+  beq @header
+  ldx #30
   bne @header
+:
   ldx #6
   lda trn_mirror
   beq :+
@@ -136,7 +141,7 @@ b1_preset_labels:
   bne @text
 @done:
   rts
-@titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE"
+@titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE","STILL "
 @goals:  .byte "X CHAIN","S LIMIT"
 
 ; Instructor, goal stats, page titles and feedback use one 256-byte
