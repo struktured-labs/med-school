@@ -1448,7 +1448,13 @@ puz_hold_done:
 puz_result_grade:
   ; A line or chain target can be met while the case still fails.
   lda P1::vcount
-  beq :+
+  bne :+
+  lda exp_result
+  cmp #2
+  bne :++
+  b2_text 12, 5, str_case_cleared
+  jmp :++
+:
   b2_text 12, 5, str_puz_left
   lda P1::vcount
   jsr ui_put2d

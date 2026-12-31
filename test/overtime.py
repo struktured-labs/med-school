@@ -87,6 +87,7 @@ def main():
         r.step(0,12)
         print(i+65, "late", frames(r), r.r("P1::vcount"))
         assert r.nes[0x781E] == 2 and not r.r("P1::vcount")
+        assert b"GERMS CLEARED" in nt(r,NT0)[11*32:12*32]
         assert b"GERMS LEFT" not in nt(r,NT0)
         assert frames(r) > limit and b"OVER BY" in nt(r,NT0)
         base = active_slot_base(r)
@@ -94,6 +95,8 @@ def main():
         retry_from_result(r)
         attempt(r,route)
         assert r.ram(active_slot_base(r)+grade,4) == [1,4,len(route),2]
+        r.step(0,12)
+        assert b"GERMS CLEARED" not in nt(r,NT0)
         back_to_picker(r)
         select_lesson(r,64+i)
         attempt(r,route)

@@ -774,6 +774,7 @@ def replay_buckets(recs, sols):
                 r.step(0,12)
                 assert not r.r("P1::vcount") and r.nes[0x400+27] == 3
                 assert b"NECK BLOCKED: 01/00" in nt(r,NT0)[11*32:12*32]
+                assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
@@ -812,6 +813,7 @@ def replay_buckets(recs, sols):
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 2
                 r.step(0,12)
                 assert b"BEST CHAIN:   02/03" in nt(r,NT0)
+                assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
@@ -821,6 +823,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],{"solution":wrong},expect_pass=False)
                 r.step(0,12)
                 assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 0 and r.nes[0x784D] == 0
+                assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
@@ -1023,6 +1026,7 @@ def replay_buckets(recs, sols):
                 r.step(0,12)
                 assert r.r("P1::vcount") == 0 and r.nes[0x781B] == 3
                 assert b"BEST CHAIN:   03/04" in nt(r,NT0)
+                assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 49:

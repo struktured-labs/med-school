@@ -78,6 +78,7 @@ def main():
             assert r.ram(0x470,8) == [0,0,1,0,0,0,0,0]
             assert sum(map(bool, r.ram(0x400,128))) == 4
             assert b"CELLS LEFT: 04" in nt(r, NT0)
+            assert b"GERMS CLEARED" in nt(r, NT0)[11*32:12*32]
         if idx in (49,53):  # Empty and single-chain goals allow quiet setups.
             assert b"MISSED DROP" not in feedback
         else:

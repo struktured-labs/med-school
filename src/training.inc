@@ -2065,7 +2065,13 @@ trn_finish_stats:
   jmp trn_result_grade
 trn_report_germs:
   lda P1::vcount
-  beq trn_result_grade
+  bne :+
+  lda exp_result
+  cmp #2
+  bne trn_result_grade
+  b1_text 11, 5, str_lesson_cleared
+  jmp trn_result_grade
+:
   b1_text 11, 5, st_germs
   lda P1::vcount
   jsr ui_put2d

@@ -159,7 +159,8 @@ capsules to start cascades. Timed drills count active frames at 60 per second,
 including the throw and falling debris. Pausing freezes the timer. Result cards
 show your count alongside the target for chains, attacks, pulses and
 clearing drops. Check GERMS LEFT if you beat the deadline or hit the
-target and the drill still failed.
+target and the drill still failed. GERMS CLEARED on a miss means you
+met that part of the goal. Check the clock, remaining cells or drop count.
 
 Chief Rounds (25–32) asks you to clear on every drop, send three attacks,
 and start three separate cascades. Drills 28–31 deliver a scripted VS attack
@@ -325,6 +326,8 @@ In case 65, stand the first pair upright so its top half drops into
 the side row and opens the floor.
 A 2L goal needs two or more lines on one lock. LINES shows your best
 so far. You must also clear every germ. The result shows any germs left.
+If you clear them but miss the extra goal, the card says GERMS CLEARED
+below your result for that goal.
 
 Hard 1-Move Clear requires three waves from one capsule. Look for a
 loose half that can finish the next line as its support falls away.
