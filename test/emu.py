@@ -76,3 +76,20 @@ def check_tutor(r, left, top, *, cheering=False, first_sprite=0):
     palette = bytes(r.nes.save())[13545:13577]
     assert palette[25:28] == bytes([0x17, 0x36, 0x00]), palette.hex()
     assert palette[29:32] == bytes([0x10, 0x30, 0x2C]), palette.hex()
+
+
+def check_next_box(r):
+    """Check actual OAM bounds against the label, both halves and frame."""
+    left = r.nes[0x243]
+    top = r.nes[0x240]+1
+    cheering = r.nes[0x241] == 0xFA
+    check_tutor(r,left,top,cheering=cheering,first_sprite=16)
+    # NEXT occupies y=32..39. The inner right and bottom edges
+    # are x=231 and y=71, even at the extremes of the bounce.
+    assert 40 <= top and top+24 <= 72, top
+    assert 184 <= left and left+16 <= 232, left
+    for i in (4,5):
+        y,tile,_,x = r.ram(0x200+4*i,4)
+        assert 0x85 <= tile <= 0x8B and y == 47
+        assert x+8 <= left, (x,left)
+    return cheering,top

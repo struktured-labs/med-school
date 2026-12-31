@@ -17,7 +17,7 @@ Verifies:
 """
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
-from emu import Rom, check_tutor
+from emu import Rom, check_tutor, check_next_box
 
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
@@ -178,9 +178,7 @@ def main():
     # Lesson 1 Orientation
     select_lesson(r, 0)
     assert r.r("P1::vcount") == 2, f"expected 2 viruses in Lesson 1, got {r.r('P1::vcount')}"
-    top = r.nes[0x240] + 1
-    assert top in (32, 33), top
-    check_tutor(r, 205, top, first_sprite=16)
+    check_next_box(r)
     steer_and_drop(r, target_x=2, target_o=0)
     steer_and_drop(r, target_x=7, target_o=1)
     assert on_result(r) and r.nes[0x781E] == 1, f"Lesson 1 should PASS, res={r.nes[0x781E]}"

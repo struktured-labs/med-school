@@ -35,13 +35,14 @@ tutor_game:
   bpl @p
 
   ; One-pixel teaching bob, with an extra bounce during clears and wins.
-  ldy #33
+  ; Keep the high bounce below NEXT and clear of the preview pair.
+  ldy #44
   lda nmi_count
   and #16
   beq :+
   dey
 :
-  ldx #205
+  ldx #212
   lda P1::state
   cmp #ST_CLEARWAIT
   beq @cheer

@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from emu import Rom, check_tutor
+from emu import Rom, check_tutor, check_next_box
 from fellowship import attempt, frames
 from mmc1_sram import SLOT_A, SLOT_SIZE, read_sram, write_sram, verify_slot
 from overtime import ROUTES
@@ -20,12 +20,6 @@ def boot(variant, save):
     if save:
         write_sram(r, SLOT_A, save)
     return r
-
-
-def check_next_box(r):
-    top = r.nes[0x240] + 1
-    assert top in (32,33)
-    check_tutor(r,205,top,first_sprite=16)
 
 
 def committed(r):

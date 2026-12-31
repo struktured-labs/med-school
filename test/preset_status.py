@@ -63,7 +63,30 @@ def check_exit():
         assert saved == r.ram(0x6000,0x1800)
 
 
+def check_preview():
+    from emu import check_next_box
+    from puzzle_draws import launch
+    # Observe a real clear, including the highest cheering pose.
+    r = start(0)
+    poses = set()
+    for _ in range(180):
+        poses.add(check_next_box(r))
+        if r.r("P1::state") == 1 and r.r("P1::px") == 3 and not r.r("P1::throw_t"):
+            r.step(BTN_LEFT)
+        else:
+            r.step(BTN_DOWN)
+        if r.r("P1::vcount") == 1 and r.r("P1::state") == 1:
+            break
+    assert r.r("P1::vcount") == 1
+    assert {(False,43),(False,44),(True,40)} <= poses, poses
+    r = launch(17,15,3)
+    for _ in range(36):
+        check_next_box(r)
+        r.step(0)
+
+
 def main():
+    check_preview()
     check_exit()
     for idx, label in ((16, b"EMPTY"), (24, b"1L/DROP"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
         panel = nt(start(idx), NT0)
