@@ -47,6 +47,13 @@ def check_par(title, objective, opening, study):
     # removed the board must still require every advertised drop.
     if objective in ("OBJ_HOLD", "OBJ_TIME"):
         goal = gp.OBJ_CLEAR_ALL
+    if lesson == 46:
+        wins = []
+        for pose in gp.reachable_locks(board):
+            after, waves, _ = gp.lock_capsule(board,queue[0],*pose)
+            if not any(after):
+                wins.append((pose,waves))
+        assert wins == [((4,15,2),3)] and not gp.is_straight_drop_reachable(board,4,15,2)
     if lesson == 84:
         # Every winning quiet setup must lead to four waves. Check
         # every reachable landing, including overhangs and wall kicks.

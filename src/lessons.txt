@@ -551,16 +551,17 @@ y  y  y  .  .  b  b  b
 Y  b  b  .  .  y  r  B
 
 46 LOW RELEASE
+FLIP RED TO THE LEFT.
 DROP RIGHT OF THE ROOF.
-SLIDE RED UNDER RED.
-SWEEP THE LONG ROW.
+SLIDE LEFT ON THE FLOOR.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 ry rb MONITR
-.  .  y> y< .  .  .  .
-.  .  .  R  .  .  .  .
-.  .  .  R  .  .  .  .
-.  .  .  R  .  .  .  .
-Y  y  .  .  .  .  .  .
+OBJ_EMPTY 0 2 yr rb MONITR
+. . . b  .  . . .
+. . . y> y< . . .
+. . . .  R  . . .
+. . . .  R  . . .
+. b b .  R  . . .
+B Y y .  .  . . .
 
 47 UNDERPASS
 OPEN THE OUTER LANES.

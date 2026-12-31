@@ -917,6 +917,15 @@ def replay_buckets(recs, sols):
     print("OK  Five distinct Daily Dose categories, 252 solved flags after reset")
 
 
+def check_solved(r, pid):
+    # The two stores at puz_result_enter can straddle a frame boundary.
+    # Require the win now and allow just the screen ID one more frame.
+    assert r.r("mode") == 3 and r.nes[0x781E] == 1, (pid,r.ram(0x7810,16))
+    if r.nes[0x7811] == 0:
+        r.step(0)
+    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, pid
+
+
 def main():
     sols = {s["id"]: s for s in json.load(open("test/puzzle_solutions.json"))}
     assert len(sols) == 252, f"expected 252 puzzles in puzzle_solutions.json, got {len(sols)}"
@@ -936,7 +945,7 @@ def main():
     assert r.r("mode") == 2 and r.nes[0x7810] == 2 and r.nes[0x7815] == 0
     for (tx, ty, to) in sols[0]["solution"]:
         steer_and_drop(r, tx, to)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Puzzle 0 failed: res={r.nes[0x781E]}"
+    check_solved(r,0)
     assert r.nes[0x781F] == 5
     print("OK  Cat 0 (1-MOVE CLEAR) #1 solved -> Grade S, streak=1")
 
@@ -950,7 +959,7 @@ def main():
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
     for (tx, ty, to) in sols[24]["solution"]:
         steer_and_drop(r, tx, to)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Puzzle 24 failed: res={r.nes[0x781E]}"
+    check_solved(r,24)
     print("OK  Cat 1 (2-MOVE COMBO) #25 solved in 2 moves -> Grade S, streak=2")
 
     # Test 3: Cat 2 Med #1 (id=42, CHAIN SETUP 2x gravity cascade)
@@ -960,7 +969,8 @@ def main():
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
     for (tx, ty, to) in sols[42]["solution"]:
         steer_and_drop(r, tx, to)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1 and r.nes[0x781B] >= 2
+    check_solved(r,42)
+    assert r.nes[0x781B] >= 2
     print(f"OK  Cat 2 (CHAIN SETUP) #43 solved (waves={r.nes[0x781B]}) -> Grade S, streak=3")
 
     # Test 4: Cat 3 Easy #1 (id=54, TUCK & SLIDE under overhang!)
@@ -972,7 +982,7 @@ def main():
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)
     # Tuck under overhang at (13,3): drop in cols 4-5 down to row 15, then slide LEFT to x=3!
     steer_and_drop(r, target_x=3, target_o=0, tuck_entry_x=4)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1, f"Tuck puzzle 54 failed: res={r.nes[0x781E]}"
+    check_solved(r,54)
     print("OK  Cat 3 (TUCK & SLIDE) #55 solved via lateral tuck -> Grade S, streak=4")
 
     # Test 5: Cat 4 Easy #1 (id=72, NECK ESCAPE): fail first (out of moves), then SELECT retry + solve!
@@ -996,7 +1006,7 @@ def main():
     r.step(0, 6); r.press(BTN_SEL, hold=2, gap=8)
     for (tx, ty, to) in sols[72]["solution"]:
         steer_and_drop(r, tx, to)
-    assert r.r("mode") == 3 and r.nes[0x7811] == 5 and r.nes[0x781E] == 1
+    check_solved(r,72)
     assert r.nes[0x781F] == 4  # Grade A after retry
     r.step(0,12)
     assert b"NECK BLOCKED: 00/00" in nt(r,NT0)[11*32:12*32]

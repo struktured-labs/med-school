@@ -18,7 +18,7 @@ def revised_drill(idx, name, moves, clock):
     r = Rom(ROM, LAB)
     profile = old_profile(r)
     if idx >= 32:
-        drops = {33:2, 66:2, 80:1, 82:4, 83:2}[idx]
+        drops = {33:2, 45:1, 66:2, 80:1, 82:4, 83:2}[idx]
         grade = 0x200+4*(idx-32) if idx < 64 else 0x380+4*(idx-64)
         mirror_time = 0x680+2*idx
         write_sram(r,SLOT_A+grade,bytes([1,5,drops,3]))
@@ -144,6 +144,7 @@ def main():
     study_race()
     grade_only()
     revised_drill(83, b"DELAYED FALL", [(1,1),(0,1)], 0x346)
+    revised_drill(45, b"LOW RELEASE", [(4,2,5)], 0x348)
     revised_drill(33, b"TWIN CROSSES", [(1,3),(4,0,3)], 0x344)
     revised_drill(66, b"DOUBLE DIVE", [(2,3,3,13),(4,0,3)], 0x342)
     revised_drill(82, b"SAVE THE GAP", [(2,1),(3,3),(5,3),(4,1)], 0x340)

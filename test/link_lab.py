@@ -11,7 +11,7 @@ DRILLS = [
     ([(3,0),(0,1)], [(3,2),(0,1)]),
     ([(3,2),(0,1)], [(3,0),(0,1)]),
     ([(1,1),(6,1)], [(1,1),(6,3)]),
-    ([(4,0)], [(3,0,4)]),
+    ([(3,0,5)], [(4,2,5)]),
     ([(6,2),(4,0),(4,2)], [(6,2),(4,0),(3,2,4)]),
     ([(1,0),(6,2),(4,0),(3,2,4)], [(2,0),(6,2),(4,0),(3,2,4)]),
 ]
@@ -39,6 +39,10 @@ def main():
         attempt(r, bad)
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
         assert not r.nes[active_slot_base(r)+offset]
+        if i == 5:
+            # Overshooting with yellow on the left clears the column
+            # but leaves the blue and yellow layers out of alignment.
+            assert r.ram(0x781B,2) == [1,1] and r.r("P1::vcount") == 2
         final = r.ram(0x400,128)
         assert final != opening
         stats = r.ram(0x7817,9)
@@ -55,19 +59,20 @@ def main():
         assert r.ram(0x400,128) == opening
         attempt(r, good)
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
-        assert r.nes[0x781B] == (2,2,2,3,2,2,2,2)[i]
+        assert r.nes[0x781B] == (2,2,2,3,2,3,2,2)[i]
         if i == 4:
             assert r.nes[0x783E] == 2
         if i >= 5:
             assert not any(r.ram(0x400,128))
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
         first_time = frames(r)
-        assert int.from_bytes(r.ram(active_slot_base(r)+0x2D0+2*i,2), "little") == first_time
+        clock = 0x348 if i == 5 else 0x2D0+2*i
+        assert int.from_bytes(r.ram(active_slot_base(r)+clock,2), "little") == first_time
         back_to_picker(r)
         select_lesson(r, 40+i)
         attempt(r, good)
         assert r.ram(active_slot_base(r)+offset,4) == [1,5,len(good),3]
-        assert int.from_bytes(r.ram(active_slot_base(r)+0x2D0+2*i,2), "little") == min(first_time, frames(r))
+        assert int.from_bytes(r.ram(active_slot_base(r)+clock,2), "little") == min(first_time, frames(r))
         if i < 7:
             back_to_picker(r)
     r.step(0,8)
