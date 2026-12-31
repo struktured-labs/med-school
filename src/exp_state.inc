@@ -159,6 +159,7 @@ trn_waves   = $7858      ; [7]
 trn_lines   = $7860      ; [7]
 trn_col     = $7868      ; [7]
 trn_row     = $7870      ; [7]
+trn_credit  = $7877      ; [7] 0 no per-drop goal, 1 hit, $FF miss
 TRN_LAST    = $7880
 TRN_HISTORY = $7A00
 .assert TRN_HISTORY + 6*$100 = $8000, error, "review buffer boundary"

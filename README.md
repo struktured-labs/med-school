@@ -98,7 +98,9 @@ board. DOWN steps from the first drop forward. UP steps back from the
 last drop. LOCKED shows the capsule before any clears. The arrow marks
 the row of its left or bottom half. AFTER shows the board once the
 matches and gravity finish, before any following junk arrives. The middle
-column lists the drop, waves, lines and landing coordinates. NEXT shows
+column lists the drop, waves, lines and landing coordinates. When a drill
+or case scores each drop separately, HIT or MISS tells you whether your
+placement counted toward the goal. NEXT shows
 the preview you had when you placed that capsule. LEFT returns
 to the score, SELECT retries and B returns to the list.
 

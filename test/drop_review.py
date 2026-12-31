@@ -31,6 +31,14 @@ def check_markers(screen, player=None, coach=None):
     assert b"SELECT: RETRY   B: LIST" in screen[26*32:27*32]
 
 
+def check_credit(screen, objective, turn, waves, lines):
+    # Judge the placed board independently of the cartridge counters.
+    earned = {gp.OBJ_SEND: lines >= 2, gp.OBJ_RELAY: waves >= 2,
+              8: lines >= 1, gp.OBJ_PULSE: waves == 2-turn%2}.get(objective)
+    expected = b"" if earned is None else b"HIT" if earned else b"MISS"
+    assert screen[7*32+13:7*32+19].strip() == expected, (objective, turn, waves, lines)
+
+
 def check_preview(screen, pill):
     assert screen[21*32+14:21*32+18] == b"NEXT"
     assert screen[22*32+15:22*32+17] == bytes((0xE5+pill//3, 0xE9+pill%3))
@@ -101,6 +109,7 @@ def check_drill(idx, route, result, missed=None):
             order.reverse()
         for turn,(before,after,waves,lines,x,y,preview) in order:
             screen = press(direction)
+            check_credit(screen,r.nes[0x7819],turn,waves,lines)
             check_preview(screen,preview)
             check_board(screen,4,before)
             check_board(screen,20,after)
@@ -166,6 +175,7 @@ def check_case(pid, miss):
         check_board(screen,4,locked)
         board,waves,lines = gp.settle_board(locked)
         check_board(screen,20,board)
+        check_credit(screen,rec["obj"],turn,waves,lines)
         assert f"WAVE{waves:2d}".encode() in screen
     assert tap(BTN_DOWN) == overview
     tap(BTN_UP)
@@ -189,5 +199,5 @@ if __name__ == "__main__":
     check_drill(55, start+[tuck], 1)
     check_case(180, True)
     check_case(197, False)
-    for pid in (198,199,215,233,251):
+    for pid in (143,161,198,199,215,233,251):
         check_case(pid, False)

@@ -1453,6 +1453,21 @@ trn_study:
   sta PPUDATA
   rts
 @show_step:
+  ldx trn_step
+  lda trn_credit-1,x
+  beq @stats
+  asl
+  ldy #19
+  bcc :+
+  iny
+:
+  lda #7
+  ldx #14
+  jsr ui_set_rc
+  tya
+  tax
+  jsr @text
+@stats:
   ; The six tiles between bottles fit a two-digit counter and label.
   ldx #0
   stx exp_tmp4
@@ -1668,12 +1683,12 @@ trn_study:
      .byte <st_board_med,<st_board_hi_sp,<st_board_germs,<st_board_junk
      .byte <st_board_link,<st_board_after,<st_board_controls,<st_board_compare
      .byte <st_board_back,<st_board_locked,<st_board_case,<st_board_caps
-     .byte <st_board_coach,<st_board_flipped,<st_board_race
+     .byte <st_board_coach,<st_board_flipped,<st_board_race,<st_hit,<st_miss
 @hi: .byte >st_board_first,>st_board_next,>st_board_par,>st_board_low
      .byte >st_board_med,>st_board_hi_sp,>st_board_germs,>st_board_junk
      .byte >st_board_link,>st_board_after,>st_board_controls,>st_board_compare
      .byte >st_board_back,>st_board_locked,>st_board_case,>st_board_caps
-     .byte >st_board_coach,>st_board_flipped,>st_board_race
+     .byte >st_board_coach,>st_board_flipped,>st_board_race,>st_hit,>st_miss
 @next: .byte "NEXT"
 @plan_label: .byte "PLAN"
 @attr:
@@ -1729,7 +1744,9 @@ record_drop:
 @saved:
   ; Both modes are still in Bank 1 here. Collect the stats once,
   ; before the evaluator advances exp_caps_used or checks the goal.
-  ; Count qualifying locks, not lines within a single attack.
+  ; X is still the lock index. Keep the verdict alongside the snapshot.
+  lda #0
+  sta trn_credit,x
   lda exp_obj_type
   cmp #OBJ_PULSE
   bne :+
@@ -1759,9 +1776,11 @@ record_drop:
   cmp #2
   bcc @missed
 @credit:
+  inc trn_credit,x
   inc exp_successes
   jmp @track
 @missed:
+  dec trn_credit,x
   ; Puzzle uses the same byte to follow its recommended route.
   lda exp_mode
   cmp #EXP_TRAINING
