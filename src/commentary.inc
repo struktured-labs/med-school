@@ -167,14 +167,6 @@ pc_start:
   .endrepeat
   dex
   bne @blank               ; 60 * 16 = 960
-  ldx #0
-@attr:
-  lda pc_attr,x
-  sta PPUDATA
-  inx
-  cpx #64
-  bne @attr
-
   jsr pc_draw_static
 
   lda #1
@@ -1432,50 +1424,45 @@ pc_putc:
 @r:
   rts
 
-pc_name:                   ; A = player
+pc_colorname:
+  ldx pc_c                  ; 1..3 follow P1, P2 and CPU
+  inx
+  inx
+  bne pc_word
+
+pc_name:                    ; A = player
   tax
-  bne @second
-  lda #'P'
-  jsr pc_putc
-  lda #'1'
-  jmp pc_putc
-@second:
+  beq :+
   lda game_mode
   cmp #1
-  beq @cpu
-  lda #'P'
-  jsr pc_putc
-  lda #'2'
-  jmp pc_putc
-@cpu:
-  lda #'C'
-  jsr pc_putc
-  lda #'P'
-  jsr pc_putc
-  lda #'U'
-  jmp pc_putc
-
-pc_colorname:
-  lda pc_c
-  sec
-  sbc #1
-  asl a
-  asl a
-  asl a                    ; 8 bytes per name
-  tax
-@l:
-  lda pc_cnames,x
-  beq @r
-  txa
+  bne :+
+  inx                       ; P2 is the CPU
+:
+pc_word:
+  tya
   pha
-  lda pc_cnames,x
+  ldy pc_offsets,x
+@next:
+  lda pc_words,y
+  beq @done
   jsr pc_putc
+  iny
+  bne @next
+@done:
   pla
-  tax
-  inx
-  jmp @l
-@r:
+  tay
   rts
+
+pc_offsets:
+  .byte 0, pc_word_p2-pc_words, pc_word_cpu-pc_words
+  .byte pc_word_red-pc_words, pc_word_yellow-pc_words, pc_word_blue-pc_words
+pc_words:
+  .byte "P1",0
+pc_word_p2:     .byte "P2",0
+pc_word_cpu:    .byte "CPU",0
+pc_word_red:    .byte "RED",0
+pc_word_yellow: .byte "YELLOW",0
+pc_word_blue:   .byte "BLUE",0
 
 pc_num:                    ; A = 0..255, no leading zeroes
   ldx #0
@@ -1508,11 +1495,6 @@ pc_num:                    ; A = 0..255, no leading zeroes
 @skip:
   pla
   rts
-
-pc_cnames:
-  .byte "RED",0,0,0,0,0
-  .byte "YELLOW",0,0
-  .byte "BLUE",0,0,0,0
 
 ; ------------------------------------------------------------- styled chart
 ; Pause screen art lives in BG pattern table 1 (see tools/pause_chr.py).
@@ -1562,6 +1544,16 @@ pc_location:
 .endmacro
 
 pc_draw_static:
+  ; The blank tile fill has already advanced the PPU to $27C0.
+  ldy #0
+@attributes:
+  ldx pc_attr,y
+  lda pc_attr+1,y
+  jsr @fill
+  iny
+  iny
+  cpy #pc_attr_end-pc_attr
+  bcc @attributes
   ldy #0
   ; The horizontal tees must replace both vertical rails at every divider.
   lda #$84                    ; vertical increment for both sides
@@ -1671,13 +1663,16 @@ pc_draw_static:
   chart_item 26, 2, pc_list-pc_title
 
 ; pause palette (rendering off)
-pc_load_pal:
+b1_palette_start:
   bit PPUSTATUS
   lda #$3F
   sta PPUADDR
   lda #0
   sta PPUADDR
-  ldx #0
+  tax
+  rts
+pc_load_pal:
+  jsr b1_palette_start
 @l:
   lda pc_palette,x
   sta PPUDATA
@@ -1692,27 +1687,19 @@ pc_meter_stage = pc_org      ; analysis-only scratch, free once the chart is dra
 PC_CELLS = 5
 
 pc_meters:
-  lda pc_meter_stage
-  bne @second
-  lda #0
-  sta pc_who
-  lda #14
-  sta pc_row
-  jsr pc_meter_row
-  lda #1
-  sta pc_meter_stage
-  rts
-@second:
+  ldx pc_meter_stage
+  beq @row
   lda vs_mode
   beq @done
-  lda #1
-  sta pc_who
-  lda #15
+@row:
+  stx pc_who
+  txa
+  clc
+  adc #14
   sta pc_row
   jsr pc_meter_row
 @done:
-  lda #2
-  sta pc_meter_stage
+  inc pc_meter_stage
   rts
 
 ; stage 3: if the chart shows danger, the VITALS band turns red
@@ -1730,27 +1717,18 @@ pc_danger_attr:
 @no:
   rts
 @yes:
-  lda #$C8                 ; attribute table $27C0 + 8 (tile rows 4-7)
-  sta hudbuf+2
-  lda #$27
-  sta hudbuf+1
-  lda #$11
-  sta hudbuf+3
-  lda #0
-  sta hudbuf+4
-  sta hudbuf+5
-  sta hudbuf+6
-  sta hudbuf+7
-  sta hudbuf+8
-  lda #$44
-  sta hudbuf+9
-  lda #7
-  sta hudbuf
-  lda #0
-  sta hudbuf+10
+  ldx #10
+@queue:
+  lda @warning,x
+  sta hudbuf,x
+  dex
+  bpl @queue
   lda #2
   sta nmi_ready
   rts
+@warning:
+  ; Seven attributes at $27C8, leaving the right margin untouched.
+  .byte 7, $27, $C8, $11, 0, 0, 0, 0, 0, $44, 0
 ; X = record base. Carry set if that bottle is in danger.
 @danger:
   lda pc_rec+F_NECK,x
@@ -1777,20 +1755,6 @@ pc_meter_row:
   jsr pc_location
   sta hudbuf+2
   stx hudbuf+1
-  ; scale: the largest colour count fills the meter
-  ldx pc_base
-  lda pc_rec+F_C,x
-  sta pc_t0
-  lda pc_rec+F_C+1,x
-  cmp pc_t0
-  bcc @m1
-  sta pc_t0
-@m1:
-  lda pc_rec+F_C+2,x
-  cmp pc_t0
-  bcc @m2
-  sta pc_t0
-@m2:
   ldy #0                   ; output index
   ldx #0                   ; colour 0..2
 @colour:
@@ -1803,15 +1767,8 @@ pc_meter_row:
   adc pc_base
   tax
   lda pc_rec+F_C,x
-  sta pc_t1                ; count
-  ; filled cells = count, capped at PC_CELLS (exact counts are in the text)
-  lda pc_t1
-  cmp #PC_CELLS+1
-  bcc @cap
-  lda #PC_CELLS
-@cap:
+  ; One filled cell per germ. The fixed-width loop caps the bar.
   sta pc_t2
-@cells:
   ldx pc_c
   lda #PC_CELLS
   sta pc_t5
@@ -1864,12 +1821,9 @@ pc_analyzing: .byte "READING THE CHART...",0
 pc_palette:
   .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$30,$1A,$2A, $0F,$27,$38,$28
 pc_attr:
-  .byte $D5, $F5, $F5, $F5, $F5, $F5, $F5, $75
-  .byte $55, $55, $55, $55, $55, $55, $55, $55
-  .byte $55, $55, $55, $55, $55, $55, $55, $55
-  .byte $55, $55, $55, $05, $05, $05, $05, $45
-  .byte $55, $55, $55, $55, $55, $55, $55, $55
-  .byte $99, $AA, $AA, $AA, $AA, $AA, $AA, $66
-  .byte $55, $55, $55, $55, $55, $55, $55, $55
-  .byte $55, $55, $55, $55, $55, $55, $55, $55
+  ; Length and attribute for each run, including the final blank band.
+  .byte 1,$D5, 6,$F5, 1,$75
+  .byte 19,$55, 4,$05, 1,$45
+  .byte 8,$55, 1,$99, 6,$AA, 1,$66, 16,$55
+pc_attr_end:
 .segment "BANK1"

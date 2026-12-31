@@ -1564,12 +1564,7 @@ trn_study:
   jsr trn_board_text
   jsr prepare_card
   ; Gameplay colors in palette zero, including the Pastel variant.
-  bit PPUSTATUS
-  lda #$3F
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  tax
+  jsr b1_palette_start
 @pal:
   lda palette,x
   sta PPUDATA

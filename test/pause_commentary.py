@@ -310,12 +310,24 @@ def run_scenario(name, mode, b1, b2, expected):
     meter_rows = [14] + ([15] if mode else [])
     for y in meter_rows:
         row = raw[y*32:(y+1)*32]
+        board = (b1 if y == 14 else b2)().b
+        for color, column in enumerate((11,18,25),1):
+            filled = min(5, board.count(V(color)))
+            expected_bar = bytes([0x3A+color]*filled + [0x3F]*(5-filled))
+            assert row[column:column+5] == expected_bar, (name,y,color,filled,row)
         assert row[10] == 0x5D and row[17] == 0x5F and row[24] == 0x60, f"{name}: virus meter missing on row {y}"
     attr = raw[0x3C0:]
     danger = name in ("1p_choked", "vs_cpu_neck", "2p_blocked")
     want = [0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x44] if danger else [0x55]*7
     assert list(attr[8:15]) == want, f"{name}: VITALS band colour {list(attr[8:15])} != {want}"
-    assert attr[0] == 0xD5 and attr[41] == 0xAA, f"{name}: banner/RX colour zones wrong"
+    # Check each full band including the right edge. A short run
+    # moves every subsequent palette boundary by one attribute.
+    plain = bytes([0x55]*8)
+    bands = [bytes.fromhex("d5 f5 f5 f5 f5 f5 f5 75"),
+             bytes(want + [0x55]), plain,
+             bytes.fromhex("55 55 55 05 05 05 05 45"), plain,
+             bytes.fromhex("99 aa aa aa aa aa aa 66"), plain, plain]
+    assert attr == b"".join(bands), (name, attr.hex())
     assert 2 in seen and 3 in seen and 4 in seen and 6 in seen
     d = diff(before, protected(r))
     assert not d, f"{name}: RAM changed while paused: {d}"
