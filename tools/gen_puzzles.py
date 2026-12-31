@@ -1598,13 +1598,13 @@ CELL_PAIRS = bytes([
     23, 136, 15, 134, 7, 0, 23, 140, 8, 32, 7, 149, 15, 140, 135, 132,
     29, 166, 15, 15, 47, 24, 150, 32, 1, 16, 8, 16, 15, 131, 96, 9,
     135, 133, 40, 146, 131, 140, 137, 140, 37, 160, 31, 38, 39, 0, 141, 16,
-    1, 8, 141, 149, 8, 0, 135, 138, 131, 16, 7, 138, 45, 158, 30, 96,
+    1, 8, 141, 149, 8, 0, 135, 138, 131, 16, 7, 138, 45, 158, 31, 8,
     132, 133, 40, 35, 209, 27, 17, 0, 23, 189, 142, 16, 135, 16, 31, 144,
     31, 32, 133, 145, 9, 0, 144, 24, 147, 32, 36, 8, 39, 32, 32, 147,
-    54, 81, 24, 144, 146, 40, 145, 132, 27, 43, 43, 35, 161, 7, 38, 80,
+    54, 81, 24, 144, 146, 40, 145, 132, 27, 43, 43, 35, 161, 7, 31, 16,
     148, 24, 16, 108, 72, 0, 47, 0, 47, 146, 44, 129, 154, 40, 1, 0,
-    28, 0, 7, 131, 30, 32, 39, 16, 132, 136, 135, 139, 25, 128, 32, 228,
-    24, 229, 92, 9, 134, 139, 84, 9, 23, 23, 0, 144, 96, 17, 16, 15,
+    28, 0, 7, 131, 104, 17, 39, 16, 132, 136, 135, 139, 25, 128, 32, 228,
+    24, 229, 92, 9, 134, 139, 84, 9, 23, 23, 1, 7, 96, 17, 16, 15,
 ])
 
 
@@ -1643,32 +1643,36 @@ def pack_cells(cells):
             tag = (6 if link == 4 else 15) + PILL_ID[value & 3, partner & 3]
         assert 0 <= tag < 24 and cursor <= j
         gap = j-cursor
-        # Prefer a consistent floor tag even when a short skip fits.
+        # A short skip can name the same cell as a floor-relative
+        # offset. Keep both choices until we see the surrounding words.
         floor = (cursor+15) & ~15
-        code = {0: 7, 1: 5, 16: 4}.get(j-floor, gap if gap < 4 else 6)
+        relative = {0: 7, 1: 5, 16: 4}.get(j-floor)
         if link:
-            # Four frequent positions cover most links. The absolute
-            # escape still reaches every cell with a seven-bit index.
-            if code not in (0, 1, 7):
-                code = 6
-            data.append(48 + (tag-6)*4 + (code & 3))
+            base = 48 + (tag-6)*4
+            codes = [3] if relative == 7 else []
+            limit, escape = 2, 2
         else:
-            data.append(tag << 3 | code)
-        if code == 6:
-            data.append(j)
+            base = tag << 3
+            codes = [relative] if relative is not None else []
+            limit, escape = 4, 6
+        if gap < limit:
+            codes.append(gap)
+        if codes:
+            data.append(bytes(base+c for c in codes))
+        else:
+            data.extend((bytes([base+escape]), bytes([j])))
         cursor = j+1
     assert 0 < len(data) <= 128  # mask2 scratch
-    # A greedy pair can prevent a longer match starting one byte later.
-    # Compare every phrase with the cost of the optimal remaining suffix.
-    stream = bytes(data)
-    best = [b""]*(len(stream)+1)
-    for i in reversed(range(len(stream))):
-        best[i] = stream[i:i+1] + best[i+1]
-        for word, token in CELL_PHRASES[stream[i]]:
-            if stream.startswith(word, i):
-                candidate = token + best[i+len(word)]
-                if len(candidate) < len(best[i]):
-                    best[i] = candidate
+    # Minimize suffix length over all matching phrases and literal choices.
+    best = [b""]*(len(data)+1)
+    for i in reversed(range(len(data))):
+        best[i] = data[i][:1] + best[i+1]
+        for start in data[i]:
+            for word, token in CELL_PHRASES[start]:
+                end = i+len(word)
+                if end <= len(data) and len(best[end])+1 < len(best[i]):
+                    if all(c in data[k] for k, c in enumerate(word, i)):
+                        best[i] = token + best[end]
     return len(best[0]), list(best[0])
 
 

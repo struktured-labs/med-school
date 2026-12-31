@@ -187,6 +187,10 @@ def puzzle_records():
 def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
+    # One row above the floor, links can use skip-one even though
+    # their four position codes have no floor-plus-one abbreviation.
+    assert gp.pack_cells([(112, 0x41), (113, 0x31)]) == (1, [49])
+    assert gp.pack_cells([(112, 0x11), (104, 0x21)]) == (1, [85])
     layouts = set()
     for pid, rec in recs.items():
         board = [0] * 128
