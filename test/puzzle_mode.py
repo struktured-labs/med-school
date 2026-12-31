@@ -295,6 +295,13 @@ def verify_all_puzzles_offline(recs, sols):
         if pid in (2,3,4,72,74,76):
             assert gp.count_viruses(board) == 2 and lines == 2
             assert waves == (1 if pid in (3,72) else 2)
+        if pid in (74,76):
+            wins = []
+            for pose in gp.reachable_locks(board):
+                end, w, l = gp.lock_capsule(board, rec["queue"][0], *pose)
+                if not gp.count_viruses(end):
+                    wins.append(pose)
+            assert wins == sol, (pid, wins)
         if rec["diff"] and rec["cat"] in (0,4):
             assert len(rec["cells"]) >= (24 if rec["cat"] == 0 else 38)
             assert rec["par"] == (1 if rec["cat"] == 0 else 1 + rec["diff"])
@@ -770,6 +777,17 @@ def replay_buckets(recs, sols):
                 last = (3,5,2) if pid == 81 else (3,5,0)
                 solve_active(r,pid,recs[pid],{"solution":[(3,2,2),last]},expect_pass=False)
                 assert r.r("P1::vcount") == 1 and r.nes[0x784D] == 1
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+            if pid in (74,76):
+                # The flat double in 75 only hits one germ. In 77 the
+                # upright release delivers three halves instead of four.
+                miss = (2,2,0) if pid == 74 else (3,2,1)
+                solve_active(r,pid,recs[pid],{"solution":[miss]},expect_pass=False)
+                assert r.r("P1::vcount") == 1
+                assert r.ram(0x781B,2) == ([1,2] if pid == 74 else [1,1])
+                if pid == 76:
+                    assert [r.nes[0x400+8*y+2] for y in (13,14,15)] == [3,3,7]
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 73:

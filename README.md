@@ -334,8 +334,8 @@ floor. Each board has a decoy stack with no germ.
 
 In Neck Escape case 74, watch where the spare half will land. It can
 block the neck even after the last germ disappears. Cases 73, 75 and 77 ask for
-two lines in one drop. Look for adjacent stacks or a gap underneath
-the crowded neck. Cases 48 and 80 require aiming both drops. Existing
+two lines in one drop. In 75 the obvious double leaves a buried germ.
+In 77 a hanging half needs another of its color to fall with it. Cases 48 and 80 require aiming both drops. Existing
 grades carry over.
 
 Medium 1-Move Clear has four cascades and two upright slides.

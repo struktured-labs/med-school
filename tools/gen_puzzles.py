@@ -430,10 +430,6 @@ def build_cat3(diff, var):
 
 
 def build_cat4(diff, var):
-    b = [0] * 128
-    c1 = rot_colors(1, var)
-    c2 = rot_colors(2, var)
-    c3 = rot_colors(3, var)
     if diff == 0:
         if var == 3:
             # Drop a hanging half onto a raised shelf.
@@ -442,23 +438,19 @@ def build_cat4(diff, var):
             # Clear both the stack and the high row with an upright pair.
             return easy_columns(var, ['r','by','','','..........Rrr','..............Y',
                                       '..............Y','..............Y'], ['ry','by'], OBJ_NECK_CLR)
-        if var in (0,2,4):
-            # Red is anchored in the neck. Match the neighboring stack,
-            # or let the released half fall into one of two floor gaps.
-            for y in range(3,6):
-                b[idx(y,3)] = germ(c1) if y == 5 else single(c1)
-            if var == 0:
-                for y in range(3,6):
-                    b[idx(y,2)] = germ(c2) if y == 5 else single(c2)
-                b[idx(15,3)] = single(c3)
-            else:
-                row = (4,5,6) if var == 2 else (0,1,3)
-                for x in row:
-                    b[idx(15,x)] = germ(c2) if x == row[0] else single(c2)
-                b[idx(15,7)] = single(c3)
-                b[idx(14,7)] = single(c1)
-            first = (c2,c1) if var != 4 else (c1,c2)
-            return b, [PILL_ID[first], PILL_ID[c2,c3]], 1, OBJ_NECK_CLR, 0, 0
+        if var == 2:
+            # The obvious double hits a junk tower. Stand upright so
+            # the top color drops through the vacated stack instead.
+            return easy_columns(var, ['b','by','...........yy','.......Yyy.Rr','rb','b','',''],
+                                ['yr','yb'], OBJ_NECK_CLR, (5,2,'yr'))
+        if var == 4:
+            # Stack the spare on a hanging half. Both fall to the pair
+            # below when the neighboring tower breaks.
+            return easy_columns(var, ['yr','b','Yy','..........R.r','rb','by','','rb'],
+                                ['ry','yb'], OBJ_NECK_CLR, (4,2,'yr'))
+        if var == 0:
+            return easy_columns(var, ['','','..........Yyy','b.........Rrr','','','',''],
+                                ['yr','yb'], OBJ_NECK_CLR)
         # The loose half left of the germ stack would land on the
         # junk column at row 3, still inside the neck.
         assert var == 1
