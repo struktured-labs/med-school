@@ -80,7 +80,7 @@ def check_case(pid, miss):
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*3:
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*4:
         tap(btn)
     if pid == 197:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):

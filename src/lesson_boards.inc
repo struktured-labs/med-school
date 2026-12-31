@@ -10,9 +10,14 @@ trn_rec_hi:
   .byte >.ident(.sprintf("trn_rec_%d",number))
 .endrepeat
 
-; The picker reads only the budget in Bank 1. Store board data once in
-; Bank 2 beside the common loader, with the budget defined by the header.
+; Pointer arrays stay in the loader bank. Store the early records with
+; the coach text. Both banks use the same packed format.
+TRN_SPLIT = 36
+.segment "BANK1_RO"
 .macro lesson number, budget, objective, param, speed_id, count
+  .if number = TRN_SPLIT
+    .segment "BANK2_RO"
+  .endif
   .ident(.sprintf("trn_par_%d",number)) = budget
   .ident(.sprintf("trn_rec_%d",number)):
   .assert budget <= 7 .and speed_id <= 2 .and param <= 7, error, "lesson header overflow"

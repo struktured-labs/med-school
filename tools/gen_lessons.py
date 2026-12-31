@@ -48,13 +48,17 @@ def coach_text(source):
         lines.append(data(pairs[start:start+16]))
     for i, (original, encoded) in enumerate(zip(strings, packed)):
         assert b"".join(phrases[k] for k in encoded) == original
-        if original not in strings[:i]:
+        # Keep the three tips immediately after each title. The coach
+        # advances over each terminator instead of storing 192 pointers.
+        if i % 5 != 4 or original not in strings[:i]:
             lines += [f"trn_line_{i}:", data(encoded + b"\0")]
-    for j, label in enumerate(labels):
+    for j in (0, 4):
+        label = labels[j]
         for part, op in (("lo","<"), ("hi",">")):
             lines.append(f"trn_{label}_{part}:")
-            for line in strings[j::len(labels)]:
-                lines.append(f"  .byte {op}trn_line_{strings.index(line)}")
+            for i in range(j,len(strings),len(labels)):
+                ref = i if j == 0 else strings.index(strings[i])
+                lines.append(f"  .byte {op}trn_line_{ref}")
     return lines + [".popseg"]
 
 
@@ -90,6 +94,7 @@ def assemble(source):
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
         count, data = pack_cells(cells)
+        assert 3 + len(pack_queue(queue)) + count <= 128, title
         lines += [f"; {title}",
                   f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}, {count}",
                   "  .byte " + ", ".join(map(str, pack_queue(queue)))]

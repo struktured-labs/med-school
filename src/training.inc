@@ -798,36 +798,38 @@ trn_coach_draw:
   ldy #UI_MR
   jsr b1_hline
 
-  ; 3-line Coach Tip (rows 11, 13, 15)
+  ; Skip the title and advance past each compressed tip terminator.
   ldx exp_lesson
-  lda trn_tip1_lo,x
+  lda trn_name_lo,x
   sta exp_ui_ptr
-  lda trn_tip1_hi,x
+  lda trn_name_hi,x
   sta exp_ui_ptr+1
+  ldy #0
+@title:
+  lda (exp_ui_ptr),y
+  beq @first_tip
+  iny
+  bne @title
+@first_tip:
   lda #11
-  ldx #3
-  jsr b1_set_rc
-  jsr b1_puts
-
-  ldx exp_lesson
-  lda trn_tip2_lo,x
+  sta exp_tmp4
+@tip:
+  tya
+  sec
+  adc exp_ui_ptr
   sta exp_ui_ptr
-  lda trn_tip2_hi,x
-  sta exp_ui_ptr+1
-  lda #13
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  lda exp_tmp4
   ldx #3
   jsr b1_set_rc
-  jsr b1_puts
-
-  ldx exp_lesson
-  lda trn_tip3_lo,x
-  sta exp_ui_ptr
-  lda trn_tip3_hi,x
-  sta exp_ui_ptr+1
-  lda #15
-  ldx #3
-  jsr b1_set_rc
-  jsr b1_puts
+  jsr b1_puts              ; Y points at the terminator
+  inc exp_tmp4
+  inc exp_tmp4
+  lda exp_tmp4
+  cmp #17
+  bcc @tip
 
   lda trn_best
   ora trn_best+1
@@ -2201,6 +2203,30 @@ trn_result_tick:
 ; -------------------------------------------------------------
 ;  Phase 2 Residency Lessons 1-64 Data (BANK1_RO)
 ; -------------------------------------------------------------
+; The shared loader in Bank 2 points at a packed lesson in Bank 1.
+; Copy exactly its header, capsule queue and compressed board before
+; returning. The first review snapshot reuses this space after launch.
+trn_stage:
+  ldy #0
+  lda (exp_ui_ptr),y
+  and #7
+  lsr
+  clc
+  adc #3                   ; last byte index before board data
+  ldy #2
+  adc (exp_ui_ptr),y
+  tay
+@copy:
+  lda (exp_ui_ptr),y
+  sta TRN_HISTORY,y
+  dey
+  bpl @copy
+  lda #<TRN_HISTORY
+  sta exp_ui_ptr
+  lda #>TRN_HISTORY
+  sta exp_ui_ptr+1
+  rts
+
 .segment "BANK1_RO"
 
 b1_ui_palette:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline physics-verified puzzle generator for Med School Case Files (Bank 2).
 
-Generates 198 verified puzzles: 11 categories x 3 difficulties x 6 puzzles each:
+Generates 216 verified puzzles: 12 categories x 3 difficulties x 6 puzzles each:
   Cat 0: 1-MOVE CLEAR  (6 Easy, 6 Med, 6 Hard)
   Cat 1: 2-MOVE COMBO  (6 Easy, 6 Med, 6 Hard)
   Cat 2: CHAIN SETUP   (6 Easy, 6 Med, 6 Hard)
@@ -15,6 +15,7 @@ Generates 198 verified puzzles: 11 categories x 3 difficulties x 6 puzzles each:
 
   Cat 9: CHAIN RELAY   (2, 3 or 5 cascades)
   Cat 10: PULSE CHECK (alternate one and two waves)
+  Cat 11: CLEAN SWEEP (no debris)
 
 Outputs:
   src/puzzle_data.inc         (ca65 BANK2_RO tables)
@@ -42,6 +43,7 @@ OBJ_CLEAR_ALL = 0
 OBJ_CHAIN_2X  = 1
 OBJ_COMBO_2L  = 2
 OBJ_NECK_CLR  = 3
+OBJ_EMPTY     = 4
 OBJ_SEND      = 5
 OBJ_RELAY     = 7
 OBJ_PULSE     = 9
@@ -252,6 +254,8 @@ def qualifies(obj, depth, waves, lines):
 
 
 def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
+    if obj_type == OBJ_EMPTY:
+        return not any(board_after)
     if count_viruses(board_after) > 0:
         return False
     if obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE):
@@ -1007,6 +1011,53 @@ def pulse_check(diff, var):
     return compose_case(cols, pair, queue, moves, OBJ_PULSE, len(queue), var, diff)
 
 
+def clean_sweep(diff, var):
+    """All germs and all halves must disappear on the same finish."""
+    shape = var // 2
+    pair = None
+    if shape == 0:
+        cols = ['YyyBbb','','','','','','','RrrYyy']
+        queue, moves = ['by','ry'], [(0,1),(7,3)]
+    elif shape == 1:
+        cols = ['Yyy','Rrr','','','','','bbb','Yyy']
+        queue, moves = ['ry','by'], [(0,2),(6,0)]
+    else:
+        cols = ['R','r','','','','Y','','']
+        pair = (14,1,'yy')
+        queue, moves = ['rr','yy'], [(2,0),(3,0)]
+    if diff == 1 and shape == 2:
+        cols = ['R..Y','r..Y','...Y','Yyy','Bbb','Y..B','...B','...B']
+        queue.insert(0,'yb')
+        moves.insert(0,(3,0))
+    elif diff == 1:
+        cols[3:5] = ['Bbb','Rrr']
+        queue.insert(0,'rb')
+        moves.insert(0,(3,2))
+    if diff == 2:
+        pair = None
+        cols = ['YyyBbb','...Y','...Y','...Y','...R','...R','...R','RrrYyy']
+        queue, moves = ['by','ry'], [(0,1),(7,3)]
+        layers = ['by','rb','yr']
+        if shape == 1:
+            cols[4:] = ['','','bbb','Yyy']
+            queue, moves = ['yb','by'], [(6,2),(0,1)]
+            layers = ['rb','yr','by']
+        if shape == 2:
+            cols[:4] = ['Yyy','Rrr','','']
+            queue, moves = ['yr','ry'], [(0,0),(7,3)]
+            layers = ['rb','yr','by']
+        for h, colors in enumerate(layers):
+            for col,color in enumerate(colors):
+                c = 3+col
+                cols[c] = cols[c].ljust(4+4*h,'.')+color.upper()+color*2
+                for j in (range(3) if col==0 else range(5,8)):
+                    cols[j]=cols[j].ljust(7+4*h,'.')+color.upper()
+            flip = (h + shape) % 2
+            queue.insert(0,colors[::-1] if flip else colors)
+            moves.insert(0,(3,2*flip))
+    return compose_case(cols,pair,queue,moves,OBJ_EMPTY,0,var,diff)
+
+
 def compose_case(cols, pair, queue, moves, obj, param, var, speed):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
@@ -1096,10 +1147,12 @@ def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    for cat in range(11):
+    for cat in range(12):
         for diff in range(3):
             for var in range(6):
-                if cat == 10:
+                if cat == 11:
+                    board, queue, par, obj_type, obj_param, speed, sol = clean_sweep(diff, var)
+                elif cat == 10:
                     board, queue, par, obj_type, obj_param, speed, sol = pulse_check(diff, var)
                 elif cat == 9:
                     board, queue, par, obj_type, obj_param, speed, sol = chain_relay(diff, var)
@@ -1122,7 +1175,7 @@ def main():
                     assert obj_param >= 2, case
                 base = board
                 for attempt in range(20):
-                    if diff:
+                    if diff and cat != 11:
                         seed = 10000 * attempt + 1000 * cat + 100 * diff + var
                         board, _ = add_busy_clutter(base, queue, par, obj_type, obj_param,
                                                     sol, diff, seed)
@@ -1137,7 +1190,8 @@ def main():
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
                     end_tuck = cat in (7,8,9,10) and var // 2 == 2
-                    if (cat == 3 or dig_tuck or end_tuck) and solve_puzzle(
+                    sweep_tuck = cat == 11 and diff < 2 and var >= 4
+                    if (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):
                         continue
                     break
@@ -1169,7 +1223,7 @@ def main():
     total_bytes = len(CELL_PAIRS)
     out = [
         "; Auto-generated by tools/gen_puzzles.py — DO NOT EDIT BY HAND",
-        f"; {len(puzzles)} verified puzzles (11 categories x 3 difficulties x 6 each)",
+        f"; {len(puzzles)} verified puzzles (12 categories x 3 difficulties x 6 each)",
         "",
         f"PUZ_COUNT = {len(puzzles)}",
         "PUZ_PER_BUCKET = 6",

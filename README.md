@@ -86,7 +86,7 @@ Personal bests use two bytes per lesson at $280–$2FF in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
-Puzzle has 198 cases in eleven categories. On the picker, SELECT jumps
+Puzzle has 216 cases in twelve categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
@@ -116,11 +116,17 @@ Medium three and Hard five. Six cases require a tuck.
 Pulse Check carries the exact wave order from Pulse Lab into 18 puzzles.
 Start with one wave, then two, alternating for two, three or five drops.
 Six boards need a tuck. Clearing everything in the wrong order still
-misses the goal. The first 180 cases and their grades carry over. Daily
-Dose draws five distinct categories in a random order each run.
+misses the goal.
+
+Clean Sweep requires an empty bottle when the last germ disappears.
+In four cases you must slide under a linked pair and clear the pieces
+it leaves behind. Hard starts with 51 or 54 cells and five drops. Look
+for a pair of crossings that can clear four lines together. The first
+198 cases and saved grades carry over. Daily Dose draws five distinct
+categories in a random order each run.
 
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
-from the 66 cases in that tier. MIXED draws from all 198. The filter
+from the 72 cases in that tier. MIXED draws from all 216. The filter
 is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
@@ -143,7 +149,7 @@ winning route earns the same grade. Viewing a hint leaves your save alone.
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 198 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 216 cases with controller
 input and checks the board after every lock. The first header byte packs
 two rotation bits per move for moves one through four. The fifth uses
 the high nibble of the objective byte. The second byte packs the target, speed and

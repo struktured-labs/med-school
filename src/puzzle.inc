@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (198 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (216 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -11,7 +11,7 @@ hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
 puz_filter  = $7849     ; mixed, easy, medium, hard
-PUZ_RANDOM = 11
+PUZ_RANDOM = 12
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -53,7 +53,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 198-case bucket fits in a byte. Reject the partial tail.
+; One full 216-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -111,7 +111,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..197) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..215) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -721,7 +721,7 @@ puz_picker_tick:
   sta exp_daily_step
   sta exp_daily_ok
   ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Categories 9 to 11 use a second mask.
+  ; run can start with any specialty. Categories 9 to 12 use a second mask.
   sta exp_tmp2
   sta exp_tmp3
   ldx #0
@@ -955,6 +955,10 @@ apply_preset_b2:
   bne @common
 @header:
   sta exp_ui_ptr+1
+  cpx #TRN_SPLIT
+  bcs :+
+  jsr call_stage_b1
+:
   ldy #0
 @common:
   ; Packed target/speed/par, goal, count. Only puzzles store rotations.
@@ -1193,6 +1197,18 @@ puz_eval_lock:
   jmp @not_met
 :
   lda exp_obj_type
+  cmp #OBJ_EMPTY
+  bne @other_goal
+  ldx #127
+@empty:
+  lda board1,x
+  bne @debris
+  dex
+  bpl @empty
+  jmp @passed
+@debris:
+  jmp @failed
+@other_goal:
   cmp #OBJ_PULSE
   beq @multi
   cmp #OBJ_RELAY
@@ -1357,6 +1373,24 @@ puz_result_draw:
   lda exp_obj_type
   cmp #OBJ_CHAIN_2X
   beq @chain
+  cmp #OBJ_EMPTY
+  bne :+
+  lda #<str_remain
+  sta exp_ui_ptr
+  lda #>str_remain
+  sta exp_ui_ptr+1
+  ldx #127
+  ldy #0
+@count_cells:
+  lda board1,x
+  beq @next_cell
+  iny
+@next_cell:
+  dex
+  bpl @count_cells
+  tya
+  jmp @progress
+:
   cmp #OBJ_PULSE
   bne :+
   lda #<str_beat
@@ -1816,6 +1850,7 @@ puz_cat_names:
   .byte "LINK BREAK  "
   .byte "CHAIN RELAY "
   .byte "PULSE CHECK "
+  .byte "CLEAN SWEEP "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1830,13 +1865,14 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_filtered:     .byte "RANDOM / 66",0
-str_puz_rnd_desc: .byte "RANDOM / 198",0
+str_filtered:     .byte "RANDOM / 72",0
+str_puz_rnd_desc: .byte "RANDOM / 216",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0
 str_puz_pass:     .byte "CASE SOLVED!",0
 str_puz_fail:     .byte "CASE MISSED",0
+str_remain:       .byte "CELLS LEFT:   ",0
 str_beat:         .byte "ON BEAT:      ",0
 str_relay:        .byte "CASCADES:     ",0
 str_puz_attacks:  .byte "ATTACKS:      ",0
