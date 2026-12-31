@@ -836,45 +836,70 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ;  Preset Board & Queue Loader (called from start_round via trampoline)
 ; -------------------------------------------------------------
-; Adjacent records are shorter than a page. Each low-byte wrap
-; advances the page. Only the untimed loader walks this table.
-; An odd case can borrow the preceding route. In that case point to
-; the preceding header and remember the offset to our own board.
+; Index pairs of cases by combined length. The first length is
+; floor(span/2) plus a signed adjustment stored with a bias of eight.
+; Return the record end in exp_tmp0 and the shared header skip in
+; exp_tmp4. Only this untimed loader walks the preceding spans.
 puz_pointer:
-  lda #0
-  sta exp_tmp4
-  txa
-  lsr
-  bcc @base
-  and #7
-  tay
-  txa
-  lsr
-  lsr
-  lsr
-  lsr
-  tax
-  lda puz_shared,x
-  ldx exp_puz_idx
-  and puz_cat_bits,y
-  beq @base
-  lda puz_ptr_lo,x
-  sec
-  sbc puz_ptr_lo-1,x
-  sta exp_tmp4
-  dex
-@base:
+  lda #<puz_rec_0
+  sta exp_ui_ptr
   lda #>puz_rec_0
   sta exp_ui_ptr+1
-  lda puz_ptr_lo,x
-  sta exp_ui_ptr
-@walk:
-  cpx #0
-  beq @done
-  dex
-  lda puz_ptr_lo+1,x
-  cmp puz_ptr_lo,x
+  lda exp_puz_idx
+  lsr
+  tax
+  lsr
+  tay
+  lda puz_splits,y
+  bcc :+
+  lsr
+  lsr
+  lsr
+  lsr
+:
+  and #15
+  sta exp_tmp4
+  lda puz_spans,x
+  and #127
+  sta exp_tmp0
+  lsr
+  clc
+  adc exp_tmp4
+  sec
+  sbc #8
+  ldy #0
+  sty exp_tmp4
+  tay
+  lda exp_puz_idx
+  lsr
+  tya
+  bcs @second
+  sta exp_tmp0
+  bcc @walk
+@second:
+  ldy puz_spans,x
+  bpl @own
+  ; Both cases read the first header. Skip the first grid after
+  ; reflecting the route, then decode through the end of the pair.
+  sta exp_tmp4
   bcs @walk
+@own:
+  sta exp_tmp1
+  lda exp_tmp0
+  sbc exp_tmp1              ; carry set by odd index
+  sta exp_tmp0
+  lda exp_tmp1
+  bne @add
+@walk:
+  dex
+  bmi @done
+  lda puz_spans,x
+  and #127
+@add:
+  clc
+  adc exp_ui_ptr
+  sta exp_ui_ptr
+  bcc @walk
   inc exp_ui_ptr+1
   bne @walk
 @done:
@@ -986,7 +1011,6 @@ apply_preset_b2:
   ldx #0
   stx exp_puz_idx
 @ok:
-  jsr puz_pointer
   ; Daily and Random have no individual category selected.
   lda exp_puz_idx
   ldx #$FF
@@ -1003,6 +1027,7 @@ apply_preset_b2:
   sta exp_obj_type
   lda puz_flags,x
   jsr puz_unpack_flags
+  jsr puz_pointer
   ldy #0
   sty hint_high
   lda exp_caps_par
@@ -1113,9 +1138,7 @@ apply_preset_b2:
 
   lda exp_mode
   cmp #EXP_TRAINING
-  bne @puzzle
-  lda exp_tmp0
-  bne @cells
+  beq @cells
 @puzzle:
   ldx #0
 @anchors:
@@ -1151,14 +1174,7 @@ apply_preset_b2:
   inx
   cpx exp_caps_par
   bcc @cue
-  ; Adjacent records are less than 256 bytes apart, including
-  ; the final record and its sentinel. Low-byte subtraction suffices.
-  ldx exp_puz_idx
-  lda puz_ptr_lo+1,x
-  sec
-  sbc exp_ui_ptr
 @cells:
-  sta exp_tmp0
   ; Expand the board into the idle second match mask. Coach review
   ; replaces this scratch with the full opening after decoding.
   ldx #0

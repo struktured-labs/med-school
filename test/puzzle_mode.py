@@ -78,7 +78,7 @@ def puzzle_records():
         return [int(x) for x in re.findall(r"\d+", line)]
     flags, goals = table("puz_flags"), table("puz_goals")
     assert len(flags) == len(goals)
-    shared = table("puz_shared")
+    spans, splits = table("puz_spans"), table("puz_splits")
     words = bytes(table("puz_words"))
     steps = table("puz_steps")
     endings = []
@@ -89,7 +89,7 @@ def puzzle_records():
             if token & 128:
                 break
         endings.append(text)
-    pairs = source.split("puz_pairs:")[1].split("puz_ptr_lo:")[0]
+    pairs = source.split("puz_pairs:")[1].split("puz_spans:")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
     assert len(numbers) == 256
     symbols = [bytes([i]) for i in range(128)]
@@ -105,6 +105,14 @@ def puzzle_records():
             continue
         if cur is not None and line.strip().startswith(".byte"):
             recs[cur]["bytes"] += [int(x, 16) for x in re.findall(r"\$([0-9A-Fa-f]{2})", line)]
+    # Verify each split against the actual emitted record boundaries,
+    # independent of the cart's pointer walk and sharing logic.
+    assert len(recs) == 2*len(spans) == 4*len(splits)
+    for i, span in enumerate(spans):
+        first, second = (len(recs[j]["bytes"]) for j in (2*i, 2*i+1))
+        assert first + second == span & 127
+        bias = (splits[i//2] >> (4*(i%2))) & 15
+        assert first == (first+second)//2 + bias - 8, i
     for pid, rec in recs.items():
         rec["endings"] = endings
         bs = rec["bytes"]
@@ -117,7 +125,7 @@ def puzzle_records():
         rec["obj"] = goals[group]
         rec["obj_param"] = flags[group] >> 5
         n = rec["par"]
-        if pid % 2 and shared[pid//16] >> (pid//2 % 8) & 1:
+        if pid % 2 and spans[pid//2] & 128:
             previous = recs[pid-1]
             assert previous["par"] == n
             cycle = (1, 2, 0)
