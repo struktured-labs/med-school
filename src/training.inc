@@ -223,23 +223,13 @@ b1_puts:
 @done:
   rts
 
-b1_put_grade:
-  cmp #6
-  bcc @ok
-  lda #0
-@ok:
-  tax
-  lda b1_grade_chars,x
-  sta PPUDATA
-  rts
-
 ; -------------------------------------------------------------
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
 trn_number:
   clc
   adc #1
-  jmp trn_put_number
+  jmp ui_put2d
 
 ; Training and Daily Dose never run together. Track the current
 ; path through the same session bytes. Ordinary play uses step zero.
@@ -337,7 +327,7 @@ trn_picker_draw:
   sta PPUDATA
   ldx exp_tmp6
   jsr trn_grade
-  jsr b1_put_grade
+  jsr ui_put_grade
   lda #')'
   sta PPUDATA
 
@@ -428,7 +418,7 @@ trn_page_hint:
   bne :+
   lda #1                  ; lessons 1 through 16 share the first page
 :
-  jsr trn_put_number
+  jsr ui_put2d
   b1_text 24, 5, st_prev_page
   rts
 
@@ -758,7 +748,7 @@ trn_coach_draw:
   ldx #23
   jsr ui_set_rc
   pla
-  jsr b1_put_grade
+  jsr ui_put_grade
   lda #' '
   sta PPUDATA
   lda exp_tmp4
@@ -842,7 +832,7 @@ trn_path_preview:
   pla
   tax
   jsr trn_grade
-  jsr b1_put_grade
+  jsr ui_put_grade
   lda exp_tmp6
   clc
   adc #PATH_COUNT
@@ -1071,7 +1061,7 @@ trn_study:
   bcs @hundreds
   stx PPUDATA
 :
-  jsr trn_put_number
+  jsr ui_put2d
   jmp @boards
 @lesson:
   lda exp_lesson
@@ -1086,7 +1076,7 @@ trn_study:
   jsr @text
   ldx exp_lesson
   jsr trn_grade
-  jsr b1_put_grade
+  jsr ui_put_grade
   jmp @boards
 @title:
   ldx exp_lesson
@@ -1444,7 +1434,7 @@ trn_study:
   sta PPUDATA
   jmp @more
 @double:
-  jsr trn_put_number
+  jsr ui_put2d
 @more:
   inc exp_tmp4
   lda exp_tmp4
@@ -1974,7 +1964,7 @@ trn_result_draw:
   bne :+
   b1_text 11, 5, st_blocked
   jsr neck_occupied
-  jsr trn_put_number
+  jsr ui_put2d
   jmp trn_result_grade
 :
   cmp #OBJ_HOLD
@@ -1986,19 +1976,19 @@ trn_result_draw:
   beq trn_result_grade
   bne trn_report_germs
 trn_finish_stats:
-  finish_stats b1_text, trn_put_number, str_lesson_lines, str_lesson_waves
+  finish_stats b1_text, ui_put2d, str_lesson_lines, str_lesson_waves
   jmp trn_result_grade
 trn_report_germs:
   lda P1::vcount
   beq trn_result_grade
   b1_text 11, 5, st_germs
   lda P1::vcount
-  jsr trn_put_number
+  jsr ui_put2d
 trn_result_grade:
   ; Grade & Stars (row 13 & 16)
   b1_text 13, 5, str_trn_rgrade
   lda exp_grade
-  jsr b1_put_grade
+  jsr ui_put_grade
 
   b1_text 16, 5, str_trn_rstars
   lda exp_stars
@@ -2128,18 +2118,18 @@ trn_feedback:
   jmp @progress
 @germs:
   lda P1::vcount
-  jmp trn_put_number
+  jmp ui_put2d
 @count:
   lda exp_successes
 @progress:
-  jsr trn_put_number
+  jsr ui_put2d
   lda #'/'
   sta PPUDATA
   lda exp_obj_param
-  jmp trn_put_number
+  jmp ui_put2d
 @debris:
   jsr occupied_cells
-  jmp trn_put_number
+  jmp ui_put2d
 trn_show_name:
   lda trn_name_lo,x
   sta exp_ui_ptr
@@ -2242,7 +2232,7 @@ trn_print_frames:
 @frac:
   sta exp_tmp0
   txa
-  jsr trn_put_number
+  jsr ui_put2d
   lda #'.'
   sta PPUDATA
   ; hundredths = frames + floor((2 * frames + 1) / 3)
@@ -2259,7 +2249,7 @@ trn_print_frames:
   jmp @third
 @decimal:
   txa
-  jsr trn_put_number
+  jsr ui_put2d
   lda #'S'
   sta PPUDATA
   rts
@@ -2307,21 +2297,6 @@ trn_ratio:
   lda #'/'
   sta PPUDATA
   stx PPUDATA
-  rts
-
-trn_put_number:
-  ldx #'0'
-@tens:
-  cmp #10
-  bcc @units
-  sbc #10
-  inx
-  jmp @tens
-@units:
-  stx PPUDATA
-  clc
-  adc #'0'
-  sta PPUDATA
   rts
 
 trn_result_tick:
@@ -2429,7 +2404,6 @@ b1_trn_attr:
 b1_coach_attr:
   .byte $5A,$AA,$00,$00,$FF,$55,$AA,$AA
 
-b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 ; First frame past each whole-second limit (NTSC).
 trn_limit_lo:
 .repeat 7, secno

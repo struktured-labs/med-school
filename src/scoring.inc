@@ -116,7 +116,7 @@ b2_best_daily:
 ; Preserve two digits below 100, handle case 252 and streaks to 255.
 b2_put_count:
   cmp #100
-  bcc b2_put2d
+  bcc @digits
   ldx #'1'
   cmp #200
   bcc :+
@@ -126,37 +126,9 @@ b2_put_count:
   stx PPUDATA
   sec
   sbc #100
-; Write 2 decimal digits (00..99) for value in A to PPUDATA. Clobbers A, X.
-b2_put2d:
-  ldx #0
-@t:
-  cmp #10
-  bcc @d
-  sbc #10
-  inx
-  jmp @t
-@d:
-  pha
-  txa
-  clc
-  adc #'0'
-  sta PPUDATA
-  pla
-  clc
-  adc #'0'
-  sta PPUDATA
-  rts
+@digits:
+  jmp ui_put2d
 
-; Write grade char ('-', 'D', 'C', 'B', 'A', 'S') for A=0..5 to PPUDATA
-b2_put_grade:
-  cmp #6
-  bcc @ok
-  lda #0
-@ok:
-  tax
-  lda b2_grade_chars,x
-  sta PPUDATA
-  rts
 
 ; Convert 24-bit score at (exp_ui_ptr) (3 bytes LE, in units of 100) to 8 ASCII digits in PPUDATA
 b2_put_score8:
@@ -647,7 +619,7 @@ exp_records_draw:
   sta PPUDATA
   ldy #3
   lda (exp_ui_ptr),y
-  jsr b2_put2d
+  jsr ui_put2d
   lda #' '
   sta PPUDATA
   ; Speed label (LO/MD/HI)
@@ -665,7 +637,7 @@ exp_records_draw:
   sta PPUDATA
   ldy #5
   lda (exp_ui_ptr),y
-  jsr b2_put_grade
+  jsr ui_put_grade
   jmp @next_1p
 @empty_1p:
   lda #<str_rec_empty
@@ -694,11 +666,11 @@ exp_records_draw:
 records_totals:
   ldy #SV_RES_CLEARED
   jsr b2_training_byte
-  jsr b2_put2d
+  jsr ui_put2d
   lda #'/'
   sta PPUDATA
   lda #TRN_LESSONS
-  jsr b2_put2d
+  jsr ui_put2d
   lda #<str_rec_stars
   sta exp_ui_ptr
   lda #>str_rec_stars
@@ -730,7 +702,7 @@ records_totals:
   lda exp_tmp6
   clc
   adc #1
-  jsr b2_put2d
+  jsr ui_put2d
   lda #'-'
   sta PPUDATA
   lda exp_tmp6
@@ -740,7 +712,7 @@ records_totals:
   bcc :+
   lda #TRN_LESSONS
 :
-  jsr b2_put2d
+  jsr ui_put2d
   lda #' '
   sta PPUDATA
 @rl_row:
@@ -749,7 +721,7 @@ records_totals:
   jsr b2_lesson
   iny
   lda (exp_ui_ptr),y
-  jsr b2_put_grade
+  jsr ui_put_grade
   lda #' '
   sta PPUDATA
   inc exp_tmp6
@@ -816,7 +788,6 @@ exp_records_tick:
 b2_rec_attr:
   .byte $5A,$00,$00,$FF,$AF,$55,$AA,$AA
 
-b2_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 b2_spd2:        .byte "LOMDHI"
 b2_pow10_lo:    .byte <100000, <10000, <1000, <100, <10, <1
 b2_pow10_md:    .byte >100000, >10000, >1000, >100, >10, >1

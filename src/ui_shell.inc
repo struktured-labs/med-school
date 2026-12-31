@@ -142,4 +142,21 @@ ui_sides:
   ldx #UI_BL
   ldy #UI_BR
   jmp ui_hline
+; Reuse the same decimal conversion as the live HUD. Y is preserved.
+ui_put2d:
+  jsr two_digits
+  stx PPUDATA
+  sta PPUDATA
+  rts
+
+ui_put_grade:
+  cmp #6
+  bcc :+
+  lda #0
+:
+  tax
+  lda ui_grade_chars,x
+  sta PPUDATA
+  rts
+ui_grade_chars: .byte "-DCBAS"
 .popseg

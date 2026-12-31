@@ -217,7 +217,35 @@ def check_seed_repeat():
         assert r.r("menu_row") == 14 and r.ram(0x30A, 4) == expected
 
 
+def check_value_rows():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    # Change all three batches together. Use different values on
+    # each side to catch a swapped destination even on identical rows.
+    for addr,value in ((0x300,20),(0x301,2),(0x305,3),(0x306,4),(0x307,0),
+                       (0x308,1),(0x309,1),(0x30A,10),(0x30B,0),(0x30C,4),
+                       (0x30D,15),(0x30E,4),(0x30F,1),(0x3E0,0),(0x3E1,2),
+                       (0x3A2,1),(0x3E2,3)):
+        r.w(addr,value)
+    r.step(0,35)
+    def field(row, col=16):
+        # The highlight selects the upper half of the font.
+        return bytes(c & 127 for c in nt(r,NT0)[32*row+col:32*row+27])
+    for row,value in ((5,"CPU VS CPU"),(8,"20"),(9," HI"),(10,"PETRI"),
+                      (11,"AGGRO  EASY"),(14,"04"),(15,"LOW"),(16,"MONITR"),
+                      (17,"DEFEND HARD"),(20,"RANDOM"),(21,"FAIR"),
+                      (22,"FIXED"),(23,"OFF"),(24,"A 0 4 F")):
+        assert field(row) == value.encode().ljust(11), (row,field(row))
+    for _ in range(3):
+        r.press(0x02,gap=12)
+    r.step(0,16)
+    assert field(5) == b"1 PLAYER   "
+    assert field(11,7) == field(17,7) == b" "*20
+
+
 def main():
+    check_value_rows()
     check_card_release()
     check_seed_repeat()
     check_cpu_rows()

@@ -2803,7 +2803,7 @@ pred_step:
 .include "menu_ui.inc"
 .segment "BANK0"
 menu_values_build:
-  ; ---- values -> hudbuf (len, hi, lo, bytes...); a third of the rows per frame
+  ; ---- values -> hudbuf (len, row index, bytes...); a third of the rows per frame
   ldx #0
   inc menu_ph
   lda menu_ph
@@ -3012,11 +3012,8 @@ hud_cpu:
 ; hud entry header: A = length, Y = menu value row index; X = hudbuf write offset (advanced)
 hud_hdr:
   sta hudbuf,x
-  lda val_hi,y
+  tya
   sta hudbuf+1,x
-  lda val_lo,y
-  sta hudbuf+2,x
-  inx
   inx
   inx
   rts
@@ -3108,8 +3105,6 @@ mode_names:  .byte "1 PLAYER  ", "VS CPU    ", "2 PLAYERS ", "CPU VS CPU", "TRAI
 menu_max:    .byte 6, 20, 2, NCHARS, 2, 20, 2, NCHARS, 2, 1, 1, 1, 3   ; character rows include RANDOM (5)
 menu_addr:   .byte <cfg_mode, <cfg_level, <cfg_speed, <cfg_char1, <cfg_diff1, <cfg_level2, <cfg_speed2, <cfg_char2, <cfg_diff2, <cfg_boards, <cfg_rng, <cfg_seedm, <cfg_music
 MROWS = 0
-val_hi: .byte >($2000+5*32+16), >($2000+8*32+16), >($2000+9*32+16), >($2000+10*32+16), >($2000+11*32+7), >($2000+14*32+16), >($2000+15*32+16), >($2000+16*32+16), >($2000+17*32+7), >($2000+20*32+16), >($2000+21*32+16), >($2000+22*32+16), >($2000+23*32+16), >($2000+24*32+16)
-val_lo: .byte <($2000+5*32+16), <($2000+8*32+16), <($2000+9*32+16), <($2000+10*32+16), <($2000+11*32+7), <($2000+14*32+16), <($2000+15*32+16), <($2000+16*32+16), <($2000+17*32+7), <($2000+20*32+16), <($2000+21*32+16), <($2000+22*32+16), <($2000+23*32+16), <($2000+24*32+16)
 word6:
 boards_names: .byte "SAME  RANDOM"
 rng_names:    .byte "CLASSCFAIR  "

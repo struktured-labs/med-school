@@ -228,7 +228,7 @@ puz_grades:
   lda #0
 :
   tay
-  lda b2_grade_chars,y
+  lda ui_grade_chars,y
   sta mask1,x
   pla
   clc
@@ -1587,7 +1587,7 @@ puz_result_draw:
   lda exp_caps_used
   cmp exp_caps_par
   bcc puz_before_par
-  finish_stats b2_text, b2_put2d, str_case_lines, str_case_waves
+  finish_stats b2_text, ui_put2d, str_case_lines, str_case_waves
   jmp puz_result_grade
 puz_before_par:
   lda P1::vcount
@@ -1630,19 +1630,19 @@ puz_hold_done:
   lda #'/'
   sta PPUDATA
   lda exp_obj_param
-  jsr b2_put2d
+  jsr ui_put2d
 puz_result_grade:
   ; A line or chain target can be met while the case still fails.
   lda P1::vcount
   beq :+
   b2_text 12, 5, str_puz_left
   lda P1::vcount
-  jsr b2_put2d
+  jsr ui_put2d
 :
   ; Grade (row 13)
   b2_text 13, 5, str_puz_rgrade
   lda exp_grade
-  jsr b2_put_grade
+  jsr ui_put_grade
 
   ; Streak (row 16)
   b2_text 16, 5, str_puz_rstrk
@@ -1775,7 +1775,7 @@ puz_tuck_cue:
   sta PPUDATA
   ldx hint_turn
   lda hint_row,x
-  jsr b2_put2d
+  jsr ui_put2d
 @suffix:
   ldx hint_turn
   lda hint_entry,x
@@ -1864,7 +1864,7 @@ puz_miss_hint:
   lsr
   clc
   adc #1
-  jsr b2_put2d
+  jsr ui_put2d
   ldy hint_turn
   lda hint_target,y
   bpl :+

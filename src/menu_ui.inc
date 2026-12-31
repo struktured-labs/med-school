@@ -129,22 +129,9 @@ menu_merge:
   rts
 @have:
   sta MS_LEN
-  ldy #0
-@find:
-  lda val_lo,y
-  cmp hudbuf+2,x
-  bne @next
-  lda val_hi,y
-  cmp hudbuf+1,x
-  beq @found
-@next:
-  iny
-  cpy #14
-  bne @find
-  lda #0
-  sta hudbuf
-  rts
-@found:
+  ; The menu builder already knows the row. Only the upload
+  ; queue needs a physical nametable address.
+  ldy hudbuf+1,x
   sty MS_ROW
   lda #12                  ; column 16 - 4
   cpy #4
@@ -159,7 +146,6 @@ menu_merge:
   sta ptr
   lda ms_hi,y
   sta ptr+1
-  inx
   inx
   inx
 @copy:
