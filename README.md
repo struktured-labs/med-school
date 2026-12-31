@@ -88,6 +88,11 @@ current step from 1/5 to 5/5.
 
 </details>
 
+After a missed drill on the original board, press LEFT to reread the three
+coach tips. LEFT returns to the score. RIGHT opens the board comparison.
+The retry grade and your place in a skill path stay the same. Mirror keeps
+the board comparison because the tips can name original columns.
+
 After a drill, press RIGHT to compare the opening bottle with your final
 board. DOWN steps from the first drop forward. UP steps back from the
 last drop. LOCKED shows the capsule before any clears. The arrow marks

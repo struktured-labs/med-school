@@ -752,6 +752,13 @@ trn_coach_draw:
   cmp #17
   bcc @tip
 
+  ; Reopen the original advice without reinitializing a retry or a path.
+  lda exp_screen
+  cmp #ESCR_TRN_RES
+  bne :+
+  b1_text 17, 3, str_trn_rf1
+  jmp @line
+:
   lda trn_best
   ora trn_best+1
   bne @clock
@@ -804,6 +811,15 @@ trn_coach_draw:
   lda exp_tmp4
   jsr trn_print_stars
 @no_grade:
+  lda exp_screen
+  cmp #ESCR_TRN_RES
+  bne @brief
+  lda #24
+  jsr ui_divider
+  b1_text 25, 3, st_tip_back
+  b1_text 26, 3, str_trn_rp2
+  jmp @tutor
+@brief:
   jsr trn_path_preview
   b1_text 25, 3, str_study
   lda trn_path_step
@@ -828,6 +844,7 @@ trn_coach_draw:
 
   b1_text 26, 3, str_coach_foot
 
+@tutor:
   ; professor tutor beside the lesson briefing header (idle / talking)
   lda #$F4
   ldx #208
@@ -2000,7 +2017,13 @@ trn_result_draw:
   beq :+
   b1_text 2, 23, st_mirror
 :
+  jsr trn_can_reread
+  bne :+
+  b1_text 5, 5, st_tip_review
+  jmp :++
+:
   b1_text 5, 5, str_review
+:
   jsr trn_clock_result
   ; Lesson name (row 7)
   lda #7
@@ -2357,10 +2380,31 @@ trn_ratio:
   stx PPUDATA
   rts
 
+; Original-side tips can refer to specific columns and directions.
+trn_can_reread:
+  lda trn_mirror
+  bne :+
+  lda exp_result
+  cmp #2
+:
+  rts
+
 trn_result_tick:
   lda exp_arm
   cmp #2
   beq @review
+  lda padnew
+  and #BTN_LEFT
+  beq :+
+  lda exp_arm
+  cmp #3
+  beq @leave
+  jsr trn_can_reread
+  bne @buttons
+  lda #3                   ; advice with result controls
+  sta exp_arm
+  jmp trn_coach_draw
+:
   ; A missed per-drop goal has a one-based entry in the lock history.
   lda padnew
   and #BTN_DOWN

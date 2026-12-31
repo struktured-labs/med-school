@@ -201,6 +201,11 @@ def main():
             attempt(r,[(3,1)])
             r.step(0,14)
             assert r.nes[0x781E] == 2 and r.nes[0x7820] == step
+            saved = r.ram(0x6000,0x1800)
+            tips = tap(r,BTN_LEFT)
+            assert tips[11*32:16*32] == card[11*32:16*32]
+            assert b"LEFT: SCORE  RIGHT: BOARD" in tips
+            assert r.ram(0x6000,0x1800) == saved
             tap(r,BTN_SEL)
             wait_for_play(r)
             assert nt(r,NT0)[163:169] == label

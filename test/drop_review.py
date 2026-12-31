@@ -64,8 +64,23 @@ def check_drill(idx, route, result, missed=None):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
     score = nt(r,NT0)
+    if result == 2:
+        from pathlib import Path
+        from gen_lessons import cards
+        assert b"L:TIPS  R:REVIEW BOARD" in score
+        tips = press(BTN_LEFT)
+        lines = list(cards(Path("src/lessons.txt").read_text()))[idx][1]
+        for row, text in zip((11,13,15),lines[1:4]):
+            assert tips[row*32+3:row*32+29].rstrip() == text.encode()
+        assert b"A/START: RETRY DRILL" in tips and b"LEFT: SCORE  RIGHT: BOARD" in tips
+        assert press(BTN_LEFT) == score
+        assert press(BTN_LEFT) == tips
+    else:
+        assert b"L:TIPS" not in score and press(BTN_LEFT) == score
     if missed:
         assert f"DOWN: MISSED DROP {missed:02d}".encode() in score
+        assert b"BEFORE          AFTER" in press(BTN_RIGHT)
+        assert press(BTN_LEFT) == score
         screen = press(BTN_DOWN)
         before,after,_,_,x,y,preview = history[missed-1]
         assert screen[6*32+13:6*32+19] == f"DROP{missed:2d}".encode()

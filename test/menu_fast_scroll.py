@@ -562,7 +562,7 @@ local function main()
   local elapsed=string.format("TIME %05.2fS",frames/60)
   check(rowtext(8):find(elapsed,1,true),rowtext(8))
   check(rowtext(21):find(stamp,1,true),rowtext(21).." expected "..stamp)
-  check(rowtext(5):find("RIGHT: REVIEW BOARD",1,true),rowtext(5))
+  check(rowtext(5):find("L:TIPS  R:REVIEW BOARD",1,true),rowtext(5))
   local function review_tile(c)
     local color=c%4
     if color==0 then return 0xE0 end
