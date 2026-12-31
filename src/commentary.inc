@@ -66,7 +66,8 @@ F_WHEIGHT= 15
 pc_h     = PC+69            ; [8] current player's column heights
 pc_buf   = PC+77            ; [28] composed line
 pc_quit_port = PC+105       ; 0 idle, 1 or 2 asks to leave a regular game
-PC_USED  = 106
+pc_motion = PC+106          ; [2] status label, zero for stable bottles
+PC_USED  = 108
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -375,6 +376,33 @@ pc_colors:
 @n:
   iny
   bpl @l
+  ; The frozen playfield includes singles in transit and unsupported
+  ; stacks. Keep the real germ totals but defer height, pressure and
+  ; placement analysis for just this bottle until gravity is done.
+  lda exp_mode
+  bne @settled               ; drills have their own drop and goal logic
+  ldx pc_pl
+  ldy @player,x
+  lda P1::state,y
+  cmp #ST_CHECK
+  bcc @settled
+  lda P1::junk_warning,y
+  bpl @clear
+  lda #S_FALLING
+  bne @moving
+@clear:
+  lda P1::lines,y
+  beq @checking
+  lda #S_CLEARING
+  bne @moving
+@checking:
+  lda #S_CHECK
+@moving:
+  sta pc_motion,x
+  jmp pc_next_bottle
+@player:
+  .byte 0,CPU_STRIDE
+@settled:
   lda #0
   sta pc_col
   inc pc_state
@@ -687,9 +715,9 @@ pc_combo_next:
   inc pc_col
   lda pc_col
   cmp #8
-  beq @done
+  beq pc_next_bottle
   rts
-@done:
+pc_next_bottle:
   lda #0
   sta pc_col
   lda pc_pl
@@ -1021,10 +1049,34 @@ pc_compose:
   beq @counts
   cmp #1
   beq @color
+  ldy pc_who
+  pha
+  lda pc_motion,y
+  beq @settled
+  pla
   cmp #2
-  bne @skip839
+  bne @lines
+  lda pc_motion,y
+  jmp pc_emit_done
+@lines:
+  lda P1::lines
+  cpy #0
+  beq :+
+  lda P2::lines
+:
+  cmp #0
+  bne :+
+  jmp pc_composed
+:
+  sta pc_a
+  lda #S_DROP_LINES
+  jmp pc_emit_done
+@settled:
+  pla
+  cmp #2
+  bne :+
   jmp @column
-@skip839:
+:
   jmp pc_combo_text
 
 @counts:
@@ -1200,6 +1252,14 @@ pc_emit_done:
   jmp pc_composed
 
 pc_head:
+  lda pc_line
+  bne :+
+  lda pc_motion
+  ora pc_motion+1
+  beq :+
+  lda #S_MOVING
+  jmp pc_emit_done
+:
   lda vs_mode
   bne @vs
   jmp pc_head_1p
@@ -1367,8 +1427,12 @@ pc_head_1p:
   jmp pc_emit_done
 
 pc_advice:
+  lda pc_motion
+  ora pc_motion+1
+  bne @resume
   jsr pc_turn
   bcc :+
+@resume:
   lda #S_RESUME
   jmp pc_emit_done
 :

@@ -696,6 +696,71 @@ def test_quit():
     print("== confirmed exit, cancel, board view and resume on both ports OK")
 
 
+def test_settling():
+    from emu import setup_combo
+    # Compare an empty landing lane with a neck-high stack rescued
+    # by a match. Both start with red junk in the spawn row.
+    r = boot(2)
+    initial = r.nes.save()
+    for side in (0, 1):
+        r.nes.load(initial)
+        pile = colors(RED,YELLOW,BLUE)
+        if side:
+            pile.column(3, [YELLOW,BLUE]*6 + [RED]*3)
+        install(r, side, pile)
+        install(r, 1-side, combo())
+        p = f"P{1+side}::"
+        base = 0x400+256*side
+        r.w(r.L[p+"state"], 0)
+        r.w(0x390+side, 2)
+        for i,col in enumerate((3,7)):
+            r.w(0x392+4*side+i, col)
+            r.w(0x39a+4*side+i, RED)
+        r.step(0,4)
+        assert r.nes[base+3] == RED and r.r(p+"state") == 4
+        frozen = protected(r)
+        pause(r, p2=bool(side))
+        wait_done(r)
+        rows = text(r)
+        assert "BOARD STILL SETTLING" in rows and rows[12+6*side] == "JUNK FALLING", rows
+        assert "NECK BLOCKED" not in " ".join(rows)
+        assert rows[13+6*(1-side)] == "RED 3-ROW: DROP IN COL 4"
+        assert rows[22] == "RX: RESUME TO SEE RESULT"
+        assert not diff(frozen, protected(r))
+        pause(r)
+        for _ in range(600):
+            r.step()
+            if r.r(p+"state") == 1:
+                break
+        assert r.r(p+"state") == 1 and not r.nes[base+3]
+        assert r.nes[base+123] == (YELLOW if side else RED)
+        pause(r)
+        wait_done(r)
+        rows = text(r)
+        assert "BOARD STILL SETTLING" not in rows and "JUNK FALLING" not in rows
+        assert rows[12+6*side].startswith("COL"), rows
+    # Pause the same real four-line cascade on either side of its
+    # gravity pass. The final germ disappears before the chain ends.
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37)
+    r.step(0,36)
+    setup_combo(r,1,4,finish=True)
+    for total in (3,4):
+        for _ in range(150):
+            r.step(4)
+            if r.r("P1::state") == 3 and r.r("P1::lines") == total:
+                break
+        pause(r)
+        wait_done(r)
+        rows = text(r)
+        assert rows[12:14] == ["CLEAR IN PROGRESS", f"LINES CLEARED: {total}"], rows
+        assert "ALL CLEAR" not in " ".join(rows)
+        pause(r)
+    r.step(0,80)
+    assert r.r("mstate") and r.r("P1::state") == 5
+    print("== midair junk, rescued neck and evolving cascade chart OK")
+
+
 def test_soft_reset():
     r = boot(0)
     pause(r)
@@ -726,6 +791,7 @@ if __name__ == "__main__":
         test_chart_entry_edges()
         test_resume_edges()
         test_quit()
+        test_settling()
         test_soft_reset()
     if failures:
         print(f"FAIL ({len(failures)})")
