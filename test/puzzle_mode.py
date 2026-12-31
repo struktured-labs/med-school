@@ -81,6 +81,7 @@ def puzzle_records():
     spans, splits = table("puz_spans"), table("puz_splits")
     words = bytes(table("puz_words"))
     steps = table("puz_steps")
+    approach = table("puz_prep")
     endings = []
     for start in table("puz_ends"):
         text = b""
@@ -148,12 +149,25 @@ def puzzle_records():
         assert all(pill < 9 for pill in rec["queue"])
         # Each blocked target consumes one instruction, with an optional
         # pre-landing row. Adjacent shared records carry independent cues.
+        rec["approaches"] = []
         for target in rec["targets"]:
+            prep = []
+            rec["approaches"].append(prep)
             if target & 128:
                 if vals[0] >= 240:
                     assert vals[0]-240 < (target & 127)//8
                     vals = vals[1:]
-                assert vals[0] < 240
+                if vals[0] >= 160:
+                    for token in approach[vals[0]-160:]:
+                        row = ((token & 127) >> 2)-1
+                        assert 0 <= row < (target & 127)//8
+                        prep.append((row,"LRAB"[token & 3]))
+                        if token & 128:
+                            break
+                    else:
+                        raise AssertionError(("unterminated approach",pid))
+                    vals = vals[1:]
+                assert vals[0] < 160
                 vals = vals[1:]
         # Decode in column order and convert back to row-major RAM.
         cells = {}
@@ -630,6 +644,7 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     par = rec["par"]
     assert r.ram(0x311, par+1) == rec["queue"], pid
     assert r.ram(0x7852, par) == rec["targets"], pid
+    assert list(map(bool,r.ram(0x788A,par))) == list(map(bool,rec["approaches"])), pid
     rotation_bits = r.nes[0x784C] | r.nes[0x7848] << 8
     assert rotation_bits & ((1 << (2*par))-1) == rec["turns"], pid
     assert r.r("P1::speed") == rec["speed"]
@@ -658,7 +673,11 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         if expect_pass and rec["targets"][index] & 128:
             # Compare each real pre-tap pose to the cue installed by
             # the loader, including records that borrow another route.
-            (x, y, _), _ = taps[0]
+            (x, y, entry_turn), _ = taps[0]
+            earlier = [(row,k) for row,k in gp.controller_route(board,target) if row < y]
+            if gp.is_straight_drop_reachable(board,x,y,entry_turn):
+                earlier = []
+            assert rec["approaches"][index] == earlier, (pid,index,earlier)
             entry = r.nes[0x7880+index]
             assert entry % 8 == x, (pid,index,taps)
             assert r.nes[0x7885+index] == (0 if y == move[1] else y+1), (pid,index)

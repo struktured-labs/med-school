@@ -8,6 +8,7 @@
 ; Puzzles stop at five drops. The seventh Training snapshot is idle.
 hint_entry  = TRN_LAST
 hint_row    = TRN_LAST+5
+hint_prep   = TRN_LAST+10
 hint_high   = $7848     ; orientation of the fifth lock
 hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
@@ -1259,6 +1260,8 @@ apply_preset_b2:
   ; $F0..$FE identifies an earlier turn, before the actual landing.
   ldx #0
 @cue:
+  lda #0
+  sta hint_prep,x
   lda hint_target,x
   bpl @advance
   lda #0
@@ -1269,6 +1272,13 @@ apply_preset_b2:
   bcc :+
   sbc #$EF
   sta hint_row,x
+  lda (exp_ui_ptr),y
+  iny
+:
+  ; An optional $A0..$EF selects an approach before the landing cue.
+  cmp #$A0
+  bcc :+
+  sta hint_prep,x
   lda (exp_ui_ptr),y
   iny
 :
@@ -1737,48 +1747,47 @@ puz_track_route:
   rts
 
 ; A few tucks need a second instruction to reach the entry itself.
-; Each record starts with case, turn and the offset of the next record.
-; Row numbers (1..16) delimit groups of ASCII controller inputs.
+; The index includes the $A0 cue bias. Each tap packs a one-based
+; row and a two-bit button. The last tap has its sign bit set.
 puz_approach:
-  ldy #0
-@find:
-  lda puz_prep,y
-  cmp exp_puz_idx
-  bne @skip
-  lda puz_prep+1,y
-  cmp hint_turn
-  beq @show
-@skip:
-  lda puz_prep+2,y
-  tay
-  cpy #puz_prep_end-puz_prep
-  bcc @find
+  ldx hint_turn
+  ldy hint_prep,x
+  bne :+
+  sec                       ; no approach, show the destination instead
   rts
-@show:
-  lda puz_prep+2,y
+:
+  lda #0
   sta exp_tmp3
-  iny
-  iny
-  iny
-  jmp @row
-@token:
-  lda puz_prep,y
-  cmp #17
-  bcs @emit
+@tap:
+  lda puz_prep-$A0,y
+  and #$7C
+  cmp exp_tmp3
+  beq @key
+  ldx exp_tmp3
+  sta exp_tmp3
+  beq @row
   jsr ui_space
 @row:
   lda #'R'
   sta PPUDATA
-  lda puz_prep,y
+  lda exp_tmp3
+  lsr
+  lsr
   jsr ui_put2d
   lda #':'
-@emit:
+  sta PPUDATA
+@key:
+  lda puz_prep-$A0,y
+  and #3
+  tax
+  lda @keys,x
   sta PPUDATA
   iny
-  cpy exp_tmp3
-  bcc @token
-  clc                      ; carry set on lookup miss, clear if drawn
+  lda puz_prep-$A1,y
+  bpl @tap
+  clc
   rts
+@keys: .byte "LRAB"
 
 ; FROM denotes the landing row. C and R give an earlier tap position.
 ; On the comparison screen, keep the case ID between the board

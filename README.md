@@ -575,8 +575,10 @@ per move with a high bit for obstructed drops. Each flagged move has
 one cue byte after the positions, with a three-bit starting column and
 a five-bit index into the tap instructions. A prefix in $F0–$FE gives
 the earlier row for taps above the landing. When the starting pose
-itself is obstructed, a table keyed by case and move stores the rows
-and button presses needed to reach it.
+itself is obstructed, a second optional prefix in $A0–$EF selects
+an approach. Each byte stores a button in the low two bits, a row
+number above it and a high bit on the last tap. Routes can share
+the same ending.
 
 Board records use byte-pair compression. Codes $80–$FF expand into pairs
 of earlier symbols. Values 0–47 encode single cells with three gap bits.
