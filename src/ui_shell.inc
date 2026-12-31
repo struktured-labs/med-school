@@ -26,7 +26,6 @@ ui_card:
   stx exp_ui_ptr
   sty exp_ui_ptr+1
   jsr hide_sprites
-  jsr ui_load_palette
   jsr ui_blank
   jsr ui_row_palettes
   jmp ui_draw_shell

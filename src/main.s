@@ -316,6 +316,8 @@ paused_controls:
   beq @chart
   ; The picker rebuilds the palette and hides the chart scratch sprites.
   ; Cancel any pending typewriter upload before returning to normal NMI.
+  lda #$11                  ; this exit starts from the chart, not the game
+  sta z:visible_ctrl
   lda #0
   sta nmi_ready
   sta pc_view
@@ -599,9 +601,17 @@ read_pads:
   sta padnew
   rts
 
+; Cards use a different background pattern table than play. Preserve
+; the outgoing one until VBlank, even if mode already names the next card.
+.pushseg
+.segment "ZEROPAGE"
+visible_ctrl: .res 1
+.popseg
 screen_off:
-  lda #0
+  lda visible_ctrl
+  and #$10
   sta PPUCTRL
+  lda #0
   sta nmi_ready
   bit PPUSTATUS
 @w: bit PPUSTATUS
@@ -610,10 +620,21 @@ screen_off:
   sta PPUMASK
   rts
 
-screen_on:
+; Forced blank still shows a palette entry when the PPU address
+; points into palette RAM. Upload colors in the final VBlank, after
+; the long board or card draw, so no color streak crosses the screen.
+wait_present:
   bit PPUSTATUS
 @w: bit PPUSTATUS
   bpl @w
+  rts
+screen_on:
+  jsr prepare_card
+  jmp present_frame
+prepare_card:
+  jsr wait_present
+  jmp ui_load_palette
+present_frame:
   lda #0
   sta OAMADDR
   lda #>oam
@@ -622,6 +643,7 @@ screen_on:
   sta PPUSCROLL            ; on the P2 bottle, portraits a frame late).
   sta PPUSCROLL
   jsr set_ppu_ctrl
+  sta visible_ctrl          ; track full screen changes only, never pause NMIs
   lda #%00011110
   sta PPUMASK
   rts
@@ -874,7 +896,6 @@ enter_title:
   lda #>nt_title
   sta ptr+1
   jsr draw_nt
-  jsr load_palette         ; undo any stage backdrop colours
   lda #0
   sta mode
   sta attract
@@ -883,7 +904,9 @@ enter_title:
   sta title_idle+1
   lda #3                   ; Title Theme (own looping tune; shares nothing with the in-game songs)
   jsr audio_song
-  jmp screen_on
+  jsr wait_present
+  jsr load_palette         ; undo any stage backdrop colours
+  jmp present_frame
 
 .segment "BANK0"
 title_tick:
@@ -975,7 +998,6 @@ enter_menu_k:
   lda #>nt_menu
   sta ptr+1
   jsr draw_nt
-  jsr load_menu_palette    ; section colours (title gold, 1P cyan, 2P white, options cream)
   lda #1
   sta mode
   jsr menu_init
@@ -984,7 +1006,9 @@ enter_menu_k:
   sta menu_arm              ; need a fresh Start (release, then press) to begin
   lda #6
   jsr audio_song
-  jmp screen_on
+  jsr wait_present
+  jsr load_menu_palette    ; section colours (title gold, 1P cyan, 2P white, options cream)
+  jmp present_frame
 
 .segment "BANK0"
 menu_tick:
@@ -1418,12 +1442,13 @@ start_round:
   jsr draw_nt
   jsr upload_full_vs
 @hud:
-  jsr load_palette         ; restore game palettes (menu used a different set)
-  jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
   jsr build_frame
   jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
-  jmp screen_on
+  jsr wait_present
+  jsr load_palette         ; restore game palettes (menu used a different set)
+  jsr stage_palette        ; battle backdrop colours for this stage (rendering is off here)
+  jmp present_frame
 
 upload_full_1p:
   ldx #4

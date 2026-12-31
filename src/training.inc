@@ -1214,20 +1214,6 @@ trn_study:
 @display:
   lda #2
   sta exp_arm
-  jsr ui_load_palette
-  ; Gameplay colors in palette zero, including the Pastel variant.
-  bit PPUSTATUS
-  lda #$3F
-  sta PPUADDR
-  lda #0
-  sta PPUADDR
-  tax
-@pal:
-  lda palette,x
-  sta PPUDATA
-  inx
-  cpx #4
-  bne @pal
   jsr ui_blank
 @palette_map:
   lda @attr,y
@@ -1502,7 +1488,21 @@ trn_study:
 :
   txa
   jsr trn_board_text
-  jmp screen_on
+  jsr prepare_card
+  ; Gameplay colors in palette zero, including the Pastel variant.
+  bit PPUSTATUS
+  lda #$3F
+  sta PPUADDR
+  lda #0
+  sta PPUADDR
+  tax
+@pal:
+  lda palette,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne @pal
+  jmp present_frame
 @mark_locks:
   ; Highlight the bottom or left half on the numbered column rail.
   ldx trn_step

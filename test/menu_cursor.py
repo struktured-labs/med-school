@@ -350,7 +350,36 @@ def check_puzzle_ports():
     print("OK independent controller inputs, second-pad repeat and same-frame launch")
 
 
+def check_transitions():
+    # Keep the old card intact on the button frame. While rendering
+    # is off, even a few scanlines of palette data can flash visibly.
+    for mode, keys in ((4, (16, 128, 1, 128)), (5, (16, 128)), (6, (16, 64))):
+        r = Rom(ROM, LAB)
+        to_menu(r)
+        for _ in range(mode):
+            r.press(1, gap=10)
+        for key in keys:
+            # The lower text area excludes the animated coach and cursor.
+            text = r.step()[144:224, 24:232].copy()
+            outgoing = r.step(key)
+            if key != 16:
+                assert np.array_equal(outgoing[144:224, 24:232], text), (mode, key, "old card torn")
+            levels = []
+            for _ in range(8):
+                frame = r.step()
+                levels.append(np.count_nonzero(np.any(frame != 0, axis=2)))
+            # A complete redraw takes one or more dark frames, then
+            # returns to a full card or bottle with no partial frame.
+            assert 0 in levels and levels[-1] > 3000, (mode, key, levels)
+            dark = levels.index(0)
+            assert all(n > 3000 for n in levels[:dark]), levels
+            first = next(i for i,n in enumerate(levels) if i > dark and n)
+            assert min(levels[first:]) > 3000, (mode, key, levels)
+    print("OK clean transitions through Training, Study, Puzzle, play and Records")
+
+
 def main():
+    check_transitions()
     check_training_launch()
     check_puzzle_ports()
     check_conflicts()

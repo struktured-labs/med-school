@@ -27,8 +27,7 @@ set_ppu_ctrl:
   cmp #1
   bne @notpause
   lda #%10010001           ; pause commentary nametable $2400, BG pattern table 1
-  sta PPUCTRL
-  rts
+  bne @write
 @notpause:
   lda mode
   cmp #1
@@ -36,10 +35,10 @@ set_ppu_ctrl:
   cmp #3
   beq @menu
   lda #%10000000
-  sta PPUCTRL
-  rts
+  bne @write
 @menu:
   lda #%10010000           ; menu / expansion UI: BG pattern table 1; sprites: table 0
+@write:
   sta PPUCTRL
   rts
 

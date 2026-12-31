@@ -99,7 +99,6 @@ lv20_enter:
   ldx #<lv20_attr
   ldy #>lv20_attr
   jsr ui_card
-  jsr lv20_palette
   jsr lv20_stars
 
   b2_text 2, 9, str_lv20_congrats
@@ -136,7 +135,9 @@ lv20_enter:
   jsr lv20_build_sprites
   lda #0
   sta hudbuf
-  jmp screen_on
+  jsr prepare_card
+  jsr lv20_palette
+  jmp present_frame
 
 lv20_palette:
   bit PPUSTATUS
