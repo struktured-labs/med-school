@@ -389,37 +389,27 @@ def build_cat1(diff, var):
 
 
 def build_cat2(diff, var):
-    b = [0] * 128
-    c1 = rot_colors(1, var)
-    c2 = rot_colors(2, var)
-    c3 = rot_colors(3, var)
-    if diff == 0:
-        if var == 4:
-            # Cut the red end to drop the linked yellow into the floor row.
-            return easy_columns(var, ['','Rr','','Y','y','y','','bb'], ['br','yr'], OBJ_CHAIN_2X,
-                                (13,1,'ry'))
-        if var == 5:
-            # A suspended row holds the last yellow above its own column.
-            return easy_columns(var, ['byb','YyyRy','...R','...R','byb','','',''], ['rb','yy'], OBJ_CHAIN_2X)
-        c0 = 1 + (var % 4)
-        b[idx(15, c0)] = germ(c2)
-        b[idx(14, c0)] = single(c2)
-        b[idx(13, c0)] = single(c2)
-        b[idx(15, c0 + 1)] = single(c3)
-        b[idx(14, c0 + 1)] = single(c3)
-        b[idx(13, c0 + 1)] = single(c1)
-        b[idx(15, c0 + 2)] = single(c3)
-        b[idx(14, c0 + 2)] = single(c2)
-        b[idx(13, c0 + 2)] = single(c3)
-        b[idx(12, c0)] = single(c1)
-        b[idx(12, c0 + 1)] = germ(c1)
-        b[idx(12, c0 + 2)] = single(c1)
-        b[idx(11, c0)] = single(c2)
-        b[idx(15, c0 + 3)] = single(c2)
-        b[idx(14, c0 + 3)] = single(c3)
-        b[idx(13, c0 + 3)] = single(c2)
-        q = [PILL_ID[(c1, c3)], PILL_ID[(c2, c3)]]
-        return b, q, 1, OBJ_CHAIN_2X, 2, 0
+    # Columns run from the floor up. Keep the original row trigger
+    # first, then teach different ways to release the second color.
+    if var == 0:
+        return easy_columns(var, ['','Yyyry','bbrR','bybr','yby','','',''], ['rb','yb'], OBJ_CHAIN_2X)
+    if var == 1:
+        # Drill through the upper half of the tower into the lower one.
+        return easy_columns(var, ['rrr','b','YyyRrr','b','y','yy','b',''], ['ry','bb'], OBJ_CHAIN_2X)
+    if var == 2:
+        # Drop an intact bridge to finish both halves of the floor.
+        return easy_columns(var, ['Yrrr','y','yR','.R','.R','bb','B','b'], ['ry','bb'], OBJ_CHAIN_2X,
+                            (13,3,'yb'))
+    if var == 3:
+        # Going straight into the gap gets two waves but leaves red.
+        return easy_columns(var, ['b','B','yb','yb','Y','','Rrr','byb'], ['yr','bb'], OBJ_CHAIN_2X)
+    if var == 4:
+        # Cut the red end to drop the linked yellow into the floor row.
+        return easy_columns(var, ['','Rr','','Y','y','y','','bb'], ['br','yr'], OBJ_CHAIN_2X,
+                            (13,1,'ry'))
+    # A suspended row holds the last yellow above its own column.
+    return easy_columns(var, ['byb','YyyRy','...R','...R','byb','','',''], ['rb','yy'], OBJ_CHAIN_2X)
+
 
 def build_cat3(diff, var):
     # Columns read upward. Each linked roof blocks the winning drop.
@@ -1617,7 +1607,7 @@ def main():
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
-                if cat == 0 and diff == 0 and var in (3,4):
+                if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
                     wins = [move for move in reachable_locks(board)
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
                     assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case

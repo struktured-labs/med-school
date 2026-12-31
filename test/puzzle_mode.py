@@ -506,6 +506,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     if expect_pass and 211 <= pid <= 215:
         assert not any(board)
         assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
+    if expect_pass and pid in (37,38,39):
+        assert r.ram(0x781B,2) == {37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
     if expect_pass and 12 <= pid <= 17:
         assert r.nes[0x781B] >= 3, pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
@@ -536,11 +538,14 @@ def replay_buckets(recs, sols):
         tap(BTN_RIGHT)
     tap(BTN_START)
     initial_attempts = r.ram(r.L["attempts"], 2)
-    # These opening clears remove a germ but ruin the finish.
+    # Scoring moves that leave the board unsolved at par.
     traps = {
         3: ([(0,12,0)], 1),
         4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
+        37: ([(2,9,0)], 1),
+        38: ([(0,11,0)], 5),
+        39: ([(5,15,1)], 1),
         19: ([(0,12,2),(2,12,0)], 1),
         20: ([(2,9,0),(3,12,0)], 1),
         21: ([(7,10,1),(3,15,1)], 1),
@@ -595,6 +600,9 @@ def replay_buckets(recs, sols):
                 assert r.nes[0x784D] == 0
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
+                if pid == 39:
+                    # The chain target alone cannot earn a pass.
+                    assert r.ram(0x781B,2) == [2,2]
                 if pid == 26:
                     assert b"BEST LINES:   02/02" in nt(r,NT0)
                 tap(BTN_SEL)

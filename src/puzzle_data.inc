@@ -422,18 +422,18 @@ puz_rec_36: ; cat=2 diff=0 par=1 cells=16 (12B)
   .byte $00
   .byte $52
   .byte $64, $A9, $8C, $17, $86, $18, $89, $86, $0F, $83
-puz_rec_37: ; cat=2 diff=0 par=1 cells=16 (13B)
-  .byte $00
-  .byte $63
-  .byte $65, $2E, $20, $10, $CC, $07, $8C, $20, $A2, $8C, $FD
-puz_rec_38: ; cat=2 diff=0 par=1 cells=16 (14B)
-  .byte $00
-  .byte $17
-  .byte $66, $1E, $30, $80, $86, $0F, $BD, $28, $8D, $BD, $07, $CA
-puz_rec_39: ; cat=2 diff=0 par=1 cells=16 (14B)
+puz_rec_37: ; cat=2 diff=0 par=1 cells=15 (12B)
   .byte $01
-  .byte $52
-  .byte $67, $26, $40, $82, $8C, $17, $86, $18, $89, $86, $0F, $83
+  .byte $05
+  .byte $4A, $9D, $07, $84, $8B, $07, $17, $17, $10, $07
+puz_rec_38: ; cat=2 diff=0 par=1 cells=15 (13B)
+  .byte $01
+  .byte $46
+  .byte $71, $1F, $97, $07, $07, $28, $2D, $34, $2D, $A5, $AE
+puz_rec_39: ; cat=2 diff=0 par=1 cells=13 (10B)
+  .byte $00
+  .byte $83
+  .byte $65, $A7, $9B, $9B, $27, $A3, $17, $BD
 puz_rec_40: ; cat=2 diff=0 par=1 cells=9 (10B)
   .byte $00
   .byte $71
