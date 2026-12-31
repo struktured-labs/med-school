@@ -1599,6 +1599,16 @@ trn_study:
   jsr bank_call
   jmp @review_actions
 :
+  lda puz_pauses
+  beq :+
+  jsr preset_put_caps
+  jsr ui_space
+  jsr puzzle_receipt
+  jsr ui_space
+  lda exp_grade
+  jsr ui_put_grade
+  jmp @review_actions
+:
   lda #(st_board_caps-st_board_flipped)
   jsr trn_board_text
   jsr preset_put_caps

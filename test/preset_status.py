@@ -81,8 +81,7 @@ def check_pause_edges(r, screen, port):
 def check_board_resume():
     # Vary the point in the chart's typewriter animation. A transition
     # must take one blank frame even if a pending letter just uploaded.
-    from puzzle_draws import launch
-    r = launch(17,15,3)
+    r = start(56)
     r.press(BTN_START, gap=12)
     frozen = frames(r)
     for delay in range(24):
@@ -112,16 +111,19 @@ def check_exit():
     assert regular.r("paused") and regular.r("pc_view") == 1
 
     for screen,r in ((1,start(21)), (4,launch(17,15,3))):
-        check_pause_edges(r, screen, 1 if screen == 1 else 2)
+        if screen == 1:
+            check_pause_edges(r, screen, 1)
+            check_pause_edges(r, screen, 2)
         saved = r.ram(0x6000,0x1800)
         r.press(BTN_START,gap=12)
-        assert b"START:PLAY SEL:BOARD B:LIST" in nt(r,NT1)[832:864]
-        r.press(BTN_SEL,gap=12)
-        frozen = frames(r)
-        r.press(BTN_B,gap=8)
-        assert r.r("pc_view") == 3 and frames(r) == frozen
-        r.press(BTN_SEL,gap=10)
-        assert r.r("pc_view") == 1
+        if screen == 1:
+            assert b"START:PLAY SEL:BOARD B:LIST" in nt(r,NT1)[832:864]
+            r.press(BTN_SEL,gap=12)
+            frozen = frames(r)
+            r.press(BTN_B,gap=8)
+            assert r.r("pc_view") == 3 and frames(r) == frozen
+            r.press(BTN_SEL,gap=10)
+            assert r.r("pc_view") == 1
         # Hold through picker entry. The new screen must wait for
         # release before letting the same B press return to setup.
         r.step(BTN_B,26)
@@ -225,7 +227,8 @@ def check_chart_goals():
     # applies to case 235. Both have a quiet setup and one finishing drop.
     for r, move, trap in ((start(81), (1,3,2), (6,1)), (launch(17,13), (0,0), (7,3))):
         col = str(trap[0]+1).encode()
-        chart(r, b"0/2", b"RX: NO CLEARS UNTIL DROP 2", b"AVOID YELLOW IN COL " + col)
+        if len(move) == 3:
+            chart(r, b"0/2", b"RX: NO CLEARS UNTIL DROP 2", b"AVOID YELLOW IN COL " + col)
         # Actually follow the highlighted bad drop. Both cases must
         # fail immediately, before the finishing turn.
         before = r.nes.save()
@@ -235,7 +238,8 @@ def check_chart_goals():
         r.nes.load(before)
         steer_and_drop(r, *move)
         r.step(0, 10)
-        chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW", b"YELLOW 3-STACK: COL " + col)
+        if len(move) == 3:
+            chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW", b"YELLOW 3-STACK: COL " + col)
 
     solo = Rom(ROM, LAB)
     solo.start_game(3, 1, 31, 57)
@@ -365,43 +369,75 @@ def check_pending_goal():
     print("PASS final clear remains pending through pause on a win and a miss")
 
 
-def check_case_chart():
+def check_case_pause():
+    import json
     from puzzle_draws import launch
+    from puzzle_mode import puzzle_records, solve_active, active_slot_base
 
-    def check(r, header, category, rule):
-        from puzzle_mode import puzzle_records
-        rec = puzzle_records()[r.nes[0x7815]]
-        remaining = rec["queue"][r.nes[0x7817]:rec["par"]]
-        frozen = frames(r), r.ram(0x400,128)
-        r.press(BTN_START, gap=8)
-        check_plan(r,remaining)
-        wait_done(r)
-        panel = nt(r, NT1)
-        rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
-        assert rows == [header, category, b"CLEAR ALL GERMS", rule], rows
-        if rule == b"1 AND 2 WAVES IN ANY ORDER":
-            expected = b"NEED 1 SINGLE 1 DOUBLE" if b"1X:1" in header else b"NEED 0 SINGLE 1 DOUBLE"
-            assert expected in panel[22*32:23*32]
-        assert frozen == (frames(r), r.ram(0x400,128))
-        r.press(BTN_START, gap=10)
-        assert not r.r("paused")
+    for seed, category, tier in [(1,0,0), (17,14,2), (2427,15,3), (1,10,0)]:
+        r = launch(seed,category,tier)
+        if category == 10:
+            steer_and_drop(r,0,0,stop_at_lock=True)
+            for _ in range(8):
+                if r.r("P1::state") == 3:
+                    break
+                r.step()
+            assert r.r("P1::state") == 3
+        else:
+            r.step(0,20)
+        def state():
+            return (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800),
+                    r.ram(0x200,256), nt(r,NT1))
+        frozen = state()
+        r.step(0 if tier else BTN_START,btn2=BTN_START if tier else 0)
+        bottle = r.frame[80:208,96:160].copy()
+        assert bottle.max() > 100
+        for tick in range(36):
+            r.step(BTN_LEFT | BTN_DOWN)
+            assert not r.r("pc_view") and r.r("paused")
+            assert (r.frame[80:208,96:160] == bottle).all(), (category,tick)
+        assert state() == frozen and b"PAUSE" in nt(r,NT0)
+        r.press(BTN_START,gap=8)
+        assert not r.r("paused") and frames(r) > frozen[0]
 
-    check(launch(1,0), b"CASE #01", b"1-MOVE CLEAR EASY", b"")
-    check(launch(1,12), b"CASE #217    LINES 0/3", b"TRIPLE PLAY  EASY",
-          b"3 OR MORE LINES ON ONE DROP")
-    # Random and Daily must identify the draw even though the selector
-    # stays on its special entry. Also cover both ends of the tier table.
-    check(launch(17,14,2), b"CASE #171    RELAY 0/3", b"CHAIN RELAY  MED",
-          b"2 OR MORE WAVES PER DROP")
-    check(launch(2427,15,3), b"CASE #17", b"1-MOVE CLEAR HARD", b"")
-    r = launch(1,10)
-    rule = b"1 AND 2 WAVES IN ANY ORDER"
-    check(r, b"CASE #181    1X:1 2X:1", b"PULSE CHECK  EASY", rule)
-    steer_and_drop(r,0,0)
-    r.step(0,10)
-    check(r, b"CASE #181    1X:0 2X:1", b"PULSE CHECK  EASY", rule)
-    r.press(BTN_SEL, gap=20)
-    check(r, b"CASE #181    1X:1 2X:1", b"PULSE CHECK  EASY", rule)
+    r = launch(1,0)
+    r.step(0,2)
+    rec = puzzle_records()[0]
+    with open("test/puzzle_solutions.json") as f:
+        solution = json.load(f)[0]
+
+    def finish(n, grade):
+        solve_active(r,0,rec,solution)
+        r.step(0,18)
+        assert r.nes[0x781F] == grade, (n,r.nes[0x781F])
+        assert r.nes[active_slot_base(r)+0xC0] == 0x80 | grade
+        receipt = f"PAUSED X{n:02} -{min(40,2*n):02} PTS".encode()
+        for key in (0,BTN_LEFT,BTN_DOWN):
+            if key:
+                r.press(key,gap=16)
+            card = nt(r,NT0)
+            if n:
+                assert receipt in card, (n,key,card)
+                if key:
+                    assert receipt+b" "+b"-DCBAS"[grade:grade+1] in card
+            else:
+                assert b"PAUSED" not in card
+
+    for n in range(1,22):
+        r.press(BTN_START,hold=1,gap=1)
+        assert r.r("paused")
+        if n == 8:
+            state = r.nes.save()
+            r.press(BTN_SEL,gap=30)
+            assert not r.r("paused")
+            finish(0,4)
+            r.nes.load(state)
+        r.press(BTN_START,hold=1,gap=1)
+        if n in (1,2,3,7,8,12,13,17,18,21):
+            state = r.nes.save()
+            finish(n,5 if n<=2 else 4 if n<=7 else 3 if n<=12 else 2 if n<=17 else 1)
+            r.nes.load(state)
+    print("PASS visible Puzzle pause, review deductions, saved grades and retry reset")
 
 
 def check_retry_preview():
@@ -469,7 +505,7 @@ def main():
     check_retry_preview()
     check_long_plan()
     check_pending_goal()
-    check_case_chart()
+    check_case_pause()
     check_coach_chart()
     check_chart_goals()
     check_play_tiles()

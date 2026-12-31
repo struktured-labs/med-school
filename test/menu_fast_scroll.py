@@ -742,6 +742,20 @@ local function main()
   check(rd(MODE)==2 and rd(0x7815)==143 and rd(0x784D)==0,"hint retry did not reset")
   log("OK case 144 HUD, capsule budget and missed attack feedback")
 
+  -- Puzzle never leaves the visible board. Move to Training for
+  -- the palette checks because its chart still swaps nametables.
+  tap("start"); idle(8)
+  check(rd(0xff)==0 and panel(20,9,1)=="  PAUSE  ","Puzzle pause hid the bottle")
+  tap("b"); idle(16)
+  check(rd(0x7811)==4,"pause exit missed the picker")
+  tap("b"); idle(45)
+  wr(MENU_ROW,0)
+  wr(0x0305,4)
+  tap("start",2); idle(15)
+  tap("a",2); idle(15)
+  tap("a",2); idle(30)
+  check(rd(MODE)==2 and rd(0x7810)==1,"did not launch Training")
+
   -- Exercise every backdrop with the longest stage-selection loop.
   -- SELECT restores the board from the chart and START resumes from it.
   local restoring, restored, latestRestore, badRestore = false, 0, 0, nil

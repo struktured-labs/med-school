@@ -20,9 +20,15 @@ prompt and shows the frozen board.
 
 ## Residency and Case Files
 
-In Training or Puzzle, press START to pause. On the chart, press B
-to leave the unfinished attempt and return to the list. This ends
-the current path or Daily Dose run. Earned grades, stars and the
+In Puzzle, START freezes the visible board. Press START to resume,
+B to leave for the list (ending a Daily Dose run), or SELECT to retry.
+Each pause costs two points up to a total of 40. A fresh solve starts
+at 100 and a retry starts at 90. S, A, B and C require 95, 85, 75
+and 65 points respectively. Other solves earn D. The result and drop
+review show the deduction. Retrying resets it. Your best grade stays saved.
+
+In Training, press START to pause. On the chart, press B to leave the
+attempt and end the current path. Earned grades, stars and the
 saved streak stay intact. SELECT switches between the chart and the
 paused board. Press START again to resume. If you press SELECT as
 the chart opens, hold it until the chart appears to switch straight
@@ -34,11 +40,8 @@ Pause a Training drill to reread the three coach tips below the virus
 meters. Progress appears beside the lesson title when there is an extra
 goal. The goal itself sits below the advice, so you can check the rule
 while the clock is stopped. Mirror adjusts the directions, columns and turns for the side
-in play. In Puzzle the same rows show
-the case number, category, difficulty and progress on any extra rule.
-Random and Daily Dose show the category and difficulty of the current draw.
-In Pulse Lab and Pulse Check the counters show how many single-wave
-and double-wave drops remain. While a drop resolves, the chart waits to
+in play. In Pulse Lab the counters show how many single-wave and
+double-wave drops remain. While a drop resolves, the chart waits to
 suggest another placement. When the last germ disappears, the goal
 stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too

@@ -162,6 +162,7 @@ trn_col     = $7868      ; [7]
 trn_row     = $7870      ; [7]
 trn_credit  = $7877      ; [7] 0 no per-drop goal, 1 hit, $FF miss
 first_miss   = $787E     ; first drop missing a per-drop goal, one-based
+puz_pauses  = $787F     ; current attempt only, outside both save slots
 TRN_LAST    = $7880
 TRN_HISTORY = $7A00
 .assert TRN_LAST + 128 <= sram_crc_lo .and sram_crc_lo + 256 <= TRN_HISTORY, error, "review overlaps CRC scratch"

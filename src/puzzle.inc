@@ -1451,6 +1451,7 @@ apply_preset_b2:
   sta exp_successes
   sta hint_turn
   sta first_miss
+  sta puz_pauses
   rts
 @offset: .byte 16, 1, 32, 0
 
@@ -1518,6 +1519,20 @@ puz_eval_lock:
   bmi @failed
   beq @not_met
   jsr preset_pass
+  jsr puzzle_cost
+  ; X is the base grade. Six points crosses the first boundary,
+  ; then another ten per grade. A solve is always worth at least D.
+@deduct:
+  cmp #6
+  bcc @graded
+  cpx #GR_D
+  beq @graded
+  dex
+  sec
+  sbc #10
+  bcs @deduct
+@graded:
+  stx exp_grade
   lda exp_in_daily
   beq @nod
   ; SELECT can replay a solved case. Credit each step only once.
@@ -1632,6 +1647,11 @@ puz_result_grade:
   b2_text 12, 5, str_puz_left
   lda P1::vcount
   jsr ui_put2d
+:
+  lda puz_pauses
+  beq :+
+  ui_position 15, 5
+  jsr puzzle_receipt
 :
   b2_text 16, 5, str_puz_rstrk
   jsr b2_put_streak

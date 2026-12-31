@@ -308,6 +308,23 @@ set_single:
 
 .assert pad2 = pad1+1 .and padprev2 = padprev+1, error, "pad stride"
 paused_controls:
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @normal
+  lda padnew
+  and #BTN_B
+  bne @leave_play
+  lda padnew
+  and #BTN_SELECT
+  beq @stay
+  lda #0
+  sta paused
+  lda #1
+  sta exp_retries
+  jmp start_round
+@stay:
+  rts
+@normal:
   ; Only the chart advertises B. A hidden chart must still allow
   ; rotation buttons to be held in preparation for resuming play.
   lda pc_view
@@ -338,6 +355,7 @@ paused_controls:
   ; Cancel any pending typewriter upload before returning to normal NMI.
   lda #$11                  ; this exit starts from the chart, not the game
   sta z:visible_ctrl
+@leave_play:
   lda #0
   sta nmi_ready
   sta pc_view
@@ -1555,6 +1573,33 @@ upload_full_vs:
   ldx #3
   jmp upload_half
 
+; Puzzle pauses never change nametables or construct the assessment.
+; Keep the last sprites, tile buffers and tutor pose until resume.
+puzzle_pause:
+  lda paused
+  bne @enter
+  lda pause_nmi
+  sta nmi_count
+  jmp build_frame
+@enter:
+  lda puz_pauses
+  cmp #99
+  bcs :+
+  inc puz_pauses
+:
+  ldx #8
+@text:
+  lda @label,x
+  sta hudbuf+30,x
+  lda @label+9,x
+  sta hudbuf+42,x
+  dex
+  bpl @text
+  lda #2
+  sta nmi_ready
+  rts
+@label: .byte "  PAUSE  "," B:LIST  "
+
 ; ------------------------------------------------------------- per frame
 game_tick:
   lda mstate
@@ -1571,6 +1616,12 @@ game_tick:
   lda paused
   eor #1
   sta paused
+  ldx exp_mode
+  cpx #EXP_PUZZLE
+  bne :+
+  jmp puzzle_pause
+:
+  cmp #0
   beq @unp                 ; Start unpause: restore time, redraw, do not tick
   jsr call_pc_start
   jmp pause_poll
@@ -2927,6 +2978,43 @@ format_score:
   sta digits+6
   sta digits+7
   rts
+
+; A fresh solve starts at 100, a retry at 90. Each pause costs
+; two points, capped at 40. Grade cutoffs are 95, 85, 75 and 65.
+puzzle_cost:
+  lda puz_pauses
+  cmp #20
+  bcc :+
+  lda #20
+:
+  asl
+  rts
+
+; Result and drop review display the same attempt and deduction.
+puzzle_receipt:
+  ldx #0
+@text:
+  lda @label,x
+  sta PPUDATA
+  inx
+  cpx #8
+  bne @text
+  lda puz_pauses
+  jsr ui_put2d
+  jsr ui_space
+  lda #'-'
+  sta PPUDATA
+  jsr puzzle_cost
+  jsr ui_put2d
+  jsr ui_space
+  lda #'P'
+  sta PPUDATA
+  lda #'T'
+  sta PPUDATA
+  lda #'S'
+  sta PPUDATA
+  rts
+@label: .byte "PAUSED X"
 
 ; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle).
 ; Only settled cells count: while a bottle is in ST_GRAV (garbage drop or chain
