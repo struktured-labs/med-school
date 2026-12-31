@@ -337,8 +337,8 @@ def check_pending_goal():
     assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
     r.press(BTN_START,gap=135)
     assert on_result(r) and r.nes[0x781E] == 2 and r.nes[0x7817] == 1
-    # Lesson 57 clears every germ in either order. Only 1 then 2 wins.
-    for first, last, verdict in ((6,0,2),(0,6,1)):
+    # Lesson 57 clears every germ in either order. Both orders earn full credit.
+    for first, last, verdict in ((6,0,1),(0,6,1)):
         r = start(56)
         steer_and_drop(r, first, 0)
         r.step(0,12)
@@ -353,9 +353,9 @@ def check_pending_goal():
         wait_done(r)
         chart = nt(r,NT1)
         assert chart[5*32+2:5*32+30] == b"GERMS CLEARED - GOAL PENDING"
-        expected = b"2X OK 1/2" if verdict == 1 else b"2X OK 0/2"
+        expected = b"1X:0 2X:1" if first==0 else b"1X:1 2X:0"
         assert chart[16*32+2:16*32+30] == b"FIND THE BEAT".ljust(19)+expected
-        assert chart[24*32+2:24*32+30] == b"GOAL: WAVES 1-2".ljust(28)
+        assert chart[24*32+2:24*32+30] == b"GOAL: 1X:1 2X:1 ANY ORDER".ljust(28)
         check_plan(r,[])
         assert b"DROP 2 STILL RESOLVING" in chart[13*32:14*32]
         assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
@@ -379,8 +379,8 @@ def check_case_chart():
         panel = nt(r, NT1)
         rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
         assert rows == [header, category, b"CLEAR ALL GERMS", rule], rows
-        if rule == b"ALTERNATE 1 THEN 2 WAVES":
-            expected = b"DROP 1 EXACTLY 1 WAVE" if b"1X OK" in header else b"DROP 2 EXACTLY 2 WAVES"
+        if rule == b"1 AND 2 WAVES IN ANY ORDER":
+            expected = b"NEED 1 SINGLE 1 DOUBLE" if b"1X:1" in header else b"NEED 0 SINGLE 1 DOUBLE"
             assert expected in panel[22*32:23*32]
         assert frozen == (frames(r), r.ram(0x400,128))
         r.press(BTN_START, gap=10)
@@ -395,13 +395,13 @@ def check_case_chart():
           b"2 OR MORE WAVES PER DROP")
     check(launch(2427,15,3), b"CASE #17", b"1-MOVE CLEAR HARD", b"")
     r = launch(1,10)
-    rule = b"ALTERNATE 1 THEN 2 WAVES"
-    check(r, b"CASE #181    1X OK 0/2", b"PULSE CHECK  EASY", rule)
+    rule = b"1 AND 2 WAVES IN ANY ORDER"
+    check(r, b"CASE #181    1X:1 2X:1", b"PULSE CHECK  EASY", rule)
     steer_and_drop(r,0,0)
     r.step(0,10)
-    check(r, b"CASE #181    2X OK 1/2", b"PULSE CHECK  EASY", rule)
+    check(r, b"CASE #181    1X:0 2X:1", b"PULSE CHECK  EASY", rule)
     r.press(BTN_SEL, gap=20)
-    check(r, b"CASE #181    1X OK 0/2", b"PULSE CHECK  EASY", rule)
+    check(r, b"CASE #181    1X:1 2X:1", b"PULSE CHECK  EASY", rule)
 
 
 def check_retry_preview():
@@ -564,13 +564,13 @@ def main():
     assert rows(r) == ("LEFT    2", "BLOCKED 3")
     assert r.ram(r.L["P1::score"],3) == [0,0,0]
 
-    # The target follows the turn even after a mistimed cascade.
+    # Subtract the actual wave count from the open quotas.
     for x, hits in ((0, 1), (6, 0)):
         r = start(56)
-        assert rows(r) == ("LEFT    2", "1X OK 0/2")
+        assert rows(r) == ("LEFT    2", "1X:1 2X:1")
         steer_and_drop(r, x, 0)
         r.step(0, 8)
-        assert rows(r) == ("LEFT    1", f"2X OK {hits}/2"), rows(r)
+        assert rows(r) == ("LEFT    1", f"1X:{1-hits} 2X:{hits}"), rows(r)
 
     # Follow the two waves before the result card replaces the game.
     r = start(6)

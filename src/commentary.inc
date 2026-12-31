@@ -1373,13 +1373,13 @@ pc_advice:
 :
   cmp #OBJ_PULSE
   bne @hold
-  sty pc_a
-  tya
-  and #1
-  tax
-  lda @beat,x
+  jsr pulse_left
+  lda tmp0
+  sta pc_a
+  lda tmp1
+  sta pc_b
+  lda #S_NEED
   jmp pc_emit_done
-@beat: .byte S_EVEN_BEAT,S_ODD
 @hold:
   cmp #OBJ_HOLD
   bne @normal

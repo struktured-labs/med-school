@@ -37,8 +37,8 @@ while the clock is stopped. Mirror adjusts the directions, columns and turns for
 in play. In Puzzle the same rows show
 the case number, category, difficulty and progress on any extra rule.
 Random and Daily Dose show the category and difficulty of the current draw.
-In Pulse Lab and Pulse Check the advice specifies the exact wave
-count for the current drop. While a drop resolves, the chart waits to
+In Pulse Lab and Pulse Check the counters show how many single-wave
+and double-wave drops remain. While a drop resolves, the chart waits to
 suggest another placement. When the last germ disappears, the goal
 stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too
@@ -166,7 +166,8 @@ the row of its left or bottom half. AFTER shows the board once the
 matches and gravity finish, before any following junk arrives. The middle
 column lists the drop, waves, lines and landing coordinates. When a drill
 or case scores each drop separately, HIT or MISS tells you whether your
-placement counted toward the goal. NEXT shows
+placement counted toward the goal. The coach shows one possible route.
+Following a different route has no effect on the grade. NEXT shows
 the preview you had when you placed that capsule. LEFT returns
 to the score, SELECT retries and B returns to the list.
 
@@ -293,10 +294,11 @@ attacks while three volleys refill the lanes you just cleared. Play
 columns 5 and 7 three times. Start the last drop in 5 and slide left
 to 4 at the floor. In Mirror, count from the right and slide right.
 
-Pulse Lab (57–64) asks for exactly one wave on odd drops and exactly two
-on even drops. Two lines together count as one wave. Clear a support and
-let a second match fall into place for two. The HUD shows the next wave
-target and how many drops hit it. In Turn the Beat, use the red half to
+Pulse Lab (57–64) accepts one-wave and two-wave drops in any order.
+The counters show how many of each you still need. For example,
+`1X:2 2X:1` calls for two singles and one double. Two lines at once
+count as one wave. Clear a support and let a second match fall into
+place for two. In Turn the Beat, use the red half to
 clear a row and a column while blue clears the other column. Starting
 upright can keep the beat but strand the blue germ. In Switch Sides,
 either center pair can go first. Ignore the loose triples and stand red
@@ -537,11 +539,12 @@ all germs. Two lines at once count as one wave. Easy takes two drops,
 Medium three and Hard five. Six cases require a tuck. In 164 and 168,
 stand the first pair upright to cut through both layers.
 
-Pulse Check carries the exact wave order from Pulse Lab into 18 puzzles.
-Start with one wave, then two, alternating for two, three or five drops.
-Six boards need a tuck. Clearing everything in the wrong order still
-misses the goal. In 182 and 186, either side can go first, but only
-one order earns credit.
+Pulse Check uses the same wave counts as Pulse Lab. Clear every germ
+and fill both counters in any order. Easy needs one single and one
+double, Medium two singles and one double, Hard three singles and two
+doubles. In 181, 182 and 186, either side can go first. A drop with
+zero or three waves cannot fill a slot, and neither can an extra single
+when only doubles remain.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
@@ -652,6 +655,15 @@ column 4 on row 7, then drop to the destination on the MOVE line.
 Run `python test/tuck_cues.py` to replay these
 instructions against the capsule positions in the emulator.
 
+For the complete route audit, build the game and run
+`python test/order_audit.py` with a C++17 compiler available. This is
+a long headless test. It enumerates legal locks from spawn, checks
+the wave and line counts with the Python solver, counts permutations
+of the coach placements, then plays every winning path through the
+controller. Timed boards report late finishes separately. Puzzle IDs
+are 1–252, Training 1001–1085 and Mirror 2001–2085. Pass `--offline`
+to skip the controller replays.
+
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
@@ -694,7 +706,7 @@ expanded bytes while the solo board loads.
 
 `python test/drop_review.py` checks every displayed cell in both directions
 for seven-drop wins, a miss and three incoming junk volleys.
-`python test/pulse.py` checks wave order, both floor slides, 192 stars and
+`python test/pulse.py` checks reordered wins, both floor slides, 192 stars and
 recovery after corrupting the clock for lesson 64.
 `python test/overtime.py` checks misses and late clears on every timed
 Overtime board, then earns 216 stars on a 64-lesson save. The new clocks

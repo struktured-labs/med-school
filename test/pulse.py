@@ -1,4 +1,4 @@
-"""Order matters even if every germ dies and every drop sends two lines."""
+"""Any wave order earns credit. Missing a quota or leaving a germ fails."""
 from endurance import play
 from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
                            select_lesson, retry_from_result, back_to_picker, BTN_START)
@@ -38,31 +38,31 @@ def main():
         select_lesson(r,idx)
         offset = 0x260+4*(idx-56)
         miss = route[:-1]+[(3,0)] if route[-1] != (3,0) else route[:-1]+[(3,2)]
-        if idx == 56:
-            miss = route[::-1]
-        if idx == 57:
-            # Standing the opener scores twice and keeps the beat,
-            # but misses the blue germ. Reversing the waves kills
-            # every germ while missing both beats.
+        if idx in (56,57):
             opening = r.nes.save()
             saved = r.ram(0x6000,0x1800)
-            for wrong, waves, lines, left, hits in (
-                ([(4,3),(0,3)], [1,2], [2,2], 1, 2),
-                ([(0,1),(3,2)], [2,1], [2,3], 0, 0),
-            ):
-                play(r,idx,wrong)
+            reverse = route[::-1] if idx==56 else [(0,1),(3,2)]
+            play(r,idx,reverse)
+            r.step(0,12)
+            assert r.ram(0x781E,2) == [1,5] and r.ram(0x7858,2) == [2,1]
+            assert r.ram(0x7877,2) == [1,1] and not r.nes[0x787E]
+            assert r.ram(active_slot_base(r)+offset,4) == [1,5,2,3]
+            r.nes.load(opening)
+            if idx == 57:
+                # Both wave quotas met, but a blue germ remains.
+                play(r,idx,[(4,3),(0,3)])
                 r.step(0,12)
-                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == left
-                assert r.ram(0x7858,2) == waves and r.ram(0x7860,2) == lines
-                assert r.nes[0x783E] == hits
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+                assert r.ram(0x7858,2) == [1,2] and r.ram(0x7860,2) == [2,2]
+                assert r.nes[0x783E] == 2
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
         if idx == 59:
             # Both of these flat wall clears used to win. Each must
-            # now strand two germs and miss just the corresponding beat.
+            # now strand two germs and exhaust the single-wave quota.
             opening = r.nes.save()
             saved = r.ram(0x6000,0x1800)
-            for wrong, drop in (([(2,1),(0,0),(4,0),(7,3)], 2),
+            for wrong, drop in (([(2,1),(0,0),(4,0),(7,3)], 3),
                                 ([(2,0),(0,1),(4,1),(6,0)], 4)):
                 play(r,idx,wrong)
                 r.step(0,12)
@@ -74,12 +74,7 @@ def main():
         play(r,idx,miss)
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)
-        # Both locks miss in the reversed lesson. Keep the first error.
-        missed = 1 if idx == 56 else len(route)
-        assert f"MISSED DROP {missed:02d}".encode() in nt(r,NT0)[12*32:13*32], idx
-        if idx == 56:
-            assert not r.r("P1::vcount") and r.nes[0x781B] == 2 and not r.nes[0x783E]
-            assert b"ON BEAT: 00/02" in nt(r,NT0) and b"GERMS LEFT" not in nt(r,NT0)
+        assert f"MISSED DROP {len(route):02d}".encode() in nt(r,NT0)[12*32:13*32], idx
         retry_from_result(r)
         play(r,idx,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")

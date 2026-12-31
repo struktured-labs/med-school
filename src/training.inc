@@ -2145,13 +2145,14 @@ record_drop:
   lda exp_obj_type
   cmp #OBJ_PULSE
   bne :+
-  lda exp_caps_used
-  and #1
-  clc
-  adc #1
-  cmp exp_cur_waves
-  beq @credit
-  bne @missed
+  jsr pulse_left
+  ldy exp_cur_waves
+  dey
+  cpy #2
+  bcs @missed
+  lda tmp0,y
+  bne @credit
+  beq @missed
 :
   cmp #OBJ_RUN
   bne :+

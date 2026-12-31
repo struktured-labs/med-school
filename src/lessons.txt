@@ -740,7 +740,7 @@ R  r  r  .  R  Y  Y  R
 TWO LINES AT ONCE COUNT
 AS ONE WAVE. THEN USE
 THE STEP FOR TWO WAVES.
-WAVES 1-2
+1X:1 2X:1 ANY ORDER
 OBJ_PULSE 2 1 ry ry rb PILL
 .  .  .  .  .  .  r  .
 r  y  .  .  .  .  r  y
@@ -751,7 +751,7 @@ R  Y  .  .  .  .  b  Y
 FLAT FOR ALL THREE LINES.
 STAND THE NEXT ONE UP.
 BLUE GOES UNDER RED.
-WAVES 1-2
+1X:1 2X:1 ANY ORDER
 OBJ_PULSE 2 1 br rb rb MONITR
 b  .  .  .  .  .  .  .
 b  .  .  .  .  .  .  .
@@ -764,7 +764,7 @@ R  y  r  B  R  y  b  r
 SLIDE UNDER THE LINK.
 FOLLOW WITH A CHAIN.
 FINISH ON THE WALL.
-WAVES 1-2-1
+1X:2 2X:1 ANY ORDER
 OBJ_PULSE 3 2 rr by ry rb PETRI
 .  .  .  .  .  b  .  .
 .  .  .  .  .  b  .  .
@@ -777,7 +777,7 @@ R  r  .  .  .  Y  R  Y
 FLAT THEN UPRIGHT.
 STAND RED AT THE EDGES.
 END WITH RED UNDER YELLOW.
-WAVES 1-2-1-2
+1X:2 2X:2 ANY ORDER
 OBJ_PULSE 4 2 yb rb by yr rb BANDGE
 r  .  .  .  .  .  .  r
 r  .  .  .  .  .  .  r
@@ -790,7 +790,7 @@ B  r  Y  B  B  Y  b  Y
 USE LEVEL PAIRS FIRST.
 CHAIN ON UNEVEN PAIRS.
 READ THE COLORS AGAIN.
-WAVES 1-2-1-2
+1X:2 2X:2 ANY ORDER
 OBJ_PULSE 4 2 by yb yr rb rb MONITR
 .  .  .  b  r  .  .  .
 b  y  y  b  r  b  y  r
@@ -801,7 +801,7 @@ B  Y  Y  r  b  B  Y  R
 PEEL THE NECK FIRST.
 CHAIN DOWN THE LEFT.
 KEEP THE MIDDLE OPEN.
-WAVES 1-2-1-2-1
+1X:3 2X:2 ANY ORDER
 OBJ_PULSE 5 2 rb yr by ry yb rb GRAD
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
@@ -817,7 +817,7 @@ R  .  .  Y  B  .  .  Y
 OPEN THE CENTER FIRST.
 CHAIN BEFORE EACH SLIDE.
 TUCK BLUE TO FINISH.
-WAVES 1-2-1-2-1
+1X:3 2X:2 ANY ORDER
 OBJ_PULSE 5 2 ry br rr br bb rb PETRI
 .  b  .  .  .  .  b  .
 .  b  .  .  .  .  b  .
@@ -832,7 +832,7 @@ R  r  .  R  Y  .  b  B
 MATCH THE EVEN HEIGHTS.
 CHAIN ON THE WALLS.
 END ON A SINGLE WAVE.
-WAVES 1-2-1-2-1-2-1
+1X:4 2X:3 ANY ORDER
 OBJ_PULSE 7 2 rb br by ry rb by yr rb GRAD
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .

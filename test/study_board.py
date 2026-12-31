@@ -206,17 +206,18 @@ def check_par(title, objective, opening, study):
     if lesson in (49,52,60):
         # Count all reachable ways to earn the required credit on every
         # lock. Once a drop misses, no later chain can make up for it.
-        paths = [(board, ())]
+        paths = [(board, (), ())]
         for turn, pill in enumerate(queue[:par]):
             following = []
-            for before, path in paths:
+            for before, path, history in paths:
                 for pose in gp.reachable_locks(before):
                     after, waves, lines = gp.lock_capsule(before, pill, *pose)
-                    hit = {49: waves > 0, 52: lines >= 2, 60: waves == 1+turn%2}[lesson]
+                    hit = {49: waves > 0, 52: lines >= 2,
+                           60: waves in (1,2) and history.count(waves)<2}[lesson]
                     if hit and (turn == par-1 or gp.count_viruses(after)):
-                        following.append((after, path + ((pose[0], pose[2], lines),)))
+                        following.append((after, path + ((pose[0], pose[2], lines),), history+(waves,)))
             paths = following
-        wins = {path for after, path in paths if not gp.count_viruses(after)}
+        wins = {path for after, path, _ in paths if not gp.count_viruses(after)}
         if lesson == 49:
             assert wins == {((0,1,1), (1,1,1), (5,0,1), fourth, (0,2,2))
                             for fourth in ((6,0,1), (6,1,1), (5,2,1))}, wins
@@ -473,7 +474,7 @@ def main():
                 gp.OBJ_NECK_CLR: "CLEAR NECK & GERMS",
                 gp.OBJ_EMPTY: "EMPTY THE BOTTLE",
                 gp.OBJ_HOLD: "NO EARLY CLEARS",
-                gp.OBJ_PULSE: "WAVES " + "-".join("12"[i%2] for i in range(target)),
+                gp.OBJ_PULSE: f"1X:{(target+1)//2} 2X:{target//2} ANY ORDER",
                 objectives.index("OBJ_TIME"): f"CLEAR IN {target} SECONDS",
                 gp.OBJ_SEND: "2+ LINES EACH DROP",
                 gp.OBJ_RELAY: "2+ WAVES EACH DROP",

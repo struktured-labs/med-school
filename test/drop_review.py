@@ -52,10 +52,10 @@ def check_markers(r, screen, player=None, coach=None):
     assert screen[26*32+3:26*32+29] == keys.ljust(26)
 
 
-def check_credit(screen, objective, turn, waves, lines):
+def check_credit(screen, objective, turn, waves, lines, history):
     # Judge the placed board independently of the cartridge counters.
     earned = {gp.OBJ_SEND: lines >= 2, gp.OBJ_RELAY: waves >= 2,
-              8: lines >= 1, gp.OBJ_PULSE: waves == 2-turn%2}.get(objective)
+              8: lines >= 1, gp.OBJ_PULSE: waves in (1,2) and history[:turn].count(waves) <= (len(history)+2-waves)//2}.get(objective)
     expected = b"" if earned is None else b"HIT" if earned else b"MISS"
     assert screen[7*32+13:7*32+19].strip() == expected, (objective, turn, waves, lines)
 
@@ -189,7 +189,7 @@ def check_drill(idx, route, result, missed=None):
             order.reverse()
         for turn,(before,after,waves,lines,x,y,preview) in order:
             screen = press(direction)
-            check_credit(screen,r.nes[0x7819],turn,waves,lines)
+            check_credit(screen,r.nes[0x7819],turn,waves,lines,[h[2] for h in history])
             check_preview(screen,preview)
             check_board(screen,4,before)
             check_board(screen,20,after)
@@ -234,7 +234,7 @@ def check_case(pid, miss, late=False):
         # Leave the coach route immediately, but still hit the first beat.
         sol["solution"] = [(1,12,3),(3,15,0)]
     elif miss:
-        sol["solution"].reverse()
+        sol["solution"] = [(3,15,0),(0,12,0)]
     screen = tap(BTN_A)
     assert screen[5*32+2:5*32+5] == str(pid+1).encode()
     solve_active(r,pid,rec,sol,expect_pass=not miss)
@@ -274,7 +274,7 @@ def check_case(pid, miss, late=False):
         check_board(screen,4,locked)
         board,waves,lines = gp.settle_board(locked)
         check_board(screen,20,board)
-        check_credit(screen,rec["obj"],turn,waves,lines)
+        check_credit(screen,rec["obj"],turn,waves,lines,r.ram(0x7858,rec["par"]))
         assert f"WAVE{waves:2d}".encode() in screen
     assert tap(BTN_DOWN) == overview
     assert tap(BTN_UP) == screen
@@ -346,7 +346,7 @@ if __name__ == "__main__":
     check_blocked_spawn()
     check_drill(63, ROUTES[-1], 1)
     check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2, missed=7)
-    check_drill(56, ROUTES[0][::-1], 2, missed=1)
+    check_drill(56, ROUTES[0][::-1], 1)
     check_drill(48, [(0,1),(1,1),(3,1),(5,1),(7,1)], 2, missed=3)
     start,_,tuck = DRILLS[-1]
     check_drill(55, start+[tuck], 1)

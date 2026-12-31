@@ -14,7 +14,7 @@ Generates 252 verified puzzles: 14 categories x 3 difficulties x 6 puzzles each:
   Cat 8: LINK BREAK    (release a linked pair)
 
   Cat 9: CHAIN RELAY   (2, 3 or 5 cascades)
-  Cat 10: PULSE CHECK (alternate one and two waves)
+  Cat 10: PULSE CHECK (one- and two-wave quotas in any order)
   Cat 11: CLEAN SWEEP (no debris)
   Cat 12: TRIPLE PLAY (three lines in one lock)
   Cat 13: HOLD FIRE (clear only on the last drop)
@@ -50,6 +50,7 @@ OBJ_HOLD      = 10
 OBJ_EMPTY     = 4
 OBJ_SEND      = 5
 OBJ_RELAY     = 7
+OBJ_RUN       = 8
 OBJ_PULSE     = 9
 
 def idx(r, c): return r * 8 + c
@@ -259,12 +260,17 @@ def place_capsule(board, pid, x, y, o):
 def lock_capsule(board, pid, x, y, o):
     return settle_board(place_capsule(board, pid, x, y, o))
 
-def qualifies(obj, depth, waves, lines):
-    if obj == OBJ_HOLD:
-        return lines > 0
+def drop_credit(obj, target, waves, lines, hits, singles):
+    """Credit a settled drop, independent of the hint or placement order."""
     if obj == OBJ_PULSE:
-        return waves == 1 + depth % 2
-    return (waves if obj == OBJ_RELAY else lines) >= 2
+        if waves == 1 and singles < (target+1)//2:
+            return hits+1, singles+1
+        if waves == 2 and hits-singles < target//2:
+            return hits+1, singles
+        return hits, singles
+    if obj in (OBJ_HOLD, OBJ_RUN):
+        return hits + (lines > 0), singles
+    return hits + ((waves if obj == OBJ_RELAY else lines) >= 2), singles
 
 
 def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
@@ -274,7 +280,7 @@ def check_objective(board_after, waves, lines, obj_type, obj_param, sends=0):
         return False
     if obj_type == OBJ_HOLD:
         return sends == 1
-    if obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE):
+    if obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_RUN, OBJ_PULSE):
         return sends >= obj_param
     if obj_type == OBJ_CHAIN_2X:
         return waves >= max(2, obj_param)
@@ -299,8 +305,8 @@ def winning_routes(board, queue, obj_type, obj_param, max_caps, straight=False, 
     if straight:
         max_tucks = 0
 
-    def dfs(b, depth, max_waves, max_lines, sends, path, remaining):
-        if depth == max_caps or (obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_PULSE) and sends + max_caps - depth < obj_param):
+    def dfs(b, depth, max_waves, max_lines, sends, singles, path, remaining):
+        if depth == max_caps or (obj_type in (OBJ_SEND, OBJ_RELAY, OBJ_RUN, OBJ_PULSE) and sends + max_caps - depth < obj_param):
             return None
         pid = queue[depth]
         for (x, y, o) in reachable_locks(b):
@@ -314,7 +320,7 @@ def winning_routes(board, queue, obj_type, obj_param, max_caps, straight=False, 
             nb, w, l = lock_capsule(b, pid, x, y, o)
             if obj_type == OBJ_HOLD and w and count_viruses(nb):
                 continue
-            attacks = sends + qualifies(obj_type, depth, w, l)
+            attacks, ones = drop_credit(obj_type, obj_param, w, l, sends, singles)
             nw = max(max_waves, w)
             nl = max(max_lines, l)
             npath = path + [(x, y, o)]
@@ -323,8 +329,8 @@ def winning_routes(board, queue, obj_type, obj_param, max_caps, straight=False, 
                 continue
             if depth + 1 < max_caps and count_viruses(nb):
                 if nb[idx(0, 3)] == 0 and nb[idx(0, 4)] == 0:
-                    yield from dfs(nb, depth + 1, nw, nl, attacks, npath, budget)
-    return dfs(board, 0, 0, 0, 0, [], max_tucks)
+                    yield from dfs(nb, depth + 1, nw, nl, attacks, ones, npath, budget)
+    return dfs(board, 0, 0, 0, 0, 0, [], max_tucks)
 
 def is_straight_drop_reachable(board, x, y, o):
     (x1, y1), (x2, y2) = capsule_cells(x, y, o)
@@ -463,7 +469,7 @@ def build_cat4(diff, var):
 def replay_solution(board, queue, sol, obj_type, obj_param):
     """Replay recorded lock positions. Returns (ok, final_board, waves, lines, cleared_cells)."""
     b = list(board)
-    mw = ml = sends = 0
+    mw = ml = sends = singles = 0
     cleared = set()
     for depth, (x, y, o) in enumerate(sol):
         if (x, y, o) not in reachable_locks(b):
@@ -473,7 +479,7 @@ def replay_solution(board, queue, sol, obj_type, obj_param):
         nb, waves, lines_total = settle_board(nb, cleared)
         if obj_type == OBJ_HOLD and waves and count_viruses(nb):
             return False, nb, mw, ml, cleared
-        sends += qualifies(obj_type, depth, waves, lines_total)
+        sends, singles = drop_credit(obj_type, obj_param, waves, lines_total, sends, singles)
         mw = max(mw, waves)
         ml = max(ml, lines_total)
         b = nb

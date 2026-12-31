@@ -254,6 +254,7 @@ def verify_all_puzzles_offline(recs, sols):
         assert len(sol) == rec["par"]
         # Audit the ROM's hint bytes against the independent route file.
         current = board
+        pulse = []
         for step, (x, y, orientation) in enumerate(sol):
             anchor = rec["targets"][step]
             assert anchor & 127 == y*8+x, (pid, step)
@@ -316,9 +317,11 @@ def verify_all_puzzles_offline(recs, sols):
             if rec["cat"] == 13:
                 assert bool(waves) == (step == rec["par"]-1), (pid, step, waves)
             if rec["cat"] == 10:
-                assert waves == 1 + step % 2, (pid, step, waves)
+                pulse.append(waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
+        if pulse:
+            assert sorted(pulse) == sorted(1+j%2 for j in range(rec["par"]))
         if pid in (18,19,20,21,23,34,35):
             # Count distinct placements, allowing either rotation of a
             # double. A scoring decoy must lose even with perfect follow-up.
@@ -1057,16 +1060,22 @@ def replay_buckets(recs, sols):
                 assert b"GERMS LEFT" not in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
-            if pid in (181,185):
-                # All germs disappear, but the two-wave drop came first.
-                wrong = [(0,11,2),(5,12,2)] if pid == 181 else [(1,11,0),(3,15,0)]
-                solve_active(r,pid,recs[pid],{"solution":wrong},expect_pass=False)
+            if pid in (180,181,185):
+                # Same required waves and germs, with the cascade first.
+                # Preserve the state so the coach route also runs fresh.
+                before = r.nes.save()
+                moves = {180:list(reversed(sols[pid]["solution"])),
+                         181:[(0,11,2),(5,12,2)],185:[(1,11,0),(3,15,0)]}[pid]
+                solve_active(r,pid,recs[pid],{"solution":moves},matched=0)
                 r.step(0,12)
-                assert r.r("P1::vcount") == 0 and r.nes[0x783E] == 0 and r.nes[0x784D] == 0
-                assert b"GERMS CLEARED" in nt(r,NT0)[12*32:13*32]
-                assert b"GERMS LEFT" not in nt(r,NT0)
-                assert not r.nes[active_slot_base(r)+0xC0+pid]
-                tap(BTN_SEL)
+                assert r.ram(0x7858,2) == [2,1] and r.ram(0x7877,2) == [1,1]
+                assert not r.nes[0x787E] and b"MISSED" not in nt(r,NT0)
+                assert r.nes[0x781F] == 5 and r.nes[active_slot_base(r)+0xC0+pid] == 0x85
+                tap(BTN_LEFT)
+                for _ in range(2):
+                    tap(BTN_DOWN)
+                    assert nt(r,NT0)[237:243].strip() == b"HIT"
+                r.nes.load(before)
             if pid == 78:
                 # The former flat blue finish clears neither the exposed
                 # tower nor the low side row after a correct opening.
@@ -1258,18 +1267,6 @@ def replay_buckets(recs, sols):
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 r.step(0,12)
                 assert b"CELLS LEFT:   04/00" in nt(r, NT0)
-                tap(BTN_SEL)
-            if pid == 180:
-                # Both drops attack, but reversing the order misses both beats.
-                miss = {"solution": list(reversed(sols[pid]["solution"]))}
-                solve_active(r, pid, recs[pid], miss, expect_pass=False)
-                assert not r.r("P1::vcount") and r.nes[0x781B] == 2
-                assert not r.nes[0x783E] and not r.nes[active_slot_base(r)+0xC0+pid]
-                # A missed beat must not write Training's one-based miss
-                # counter over Puzzle's zero-based first divergent move.
-                assert r.nes[0x784D] == 0
-                tap(BTN_RIGHT)
-                assert b"MOVE 1 COL " in nt(r, NT0), pid
                 tap(BTN_SEL)
             if pid == 166:
                 # Park above the roof, then tuck underneath to clear all

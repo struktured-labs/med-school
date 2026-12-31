@@ -2303,6 +2303,7 @@ preset_status:
 @cells_text: .byte "CELLS  00"
 @neck_text:  .byte "BLOCKED 0"
 @clock_text: .byte "TIME 0.0S"
+@pulse_text: .byte "1X:0 2X:0"
 :
   cmp #OBJ_TIME
   bne :+
@@ -2310,7 +2311,7 @@ preset_status:
 :
   cmp #OBJ_COMBO_2L
   bne :+
-  ldx #36
+  ldx #24
   lda exp_max_lines
   cmp exp_cur_lines
   bcs @count
@@ -2337,11 +2338,16 @@ preset_status:
   beq @locks
   cmp #OBJ_PULSE
   bne @done
-  ldx #24
-  lda exp_caps_used
-  and #1
-  beq @locks
-  ldx #30
+  ldx #(@pulse_text-@labels)
+  jsr @message
+  jsr pulse_left
+  lda tmp0
+  ora #'0'
+  sta hudbuf+45
+  lda tmp1
+  ora #'0'
+  sta hudbuf+50
+  rts
 @locks:
   lda exp_successes
 @count:
@@ -2406,7 +2412,7 @@ preset_status:
   sty hudbuf+49
   rts
 @caps:  .byte "LEFT    "
-@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
+@goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","LINES "
 .segment "CODE"
 
 
@@ -2487,6 +2493,34 @@ preset_spawn_blocked:
 @title: .byte "SPAWN BLOCKED"
 @ordinary:
   clc
+  rts
+
+; Pulse uses the multiset of required waves. Count only settled,
+; credited locks. Invalid drops never consume another open slot.
+; Return remaining singles and doubles in tmp0 and tmp1, X = locks.
+pulse_left:
+  lda exp_obj_param
+  lsr
+  sta tmp1
+  adc #0
+  sta tmp0
+  ldx exp_caps_used
+@next:
+  dex
+  bmi @done
+  lda trn_credit,x
+  cmp #1
+  bne @next
+  lda trn_waves,x
+  cmp #1
+  bne @two
+  dec tmp0
+  jmp @next
+@two:
+  dec tmp1
+  jmp @next
+@done:
+  ldx exp_caps_used
   rts
 
 ; Both preset modes evaluate the settled bottle before handling

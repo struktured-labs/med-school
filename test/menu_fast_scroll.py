@@ -316,7 +316,7 @@ local function main()
   -- Exercise all display widths and objective tags under the timing check.
   local rules={"CLEAR ALL GERMS","X: WAVES IN 1 DROP","L: LINES IN 1 DROP",
     "KEEP THE NECK OPEN","EMPTY THE BOTTLE","2+ LINES EACH DROP","DRAW ONE CASE",
-    "2+ WAVES EACH DROP","5 CATEGORIES","REPEAT 1-2 WAVES","NO EARLY CLEARS"}
+    "2+ WAVES EACH DROP","5 CATEGORIES","1X 2X ANY ORDER","NO EARLY CLEARS"}
   local function checkPlan(pills)
     local at=0x2000+23*32+5
     local want=pills and "PLAN " or ""
