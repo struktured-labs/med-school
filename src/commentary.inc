@@ -677,7 +677,7 @@ pc_combo_next:
   sta pc_state
   rts
 
-; A horizontal clear can release several loose halves at once. Plan
+; A row can release loose halves and the tops of upright pairs. Plan
 ; all their destinations before checking for a new line. The text
 ; buffer is idle until composition. Keep both playfields read-only.
 pc_from = pc_buf
@@ -701,7 +701,7 @@ pc_chain:
   tay
   lda (ptr),y
   beq @next
-  and #$F4                   ; skip germs and linked halves
+  and #$D4                   ; loose or upper half linked into the clear
   bne @next
   tya
   and #7
@@ -709,6 +709,7 @@ pc_chain:
   tya
   sta pc_from,x
   lda (ptr),y
+  and #3                     ; the cleared bottom releases its partner
   sta pc_tint,x
   lda pc_scan
 @fall:

@@ -231,6 +231,18 @@ def test_released_halves():
     b.put(11, 2, BLUE)
     play(b, 0, chain_hint, 1)
 
+    # Cutting the bottom of an upright pair frees its top. Turn
+    # the same cap yellow and the three blue germs stay put.
+    for flip in (False, True):
+        for top in (BLUE, YELLOW):
+            b = Board().put(13, 0, V(YELLOW)).column(2, [V(BLUE)]*3)
+            b.put(12, 1, V(RED)).put(12, 3, V(RED))
+            b.put(12, 2, 0x10 | RED).put(11, 2, 0x20 | top)
+            if flip:
+                b.b = [b.b[i^7] for i in range(128)]
+            play(b, 7 if flip else 0, chain_hint if top == BLUE else single_hint,
+                 1 if top == BLUE else 4)
+
 
 def buried():
     b = Board()
