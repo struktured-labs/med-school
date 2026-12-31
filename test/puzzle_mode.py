@@ -1282,6 +1282,9 @@ def replay_buckets(recs, sols):
         check_case_label(r, pid)
         label = b"END DAILY DOSE" if step == 4 else f"NEXT CASE #{selected[step+1]+1:02}".encode()
         assert b"A/START: " + label in nt(r,NT0)[25*32:26*32], step
+        tap(BTN_UP)
+        key = b"A:LIST" if step == 4 else b"A:NEXT"
+        assert key in nt(r,NT0)[26*32:27*32], step
     tap(BTN_A)
     assert r.nes[0x7811] == 4
     r.nes.reset()

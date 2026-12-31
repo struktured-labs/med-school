@@ -531,7 +531,10 @@ both save slots intact. A better grade or Daily best still saves.
 On a puzzle result card, press UP for the last drop or LEFT for the
 opening and final boards. In review, UP and DOWN
 step through each placement just as in Training. LEFT returns to the
-score. A or START advances a solved case or retries a missed one.
+score. On both Puzzle and Training reviews, the bottom controls show
+what A or START will do. NEXT advances, RETRY repeats a miss, and LIST
+ends a completed Daily Dose, skill path or final lesson. SELECT always
+replays the same board. B returns to the list.
 
 After a miss, press RIGHT on the result card to see one suggested move.
 The coach follows a verified route up to the first different placement.

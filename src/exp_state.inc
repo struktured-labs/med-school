@@ -157,6 +157,7 @@ trn_faster   = $7851 ; 1 new best, $FF missed the race time
 trn_step    = $7857      ; zero for overview, otherwise one-based drop
 trn_waves   = $7858      ; [7]
 trn_lines   = $7860      ; [7]
+review_final = $7867     ; result card ends a path, lesson list or Daily Dose
 trn_col     = $7868      ; [7]
 trn_row     = $7870      ; [7]
 trn_credit  = $7877      ; [7] 0 no per-drop goal, 1 hit, $FF miss

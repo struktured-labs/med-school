@@ -1428,6 +1428,7 @@ apply_preset_b2:
   sta P1::level            ; one-based case or drill number
   lda #0
   sta exp_caps_used
+  sta review_final
   sta exp_max_chain
   sta exp_max_lines
   sta exp_cur_waves
@@ -1662,6 +1663,7 @@ puz_result_grade:
   lda exp_daily_step
   cmp #4
   bne @next
+  sta review_final
   b2_text 25, 4, str_daily_done
   jmp @footer
 @next:

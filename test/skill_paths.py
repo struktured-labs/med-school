@@ -335,6 +335,8 @@ def main():
         assert nt(r,NT0)[24*32+3:24*32+29] == next_name.ljust(26)
         if step == 5:
             assert b"A/START: END PATH" in nt(r,NT0)
+        key = b"A:LIST" if step == 5 else b"A:NEXT"
+        assert key in tap(r,BTN_RIGHT)[26*32:27*32]
         card = tap(r,BTN_A)
     assert r.ram(0x7811,2) == [1,5] and r.nes[0x7820] == 0
     assert card[177:188] == b"STARS 17/48"

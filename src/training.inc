@@ -852,10 +852,6 @@ trn_next_text:
 :
   rts
 
-trn_review_footer:
-  b1_text 26, 3, str_trn_rp2
-  rts
-
 trn_coach_draw:
   jsr trn_card_frame
 
@@ -960,7 +956,7 @@ trn_coach_draw:
   lda #24
   jsr ui_divider
   b1_text 25, 3, st_tip_back
-  jsr trn_review_footer
+  b1_text 26, 3, str_trn_rp2
   jmp @tutor
 @brief:
   ; A new drill starts on its ordinary side. Keep the separate path
@@ -1531,7 +1527,21 @@ trn_study:
   jsr trn_print_best
   jmp @controls_row
 @review_actions:
-  jsr trn_review_footer
+  lda exp_result
+  cmp #1
+  beq @won
+  b1_text 26, 3, st_review_miss
+  b1_text 26, 5, str_trn_rp2
+  jmp @controls_row
+@won:
+  ui_position 26, 3
+  lda #(st_review_pass-trn_grad)
+  ldx review_final
+  beq :+
+  lda #(st_review_end-trn_grad)
+:
+  jsr trn_short_text
+  b1_text 26, 11, st_review_keys
 @controls_row:
   ui_position 27, 3
   ldx #(st_board_controls-st_board_flipped)
@@ -2327,11 +2337,13 @@ trn_result_grade:
   lda exp_lesson
   cmp #TRN_LESSONS-1
   bne @advance
+  sta review_final
   b1_text 25, 4, str_trn_end
   jmp @retry_line
 @in_path:
   cmp #5
   bne @advance
+  sta review_final
   b1_text 25, 4, str_path_end
   jmp @retry_line
 @advance:

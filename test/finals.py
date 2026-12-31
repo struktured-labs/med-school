@@ -1,6 +1,6 @@
 """Hold every match until the finishing lock on an 80-lesson profile."""
 from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
-                           select_lesson, retry_from_result, back_to_picker, BTN_START)
+                           select_lesson, retry_from_result, back_to_picker, BTN_START, BTN_UP)
 from fellowship import frames, attempt
 from mmc1_sram import SLOT_A, write_sram, slot_crc_python, verify_slot
 from pause_commentary import nt, NT0
@@ -112,7 +112,8 @@ def main():
         assert nt(r,NT0)[24*32+3:24*32+29] == upcoming.ljust(26)
         assert b"A/START: " + action in footer, footer
         print("OK final clear",i+81)
-    r.step(0,8)
+    r.press(BTN_UP,gap=16)
+    assert b"A:LIST  SEL:RETRY  B:LIST" in nt(r,NT0)[26*32:27*32]
     r.press(BTN_START,gap=12)
     assert r.ram(0x7811,2) == [1,0]
     r.nes.reset()

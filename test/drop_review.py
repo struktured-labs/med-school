@@ -47,7 +47,9 @@ def check_markers(r, screen, player=None, coach=None):
             assert screen[(5+row)*32+edge] == marker, (row,edge,lock)
         rows = [row for row in range(16) if screen[(6+row)*32+edge] == arrow]
         assert rows == ([lock[1]] if lock else []), (origin, lock, rows)
-    assert b"SELECT: RETRY   B: LIST" in screen[26*32:27*32]
+    keys = (b"A/SELECT: RETRY   B: LIST" if r.nes[0x781E] == 2 else
+            b"A:NEXT  SEL:RETRY  B:LIST")
+    assert screen[26*32+3:26*32+29] == keys.ljust(26)
 
 
 def check_credit(screen, objective, turn, waves, lines):
@@ -78,6 +80,19 @@ def check_actions(r, puzzle):
     assert b"BEST GRADE" not in nt(r,NT0)
     tile = 0xFA if passed else 0xF4
     assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]
+    # Enter review and use its displayed action on the second pad.
+    r.press(BTN_UP, gap=14)
+    keys = b"A:NEXT" if passed else b"A/SELECT: RETRY"
+    assert keys in nt(r,NT0)[26*32:27*32]
+    r.step(0,2,BTN_A)
+    r.step(0,26)
+    if not passed:
+        assert r.r("mode") == 2 and r.nes[index] == current and r.nes[0x781D]
+    elif puzzle:
+        assert r.r("mode") == 2 and r.nes[index] == current - 5
+    else:
+        assert r.nes[0x7811] == 2 and r.nes[index] == current + 1
+    assert r.ram(0x6000,0x1800) == saved
     for first, second in ((BTN_A, BTN_B), (BTN_B, BTN_SEL), (BTN_A, BTN_SEL),
                           (BTN_SEL, BTN_START), (0, BTN_A), (BTN_START, 0),
                           (BTN_LEFT, BTN_B), (BTN_B, BTN_UP),
