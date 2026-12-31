@@ -742,7 +742,9 @@ If falling pieces clear again, it shows the chain depth and total lines
 through the next throw.
 
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
-with three wins. Each bottle shows who controls it, the starting level and
+with three wins. At a result, START on either pad advances to the next
+round or returns to the menu after the deciding win. CPU exhibitions
+advance automatically. Each bottle shows who controls it, the starting level and
 its speed above the germ and win counts. JUNK under WINS tells you how
 many loose halves are waiting to fall into your bottle after this turn.
 Both players can use the built-in CPU. Each side with a

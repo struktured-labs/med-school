@@ -97,6 +97,8 @@ def check_headers():
         game.step(0, 32)
         for phase in ("start", "resume", "result", "next"):
             page = nt(game, NT0)
+            footer = b"START:NEXT" if phase == "result" and mode != 3 else b"MED SCHOOL"
+            assert page[907:917] == footer, (phase, mode, page[907:917])
             for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
                 assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
                 assert page[64+x:72+x] == setting, (mode, phase, x, page[64+x:72+x])
@@ -138,9 +140,14 @@ def check_banners():
                 lost = n != side
                 assert game.nes[slot+1] == pose + 4*lost
                 assert game.nes[slot+2] & 3 == int(lost)
-            if not wins:
-                game.press(0x10)
-                game.step(0, 45)
+            cue = b"START:MENU" if wins else b"START:NEXT"
+            assert nt(game, NT0)[907:917] == cue
+            game.step(0x10 if side == 1 else 0, 1, 0x10 if side == 2 else 0)
+            game.step(0, 45)
+            if wins:
+                assert game.r("mode") == 1
+            else:
+                assert nt(game, NT0)[907:917] == b"MED SCHOOL"
                 assert game.r("mstate") == 0 and banners(game) == [b" " * 8] * 2
     print("PASS round and match banners for either winner")
 

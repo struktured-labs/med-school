@@ -2726,7 +2726,33 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   bne @tchg
   lda P2::wins
   cmp TRO_W2
-  beq @tsame
+  bne @tchg
+  ; After the shelf and banners have landed, borrow one idle shelf
+  ; refresh for the footer. CPU exhibitions advance on their own.
+  lda mtimer
+  cmp #2
+  bne @tsame
+  lda game_mode
+  cmp #3
+  bcs @tsame
+  ldx #0
+  lda mstate
+  cmp #2
+  bne :+
+  ldx #14
+:
+  ldy #0
+@cue:
+  lda @prompt,x
+  sta hudbuf+40,y
+  inx
+  iny
+  cpy #14
+  bne @cue
+  rts
+@prompt:
+  .byte 10, >($2000+28*32+11), <($2000+28*32+11), "START:NEXT", 0
+  .byte 10, >($2000+28*32+11), <($2000+28*32+11), "START:MENU", 0
 @tchg:
   lda P1::wins
   sta TRO_W1
@@ -2992,7 +3018,7 @@ nmi:
   jsr upload_half
   lda hudbuf+47
   beq nmi_hud
-  ; Full trophy refresh defers other HUD entries to the next frame.
+  ; Full shelf and result footer updates each get a dedicated frame.
   ldx #40
   bne nmi_hud_x
 nmi_hud:
