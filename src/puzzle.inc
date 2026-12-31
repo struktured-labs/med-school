@@ -1428,16 +1428,7 @@ puz_result_draw:
   jsr puz_show_difficulty
 
   b2_text 10, 5, str_puz_rcaps
-  lda exp_caps_used
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda exp_caps_par
-  clc
-  adc #'0'
-  sta PPUDATA
+  jsr preset_put_caps
 
   ; Show the actual goal even on a missed all-germ clear.
   lda exp_obj_type

@@ -1129,10 +1129,29 @@ pc_head_1p:
   beq @h
   lda pc_rec+F_TOTAL
   sta pc_a
-  lda P1::locked
-  sta pc_b
   lda #S_1PDETAIL
+  jsr pc_emit
+  ; locked is only the units digit. speedups counts completed groups
+  ; of ten until the cap, after which the exact total isn't retained.
+  lda P1::speedups
+  beq @units
+  cmp #49
+  bcc :+
+  lda #S_CAPPED
   jmp pc_emit_done
+:
+  jsr pc_num
+@units:
+  lda P1::locked
+  jsr pc_num
+  lda exp_mode
+  beq @done
+  lda #'/'
+  jsr pc_putc
+  lda exp_caps_par
+  jsr pc_num
+@done:
+  jmp pc_composed
 @h:
   lda pc_rec+F_TOTAL
   sta pc_a
@@ -1167,6 +1186,24 @@ pc_head_1p:
   jmp pc_emit_done
 
 pc_advice:
+  ; Hold Fire rejects even a good partial match. Count locks, including
+  ; one still resolving, just as the DROPS line does.
+  lda exp_mode
+  beq @normal
+  lda exp_obj_type
+  cmp #OBJ_HOLD
+  bne @normal
+  lda exp_caps_par
+  sta pc_a
+  ldx P1::locked
+  inx
+  cpx pc_a
+  lda #S_WAIT
+  bcc :+
+  lda #S_FINISH
+:
+  jmp pc_emit_done
+@normal:
   ; prioritize neck danger, then the best available clear
   lda #0
   sta pc_who
@@ -1476,6 +1513,9 @@ S_ADV_NECK = 33
 S_ADV_CHAIN = 34
 S_ADV_CLEAR = 35
 S_ADV_BUILD = 36
+S_WAIT = 37
+S_FINISH = 38
+S_CAPPED = 39
 pc_strings:
   .word pcstr_COUNTS
   .word pcstr_NOVIRUS
@@ -1514,6 +1554,10 @@ pc_strings:
   .word pcstr_ADV_CHAIN
   .word pcstr_ADV_CLEAR
   .word pcstr_ADV_BUILD
+  .word pcstr_WAIT, pcstr_FINISH, pcstr_CAPPED
+pcstr_WAIT: .byte "RX: NO CLEARS UNTIL DROP ", T_A, 0
+pcstr_FINISH: .byte "RX: CLEAR ALL GERMS NOW", 0
+pcstr_CAPPED: .byte "OVER 489", 0
 pcstr_COUNTS: .byte T_WHO, "  R:", T_A, "  Y:", T_B, "  B:", 0
 pcstr_NOVIRUS: .byte "NO VIRUSES LEFT - NICE WORK", 0
 pcstr_ALLONE: .byte "ALL ", T_COL, " LEFT (", T_A, ")", 0
@@ -1540,7 +1584,7 @@ pcstr_BOARDS: .byte T_WHO, " IN FRONT - SAFER BOTTLE", 0
 pcstr_VSCOUNT: .byte "VIRUSES: ", T_P1, " ", T_A, " / ", T_P2, " ", T_B, 0
 pcstr_PRESSURE: .byte T_WHO, " UNDER PRESSURE!", 0
 pcstr_GARBAGE: .byte T_WHO, ": ", T_A, " GARBAGE INCOMING", 0
-pcstr_1PDETAIL: .byte "VIRUSES: ", T_A, "   DROPS: ", T_B, 0
+pcstr_1PDETAIL: .byte "VIRUSES: ", T_A, "  DROPS: ", 0
 pcstr_ALLCLEAR: .byte "ALL CLEAR - PATIENT CURED", 0
 pcstr_CODEBLUE: .byte "CODE BLUE! NECK BLOCKED", 0
 pcstr_DANGER: .byte "DANGER HIGH - CUT THE STACK", 0

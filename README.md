@@ -19,7 +19,10 @@ In Training or Puzzle, press START to pause. On the chart, press B
 to leave the unfinished attempt and return to the list. This ends
 the current path or Daily Dose run. Earned grades, stars and the
 saved streak stay intact. SELECT switches between the chart and the
-paused board. Press START again to resume.
+paused board. Press START again to resume. The chart shows drops used
+against par. In Hold Fire, it names the drop to wait for and tells you
+when to clear. In standard solo play the chart counts drops for the
+level, showing OVER 489 once the speed counter stops advancing.
 
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT

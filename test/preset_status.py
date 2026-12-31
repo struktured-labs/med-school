@@ -122,7 +122,46 @@ def check_play_tiles():
     assert len(phases) >= 5 and any(phases == cycle[i:i+len(phases)] for i in range(4)), phases
 
 
+def check_chart_goals():
+    from puzzle_draws import launch
+    from pause_commentary import NT1
+
+    def chart(r, drops, advice=None):
+        before = frames(r)
+        r.press(BTN_START, gap=460)
+        panel = nt(r, NT1)
+        detail = panel[6*32+2:6*32+30].rstrip()
+        assert detail.endswith(b"DROPS: " + drops), detail
+        if advice:
+            assert panel[22*32+2:22*32+30].rstrip() == advice, panel[22*32:23*32]
+        assert r.r("paused") and frames(r) == before
+        r.press(BTN_START, gap=10)
+        assert not r.r("paused")
+
+    # Double Bridge has a tempting first-turn clear. The same rule
+    # applies to case 235. Both have a quiet setup and one finishing drop.
+    for r, move in ((start(81), (1,3,2)), (launch(17,13), (0,0))):
+        chart(r, b"0/2", b"RX: NO CLEARS UNTIL DROP 2")
+        steer_and_drop(r, *move)
+        r.step(0, 10)
+        chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW")
+
+    solo = Rom(ROM, LAB)
+    solo.start_game(3, 1, 31, 57)
+    for i in range(11):
+        steer_and_drop(solo, (i % 4)*2, 0)
+        if i >= 8:
+            chart(solo, str(i+1).encode())
+    # Seed the last speed tier and actually lock the 490th capsule.
+    solo.w(solo.L["P1::speedups"], 48)
+    solo.w(solo.L["P1::locked"], 9)
+    chart(solo, b"489")
+    steer_and_drop(solo, 3, 0)
+    chart(solo, b"OVER 489")
+
+
 def main():
+    check_chart_goals()
     check_play_tiles()
     check_preview()
     check_exit()

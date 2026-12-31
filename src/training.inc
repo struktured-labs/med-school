@@ -1492,14 +1492,7 @@ trn_study:
   bne @drill
   ldx #15
   jsr @text
-  lda exp_caps_used
-  ora #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda exp_caps_par
-  ora #'0'
-  sta PPUDATA
+  jsr preset_put_caps
   jmp @review_actions
 @drill:
   ldx exp_lesson
@@ -2114,16 +2107,7 @@ trn_result_draw:
 
   ; Capsules used / Par (row 10)
   b1_text 10, 5, str_trn_rcaps
-  lda exp_caps_used
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda exp_caps_par
-  clc
-  adc #'0'
-  sta PPUDATA
+  jsr preset_put_caps
 
   ; The neck and remaining germs are independent parts of the goal.
   lda exp_obj_type
