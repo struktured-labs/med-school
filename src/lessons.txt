@@ -523,13 +523,14 @@ OBJ_CHAIN_2X 2 1 ry rb MONITR
 Y  y  y  .  .  b  b  B
 
 43 BUILD A BRIDGE
-MAKE THE MISSING BRIDGE.
 HANG BLUE OVER THE GAP.
-THEN CUT THE RED ROW.
-CHAIN TWO WAVES
-OBJ_CHAIN_2X 2 1 by rb rb MONITR
-.  r  r  R  .  .  .  .
-Y  y  y  .  .  b  b  B
+CUT RED FROM THE LEFT.
+DROP BLUE INTO THE FLOOR.
+CHAIN THREE WAVES
+OBJ_CHAIN_2X 3 1 by rb rb MONITR
+.  r> r< R  .  .  .  .
+Y  y  y  .  .  b> b< B
+.  b  B  b  .  y  r  y
 
 44 SPLIT LANDING
 RED STOPS THE LEFT HALF.

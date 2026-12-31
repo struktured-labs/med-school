@@ -173,7 +173,9 @@ three waves of VS junk on successive turns. Night Watch asks for four
 attacks while you keep a route open under the last red column.
 
 Link Lab (41–48) teaches how a connected pair falls. Break one end to
-release its partner, then build a bridge that lands intact. Split Landing
+release its partner, then build a bridge that lands intact. In Build a
+Bridge, both runs in the middle row need to clear together so the spare blue half
+can drop into the floor and reach the buried germ. Split Landing
 needs three waves. In Low Release, flip the capsule before the floor
 slide so the yellow bridge falls first and the blue row follows. Last Link combines a bridge, two double clears and a
 slide under a suspended column to leave the bottle empty.
@@ -236,7 +238,8 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82 and 21 use $32A–$34D in that order. Earlier times remain in the
+81, 83, 67, 34, 84, 46, 82, 21, 33 and 43 use $32A–$351 in that order.
+Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.

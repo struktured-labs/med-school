@@ -74,6 +74,13 @@ def main():
         offset = 0x220+4*i
         select_lesson(r, 40+i)
         opening = r.ram(0x400,128)
+        if i == 2:
+            # The old two-upright shortcut used to skip the bridge.
+            start = r.nes.save()
+            attempt(r, [(3,3), (4,3)])
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 3
+            assert r.nes[0x781B] == 1 and not r.nes[active_slot_base(r)+offset]
+            r.nes.load(start)
         attempt(r, bad)
         assert r.nes[0x781E] == 2 and r.nes[0x7829] == 0
         assert not r.nes[active_slot_base(r)+offset]
@@ -97,14 +104,14 @@ def main():
         assert r.ram(0x400,128) == opening
         attempt(r, good)
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
-        assert r.nes[0x781B] == (2,2,2,3,2,3,2,2)[i]
+        assert r.nes[0x781B] == (2,2,3,3,2,3,2,2)[i]
         if i == 4:
             assert r.nes[0x783E] == 2
         if i >= 5:
             assert not any(r.ram(0x400,128))
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(good),2]
         first_time = frames(r)
-        clock = 0x348 if i == 5 else 0x2D0+2*i
+        clock = {2:0x350, 5:0x348}.get(i, 0x2D0+2*i)
         assert int.from_bytes(r.ram(active_slot_base(r)+clock,2), "little") == first_time
         back_to_picker(r)
         select_lesson(r, 40+i)
