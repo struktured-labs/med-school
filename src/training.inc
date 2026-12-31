@@ -177,6 +177,16 @@ b1_offset .set 0
 .endmacro
 b1_at:
   label_address b1_labels
+  bne b1_puts              ; pointer high byte includes $80
+; Instructor, objective statistics and page titles share a 256-byte
+; window. Keep X intact for the stat value after printing its label.
+trn_short_text:
+  clc
+  adc #<trn_grad
+  sta exp_ui_ptr
+  lda #>trn_grad
+  adc #0
+  sta exp_ui_ptr+1
 b1_puts:
   txa
   pha
@@ -265,11 +275,8 @@ trn_picker_draw:
   lsr
   lsr
   tax
-  lda trn_page_lo,x
-  sta exp_ui_ptr
-  lda trn_page_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda trn_page_offset,x
+  jsr trn_short_text
 
   ; Count the saved stars of each visible lesson as we draw it.
   lda #0
@@ -444,11 +451,8 @@ trn_instructor:
   lda trn_budgets,y
   and #7
   tax
-  lda trn_inst_lo,x
-  sta exp_ui_ptr
-  lda trn_inst_hi,x
-  sta exp_ui_ptr+1
-  jmp b1_puts
+  lda trn_inst_offset,x
+  jmp trn_short_text
 
 ; X = lesson. Return best grade without disturbing the scan index.
 trn_grade:
@@ -1684,21 +1688,19 @@ trn_study:
   bne @digit
   rts
 @text:
-  lda @lo,x
+  lda @offset,x
+  clc
+  adc #<st_board_flipped
   sta exp_ui_ptr
-  lda @hi,x
+  lda #>st_board_flipped
+  adc #0
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <st_board_first,<st_board_next,<st_board_par,<st_board_low
-     .byte <st_board_med,<st_board_hi_sp,<st_board_germs,<st_board_junk
-     .byte <st_board_link,<st_board_after,<st_board_controls,<st_board_compare
-     .byte <st_board_back,<st_board_locked,<st_board_case,<st_board_caps
-     .byte <st_board_coach,<st_board_flipped,<st_board_race,<st_hit,<st_miss,<st_swap
-@hi: .byte >st_board_first,>st_board_next,>st_board_par,>st_board_low
-     .byte >st_board_med,>st_board_hi_sp,>st_board_germs,>st_board_junk
-     .byte >st_board_link,>st_board_after,>st_board_controls,>st_board_compare
-     .byte >st_board_back,>st_board_locked,>st_board_case,>st_board_caps
-     .byte >st_board_coach,>st_board_flipped,>st_board_race,>st_hit,>st_miss,>st_swap
+@offset: .byte st_board_first-st_board_flipped,st_board_next-st_board_flipped,st_board_par-st_board_flipped,st_board_low-st_board_flipped
+     .byte st_board_med-st_board_flipped,st_board_hi_sp-st_board_flipped,st_board_germs-st_board_flipped,st_board_junk-st_board_flipped
+     .byte st_board_link-st_board_flipped,st_board_after-st_board_flipped,st_board_controls-st_board_flipped,st_board_compare-st_board_flipped
+     .byte st_board_back-st_board_flipped,st_board_locked-st_board_flipped,st_board_case-st_board_flipped,st_board_caps-st_board_flipped
+     .byte st_board_coach-st_board_flipped,st_board_flipped-st_board_flipped,st_board_race-st_board_flipped,st_hit-st_board_flipped,st_miss-st_board_flipped,st_swap-st_board_flipped
 @next: .byte "NEXT"
 @plan_label: .byte "PLAN"
 @attr:
@@ -2199,11 +2201,8 @@ trn_feedback:
   pla
   jmp trn_margin
 @stat:
-  lda trn_stat_lo,x
-  sta exp_ui_ptr
-  lda trn_stat_hi,x
-  sta exp_ui_ptr+1
-  jsr b1_puts
+  lda trn_stat_offset,x
+  jsr trn_short_text
   cpx #OBJ_EMPTY
   beq @debris
   cpx #OBJ_PULSE
@@ -2548,11 +2547,14 @@ trn_limit_hi:
 .endrepeat
 ; The three low bits of trn_budgets select the instructor. Cards and player
 ; all use this single roster.
-trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
-trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
+trn_inst_offset:
+  .byte trn_grad-trn_grad, trn_monitr-trn_grad, trn_pill-trn_grad, trn_bandge-trn_grad
+  .byte trn_petri-trn_grad
 
-trn_stat_lo: .byte <st_germs,<st_waves,<st_germs,<st_germs,<st_cells,<st_sends,<st_germs,<st_relay,<st_run,<st_pulse,<st_germs
-trn_stat_hi: .byte >st_germs,>st_waves,>st_germs,>st_germs,>st_cells,>st_sends,>st_germs,>st_relay,>st_run,>st_pulse,>st_germs
+trn_stat_offset:
+  .byte st_germs-trn_grad, st_waves-trn_grad, st_germs-trn_grad, st_germs-trn_grad
+  .byte st_cells-trn_grad, st_sends-trn_grad, st_germs-trn_grad, st_relay-trn_grad
+  .byte st_run-trn_grad, st_pulse-trn_grad, st_germs-trn_grad
 ; VS patterns, packed color * 8 + column, zero padded
 trn_hits:
   .byte 2*8+1,3*8+5,0,0
@@ -2567,8 +2569,10 @@ trn_hits:
   ; Final Shift rebuilds the two lanes after alternating attacks.
   .byte 3*8+4,1*8+5,0,0, 3*8+6,2*8+7,0,0, 1*8+4,2*8+5,0,0
 
-trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<str_link,<str_long,<str_pulse,<str_overtime,<str_zero,<str_finals
-trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime,>str_zero,>str_finals
+trn_page_offset:
+  .byte str_trn_sub-trn_grad, str_trn_sub-trn_grad, str_fellow-trn_grad, str_chief-trn_grad
+  .byte str_call-trn_grad, str_link-trn_grad, str_long-trn_grad, str_pulse-trn_grad
+  .byte str_overtime-trn_grad, str_zero-trn_grad, str_finals-trn_grad
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
 

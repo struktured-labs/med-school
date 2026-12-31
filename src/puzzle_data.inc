@@ -17,7 +17,7 @@ puz_flags:
 puz_goals:
   .byte 0, 0, 0, 0, 2, 2, 1, 1, 1, 0, 0, 0, 3, 3, 3, 0, 170, 176, 1, 1, 1, 5, 5, 5, 1, 1, 1, 7, 7, 7, 9, 9, 9, 4, 4, 4, 2, 2, 2, 10, 10, 10, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 2, 2
 puz_shared:
-  .byte 248, 177, 1, 66, 0, 244, 255, 171, 143, 63, 110, 158, 253, 128, 10, 5
+  .byte 248, 177, 1, 66, 0, 20, 255, 171, 143, 63, 110, 158, 253, 128, 10, 5
 puz_pairs:
   .byte 0, 0, 16, 16, 8, 8, 16, 8, 47, 129, 39, 130, 16, 0, 31, 128
   .byte 24, 128, 23, 8, 40, 129, 32, 130, 0, 8, 15, 0, 7, 8, 23, 0
@@ -660,18 +660,21 @@ puz_rec_89: ; cat=4 diff=2 par=3 cells=52 (22B)
 puz_rec_90: ; cat=5 diff=0 par=2 cells=5 (7B)
   .byte $24, $52
   .byte $52, $62, $F2, $80, $82
-puz_rec_91: ; cat=5 diff=0 par=2 cells=5 (3B)
-  .byte $E7, $82, $81
+puz_rec_91: ; cat=5 diff=0 par=2 cells=14 (12B)
+  .byte $38, $93
+  .byte $55, $64, $17, $07, $FF, $A3, $85, $81, $14, $10
 puz_rec_92: ; cat=5 diff=0 par=2 cells=7 (9B)
   .byte $64, $17
   .byte $6C, $FB, $44, $2F, $FC, $3C, $DD
-puz_rec_93: ; cat=5 diff=0 par=2 cells=7 (9B)
-  .byte $1B, $2E, $30, $10, $46, $41, $07, $07, $1F
+puz_rec_93: ; cat=5 diff=0 par=2 cells=14 (12B)
+  .byte $56, $A2
+  .byte $62, $FB, $1B, $9F, $A3, $84, $3A, $41, $B9, $27
 puz_rec_94: ; cat=5 diff=0 par=2 cells=8 (9B)
   .byte $64, $93
   .byte $54, $64, $1E, $40, $80, $82, $84
-puz_rec_95: ; cat=5 diff=0 par=2 cells=8 (4B)
-  .byte $F2, $80, $85, $81
+puz_rec_95: ; cat=5 diff=0 par=2 cells=16 (12B)
+  .byte $17, $27
+  .byte $4A, $62, $F2, $80, $98, $85, $97, $04, $14, $81
 puz_rec_96: ; cat=5 diff=1 par=3 cells=23 (21B)
   .byte $25
   .byte $08, $23

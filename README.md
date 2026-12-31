@@ -301,7 +301,8 @@ keep the original case numbers and grades.
 
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
-three-wave chain after digging.
+three-wave chain after digging. In Easy cases 92, 94 and 96, watch for a
+clear that scores immediately but leaves the next capsule with no finish.
 
 Cascade Lab adds 18 cases. Easy leaves the triggers exposed for a three-wave
 chain in two capsules. Medium adds a fourth wave and a third capsule. Hard

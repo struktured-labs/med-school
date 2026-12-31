@@ -296,11 +296,26 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if (rec["cat"] < 5 or rec["cat"] in (12,13)) and rec["diff"] == 0:
+        if (rec["cat"] <= 5 or rec["cat"] in (12,13)) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
             easy_layouts.add(rows)
+            if pid in (91,93,95):
+                assert gp.has_losing_clear(board, rec["queue"]), pid
+                first = gp.lock_capsule(board, rec["queue"][0], *sol[0])
+                assert (first[2], lines) == {91:(1,2), 93:(2,1), 95:(2,2)}[pid]
+                if pid == 93:
+                    assert not gp.solve_puzzle(board,rec["queue"],rec["obj"],0,2,straight=True)
+                if pid == 95:
+                    # A vertical opener can also collapse the two lids
+                    # one after another. Both drops then chain.
+                    alt = board
+                    for pill, lock in zip(rec["queue"], [(3,9,1), (2,9,3)]):
+                        assert lock in gp.reachable_locks(alt)
+                        alt, w, l = gp.lock_capsule(alt,pill,*lock)
+                        assert (w,l) == (2,2)
+                    assert not gp.count_viruses(alt)
             if pid in (235,237,239):
                 assert gp.has_losing_clear(board, rec["queue"])
                 assert (waves, lines) == ((3,3) if pid == 237 else (1,2))
@@ -402,7 +417,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 42
+    assert len(easy_layouts) == 48
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -469,7 +484,7 @@ def cue_line(taps, target):
     return (prefix + words).encode()
 
 
-def solve_active(r, pid, rec, solution, *, expect_pass=True):
+def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     import gen_puzzles as gp
     for _ in range(60):
         if r.r("mode") == 2:
@@ -523,7 +538,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
     assert r.nes[0x7817] == len(solution["solution"]), pid
     assert r.ram(0x0400, 128) == board, pid
     if expect_pass:
-        assert r.nes[0x784D] == rec["par"], (pid, "correct lock mistaken for a miss")
+        expected = rec["par"] if matched is None else matched
+        assert r.nes[0x784D] == expected, (pid, "wrong number of coach moves matched")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
     if expect_pass and 211 <= pid <= 215:
@@ -583,6 +599,9 @@ def replay_buckets(recs, sols):
         26: ([(2,11,0),(0,13,0)], 2),
         42: ([(2,14,2),(0,9,0)], 2),
         64: ([(3,12,0),(0,11,0)], 3),
+        91: ([(7,13,1),(3,12,0)], 1),
+        93: ([(0,12,0),(2,12,0)], 2),
+        95: ([(1,9,0),(1,12,2)], 1),
         208: ([(3,12,3),(2,13,0),(3,11,0)], 6),
     }
     for first in range(0, 252, 6):
@@ -690,6 +709,10 @@ def replay_buckets(recs, sols):
                     assert r.ram(0x781B,2) == [2,2]
                 if pid == 26:
                     assert b"BEST LINES:   02/02" in nt(r,NT0)
+                tap(BTN_SEL)
+            if pid == 95:
+                solve_active(r,pid,recs[pid],{"solution":[(3,9,1),(2,9,3)]}, matched=0)
+                assert r.ram(0x781B,2) == [2,2]
                 tap(BTN_SEL)
             if pid == 70:
                 # Hit both lower rows. A straight drop in the correct

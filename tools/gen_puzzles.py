@@ -868,14 +868,28 @@ def hard_case(cat, var):
 
 def deep_dig(diff, var):
     """Remove a cap, then use the space it protected. Columns read upward.
-    Each pair is reflected, with a different palette and (after Easy) debris.
+    Easy varies the required lid clears. Later pairs add debris.
     """
     cols = [''] * 8
     pair = None
     obj, param = OBJ_CLEAR_ALL, 0
     layout = var // 2
     if diff == 0:
-        if layout == 0:
+        if var == 1:
+            # The two yellow stacks look alike. Only one exposes a
+            # red germ level with the blue tower for the mixed pair.
+            cols = ['yy', '', 'Rrryy', 'Bbb', '', 'r', 'by', 'y']
+            queue, moves = ['yy', 'rb'], [(2, 1), (2, 0)]
+        elif var == 3:
+            # Clear two pillars together to open the floor slide.
+            cols = ['Y', 'y', 'yb', '', 'Bbb', 'Rrr', '', 'bbb']
+            pair = (14, 2, 'br')
+            queue, moves = ['br', 'yb'], [(4, 0), (3, 0)]
+        elif var == 5:
+            # Match two different caps before taking both buried germs.
+            cols = ['rrr', '', 'y', '', 'Bbbrrr', 'Yyybbb', '', '']
+            queue, moves = ['rb', 'yb'], [(4, 0), (4, 2)]
+        elif layout == 0:
             # Peel a short cap, then match the exposed stack.
             cols[2] = 'Rrryy'
             queue, moves = ['yy', 'rb'], [(2, 1), (2, 1)]
@@ -1678,12 +1692,15 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if (cat < 5 or cat in (12,13)) and diff == 0:
+                if (cat <= 5 or cat in (12,13)) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
+                if cat == 5 and diff == 0 and var % 2:
+                    assert has_losing_clear(board, queue), case
+                    assert not cheap_win(board, queue, par, obj_type, obj_param, 2), case
                 if diff == 0 and ((cat == 0 and var in (3,4)) or (cat == 2 and var in (1,2,3))):
                     wins = [move for move in reachable_locks(board)
                             if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
