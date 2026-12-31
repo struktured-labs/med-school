@@ -22,7 +22,9 @@ saved streak stay intact. SELECT switches between the chart and the
 paused board. Press START again to resume. The chart shows drops used
 against par. Pause a regular Training drill to reread the three coach
 tips below the virus meters. Mirror shows the goal there because the
-original tips may name specific columns. In Hold Fire, it names the drop to wait for and tells you
+original tips may name specific columns. In Puzzle the same rows show
+the case number, any extra rule and your progress on that rule.
+In Hold Fire, it names the drop to wait for and tells you
 when to clear. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.
 

@@ -833,8 +833,48 @@ pc_verdict:
   sta pc_state
   rts
 
+; The solo play HUD ends with a nine-tile objective readout. The
+; chart types into hudbuf[0..5], leaving that frozen row intact.
+pc_case:
+  cmp #6
+  bne @goal
+  ldx exp_puz_idx
+  inx
+  stx pc_a
+  lda #S_CASE
+  cpx #10
+  bcs :+
+  lda #S_CASE_SMALL
+:
+  jsr pc_emit
+  lda exp_obj_type
+  beq @done
+  ldy #0
+@status:
+  lda hudbuf+42,y
+  jsr pc_putc
+  iny
+  cpy #9
+  bcc @status
+@done:
+  jmp pc_composed
+@goal:
+  cmp #7
+  bne @rule
+  lda #S_GERMS
+  jmp pc_emit_done
+@rule:
+  ldx exp_obj_param
+  stx pc_a
+  ldx exp_obj_type
+  lda @rules,x
+  jmp pc_emit_done
+@rules:
+  .byte S_GERMS,S_WAVES,S_LINES,S_NECK,S_BOTTLE,S_ATTACK
+  .byte 0,S_RELAY,0,S_PULSE,S_HOLD
+
 ; ---- stage 5: compose one line
-; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2 or coach, 10 advice
+; Lines: 0 headline, 1 detail, 2-5 P1, 6-9 P2, case or coach, 10 advice
 pc_compose:
   lda #0
   sta pc_len
@@ -854,6 +894,8 @@ pc_compose:
   cmp #6
   bcc @player
   ldx exp_mode
+  cpx #EXP_PUZZLE
+  beq pc_case
   cpx #EXP_TRAINING
   bne @player
   ; The second bottle's four rows fit the lesson name and three tips.
@@ -1292,6 +1334,16 @@ pc_typewrite:
   bne @next
   lda pc_line
   ldx exp_mode
+  cpx #EXP_PUZZLE
+  bne @drill
+  cmp #9
+  beq @skip
+  cmp #8
+  bne @next
+  lda exp_obj_type
+  beq @skip
+  bne @next
+@drill:
   cpx #EXP_TRAINING
   bne @solo
   cmp #7

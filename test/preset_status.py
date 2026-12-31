@@ -200,7 +200,35 @@ def check_coach_chart():
         assert not r.r("paused")
 
 
+def check_case_chart():
+    from puzzle_draws import launch
+    from pause_commentary import NT1, wait_done
+
+    def check(r, header, rule):
+        frozen = frames(r), r.ram(0x400,128)
+        r.press(BTN_START, gap=8)
+        wait_done(r)
+        panel = nt(r, NT1)
+        rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
+        assert rows == [header, b"CLEAR ALL GERMS", rule, b""], rows
+        assert frozen == (frames(r), r.ram(0x400,128))
+        r.press(BTN_START, gap=10)
+        assert not r.r("paused")
+
+    check(launch(1,0), b"CASE N01", b"")
+    check(launch(1,12), b"CASE N217    LINES 0/3", b"3 OR MORE LINES ON ONE DROP")
+    r = launch(1,10)
+    rule = b"ALTERNATE 1 THEN 2 WAVES"
+    check(r, b"CASE N181    1X OK 0/2", rule)
+    steer_and_drop(r,0,0)
+    r.step(0,10)
+    check(r, b"CASE N181    2X OK 1/2", rule)
+    r.press(BTN_SEL, gap=20)
+    check(r, b"CASE N181    1X OK 0/2", rule)
+
+
 def main():
+    check_case_chart()
     check_coach_chart()
     check_chart_goals()
     check_play_tiles()
