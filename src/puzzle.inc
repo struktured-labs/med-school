@@ -1619,6 +1619,10 @@ puz_result_draw:
   bne :+
   lda P1::vcount
   beq @hold_done
+  ; A partial clear on the last allowed drop is late enough.
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcs @hold_done
   lda exp_max_lines
   beq @hold_done
   b2_text 11, 5, str_early

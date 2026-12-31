@@ -27,6 +27,7 @@ import random
 import json
 import os
 from collections import deque
+from functools import lru_cache
 
 PILL_A = (1, 1, 1, 2, 2, 2, 3, 3, 3)
 PILL_B = (1, 2, 3, 1, 2, 3, 1, 2, 3)
@@ -196,9 +197,19 @@ def is_grounded(board, x, y, o):
     else:
         return y1 == 15 or board[idx(y1 + 1, x1)] != 0
 
+# Different rotations and color choices frequently leave identical geometry.
+# Only reuse collision searches. Colors and links still matter for resolution.
+_OCCUPIED = bytes([0]) + bytes([1])*255
+
+
 def reachable_locks(board):
+    return _geometry_locks(bytes(board).translate(_OCCUPIED))
+
+
+@lru_cache(maxsize=1024)
+def _geometry_locks(board):
     if not can_place(board, 3, 0, 0):
-        return []
+        return ()
     start = (3, 0, 0)
     vis = {start}
     q = deque([start])
@@ -224,7 +235,7 @@ def reachable_locks(board):
                 if (x - 1, y, no) not in vis:
                     vis.add((x - 1, y, no))
                     q.append((x - 1, y, no))
-    return locks
+    return tuple(locks)
 
 def place_capsule(board, pid, x, y, o):
     b = list(board)
@@ -1320,7 +1331,22 @@ def hold_fire(diff,var):
     """Stage supports, then take all germs in a single resolving drop."""
     pair = None
     shape = var // 2
-    if not diff and var == 1:
+    if diff == 2 and var == 1:
+        # Split the tips by color. Red drops both trios to the outer germs.
+        cols = ['B','Rb','','','','','Ry','Y']
+        queue,moves = ['rb','yr','br','ry'],[(2,1),(5,3),(3,3),(4,1)]
+    elif diff == 2 and var == 3:
+        # Save the crossing above the red shaft for last.
+        cols = ['ybyRY','byb','yyb','Rrr','byb','ybyRY','','rrr']
+        queue,moves = ['ry','yr','ry','yr'],[(1,1),(4,3),(2,1),(3,3)]
+    elif diff == 2 and var == 5:
+        # Fill both outer pockets before the center. Two lines release
+        # the roof pairs, completing the two buried blue columns.
+        cols = ['b','BbbRY','yby','byb','yby','byb','BbbRY','y']
+        queue,moves = ['ry','yr','ry','yr'],[(2,1),(5,3),(4,1),(3,3)]
+        return compose_case(cols,(10,1,'by'),queue,moves,OBJ_HOLD,1,var,diff,
+                            second_pair=(10,5,'yb'))
+    elif not diff and var == 1:
         # Keep the two short towers level until both reach four.
         cols = ['Rr','Yy','','','b','yb','','rrr']
         queue,moves = ['ry','yr'],[(0,0),(0,2)]
@@ -1363,7 +1389,7 @@ def hold_fire(diff,var):
     return compose_case(cols,pair,queue,moves,OBJ_HOLD,1,var,diff)
 
 
-def paint_columns(cols, pair, var):
+def paint_columns(cols, pair, var, second_pair=None):
     red, yellow, blue = (rot_colors(c, var) for c in (1, 2, 3))
     colors = dict(r=red, y=yellow, b=blue)
     b = [0]*128
@@ -1373,15 +1399,17 @@ def paint_columns(cols, pair, var):
                 continue
             color = colors[ch.lower()]
             b[idx(15-h,x)] = germ(color) if ch.isupper() else color
-    if pair:
-        y, x, (a, d) = pair
+    for roof in (pair,second_pair):
+        if not roof:
+            continue
+        y, x, (a, d) = roof
         b[idx(y,x)] = link_l(colors[a])
         b[idx(y,x+1)] = link_r(colors[d])
     return b, colors
 
 
-def compose_case(cols, pair, queue, moves, obj, param, var, speed, *, rows=None):
-    b, colors = paint_columns(cols, pair, var)
+def compose_case(cols, pair, queue, moves, obj, param, var, speed, *, rows=None, second_pair=None):
+    b, colors = paint_columns(cols, pair, var, second_pair)
     red, blue = colors["r"], colors["b"]
     if var % 2:
         b = [b[i ^ 7] for i in range(128)]
@@ -1632,8 +1660,8 @@ def main():
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
                     end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
-                    if cat == 3 and diff == 2:
-                        required = 3 if var >= 4 else 2
+                    if diff == 2 and (cat == 3 or (cat == 13 and var % 2)):
+                        required = 3 if cat == 3 and var >= 4 else 2
                         if solve_puzzle(board, queue, obj_type, obj_param, par, max_tucks=required-1):
                             continue
                     elif (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(

@@ -25,6 +25,37 @@ def check(board):
     assert gp.find_clears(board) == (expected, total), board
 
 
+def check_locks(board):
+    """Flood legal poses one row at a time, with no color or link assumptions."""
+    falling = {(3,0)}
+    expected = set()
+    above = set(range(8))
+    for row in range(16):
+        empty = {x for x in range(8) if not board[row*8+x]}
+        legal = {(x,o) for x in empty for o in range(4)
+                 if (x in above if o & 1 else x+1 in empty)}
+        for x,o in falling - legal:
+            if row:
+                expected.add((x,row-1,o))
+        falling &= legal
+        pending = list(falling)
+        while pending:
+            x,o = pending.pop()
+            adjacent = {(x-1,o),(x+1,o)}
+            for turn in ((o+1)%4,(o-1)%4):
+                if (x,turn) in legal:
+                    adjacent.add((x,turn))
+                elif not turn & 1:
+                    adjacent.add((x-1,turn))
+            more = (adjacent & legal) - falling
+            pending.extend(more)
+            falling.update(more)
+        above = empty
+    expected.update((x,15,o) for x,o in falling)
+    found = gp.reachable_locks(board)
+    assert set(found) == expected and len(found) == len(expected), (board, expected ^ set(found))
+
+
 def main():
     # Four identical cells straddling a row boundary are never a line.
     for cut in range(8,128,8):
@@ -43,6 +74,15 @@ def main():
     for _ in range(500):
         check([rng.choice((0,1,2,3,5,6,7,0x11,0x22,0x33,0x41)) for _ in range(128)])
 
+    # The search must revisit a changed silhouette on the same mutable
+    # list, including roofs, top clipping and completely blocked spawns.
+    board = [0]*128
+    for _ in range(64):
+        check_locks(board)
+        board[rng.randrange(128)] = rng.choice((1,5,0x41,0x32))
+    board[3] = 1
+    check_locks(board)
+
     # Examine each lock and every later wave, including the no-match scan.
     solutions = json.load(open("test/puzzle_solutions.json"))
     for pid,rec in puzzle_records().items():
@@ -51,6 +91,7 @@ def main():
             board[i] = cell
         check(board)
         for pill,move in zip(rec["queue"],solutions[pid]["solution"]):
+            check_locks(board)
             board = gp.place_capsule(board,pill,*move)
             while True:
                 check(board)
@@ -62,7 +103,7 @@ def main():
                     board,moved = gp.gravity_step(board)
                     if not moved:
                         break
-    print("PASS row boundaries, long runs, crosses, mixed cells and every recorded wave")
+    print("PASS reachable locks, row boundaries, long runs, crosses, mixed cells and every recorded wave")
 
 
 if __name__ == "__main__":

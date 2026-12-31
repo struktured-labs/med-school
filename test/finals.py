@@ -42,6 +42,16 @@ def main():
         assert not r.nes[active_slot_base(r)+grade]
         assert b"CLEARED TOO SOON" in nt(r,NT0)
         retry_from_result(r)
+        if i == 0:
+            # The same clear after a quiet first drop is incomplete, not early.
+            attempt(r, [(5,0),(0,0)])
+            r.step(0,12)
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+            assert r.nes[0x7817] == 2 and r.nes[0x781C] == 1
+            assert b"GERMS LEFT: 01" in nt(r,NT0)[21*32:22*32]
+            assert b"CLEARED TOO SOON" not in nt(r,NT0)
+            assert not r.nes[active_slot_base(r)+grade]
+            retry_from_result(r)
         attempt(r,route)
         assert r.ram(active_slot_base(r)+grade,4) == [1,4,len(route),2]
         back_to_picker(r)

@@ -2084,6 +2084,10 @@ trn_feedback:
   ldx exp_obj_type
   cpx #OBJ_HOLD
   bne :+
+  ; A partial clear on the last allowed drop is late enough.
+  lda exp_caps_used
+  cmp exp_caps_par
+  bcs :+
   lda exp_max_lines
   beq :+
   lda P1::vcount

@@ -285,12 +285,19 @@ and let gravity clear the next two lines. In 222 slide one row above
 the floor.
 
 Hold Fire ends the attempt if a drop clears even one line and leaves a
-germ behind. Build both rows before closing the gap, or support a bridge
-until the final cascade. Watch for tempting stacks of loose halves. Six
-cases require threading a vertical capsule under a roof. In case 236 keep
+germ behind. CLEARED TOO SOON means you had drops left. On the last
+drop, check the remaining germ count instead. Build both rows before closing the gap, or support a bridge
+until the final cascade. Watch for tempting stacks of loose halves.
+Thread upright capsules under the roofs in the last two cases of each tier. In case 236 keep
 two towers level. In 238 take three waves on the last drop. In 240 slide
 upright one row above the floor before closing the entry. Existing grades
 carry over. Daily Dose draws five distinct categories each run.
+
+Cases 248, 250 and 252 in Hard Hold Fire need at least two tucks.
+In 248 split the colors above the long row so both
+ends drop into place. In 250 leave the crossing for last. In 252
+release both roof pairs to finish four lines with
+your last capsule.
 
 After a Random Case win, A draws a different case. SELECT replays the same one.
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw

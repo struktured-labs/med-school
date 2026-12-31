@@ -322,10 +322,14 @@ def verify_all_puzzles_offline(recs, sols):
                                        rec["par"], max_tucks=required-1), pid
         if rec["cat"] == 13:
             assert rec["obj"] == gp.OBJ_HOLD and rec["par"] == rec["diff"]+2
-            if pid % 6 >= 4:
+            if pid in (247,249,251):
+                assert all(tag & 128 for tag in rec["targets"][:2]), pid
+                assert (waves,lines) == {247:(2,3), 249:(1,3), 251:(2,4)}[pid]
+                assert gp.count_viruses(board) >= {247:4,249:7,251:9}[pid]
+            if pid % 6 >= 4 or pid in (247,249):
                 assert rec["targets"][0] & 128
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_HOLD, 1,
-                                           rec["par"], straight=True), pid
+                                           rec["par"], max_tucks=1 if pid in (247,249,251) else 0), pid
         if rec["cat"] == 12:
             assert rec["obj"] == gp.OBJ_COMBO_2L and rec["obj_param"] == 3
             assert rec["par"] == rec["diff"]+2
@@ -563,6 +567,22 @@ def replay_buckets(recs, sols):
                 tap(BTN_RIGHT)
                 hint = nt(r,NT0)
                 assert b"MOVE 3" in hint and b"TUCK" in hint
+                tap(BTN_SEL)
+            if pid in (249,251):
+                from pause_commentary import nt, NT0
+                # Hit the crossing early, or drop above the first roof
+                # and play out the remaining three correct placements.
+                miss = [(4,12,1)] if pid == 249 else [(5,3,1)] + sols[pid]["solution"][1:]
+                solve_active(r, pid, recs[pid], {"solution": miss}, expect_pass=False)
+                r.step(0,12)
+                screen = nt(r, NT0)
+                assert (b"CLEARED TOO SOON" in screen) == (pid == 249)
+                assert r.r("P1::vcount") == (4 if pid == 249 else 5)
+                assert r.nes[0x781C] == (1 if pid == 249 else 3)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                if pid == 251:
+                    tap(BTN_RIGHT)
+                    assert b"MOVE 1 COL 6 ROW 13 TUCK" in nt(r,NT0)
                 tap(BTN_SEL)
             if pid in (234,235,237,239):
                 from pause_commentary import nt, NT0
