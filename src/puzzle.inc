@@ -965,8 +965,25 @@ apply_preset_b2:
 :
   lda trn_rec_lo,x
   sta exp_ui_ptr
-  lda trn_rec_hi,x
-  jmp @header
+  ; Count low-byte wraps only within this bank's run of lessons.
+  ldy #0
+  lda #>trn_rec_0
+  cpx #TRN_SPLIT
+  bcc @base
+  ldy #TRN_SPLIT
+  lda #>trn_second_base
+@base:
+  sta exp_ui_ptr+1
+@walk:
+  cpy exp_lesson
+  beq @header
+  lda trn_rec_lo+1,y
+  cmp trn_rec_lo,y
+  bcs :+
+  inc exp_ui_ptr+1
+:
+  iny
+  bne @walk
 @case:
   ldx exp_puz_idx
   cpx #PUZ_COUNT
@@ -1005,7 +1022,6 @@ apply_preset_b2:
   iny
   bne @queue
 @header:
-  sta exp_ui_ptr+1
   cpx #TRN_SPLIT
   bcs :+
   jsr call_stage_b1

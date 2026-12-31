@@ -168,9 +168,9 @@ def verify_all_puzzles_offline(recs, sols):
                 assert waves == 1 + step % 2, (pid, step, waves)
             if rec["cat"] == 9:
                 assert waves >= 2, (pid, step)
-        if rec["diff"] == 1 and rec["cat"] in (0,4):
+        if rec["diff"] and rec["cat"] in (0,4):
             assert len(rec["cells"]) >= (24 if rec["cat"] == 0 else 38)
-            assert rec["par"] == (1 if rec["cat"] == 0 else 2)
+            assert rec["par"] == (1 if rec["cat"] == 0 else 1 + rec["diff"])
             # Try every other opening on the decoded ROM board. A partial
             # germ clear must be possible and the only winning cell is the
             # recorded one (both rotations can work on the same cell).
@@ -180,20 +180,27 @@ def verify_all_puzzles_offline(recs, sols):
                 left = gp.count_viruses(post)
                 if rec["cat"] == 4:
                     assert left, pid
-                    wins = gp.solve_puzzle(post, rec["queue"][1:], gp.OBJ_NECK_CLR, 0, 1)
+                    wins = gp.solve_puzzle(post, rec["queue"][1:], gp.OBJ_NECK_CLR, 0, rec["par"] - 1)
                 else:
                     wins = not left
                 if wins:
                     assert move[:2] == sol[0][:2] and lines >= 2, (pid,move)
                     if rec["cat"] == 4:
                         assert move[:2] == (3,2) and not any(post[27:29])
-                    elif pid < 10:
-                        assert waves >= 2, pid
                     else:
-                        assert not gp.is_straight_drop_reachable(board,*move)
+                        if rec["diff"] == 2:
+                            assert waves >= 3, (pid, move)
+                        elif pid % 6 < 4:
+                            assert waves >= 2, pid
+                        if pid % 6 >= 4:
+                            assert not gp.is_straight_drop_reachable(board,*move)
                 elif 0 < left < gp.count_viruses(board):
                     bait = True
             assert bait, pid
+            if pid in (88, 89):
+                assert rec["targets"][2] & 128
+                assert not gp.solve_puzzle(board, rec["queue"], rec["obj"], 0, 3,
+                                           straight=True), pid
         if rec["diff"] == 1 and rec["cat"] in (1,2,3):
             # Test the actual encoded board. Find a legal opening clear
             # whose *best* second move still leaves at least one germ.
@@ -271,7 +278,7 @@ def verify_all_puzzles_offline(recs, sols):
             assert rec["obj"] == gp.OBJ_CHAIN_2X and rec["obj_param"] >= 3, pid
         assert ok, f"puzzle {pid} recorded solution no longer works"
         if rec["par"] >= 2:
-            short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (7, 8, 12, 13) else rec["obj"]
+            short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
@@ -335,6 +342,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True):
         assert r.nes[0x784D] == rec["par"], (pid, "correct lock mistaken for a miss")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
+    if expect_pass and 12 <= pid <= 17:
+        assert r.nes[0x781B] >= 3, pid
     if expect_pass and rec["obj"] == gp.OBJ_CHAIN_2X:
         assert r.nes[0x781B] >= rec["obj_param"], pid
 
@@ -355,6 +364,8 @@ def replay_buckets(recs, sols):
     # These opening clears remove a germ but ruin the finish.
     traps = {
         6: ([(0,12,0)], 1),
+        16: ([(1,12,0)], 5),
+        88: ([(2,2,0),(5,14,1),(6,13,1)], 5),
         78: ([(2,2,0),(2,5,0)], 3),
         26: ([(2,11,0),(0,13,0)], 2),
         42: ([(2,14,2),(0,9,0)], 2),

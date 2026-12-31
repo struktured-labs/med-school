@@ -610,7 +610,7 @@ def medium_edges(cat, var):
     return compose_case(cols,pair,queue,moves,obj,0,var,1)
 
 
-def edge_trap(board, queue, goal, var):
+def edge_trap(board, queue, goal, var, hard):
     """Demand a partial germ clear and only one winning opening cell."""
     bait = False
     winning = set()
@@ -619,13 +619,15 @@ def edge_trap(board, queue, goal, var):
         if goal == OBJ_NECK_CLR:
             if not count_viruses(post):
                 return False
-            wins = solve_puzzle(post, queue[1:], goal, 0, 1)
+            wins = solve_puzzle(post, queue[1:], goal, 0, 2 if hard else 1)
         else:
             wins = not count_viruses(post)
         if wins:
             if lines < 2:
                 return False
             if goal == OBJ_CLEAR_ALL:
+                if hard and waves < 3:
+                    return False
                 if var < 4 and waves < 2:
                     return False
                 if var >= 4 and is_straight_drop_reachable(board, *move):
@@ -681,6 +683,43 @@ def medium_setup(cat, var):
     return compose_case(cols, pair, queue, moves, obj, param, var, 1)
 
 
+def triple_wave(var):
+    # Red releases yellow, which drops the blue keystone. The final
+    # pair of boards requires an upright slide under a linked roof.
+    shape = var // 2
+    pair = None
+    if shape == 0:
+        cols = ['Rrr', 'Y', 'y', 'yb', 'B', 'b', 'b', 'yyy']
+        queue, moves = ['yr'], [(0, 3)]
+    elif shape == 1:
+        cols = ['B', 'b', 'b', 'yb', 'Y', 'y', '', 'Rrr']
+        queue, moves = ['yr'], [(6, 0)]
+    else:
+        cols = ['byrby', 'Rrr', 'Y', 'y', 'yb', 'B', 'b', 'b']
+        pair = (10, 0, 'by')
+        queue, moves = ['ry'], [(1, 1)]
+    return compose_case(cols, pair, queue, moves, OBJ_CLEAR_ALL, 0, var, 2)
+
+
+def pressure_neck(var):
+    # Open both columns on row two. Then use the exposed blue stacks
+    # to set up a side double, a buried red or a slide under the roof.
+    shape = var // 2
+    cols = [''] * 8
+    pair = None
+    if shape == 0:
+        cols[1:5] = ['yrbyrbrYyy', 'bryrbyrBbb', 'byrbyryBbbRrr', 'rbyrbyrBbbYyy']
+        queue, moves = ['yr', 'bb', 'yb'], [(3, 2), (3, 0), (1, 0)]
+    elif shape == 1:
+        cols[2:5] = ['rybryryBbb', 'byryRrrBbbRrr', 'rbyrbyryybYyy']
+        queue, moves = ['yr', 'bb', 'ry'], [(3, 2), (2, 0), (3, 1)]
+    else:
+        cols[:5] = ['byrby', 'Rrr', 'yryBbb', 'byrbyrybrbRrr', 'rbyrbyrbybYyy']
+        pair = (10, 0, 'by')
+        queue, moves = ['yr', 'bb', 'ry'], [(3, 2), (2, 1), (1, 1)]
+    return compose_case(cols, pair, queue, moves, OBJ_NECK_CLR, 0, var, 2)
+
+
 def hard_case(cat, var):
     """Compose the working part of a Hard board, bottom-up. Lowercase
     halves are loose, uppercase are germs. Reflect each layout as a pair.
@@ -691,12 +730,7 @@ def hard_case(cat, var):
     k = var // 2
     obj, param = OBJ_CLEAR_ALL, 0
     if cat == 0:
-        # Fill the gap in a shelf and the column beneath it together.
-        h = 3 + k
-        cols[k:k+3] = ['byrby'[:h] + 'R', 'yrybr'[:h] + 'r', 'bybry'[:h] + 'r']
-        cols[k+3] = 'ybryb'[:h-3] + 'Rrr'
-        cols[k+4] = 'rbrby'[:h-3] + 'Yyy'
-        queue, moves = ['yr'], [(k+3, 2)]
+        return triple_wave(var)
     elif cat == 1:
         # Peel two junk columns to reach the aligned virus stacks.
         x = 1 + k
@@ -723,11 +757,7 @@ def hard_case(cat, var):
         if k == 1:
             queue[1:], moves[1:] = queue[:0:-1], moves[:0:-1]
     else:
-        # Two necks require different treatments, plus a buried side stack.
-        cols[3:5] = ['by'*5+'bRrr', 'rb'*5+'Yyy']
-        cols[k] = 'Bb'
-        queue, moves = ['rb','yb','bb'], [(3,1),(4,1),(k,1)]
-        obj = OBJ_NECK_CLR
+        return pressure_neck(var)
 
     return compose_case(cols, pair, queue, moves, obj, param, var, 2)
 
@@ -1333,8 +1363,8 @@ def main():
                                                     sol, diff, seed, minimum=24 if cat < 5 else 0)
                     assert is_board_clean(board) and count_viruses(board), case
                     assert replay_solution(board, queue, sol, obj_type, obj_param)[0], case
-                    if diff == 1 and cat in (0,4):
-                        if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var):
+                    if diff and cat in (0,4):
+                        if sum(map(bool, board)) < 24 or not edge_trap(board, queue, obj_type, var, diff == 2):
                             continue
                     if staged:
                         if sum(map(bool,board)) < 24 or not has_losing_clear(board, queue):
@@ -1348,11 +1378,11 @@ def main():
                         continue
                     # Check for early germ clears even if the player
                     # ignores the attack or chain objective.
-                    short_goal = OBJ_CLEAR_ALL if cat in (7,8,12,13) else obj_type
+                    short_goal = OBJ_CLEAR_ALL if cat in (4,7,8,12,13) else obj_type
                     if par > 1 and solve_puzzle(board, queue, short_goal, obj_param, par - 1):
                         continue
                     dig_tuck = cat == 5 and (diff, var // 2) in ((0, 1), (2, 0))
-                    end_tuck = cat in (7,8,9,10,12,13) and var // 2 == 2
+                    end_tuck = (cat in (7,8,9,10,12,13) or (cat == 4 and diff == 2)) and var >= 4
                     sweep_tuck = cat == 11 and diff < 2 and var >= 4
                     if (cat == 3 or dig_tuck or end_tuck or sweep_tuck) and solve_puzzle(
                             board, queue, obj_type, obj_param, par, straight=True):

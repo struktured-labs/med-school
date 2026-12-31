@@ -163,7 +163,13 @@ For a tuck, clear the approach lane before sliding under the roof.
 A 2L goal needs two or more lines on one lock. LINES shows your best
 so far. You must also clear every germ. The result shows any germs left.
 
-Hard includes three-capsule setups, shafts that need clearing before a tuck, and neck rescues.
+Hard 1-Move Clear requires three waves from one capsule. Look for a
+loose half that can finish the next line as its support falls away.
+Hard Neck Escape gives you three drops. Open both stacks at once and
+save room for the finish. The last two cases require a slide under a
+shelf. Each of these 12 boards has only one winning opening cell and
+at least one trap that clears germs. Earlier grades carry over.
+
 Deep Dig adds 18 cases where clearing one layer opens the next move. Easy takes
 two capsules, Medium three and Hard four. Some require a floor slide or a
 three-wave chain after digging.
