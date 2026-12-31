@@ -207,6 +207,31 @@ set_single:
   sta pl_sa,x
   rts
 
+paused_controls:
+  ; Only the chart advertises B. A hidden chart must still allow
+  ; rotation buttons to be held in preparation for resuming play.
+  lda exp_mode
+  beq @chart
+  lda pc_view
+  cmp #1
+  bne @chart
+  lda padnew
+  and #BTN_B
+  beq @chart
+  ; The picker rebuilds the palette and hides the chart scratch sprites.
+  ; Cancel any pending typewriter upload before returning to normal NMI.
+  lda #0
+  sta nmi_ready
+  sta pc_view
+  sta paused
+  lda #6
+  jsr audio_song
+  lda exp_orig_mode
+  sta cfg_mode
+  jmp call_exp_enter_mode
+@chart:
+  jmp call_pc_tick
+
 preset_solo:
   lda #0
   sta exp_screen
@@ -1361,7 +1386,7 @@ game_tick:
 @np:
   lda paused
   beq @run
-  jmp call_pc_tick
+  jmp paused_controls
 @run:
   lda exp_mode
   beq @noretry

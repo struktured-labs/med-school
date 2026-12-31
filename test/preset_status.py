@@ -18,7 +18,53 @@ def start(idx):
     return r
 
 
+def check_exit():
+    from training_mode import BTN_B
+    from puzzle_draws import launch
+    from pause_commentary import NT1
+
+    regular = Rom(ROM,LAB)
+    regular.start_game(0,0,27,37)
+    regular.step(0,18)
+    regular.press(BTN_START,gap=15)
+    assert b"START:RESUME  SEL:BOARD" in nt(regular,NT1)
+    regular.press(BTN_B,gap=10)
+    assert regular.r("paused") and regular.r("pc_view") == 1
+
+    for screen,r in ((1,start(21)), (4,launch(17,15,3))):
+        saved = r.ram(0x6000,0x1800)
+        r.press(BTN_START,gap=12)
+        assert b"START:PLAY SEL:BOARD B:LIST" in nt(r,NT1)[832:864]
+        r.press(BTN_SEL,gap=12)
+        frozen = frames(r)
+        r.press(BTN_B,gap=8)
+        assert r.r("pc_view") == 3 and frames(r) == frozen
+        r.press(BTN_SEL,gap=10)
+        assert r.r("pc_view") == 1
+        # Hold through picker entry. The new screen must wait for
+        # release before letting the same B press return to setup.
+        r.step(BTN_B,26)
+        assert r.r("mode") == 3 and r.nes[0x7811] == screen
+        assert not any(r.r(k) for k in ("paused","pause_last","pc_view"))
+        assert saved == r.ram(0x6000,0x1800)
+        r.step(0,12)
+        if screen == 1:
+            assert r.nes[0x7812] == 21 and b"RESIDENCY" in nt(r,NT0)
+            r.press(BTN_A,gap=15)
+            assert b"LESSON 22" in nt(r,NT0)
+        else:
+            assert r.nes[0x7813] == 15 and r.nes[0x7849] == 3
+            assert not r.nes[0x7839] and b"CASE FILES" in nt(r,NT0)
+        r.press(BTN_A,gap=20)
+        wait_for_play(r)
+        before = frames(r)
+        r.step(0,8)
+        assert frames(r) == before+8
+        assert saved == r.ram(0x6000,0x1800)
+
+
 def main():
+    check_exit()
     for idx, label in ((16, b"EMPTY"), (24, b"1L/DROP"), (25, b"2L/DROP"), (26, b"2X/DROP"), (56, b"PULSE")):
         panel = nt(start(idx), NT0)
         assert panel[18*32+2:18*32+2+len(label)] == label, panel[18*32:19*32]

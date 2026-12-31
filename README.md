@@ -15,6 +15,12 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 
 ## Residency and Case Files
 
+In Training or Puzzle, press START to pause. On the chart, press B
+to leave the unfinished attempt and return to the list. This ends
+the current path or Daily Dose run. Earned grades, stars and the
+saved streak stay intact. SELECT switches between the chart and the
+paused board. Press START again to resume.
+
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten

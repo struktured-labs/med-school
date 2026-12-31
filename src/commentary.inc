@@ -1479,6 +1479,7 @@ pc_cnames:
   .byte "BLUE",0,0,0,0
 
 pc_footer:    .byte "START:RESUME  SEL:BOARD",0
+pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
 pc_analyzing: .byte "READING THE CHART...",0
 
 .segment "BANK1_RO"
@@ -1782,6 +1783,13 @@ pc_draw_static:
   lda #25
   jsr pc_divider
 
+  lda exp_mode
+  beq @standard
+  lda #26
+  jsr pc_setaddr0
+  ldx #pc_list-pc_footer
+  bne @ft
+@standard:
   ; footer with a pill icon
   lda #26
   ldy #3
