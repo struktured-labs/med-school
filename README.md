@@ -287,6 +287,10 @@ offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
+Run `python test/mmc1_sram.py` to check both directions of a live case save.
+It boots a fresh emulator with only the battery data from each frame of
+the write, including when the generation counter rolls over to zero.
+
 Press a direction together with START or A to open the newly selected
 Training coach card or play the newly selected puzzle.
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting

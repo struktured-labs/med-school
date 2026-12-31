@@ -39,19 +39,16 @@ sram_target_ptr  = $780D       ; [2] target slot base ($6000 or $6C00)
 
 .segment "CODE"
 
-; Set ptr = base address of slot A (0 -> $6000, 1 -> $6C00)
+; A = slot 0 or 1. Return its address in ptr and A:X (high:low).
+.assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "unaligned save slots"
 sram_set_ptr_slot:
-  ldx #$00
+  tay
+  ldx #0
   stx ptr
-  cmp #0
-  bne @b
-  lda #>SRAM_SLOT_A
+  lda @pages,y
   sta ptr+1
   rts
-@b:
-  lda #>SRAM_SLOT_B
-  sta ptr+1
-  rts
+@pages: .byte >SRAM_SLOT_A, >SRAM_SLOT_B
 
 ; Fast inlined CRC-16/CCITT-FALSE for slot in A (0=A, 1=B).
 ; Uses tmp0 (crc_lo) and tmp1 (crc_hi) in ZP (~31 cycles/byte, ~3.2 frames/slot).
@@ -134,14 +131,13 @@ sram_validate_slot:
   bne @bad
   ; Check commit marker "OK!\0" (+$0C..+$0F)
   ldy #$0C
-  ldx #0
+  ; Index the tag with the same header offset.
 @com:
   lda (ptr),y
-  cmp sram_commit_tag,x
+  cmp sram_commit_tag-$0C,y
   bne @bad
   iny
-  inx
-  cpx #4
+  cpy #SRAM_HDR_SIZE
   bne @com
   ; Verify CRC-16/CCITT-FALSE
   lda tmp3
@@ -241,30 +237,20 @@ sram_finalize_slot:
   sta (ptr),y
   ; Write commit marker LAST (+$0C..+$0F)
   ldy #$0C
-  ldx #0
 @com:
-  lda sram_commit_tag,x
+  lda sram_commit_tag-$0C,y
   sta (ptr),y
   iny
-  inx
-  cpx #4
+  cpy #SRAM_HDR_SIZE
   bne @com
   rts
 
 ; Set sram_slot_ptr from sram_active and read sram_gen from active header
 sram_load_active_meta:
-  lda #0
-  sta sram_slot_ptr
-  lda sram_active
-  bne @b
-  lda #>SRAM_SLOT_A
-  jmp @st
-@b:
-  lda #>SRAM_SLOT_B
-@st:
-  sta sram_slot_ptr+1
   lda sram_active
   jsr sram_set_ptr_slot
+  stx sram_slot_ptr
+  sta sram_slot_ptr+1
   ldy #6
   lda (ptr),y
   sta sram_gen
@@ -370,28 +356,17 @@ sram_begin_save:
   lda sram_active
   eor #1
   sta sram_target
-  lda #0
-  sta sram_target_ptr
-  lda sram_target
-  bne @tb
-  lda #>SRAM_SLOT_A
-  jmp @tst
-@tb:
-  lda #>SRAM_SLOT_B
-@tst:
-  sta sram_target_ptr+1
-  ; Invalidate target commit marker FIRST
-  lda sram_target
   jsr sram_set_ptr_slot
+  stx sram_target_ptr
+  sta sram_target_ptr+1
+  ; Invalidate the entire target marker before copying any payload.
   lda #0
   ldy #$0C
+@invalidate:
   sta (ptr),y
   iny
-  sta (ptr),y
-  iny
-  sta (ptr),y
-  iny
-  sta (ptr),y
+  cpy #SRAM_HDR_SIZE
+  bne @invalidate
   jmp sram_copy_active_to_target
 @ret:
   rts

@@ -485,7 +485,63 @@ irq:
         assert r.nes[SLOT_A + 0xBFF] == 0xC3
         print(f"OK  NMI stress + 6502 atomic save (switches={sw}, nmis={nmi_c}, nmi_retries={retries}, gen 1->2->3 verified)")
 
+def test_interrupted_case_save():
+    """Cold boot from each frame of a real save in either direction."""
+    from puzzle_mode import BTN_START, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_DOWN, to_menu
+
+    for source, target in ((SLOT_A,SLOT_B), (SLOT_B,SLOT_A)):
+        r = Rom(ROM, LAB)
+        r.step(0,40)
+        # Start just before wrap. The unused final byte distinguishes
+        # a complete copy from an old or partially copied payload.
+        for slot, generation in ((source,65535), (target,65534)):
+            write_sram(r,slot+6,generation.to_bytes(2,"little"))
+            r.nes[slot+SLOT_SIZE-1] = slot >> 8
+            write_sram(r,slot+10,slot_crc_python(r,slot).to_bytes(2,"little"))
+        original = read_sram(r,source,SLOT_SIZE)
+        r.nes.reset()
+        to_menu(r)
+        for key in [BTN_RIGHT]*5 + [BTN_START,BTN_A]:
+            r.press(key,gap=14)
+        assert r.r("mode") == 2 and r.nes[0x7815] == 0
+        for _ in range(80):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        r.press(BTN_LEFT,hold=1,gap=1)
+        r.press(BTN_LEFT,hold=1,gap=1)
+        assert r.r("P1::px") == 1
+        copying = changed = False
+        for _ in range(240):
+            r.step(BTN_DOWN)
+            complete = read_sram(r,target+12,4) == b"OK!\0"
+            if complete and not copying:
+                assert not r.nes[target+0xC0] and r.nes[target+SLOT_SIZE-1] == target >> 8
+                continue
+            image = read_sram(r,SLOT_A,2*SLOT_SIZE)
+            # Only the battery bytes survive the interruption.
+            booted = Rom(ROM, LAB)
+            write_sram(booted,SLOT_A,image)
+            booted.step(0,35)
+            assert read_sram(booted,source,SLOT_SIZE) == original
+            assert read_sram(booted,SLOT_A,len(image)) == image
+            live = target if complete else source
+            assert booted.ram(0x780A,2) == [0,live >> 8]
+            verify_slot(booted,live,0 if complete else 65535)
+            if complete:
+                assert r.nes[target+0xC0] == 0x85
+                assert r.nes[target+SLOT_SIZE-1] == source >> 8
+                break
+            copying = True
+            changed |= r.nes[target+0xC0] == 0x85
+        else:
+            raise AssertionError("no completed save after invalidation")
+        assert changed, "never rebooted with new grade but incomplete commit"
+    print("OK  interrupted case saves in both directions across generation wrap")
+
+
 if __name__ == "__main__":
+    test_interrupted_case_save()
     test_headers()
     test_live_rom_sram_and_banking()
     test_nmi_stress_and_save_driver_6502()
