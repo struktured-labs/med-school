@@ -3001,11 +3001,18 @@ vs_banner:
   ; zero germ counters alone do not imply that both cascades ended.
   cmp #ST_WIN
   bne :+
+@tie:
   ldy #(vs_tie-vs_msgs)
   bne @write
 :
   cmp #ST_LOSE
   bne @write
+  ; On a double block P1 takes the round, just as on two clears.
+  cpx #0
+  beq :+
+  cmp P1::state
+  beq @tie
+:
   ldy #(vs_top_out-vs_msgs)
 @write:
   lda #8

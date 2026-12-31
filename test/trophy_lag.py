@@ -302,6 +302,42 @@ def check_falling_warning():
     print("PASS neck and mascot warnings track settled stacks through incoming junk")
 
 
+def check_double_top_out():
+    game = Rom(ROM, LAB)
+    game.start_game(3, 0, 34, 37, mode=2, level2=3)
+    game.step(0, 32)
+    initial = game.nes.save()
+    for prior in (0, 2):
+        for delivery in (False, True):
+            game.nes.load(initial)
+            for side in (0, 1):
+                player = f"P{side+1}::"
+                game.w(game.L[player+"wins"], prior)
+                game.w(game.L[player+"state"], 0)  # attempt both spawns
+                col = 3 + side
+                base = 0x400 + side*256 + col
+                if delivery:
+                    for row in range(1, 16):
+                        game.w(base+8*row, 5+row%3)
+                    game.w(0x390+side, 1)
+                    game.w(0x392+4*side, col)
+                    game.w(0x39a+4*side, 1)
+                else:
+                    game.w(base, 2)
+            for _ in range(120):
+                game.step()
+                if game.r("mstate"):
+                    break
+            game.step(0, 8)
+            assert game.r("P1::state") == game.r("P2::state") == 6
+            assert game.r("mstate") == (2 if prior else 1)
+            assert game.r("round_winner") == 0
+            assert game.r("P1::wins") == prior+1 and game.r("P2::wins") == prior
+            expected = b"CHAMPION" if prior else b"  WIN!  "
+            assert banners(game) == [expected, b"TIE > 1P"], banners(game)
+    print("PASS simultaneous top-outs from direct blocks and incoming junk")
+
+
 def check_simultaneous_clear():
     # Both last germs can disappear before either cascade finishes.
     # Only a finish on the same tick uses the first-player tiebreak.
@@ -338,6 +374,7 @@ def check_simultaneous_clear():
     print("PASS simultaneous last clears and staggered zero-germ finishes")
 
 
+check_double_top_out()
 check_simultaneous_clear()
 check_falling_warning()
 check_exhibition_exit()

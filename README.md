@@ -813,9 +813,10 @@ Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
 with three wins. Records shows VS CPU WINS for matches you won against
 the computer, up to 255. The deciding round saves the win immediately.
 Local two-player games and CPU exhibitions leave the count unchanged.
-If both bottles finish clearing on the same tick, TIE > 1P shows that
-the first player takes the round. A chain can still be settling after
-the last germ disappears, so two zero counts alone do not mean a tie.
+If both bottles finish clearing or both top out on the same tick,
+TIE > 1P shows that the first player takes the round. A chain can still
+be settling after the last germ disappears, so two zero counts alone
+do not mean a tie.
 In human matches the footer names the side one win away from victory.
 At 2–2 it reads LAST ROUND.
 At a result, START on either pad advances to the next
