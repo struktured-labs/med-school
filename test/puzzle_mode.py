@@ -277,11 +277,17 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
-        if rec["cat"] < 5 and rec["diff"] == 0:
+        if (rec["cat"] < 5 or rec["cat"] == 12) and rec["diff"] == 0:
             # Compare silhouettes in the decoded board, ignoring color and side.
             rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
             assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
             easy_layouts.add(rows)
+            if pid in (217,219,221):
+                assert gp.has_losing_clear(board, rec["queue"])
+                assert lines == 3 and waves == (3 if pid == 219 else 1)
+                if pid != 221:
+                    _, first_waves, _ = gp.lock_capsule(board, rec["queue"][0], *sol[0])
+                    assert not first_waves
             if pid in (5,77):
                 assert sol[0][2] & 1 and waves == 1 and lines == 2
             if pid in (22,40,41,75):
@@ -368,7 +374,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 30
+    assert len(easy_layouts) == 36
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def play_route(r, board, target):
@@ -562,6 +568,17 @@ def replay_buckets(recs, sols):
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 r.step(0,12)
                 assert b"CELLS LEFT:   04/00" in nt(r, NT0)
+                tap(BTN_SEL)
+            if pid == 221:
+                # The column is correct, but approaching from above
+                # strands the pair on the pin five rows too early.
+                from pause_commentary import nt, NT0
+                miss = {"solution": [sols[pid]["solution"][0], (4,9,3)]}
+                solve_active(r,pid,recs[pid],miss,expect_pass=False)
+                assert r.r("P1::vcount") == 9 and r.nes[0x784D] == 1
+                tap(BTN_RIGHT)
+                assert b"FROM 4 A TAP RIGHT" in nt(r,NT0)
+                assert b"MOVE 2 COL 5 ROW 15 TUCK" in nt(r,NT0)
                 tap(BTN_SEL)
             if pid == 216:
                 # The upright finish hits the cross but misses the loose

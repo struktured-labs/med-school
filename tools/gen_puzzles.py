@@ -1248,8 +1248,27 @@ def clean_sweep(diff, var):
     return compose_case(cols,pair,queue,moves,OBJ_EMPTY,0,var,diff)
 
 
+def easy_triples(var):
+    if var == 1:
+        # Grow red to match the yellow height, avoiding the red decoy.
+        cols = ['...R','...R','...R','R','Yyy','','','rrr']
+        queue, moves = ['rr','yr'], [(3,1),(3,2)]
+    elif var == 3:
+        # Build a rest for the trigger. Red frees blue, then yellow
+        # falls through the empty column and finishes the floor row.
+        cols = ['BbbRby','Y..R','y..R','y','b','','','bbb']
+        queue, moves = ['yb','rb'], [(4,1),(3,0)]
+    else:
+        # Slide above the floor. The blue stub catches the upright pair.
+        cols = ['.RY','.RY','.RY','b..YYY','Bb','','','']
+        queue, moves = ['bb','yr'], [(4,1),(3,3)]
+    return compose_case(cols,None,queue,moves,OBJ_COMBO_2L,3,var,0)
+
+
 def triple_play(diff, var):
     """Complete three lines on one lock, including a mandatory upright tuck."""
+    if not diff and var % 2:
+        return easy_triples(var)
     shape = var // 2
     if shape == 0:
         # One end fills a cross and its partner completes the third line.
@@ -1557,7 +1576,7 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if cat < 5 and diff == 0:
+                if (cat < 5 or cat == 12) and diff == 0:
                     occupied = tuple(i for i, cell in enumerate(board) if cell)
                     shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
                     assert shape not in easy_layouts, case
