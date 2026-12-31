@@ -124,6 +124,7 @@ def main():
     grade_only()
     revised_drill(12, b"UNDER THE LIP", [(3,0,4,13)], 0x334)
     revised_drill(13, b"FAST RETURN", [(4,3,3)], 0x336)
+    revised_drill(14, b"CRITICAL NECK", [(2,2),(7,1)], 0x338)
     revised_drill(8, b"NECK RESCUE", [(2,0)], 0x330)
     revised_drill(5, b"JUNK CAPSULE PARK", [(0,0),(0,0)], 0x332)
     r = Rom(ROM, LAB)

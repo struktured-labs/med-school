@@ -162,14 +162,14 @@ y  y  .  .  .  b  b  B
 r  b  .  .  .  y  y  Y
 
 15 CRITICAL NECK
-THE CENTER CAN ONLY TAKE
-ONE MORE ROW. SHAVE RED
-BEFORE TREATING THE WALL.
+TAP A TWICE. SHIFT LEFT.
+SHAVE BOTH TALL STACKS.
+STAND BLUE AT RIGHT WALL.
 CLEAR NECK & GERMS
 OBJ_NECK_CLR 0 2 ry bb yb BANDGE
-.  .  .  R  .  .  .  .
-.  .  .  r  .  .  .  .
-.  .  .  r  .  .  .  .
+.  .  y  R  .  .  .  .
+.  .  y  r  .  .  .  .
+.  .  Y  r  .  .  .  .
 .  .  .  b  .  .  .  .
 .  .  .  y  .  .  .  .
 .  .  .  b  .  .  .  .
