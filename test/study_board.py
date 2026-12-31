@@ -39,6 +39,17 @@ def check_par(title, objective, opening, study):
     lesson = int(title[:2])
     expected = {28:1, 29:1, 30:1, 31:1, 37:2, 38:2, 39:2, 40:3, 56:3}.get(lesson, 0)
     assert len(batches) == expected, (title, batches)
+    if lesson == 16:
+        # Only a vertical cut on the left can still reach three waves.
+        # The opening double has two equivalent orientations per axis.
+        viable = []
+        for first in gp.reachable_locks(board):
+            if first[2] >= 2:
+                continue
+            mid, _, _ = gp.lock_capsule(board, queue[0], *first)
+            if gp.solve_puzzle(mid, queue[1:], goal, target, par-1):
+                viable.append(first)
+        assert viable == [(0,10,1)], viable
     if lesson == 10:
         doubles, wins = set(), set()
         for first in gp.reachable_locks(board):

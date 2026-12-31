@@ -188,16 +188,17 @@ y  y  y  b  y  r  b  b
 b  r  b  y  r  b  y  B
 
 16 NIGHT SHIFT
-CURE THE WALL FIRST.
-HANG BLUE OVER BLUE. LEAVE
-YELLOW ON THE RED FUSE.
+STAND YELLOW TO FREE BLUE.
+HANG YELLOW OFF RED.
+BRIDGE BLUE. FIRE RED.
 CLEAR ALL WITH 3X
 OBJ_CHAIN_2X 3 2 yy yr bb rr yb GRAD
 .  .  .  .  .  .  .  y
-.  .  r  .  .  .  .  b
-.  b  r  .  .  .  .  r
-y  b  r  .  .  .  r  y
-Y  B  Y  y  y  .  R  b
+y> b< .  .  .  .  .  y
+y  .  r  .  .  .  .  b
+y  .  r  b> r< .  .  r
+r  b  r  r  b  .  r  y
+b  B  Y  y  y  .  R  b
 
 17 CLEAN SWEEP
 HANG YELLOW OFF RED.

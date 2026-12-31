@@ -409,7 +409,7 @@ def main():
         ([(3,0,4)], [(3,0,4,13)]),       # a floor slide misses the raised gap
         ([(3,0,2)], [(4,3,3)]),          # flat slide clears only yellow
         ([(3,2)], [(2,2),(7,1)]),        # plug the spawn row
-        ([(0,1),(6,1),(1,0),(6,1)], [(0,1),(5,0),(1,0),(6,1)]),
+        ([(0,0),(5,0),(1,0),(6,1)], [(0,1),(5,0),(1,0),(6,1)]),
     ]
     for idx, (mistake, solution) in enumerate(drills, 9):
         back_to_picker(r)
@@ -436,7 +436,19 @@ def main():
             assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 1
         assert r.nes[0x7817] == len(mistake), idx
         assert r.nes[active_slot_base(r) + 0x80 + idx*4] == 0
+        if idx == 15:
+            # The flat yellow releases blue but covers it. The right
+            # wall leaves it hanging. Neither lets wave three fire.
+            assert r.ram(0x7858,4) == [1,0,0,2] and r.r("P1::vcount") == 1
+            assert r.nes[0x7A80+12*8+1] == 2
         retry_from_result(r)
+        if idx == 15:
+            for move in [(7,1)] + solution[1:]:
+                play(r, *move)
+            assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+            assert r.ram(0x7858,4) == [1,0,0,2]
+            assert r.nes[0x7A80+11*8+1] == 0x33
+            retry_from_result(r)
         if idx == 14:
             # The old straight drop leaves the yellow tower intact.
             play(r, 3, 0)
@@ -450,6 +462,9 @@ def main():
         assert on_result(r) and r.nes[0x781E] == 1, idx
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
+        if idx == 15:
+            assert r.ram(0x7858,4) == [1,0,0,3]
+            assert r.nes[0x7A80+12*8+1] == 0 and r.nes[0x7A80+13*8+1] == 3
         if idx in (9,10,11):
             expected_lines = {9:[2,2], 10:[1,2], 11:[2,1]}
             assert r.ram(0x7860,2) == expected_lines[idx], idx

@@ -150,7 +150,9 @@ In Fast Return, turn upright before you drop so both rows clear together.
 Critical Neck asks you to shave two towers together before heading to the wall.
 In both modes, NECK 2X4 marks a rescue goal. BLOCKED counts occupied cells
 in the top four rows of the center two columns. Clear those cells and all germs.
-Lessons 10–15 retain earlier grades and start fresh race clocks.
+Night Shift has yellow stacks at both walls. Free the hanging blue
+without covering it so the last wave can reach the blue germ.
+Lessons 10–16 retain earlier grades and start fresh race clocks.
 
 Every successful drill records your fastest time. On a coach card with
 a saved best, press LEFT to race it. Finish the original goal in fewer
@@ -275,8 +277,8 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26, 19, 27, 10 and 12
-use $32A–$367 in that order.
+81, 83, 67, 34, 84, 46, 82, 21, 33, 43, 49, 50, 11, 17, 18, 22, 26, 19, 27, 10, 12 and 16
+use $32A–$369 in that order.
 Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
