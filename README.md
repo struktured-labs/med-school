@@ -24,7 +24,8 @@ paused board. Press START again to resume.
 Training has 85 lessons and 255 stars. Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten
-lists. RIGHT finds the next lesson
+lists. Each heading shows the stars earned on that list and how many
+are available. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 show a message above the controls if no other lesson qualifies.
 Open the coach card with A.

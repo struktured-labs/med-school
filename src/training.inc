@@ -283,7 +283,9 @@ trn_picker_draw:
   sta exp_ui_ptr+1
   jsr b1_puts
 
-  ; Lesson rows (rows 6..21, one per lesson)
+  ; Count the saved stars of each visible lesson as we draw it.
+  lda #0
+  sta exp_tmp5
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
   bcs :+
@@ -333,6 +335,15 @@ trn_picker_draw:
   ldx exp_tmp6
   jsr trn_grade
   jsr ui_put_grade
+  cpx #0                    ; no grade, including unavailable SRAM
+  beq :+
+  iny
+  iny
+  lda (exp_ui_ptr),y        ; stars are two bytes beyond the grade
+  clc
+  adc exp_tmp5
+  sta exp_tmp5
+:
   lda #')'
   sta PPUDATA
 
@@ -357,7 +368,18 @@ trn_picker_draw:
 @more_rows:
   jmp @lrow
 @lrow_done:
-
+  b1_text 5, 17, st_page_stars
+  lda exp_tmp5
+  jsr ui_put2d
+  lda #'/'
+  sta PPUDATA
+  lda exp_tmp6
+  sec
+  sbc exp_tmp7
+  sta exp_tmp0
+  asl
+  adc exp_tmp0              ; three stars per visible lesson
+  jsr ui_put2d
   jsr trn_picker_coach
 
   ; Divider row 23 + Footer
@@ -2434,7 +2456,8 @@ trn_result_tick:
 .segment "BANK1_RO"
 
 b1_trn_attr:
-  .byte $5A,$AA,$00,$00,$00,$FF,$AA,$AA
+  ; Keep every grade row white, including the first and last two.
+  .byte $5A,$0A,$00,$00,$00,$F0,$AA,$AA
 
 b1_coach_attr:
   .byte $5A,$AA,$00,$00,$FF,$55,$AA,$AA

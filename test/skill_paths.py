@@ -107,7 +107,35 @@ def check_page_steps():
     assert r.ram(0x6000,0x1800) == saved
 
 
+def check_page_stars():
+    from fellowship import old_profile
+    from mmc1_sram import SLOT_A, write_sram, slot_crc_python
+    r = Rom(ROM,LAB)
+    profile = old_profile(r)
+    # The ends of the first, extended and last grade tables. Give
+    # several pages different totals so a stale header cannot pass.
+    for offset,stars in ((0x1C0,2),(0x1DC,3),(0x1FC,3),(0x200,2),
+                         (0x27C,2),(0x380,3),(0x3C0,2),(0x3D0,2)):
+        profile[offset:offset+4] = bytes((1,stars+2,2,stars))
+    profile[0x15:0x17] = bytes((24,67))
+    write_sram(r,SLOT_A,profile)
+    write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+    enter_picker(r)
+    saved = r.ram(0x6000,0x1800)
+    for page,stars in enumerate((48,5,3,2,0,0,2,3,0,4)):
+        screen = tap(r,BTN_SEL if page else 0)
+        limit = 48 if not page else 15 if page == 9 else 24
+        assert screen[177:188] == f"STARS {stars:02}/{limit:02}".encode(), page
+        if not page:
+            for y in range(6,22):
+                for x in (3,12,26):
+                    attr = screen[960+(y//4)*8+x//4]
+                    assert not ((attr >> ((y & 2)*2+(x & 2))) & 3), (x,y)
+    assert r.ram(0x6000,0x1800) == saved
+
+
 def main():
+    check_page_stars()
     check_page_steps()
     check_scrolling()
     r = Rom(ROM,LAB)
@@ -183,6 +211,7 @@ def main():
             assert b"A/START: END PATH" in nt(r,NT0)
         card = tap(r,BTN_A)
     assert r.ram(0x7811,2) == [1,5] and r.nes[0x7820] == 0
+    assert card[177:188] == b"STARS 17/48"
     r.nes.reset()
     r.step(0,40)
     base = active_slot_base(r)
