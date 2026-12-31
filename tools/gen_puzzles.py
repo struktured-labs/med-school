@@ -852,6 +852,12 @@ def hard_case(cat, var):
     obj, param = OBJ_CLEAR_ALL, 0
     if cat == 0:
         return triple_wave(var)
+    elif cat == 1 and var == 1:
+        # Clearing the cap leaves two stacks level. An upright
+        # cross meets the line quota but misses the adjacent germs.
+        cols = ['rrr','rybB','yrbb','ryrb','Bbbrrr','Yy','rbr','yyy']
+        queue, moves = ['yr','by'], [(4,2),(4,0)]
+        obj, param = OBJ_COMBO_2L, 2
     elif cat == 1 and var == 2:
         # Stand over the outside column. The cap clears first, dropping
         # the other half onto the buried red stack. Repeat on yellow.

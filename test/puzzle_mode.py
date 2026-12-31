@@ -220,30 +220,24 @@ def verify_all_puzzles_offline(recs, sols):
             assert bool(anchor & 128) != gp.is_straight_drop_reachable(
                 current, x, y, orientation), (pid, step)
             current, waves, lines = gp.lock_capsule(current, rec["queue"][step], x, y, orientation)
-            if pid == 29 and not step:
-                # The blue end must hang one cell above the side row.
-                assert current[108:110] == [0x43, 0x32] and not current[116]
-                openings = set()
+            if pid in (29,31,33) and not step:
+                # Check all openings and finishes, including tucked locks.
+                # Case 30 allows two finishes after the same setup.
+                wins = []
                 for first in gp.reachable_locks(board):
-                    mid, _, _ = gp.lock_capsule(board, rec["queue"][0], *first)
+                    mid, w, l = gp.lock_capsule(board, rec["queue"][0], *first)
                     for last in gp.reachable_locks(mid):
                         end, depth, hits = gp.lock_capsule(mid, rec["queue"][1], *last)
-                        if not gp.count_viruses(end) and hits >= 2:
-                            assert (depth,hits) == (3,4)
-                            openings.add(first)
-                assert openings == {sol[0]}, openings
-            if pid == 33:
-                assert (waves,lines) == ((2,2),(1,2))[step]
-                if not step:
+                        if not gp.count_viruses(end):
+                            wins.append((first, last, w, l, depth, hits))
+                if pid == 29:
+                    assert current[108:110] == [0x43, 0x32] and not current[116]
+                    assert {(m[0], m[4], m[5]) for m in wins if m[5] >= 2} == {(sol[0],3,4)}
+                elif pid == 31:
+                    assert wins == [((2,9,0), (2,12,2), 1,1,1,3)], wins
+                else:
                     assert board[86:88] == [0x43,0x32] and current[110] == 3
-                    wins = []
-                    for first in gp.reachable_locks(board):
-                        mid, _, _ = gp.lock_capsule(board, rec["queue"][0], *first)
-                        for last in gp.reachable_locks(mid):
-                            end, _, _ = gp.lock_capsule(mid, rec["queue"][1], *last)
-                            if not gp.count_viruses(end):
-                                wins.append((first,last))
-                    assert wins == [((7,9,3),(5,12,2))], wins
+                    assert wins == [((7,9,3), (5,12,2), 2,2,1,2)], wins
             if pid == 32:
                 assert (waves, lines) == (2, 2)
             if pid == 106:
@@ -676,6 +670,7 @@ def replay_buckets(recs, sols):
         4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
         8: ([(3,14,0)], 1),
+        31: ([(2,9,0),(3,12,1)], 2),
         33: ([(5,12,3),(6,9,0)], 1),
         47: ([(4,15,3),(4,13,0)], 1),
         37: ([(2,9,0)], 1),
@@ -835,7 +830,7 @@ def replay_buckets(recs, sols):
                 solve_active(r,pid,recs[pid],{"solution": moves},expect_pass=False)
                 assert r.r("P1::vcount") == left and r.nes[0x781B] >= 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
-                assert r.nes[0x784D] == 0
+                assert r.nes[0x784D] == (1 if pid == 31 else 0)
                 r.step(0,12)
                 assert f"GERMS LEFT:   {left:02d}".encode() in nt(r,NT0)
                 if pid == 208:
@@ -849,8 +844,13 @@ def replay_buckets(recs, sols):
                 if pid in (39,111):
                     # The chain target alone cannot earn a pass.
                     assert r.ram(0x781B,2) == ([2,2] if pid == 39 else [3,3])
-                if pid == 26:
+                if pid in (26,31):
                     assert b"BEST LINES:   02/02" in nt(r,NT0)
+                if pid == 31:
+                    tap(BTN_RIGHT)
+                    hint = nt(r,NT0)
+                    assert b"MOVE 2 COL 3 ROW 13 TUCK" in hint
+                    assert b"FROM 3 A TAP A" in hint and b"BLUE LEFT OF RED" in hint
                 tap(BTN_SEL)
             if pid == 95:
                 solve_active(r,pid,recs[pid],{"solution":[(3,9,1),(2,9,3)]}, matched=0)

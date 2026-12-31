@@ -322,7 +322,8 @@ so far. You must also clear every germ. The result shows any germs left.
 
 Hard 1-Move Clear requires three waves from one capsule. Look for a
 loose half that can finish the next line as its support falls away.
-In Hard 2-Move Combo case 33, stand both pairs upright to chain
+In Hard 2-Move Combo case 32, a cross can leave two germs. Flip the
+second pair to clear the neighboring stack too. In case 33, stand both pairs upright to chain
 through the two caps at the wall. In case 34, free the suspended blue
 half before taking the exposed yellow stack. In cases 35 and 36, clear the support and let
 the loose half build a triple for the finishing double.
