@@ -22,6 +22,33 @@ def launch(seed, category, difficulty=0):
     return r
 
 
+def check_picker_conflicts():
+    from puzzle_mode import BTN_B, BTN_UP, BTN_SEL
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START] + [BTN_RIGHT, BTN_DOWN]*3:
+        r.press(key, gap=12)
+    for row in range(3):
+        start = r.nes.save()
+        before = nt(r, NT0)
+        if row == 0:
+            initial = before
+        for one, two in ((BTN_LEFT, BTN_RIGHT), (BTN_UP, BTN_DOWN),
+                         (BTN_RIGHT, BTN_B), (BTN_SEL | BTN_RIGHT, BTN_B)):
+            r.nes.load(start)
+            r.step(one, 2, btn2=two)
+            r.step(0, 24)
+            if two == BTN_B:
+                assert r.r("mode") == 1
+                r.press(BTN_START, gap=24)
+            assert r.ram(0x7813, 4) == [1,1,25,1], (row,one,two,r.ram(0x7813,3))
+            assert nt(r, NT0) == (initial if two == BTN_B else before), (row,one,two)
+        r.nes.load(start)
+        r.press(BTN_DOWN, gap=12)
+    print("PASS Back cancels edits and opposite directions leave all three rows still")
+
+
 def check_repeat_actions():
     from puzzle_mode import BTN_B, BTN_UP
     r = Rom(ROM, LAB)
@@ -540,6 +567,7 @@ def main():
 
 if __name__ == "__main__":
     check_repeat_actions()
+    check_picker_conflicts()
     check_tier_totals()
     check_tutor_clearance()
     check_shorter_rows()

@@ -9,7 +9,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
 
-Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. In setup and on Training and Puzzle cards, simultaneous opposite directions cancel on that axis. On result cards and drop reviews, B takes priority over SELECT, then A or START, then directions, across both pads. Pressing A and B together on a seed digit leaves the digit and seed mode unchanged. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
+Controls: D-pad moves, DOWN soft-drops, A rotates -1, B rotates +1, START starts or continues. In setup and on Training and Puzzle cards, simultaneous opposite directions cancel on that axis. On the Training and Puzzle lists, B returns to setup without applying a simultaneous edit from either pad. On result cards and drop reviews, B takes priority over SELECT, then A or START, then directions, across both pads. Pressing A and B together on a seed digit leaves the digit and seed mode unchanged. Soft reset to the title: hold SELECT+START+A+B together on either pad for about half a second.
 Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI.
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 

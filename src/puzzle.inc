@@ -827,11 +827,14 @@ puz_split_id:
   rts
 
 puz_picker_tick:
+  ; Cancel before edits from either port can change the remembered selection.
+  bit padnew
+  bvc :+
+  jmp call_enter_menu
+:
   lda padnew
   and #BTN_SELECT
   beq :+
-  bit padnew
-  bvs @back               ; B cancels before changing the case
   jmp puz_next_open
 :
   jsr msr_tick
@@ -866,12 +869,6 @@ puz_picker_tick:
 @chk_draw:
   ; Apply the edit before launching. Redrawing first would consume a
   ; simultaneous Start/A edge and make the player press it again.
-  lda padnew
-  and #BTN_B
-  beq :+
-@back:
-  jmp call_enter_menu
-:
   lda padnew
   and #(BTN_START|BTN_A)
   bne puz_play_selected

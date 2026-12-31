@@ -402,9 +402,9 @@ trn_picker_draw:
 ; Within a page, only two arrows, coach, objective and pace change.
 ; Expand them before VBlank into unused match RAM, with space padding.
 trn_picker_move:
-  ; A fresh confirm/back edge belongs to the newly selected lesson.
+  ; A fresh confirm edge belongs to the newly selected lesson.
   lda padnew
-  and #(BTN_START|BTN_A|BTN_B)
+  and #(BTN_START|BTN_A)
   beq :+
   jmp trn_picker_buttons
 :
@@ -666,6 +666,11 @@ trn_find:
   jmp trn_publish
 
 trn_picker_tick:
+  ; Cancel before edits from either port can change the remembered selection.
+  bit padnew
+  bvc :+
+  jmp call_enter_menu
+:
   lda exp_lesson
   sta exp_tmp7
   ; Sample real edges before repeat. Allow eight input polls for
@@ -772,11 +777,6 @@ trn_picker_tick:
   bne @select
 @nb:
 trn_picker_buttons:
-  lda padnew
-  and #BTN_B
-  beq @ngo
-  jmp call_enter_menu
-@ngo:
   lda padnew
   and #(BTN_START|BTN_A)
   beq @ret
