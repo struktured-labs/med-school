@@ -370,11 +370,16 @@ def main():
     assert daily.ram(0x782A, 5) == [129, 96, 233, 46, 181]
     assert daily.nes[0x7815] == 129
     assert daily.ram(0x7822, 2) == [0x9E, 0xB5]
-    # Pick from both category masks in one run, including Triple Play.
+    # Span low and high categories in one run, including Triple Play.
     daily = launch(17, 15)
     assert daily.ram(0x782A, 5) == [157, 105, 179, 220, 200]
     assert daily.nes[0x7815] == 157
     assert daily.ram(0x7822, 2) == [0x36, 0xC8]
+    # Before slot five, cases 59, 131, 26 and 8 revisit each of the four
+    # prior specialties with a different case ID. Skip all four.
+    daily = launch(2427, 15)
+    assert daily.ram(0x782A, 5) == [21, 134, 55, 16, 156]
+    assert daily.ram(0x7822, 2) == [0x99, 0x9C]
     # All five Daily slots must obey the chosen band, even after removing
     # a duplicate specialty. Random uses exactly the same first draw.
     for diff, (picks,final) in enumerate((

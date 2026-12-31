@@ -152,8 +152,12 @@ trn_time_address:
   sta exp_ui_ptr+1
   lda exp_lesson
   cmp #80
-  bne @original
+  bne @gap
   lda #95                   ; Level First once allowed a one-drop finish
+@gap:
+  cmp #82
+  bne @original
+  lda #96                   ; Save the Gap now needs two blue clears
 @original:
   cmp #15
   bcs :+

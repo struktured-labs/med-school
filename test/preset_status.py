@@ -69,16 +69,23 @@ def check_preview():
     # Observe a real clear, including the highest cheering pose.
     r = start(0)
     poses = set()
-    for _ in range(180):
-        poses.add(check_next_box(r))
-        if r.r("P1::state") == 1 and r.r("P1::px") == 3 and not r.r("P1::throw_t"):
-            r.step(BTN_LEFT)
-        else:
-            r.step(BTN_DOWN)
-        if r.r("P1::vcount") == 1 and r.r("P1::state") == 1:
-            break
-    assert r.r("P1::vcount") == 1
-    assert {(False,43),(False,44),(True,40)} <= poses, poses
+    # The cheer lasts half of the 32-frame bob cycle. Offset the drop
+    # across the cycle so a faster clear cannot hide the highest pose.
+    initial = r.nes.save()
+    for delay in (0,8,16,24):
+        r.nes.load(initial)
+        if delay:
+            r.step(0,delay)
+        for _ in range(180):
+            poses.add(check_next_box(r))
+            if r.r("P1::state") == 1 and r.r("P1::px") == 3 and not r.r("P1::throw_t"):
+                r.step(BTN_LEFT)
+            else:
+                r.step(BTN_DOWN)
+            if r.r("P1::vcount") == 1 and r.r("P1::state") == 1:
+                break
+        assert r.r("P1::vcount") == 1
+    assert {(False,43),(False,44),(True,40),(True,41),(True,43),(True,44)} == poses, poses
     r = launch(17,15,3)
     for _ in range(36):
         check_next_box(r)

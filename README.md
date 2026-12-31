@@ -178,8 +178,9 @@ Sweep stacks two crosses above three pairs of columns.
 
 Finals (81–85) teaches Hold Fire. In Level First, raise the short tower
 before finishing both towers and the crossing row with one flat pair. Even a line of loose halves ends the
-attempt if a germ survives the drop. Build from opposite ends, save a
-gap for NEXT and trigger the whole cascade with one lock. Last Word
+attempt if a germ survives the drop. In Save the Gap, build a red bridge
+from opposite ends with blue halves above both buried stacks. Save a
+gap for NEXT so both blues fall through the bridge together. Last Word
 combines an upright slide with two rows that have to finish together.
 
 During a drill or case, LEFT includes the current capsule. Empty-bottle

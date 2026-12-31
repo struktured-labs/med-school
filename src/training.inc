@@ -171,19 +171,12 @@ b1_offset .set 0
   jsr b1_at
   .pushseg
   .segment "TEXT1"
-  .word $2000 + 32*row + col, msg
+  label_entry row, col, msg
   .popseg
-  b1_offset .set b1_offset + 4
+  b1_offset .set b1_offset + 3
 .endmacro
 b1_at:
-  lda b1_labels+1,x
-  sta PPUADDR
-  lda b1_labels,x
-  sta PPUADDR
-  lda b1_labels+2,x
-  sta exp_ui_ptr
-  lda b1_labels+3,x
-  sta exp_ui_ptr+1
+  label_address b1_labels
 b1_puts:
   txa
   pha

@@ -16,19 +16,12 @@ b2_offset .set 0
   jsr b2_at
   .pushseg
   .segment "TEXT2"
-  .word $2000 + 32*row + col, msg
+  label_entry row, col, msg
   .popseg
-  b2_offset .set b2_offset + 4
+  b2_offset .set b2_offset + 3
 .endmacro
 b2_at:
-  lda b2_labels+1,x
-  sta PPUADDR
-  lda b2_labels,x
-  sta PPUADDR
-  lda b2_labels+2,x
-  sta exp_ui_ptr
-  lda b2_labels+3,x
-  sta exp_ui_ptr+1
+  label_address b2_labels
 ; Compressed labels outside the picker refresh. Bit 7 selects a
 ; two-symbol phrase. A zero terminator can only be its final child.
 b2_puts:

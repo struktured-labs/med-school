@@ -1031,12 +1031,17 @@ OBJ_HOLD 1 0 yb by yr PETRI
 . B . . B . y .
 
 83 SAVE THE GAP
-BUILD FROM BOTH ENDS.
-LEAVE A GAP IN THE ROW.
-CLOSE IT WITH NEXT.
+BLUE ABOVE EACH STACK.
+BUILD RED FROM BOTH ENDS.
+SAVE A GAP FOR NEXT.
 NO EARLY CLEARS
 OBJ_HOLD 1 1 rb yr br ry yb BANDGE
-. R . . . . R .
+y . . . . . . .
+b . . . . . . r
+y R . . . . R y
+b y b r y b r b
+r b B y r B y y
+y r b b y b r r
 
 84 DELAYED FALL
 BUILD THREE YELLOWS.

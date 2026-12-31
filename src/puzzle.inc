@@ -62,26 +62,16 @@ puz_pick_random:
   jsr puz_rng_step
   cmp #PUZ_COUNT
   bcs puz_pick_random
-  ; Reject other bands before testing Daily category uniqueness.
-  ldy puz_filter
+  ; Split once for both the tier filter and Daily category checks.
+  ; Leave X as the category and return the draw in A.
+  jsr puz_split_id
+  lda puz_filter
   beq @accept
-  pha
-@bucket:
-  cmp #18
-  bcc @difficulty
-  sbc #18
-  bcs @bucket
-@difficulty:
-  cmp #6
-  bcc @test
-  sbc #6
-  dey
-  bne @difficulty
-@test:
-  pla
-  cpy #1
+  iny
+  cpy puz_filter
   bne puz_pick_random
 @accept:
+  lda exp_puz_rng+1
   rts
 
 ; A = category. Return the group of six for the selected tier.
@@ -681,6 +671,7 @@ puz_find_open:
 ; In draw modes the picker still points at Random or Daily.
 puz_split_case:
   lda exp_puz_idx
+puz_split_id:
   ldx #0
 @cat:
   cmp #18
@@ -794,41 +785,25 @@ puz_picker_tick:
   lda #0
   sta exp_daily_step
   sta exp_daily_ok
-  ; Draw without replacement by category. Retain draw order so a
-  ; run can start with any specialty. Categories 9 to 14 use a second mask.
-  sta exp_tmp2
-  sta exp_tmp3
-  ldx #0
+  ; Keep the five accepted categories in exp_tmp0..4 while drawing.
+  ; Reject repeats without disturbing the order of the saved case IDs.
+  sta exp_tmp5
 @draw:
   jsr puz_pick_random
-  sta exp_puz_list,x
-  ldy #0
-@category:
-  cmp #18
-  bcc @check
-  sbc #18
-  iny
-  bne @category
+  ldy exp_tmp5
+  sta exp_puz_list,y
+  txa
+  sta exp_tmp0,y
 @check:
-  cpy #8
-  bcc @low
-  lda puz_cat_bits-8,y
-  and exp_tmp3
-  bne @draw
-  lda puz_cat_bits-8,y
-  ora exp_tmp3
-  sta exp_tmp3
-  bne @accepted
-@low:
-  lda puz_cat_bits,y
-  and exp_tmp2
-  bne @draw
-  lda puz_cat_bits,y
-  ora exp_tmp2
-  sta exp_tmp2
+  dey
+  bmi @accepted
+  cmp exp_tmp0,y
+  beq @draw
+  bne @check
 @accepted:
-  inx
-  cpx #5
+  inc exp_tmp5
+  ldy exp_tmp5
+  cpy #5
   bne @draw
   lda exp_puz_list
   sta exp_puz_idx

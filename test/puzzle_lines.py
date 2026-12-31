@@ -11,18 +11,51 @@ from puzzle_mode import puzzle_records
 
 def check(board):
     expected = [0]*128
-    total = 0
+    colors = []
     rows = (range(y, y+8) for y in range(0,128,8))
     columns = (range(x,128,8) for x in range(8))
     for line in itertools.chain(rows, columns):
         for color, group in itertools.groupby(line, lambda i: board[i] & 3):
             cells = list(group)
             if color and len(cells) >= 4:
-                total += 1
+                colors.append(color)
                 for i in cells:
                     expected[i] = 1
     assert gp.count_viruses(board) == sum(5 <= v <= 7 for v in board)
-    assert gp.find_clears(board) == (expected, total), board
+    assert gp.find_clears(board) == (expected, len(colors)), board
+    return [v & 3 if hit else 0 for v,hit in zip(board,expected)], colors
+
+
+def check_cartridge():
+    from puzzle_mode import Rom, ROM, LAB
+    r = Rom(ROM, LAB)
+    r.start_game(3,1,27,37,mode=2,level2=3,nocopro=True)
+    initial = r.nes.save()
+    rng = random.Random(872)
+    cases = [[0]*128, [1]*128, [1]*4+[2]*4+[0]*120,
+             [3 if i%8==7 or i>=120 else 0 for i in range(128)]]
+    for cut in range(8,128,8):
+        cases.append([2 if cut-2 <= i < cut+2 else 0 for i in range(128)])
+    for _ in range(80):
+        cases.append([rng.choice((0,1,2,3,5,6,7)) for _ in range(128)])
+    for board in cases:
+        r.nes.load(initial)
+        for base,side in ((0x400,"P1::"),(0x500,"P2::")):
+            for i,v in enumerate(board):
+                r.w(base+i,v)
+                r.w(base+128+i,3)  # stale clear from a previous lock
+            for name,v in (("state",2),("lines",0),("from_lock",0),("vcount",gp.count_viruses(board))):
+                r.w(r.L[side+name],v)
+        mask,colors = check(board)
+        for _ in range(6):
+            r.step(0)
+            if all(r.r(side+"state")!=2 for side in ("P1::","P2::")):
+                break
+        for base,side in ((0x400,"P1::"),(0x500,"P2::")):
+            assert r.r(side+"state")!=2
+            assert r.ram(base+128,128)==mask, (side,board)
+            assert r.r(side+"lines")==len(colors)
+            assert r.ram(r.L[side+"gcol"],min(4,len(colors)))==colors[:4]
 
 
 def check_locks(board):
@@ -57,6 +90,7 @@ def check_locks(board):
 
 
 def main():
+    check_cartridge()
     # Four identical cells straddling a row boundary are never a line.
     for cut in range(8,128,8):
         for left in (1,2,3):

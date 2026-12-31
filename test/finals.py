@@ -10,7 +10,7 @@ import zero_waste
 CASES = [
     ([(0,1),(0,0)], [(0,0)], 1),
     ([(2,3),(3,1)], [(6,1)], 4),
-    ([(2,1),(3,3),(5,3),(4,1)], [(2,1),(3,3),(4,3)], 1),
+    ([(2,1),(3,3),(5,3),(4,1)], [(2,1),(3,3),(4,3)], 2),
     ([(2,1),(3,1)], [(7,1)], 2),
     ([(2,1,3),(4,3),(5,1),(3,3)], [(2,1,3),(3,3)], 2),
 ]
@@ -56,6 +56,17 @@ def main():
             assert b"CLEARED TOO SOON" not in nt(r,NT0)
             assert not r.nes[active_slot_base(r)+grade]
             retry_from_result(r)
+        if i == 2:
+            # Swap the first two columns. The full red bridge still clears
+            # on time, but the left blue lands one column off its stack.
+            attempt(r, [(3,1),(2,3),(5,3),(4,1)])
+            r.step(0,12)
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
+            assert r.ram(0x781B,2) == [2,2]
+            screen = nt(r,NT0)
+            assert b"GERMS LEFT: 01" in screen and b"CLEARED TOO SOON" not in screen
+            assert not r.nes[active_slot_base(r)+grade]
+            retry_from_result(r)
         attempt(r,route)
         assert r.ram(active_slot_base(r)+grade,4) == [1,4,len(route),2]
         back_to_picker(r)
@@ -65,6 +76,8 @@ def main():
         if i == 0:
             assert r.ram(0x7860,2) == [0,3]
             assert r.ram(0x7858,2) == [0,1]
+        if i == 2:
+            assert r.ram(0x781B,2) == [2,3]  # red bridge then both blue stacks
         if i == 3:
             assert r.nes[0x781B] == 2
         times.append(frames(r))
@@ -85,7 +98,7 @@ def main():
     for start,end in ((0x80,0x320),(0x380,0x3C0)):
         assert bytes(r.ram(base+start,end-start)) == profile[start:end]
     for i,t in enumerate(times):
-        assert int.from_bytes(r.ram(base+(0x33E if i==0 else 0x320+2*i),2),"little") == t
+        assert int.from_bytes(r.ram(base+({0:0x33E,2:0x340}.get(i,0x320+2*i)),2),"little") == t
     r.w(base+0x3D3,0)
     r.nes.reset()
     r.step(0,40)

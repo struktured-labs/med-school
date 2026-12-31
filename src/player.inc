@@ -845,11 +845,7 @@ st_check:
   sta state
   rts
 @none:
-  ldx #0
-  txa
-@cm: sta mask,x
-  inx
-  bpl @cm
+  ; find_clears already cleared the mask and found no runs.
   lda from_lock
   beq @nosend
 .if PNUM = 0
@@ -999,133 +995,108 @@ find_clears:
 @cm: sta mask,x
   inx
   bpl @cm
-  lda #0
-  sta tmp0
+  ; Walk the board in address order within each line. X is the
+  ; current cell or the exclusive end of a run. Keep row matches
+  ; ahead of columns for garbage color order, including crossings.
+  ldx #0
+  lda #8
+  sta tmp0                  ; exclusive end of this row
 @row:
-  lda #0
-  sta tmp1
-@rc:
-  lda tmp1
-  cmp #8
-  bcs @rnext
-  ora tmp0
-  tay
-  lda board,y
+  lda board,x
   and #3
-  bne @rrun
-  inc tmp1
-  jmp @rc
-@rrun:
-  sta tmp3
-  ldx tmp1
-@rr2:
+  bne @horizontal
   inx
-  cpx #8
-  bcs @rend
-  txa
-  ora tmp0
-  tay
-  lda board,y
+  bne @row_end
+@horizontal:
+  stx tmp1
+  sta tmp3
+@right:
+  inx
+  cpx tmp0
+  beq @width
+  lda board,x
   and #3
   cmp tmp3
-  beq @rr2
-@rend:
-  stx tmp2
+  beq @right
+@width:
   txa
   sec
   sbc tmp1
   cmp #4
-  bcc @rskip
+  bcc @row_end
   jsr note_run
-  ldx tmp1
-@rmark:
-  txa
-  ora tmp0
-  tay
+  stx tmp2
+  ldy tmp1
   lda tmp3
-  sta mask,y
   sta any
-  inx
-  cpx tmp2
-  bne @rmark
-@rskip:
-  lda tmp2
-  sta tmp1
-  jmp @rc
-@rnext:
-  lda tmp0
+@mark_row:
+  sta mask,y
+  iny
+  cpy tmp2
+  bne @mark_row
+@row_end:
+  cpx tmp0
+  bne @row
+  txa
+  bmi @columns
   clc
   adc #8
   sta tmp0
-  cmp #128
-  bcc @row
-  lda #0
-  sta tmp0
-@col:
-  lda #0
-  sta tmp1
-@cc:
-  lda tmp1
-  cmp #16
-  bcs @cnext
-  asl a
-  asl a
-  asl a
-  ora tmp0
-  tay
-  lda board,y
+  bne @row
+
+@columns:
+  ldx #0
+  stx tmp0                  ; column number
+@column:
+  lda board,x
   and #3
-  bne @crun
-  inc tmp1
-  jmp @cc
-@crun:
-  sta tmp3
-  ldx tmp1
-@cr2:
-  inx
-  cpx #16
-  bcs @cend
+  bne @vertical
   txa
-  asl a
-  asl a
-  asl a
-  ora tmp0
-  tay
-  lda board,y
+  clc
+  adc #8
+  tax
+  bpl @column
+  bmi @next
+@vertical:
+  stx tmp1
+  sta tmp3
+@down:
+  txa
+  clc
+  adc #8
+  tax
+  bmi @height
+  lda board,x
   and #3
   cmp tmp3
-  beq @cr2
-@cend:
-  stx tmp2
+  beq @down
+@height:
   txa
   sec
   sbc tmp1
-  cmp #4
-  bcc @cskip
+  cmp #4*8
+  bcc @col_end
   jsr note_run
-  ldx tmp1
-@cmark:
-  txa
-  asl a
-  asl a
-  asl a
-  ora tmp0
-  tay
+  stx tmp2
+  ldy tmp1
+@mark_col:
   lda tmp3
-  sta mask,y
   sta any
-  inx
-  cpx tmp2
-  bne @cmark
-@cskip:
-  lda tmp2
-  sta tmp1
-  jmp @cc
-@cnext:
+  sta mask,y
+  tya
+  clc
+  adc #8
+  tay
+  cpy tmp2
+  bne @mark_col
+@col_end:
+  txa
+  bpl @column
+@next:
   inc tmp0
-  lda tmp0
-  cmp #8
-  bcc @col
+  ldx tmp0
+  cpx #8
+  bcc @column
   rts
 
 apply_clear:
