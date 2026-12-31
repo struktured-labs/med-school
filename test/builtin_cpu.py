@@ -312,8 +312,8 @@ for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
         if r.r("P1::state") in (5, 6) or r.r("P2::state") in (5, 6): break
     if gid == 0:
         # Same board, simultaneous plans. Exclude setup and keep at
-        # least 99.4 percent of the first 5000 frames playable.
-        assert missed * 5000 <= 30 * min(5000, f-30), missed
+        # least 99.6 percent of the first 5000 frames playable.
+        assert missed * 5000 <= 20 * min(5000, f-30), missed
         print(f"Level 8 simultaneous planning: {missed}/{min(5000, f-30)} missed ticks")
     out.append(dict(gid=gid, lv=lv, frames=f, v0=v0, v1=(r.r("P1::vcount"), r.r("P2::vcount")),
                     locks=locks, st=(r.r("P1::state"), r.r("P2::state"))))

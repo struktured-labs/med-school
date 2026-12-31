@@ -1270,33 +1270,35 @@ gravity_pass:
 
 ; ------------------------------------------------------------- display
 build_tiles:
-  ldx #0
+  ; Reuse each index across eight 16-cell sections. The longer
+  ; flash path uses four 32-cell sections to keep its branch short.
   lda state
   cmp #ST_CLEARWAIT
-  beq @pop
+  beq @flash
+  ldx #15
 @l:
-  ; The 128-cell page is rendered in full even when neither board
-  ; changes. Group writes to keep time for both built-in planners.
-  .repeat 4
-    ldy board,x
+  .repeat 8, section
+    ldy board+section*16,x
     lda (ctp),y
-    sta tilebuf,x
-    inx
+    sta tilebuf+section*16,x
   .endrepeat
+  dex
   bpl @l
   rts
+@flash:
+  ldx #31
 @pop:
-  .repeat 4
-  ldy board,x
-  lda (ctp),y
-  ldy mask,x
-  beq :+
-  tya
-  ora #$98
+  .repeat 4, section
+    ldy board+section*32,x
+    lda (ctp),y
+    ldy mask+section*32,x
+    beq :+
+    tya
+    ora #$98
 :
-  sta tilebuf,x
-  inx
+    sta tilebuf+section*32,x
   .endrepeat
+  dex
   bpl @pop
   rts
 

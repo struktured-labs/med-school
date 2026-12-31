@@ -83,6 +83,37 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
             if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
     check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
 
+# Exercise every address in both tile buffers, including the four
+# animation phases, all link directions, and the three flash colors.
+def check_tile_conversion():
+    r = start(2, "P1::")
+    bases = {0:0x80, 1:0x90, 2:0x8C, 3:0x88, 4:0x84}
+    cells = [0,5,6,7] + [16*k+c for k in bases for c in (1,2,3)]
+    for tick in range(32):
+        expected = []
+        phase = ((r.r("nmi_count")+1) >> 3) & 3
+        germ = (0x94,0x60,0x94,0x64)[phase]
+        for side in range(2):
+            base = 0x400 + side*256
+            p = f"P{side+1}::"
+            flash = bool((tick+side) % 2)
+            r.w(r.L[p+"state"], 3 if flash else 1)
+            r.w(r.L[p+"timer"], 10)
+            r.w(r.L[p+"pcnt"], 0)
+            for i in range(128):
+                cell = cells[(i+tick+side*7) % len(cells)]
+                mask = (i + tick//2 + side) % 4
+                r.w(base+i, cell)
+                r.w(base+128+i, mask)
+                tile = (germ if cell & 4 else bases[cell>>4]) + (cell & 3)
+                expected.append(0x98+mask if flash and mask else tile)
+        r.step()
+        assert list(r.ram(0x700, 256)) == expected, (tick,phase)
+    print("PASS tile conversion for all rows, links, germ phases and clear masks")
+
+
+check_tile_conversion()
+
 # ST_CHECK and ST_SPAWN only cover two of the three frames the VS
 # upload can take. Check the exact locked cells through the next throw.
 def check_throw_handoff(stop):
