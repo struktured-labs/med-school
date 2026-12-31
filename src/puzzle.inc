@@ -679,10 +679,21 @@ puz_clear_selector:
 ; six cases per category and skip the other two tiers.
 puz_next_open:
   jsr msr_reset
-  jsr puz_find_open
+  ; Allow DOWN to be held before SELECT. Conflicting directions
+  ; leave SELECT on its usual unsolved search.
+  lda pad1
+  ora pad2
+  and #(BTN_UP|BTN_DOWN)
+  cmp #BTN_DOWN
+  beq :+
+  lda #0
+:
+  jsr puz_find_in_filter
   bcs @found
   ; Keep the ordinary grade strip and the case label in sync. Only
   ; the draw screens have room to replace the entire row.
+  lda exp_tmp5
+  pha
   jsr puz_grades
   ldy #0
   lda exp_puz_cat
@@ -698,6 +709,10 @@ puz_next_open:
   beq @message
   ldy #10
 @message:
+  pla
+  beq :+
+  ldy #20
+:
   ldx #0
 @copy:
   lda @complete,y
@@ -707,7 +722,7 @@ puz_next_open:
   cpx #10
   bcc @copy
   jmp puz_refresh_staged
-@complete: .byte "ALL SOLVED","TIER CLEAR"
+@complete: .byte "ALL SOLVED","TIER CLEAR","NONE D-A  "
 @found:
   jsr puz_choose_case
   lda #2
@@ -736,11 +751,15 @@ puz_find_improvement:
   cmp #PUZ_RANDOM
   bcs puz_search_empty
   ldy exp_puz_idx
-  ldx #0                   ; solved below S, exclude current case
+  ldx #$ff
+  stx exp_tmp5             ; solved below S, exclude current case
   lda #PUZ_COUNT-1
   bne puz_search
 
 puz_find_open:
+  lda #0
+puz_find_in_filter:
+  sta exp_tmp5             ; zero for unsolved, nonzero for grades D through A
   ldy exp_puz_idx
   lda exp_puz_cat
   cmp #PUZ_RANDOM
@@ -758,7 +777,7 @@ puz_find_open:
   lda #PUZ_COUNT
 
 ; Read the active slot pointer once. Y walks its contiguous grade bytes.
-; X counts down a filtered group, or stays zero for improvement searches.
+; X counts down a filtered group, or starts above the full case count.
 puz_search:
   sta exp_tmp4
   jsr puz_grade_at_y
@@ -768,10 +787,19 @@ puz_search:
   bcc :+
   ldy #0
 :
-  txa
-  beq @grade
+  lda exp_tmp5
+  bne @grade
   lda (exp_ui_ptr),y
   bpl puz_search_found
+  bmi @skip
+@grade:
+  lda (exp_ui_ptr),y
+  bpl @skip
+  and #7
+  beq @skip
+  cmp #GR_S
+  bcc puz_search_found
+@skip:
   dex
   bne @next
   tya
@@ -779,13 +807,6 @@ puz_search:
   adc #12
   tay
   ldx #PUZ_PER_BUCKET
-  bne @next
-@grade:
-  lda (exp_ui_ptr),y
-  bpl @next
-  and #7
-  cmp #GR_S
-  bcc puz_search_found
 @next:
   dec exp_tmp4
   bne @find

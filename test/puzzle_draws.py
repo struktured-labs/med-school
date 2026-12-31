@@ -276,6 +276,70 @@ def check_tutor_clearance():
     print("PASS tutor leaves selector labels clear in all categories")
 
 
+def check_picker_improvement():
+    from puzzle_mode import BTN_SEL, BTN_UP, active_slot_base, puzzle_records
+    from pause_commentary import nt, NT0
+
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    def tap(key):
+        r.press(key, hold=2, gap=10)
+
+    for btn in [BTN_RIGHT]*5 + [BTN_START]:
+        tap(btn)
+    assert b"SEL:NEW   DOWN+SEL:IMPROVE" in nt(r,NT0)[26*32:27*32]
+    base = active_slot_base(r)+0xC0
+    for i in range(252):
+        r.w(base+i,0 if i%2 else 0x85)
+    tap(BTN_SEL | BTN_DOWN | BTN_A)
+    assert r.r("mode") == 3 and nt(r,NT0)[517:539] == b"NONE D-A  \x82S - S - S -"
+    r.w(base+251,0x81)
+    r.w(base,0x84)
+    start = r.nes.save()
+    # Search all 251 other cases. The current A comes last after wrap.
+    tap(BTN_SEL | BTN_DOWN)
+    assert r.ram(0x7813,4) == [13,2,251,5] and b"#252 (D)" in nt(r,NT0)
+    tap(BTN_SEL | BTN_DOWN)
+    assert r.nes[0x7815] == 0 and b"#01 (A)" in nt(r,NT0)
+    # A held DOWN on pad two and a fresh SELECT on pad one.
+    r.nes.load(start)
+    r.step(0,3,btn2=BTN_DOWN)
+    r.step(BTN_SEL,btn2=BTN_DOWN)
+    r.step(BTN_START)
+    r.step(0,24)
+    assert r.r("mode") == 2 and r.nes[0x7815] == 251
+    cases = puzzle_records()
+    assert [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v] == sorted(cases[251]["cells"])
+    r.nes.load(start)
+    r.step(BTN_DOWN|BTN_SEL,btn2=BTN_UP)
+    r.step(0,10)
+    assert r.nes[0x7815] == 1, "opposite directions must leave SELECT searching unsolved"
+    for category in (15,14):
+        r.nes.load(start)
+        for _ in range(16-category):
+            tap(BTN_LEFT)
+        tap(BTN_DOWN)
+        for tier in range(3):
+            tap(BTN_RIGHT)
+            state = r.nes.save()
+            # The first and last cases in other tiers cannot satisfy this search.
+            r.w(base,0x85)
+            r.w(base+251,0x85)
+            r.w(base+(tier+1)%3*6,0x83)
+            tap(BTN_DOWN|BTN_SEL|BTN_A)
+            assert r.r("mode") == 3 and r.nes[0x7813] == category
+            assert nt(r,NT0)[517:539] == b"NONE D-A".ljust(22)
+            target = 239+tier*6
+            r.w(base+target,0x82)
+            saved = r.ram(0x6000,0x1800)
+            tap(BTN_DOWN|BTN_SEL|BTN_A)
+            r.step(0,20)
+            assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,tier,target,5]
+            assert r.ram(0x6000,0x1800) == saved
+            r.nes.load(state)
+    print("PASS picker improvement wrap, held DOWN and every Random and Daily filter")
+
+
 def check_filtered_search():
     from puzzle_mode import BTN_SEL, BTN_UP, BTN_B, active_slot_base, puzzle_records
     from pause_commentary import nt, NT0
@@ -586,6 +650,7 @@ if __name__ == "__main__":
     check_tier_totals()
     check_tutor_clearance()
     check_shorter_rows()
+    check_picker_improvement()
     check_filtered_search()
     main()
     check_hard_run()

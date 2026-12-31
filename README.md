@@ -347,8 +347,12 @@ MIXED includes all cases. When every case in the search is solved, the
 selection stays put and the picker shows ALL SOLVED or TIER CLEAR until
 you move the cursor. Press SELECT with A or START to play the next
 unsolved case immediately. If the search is empty you stay on the picker.
-B cancels the search and returns to setup. UP and DOWN skip the read-only case count on these
-two screens. A or START plays the case on display even if you are still
+For a grade you can improve, hold DOWN and press SELECT. This searches
+the same range for a solved case graded D through A. It can wrap back
+to the current case. NONE D-A means no grades in that range qualify.
+Add A or START to the search to play the match immediately.
+B cancels the search and returns to setup. UP and DOWN skip the
+read-only case count on Random and Daily Dose. A or START plays the case on display even if you are still
 holding a direction when the next automatic step falls due. B returns
 to setup. A fresh direction there works immediately after leaving
 Training, Puzzle or Records. Release and press LEFT or RIGHT again to scroll after a jump.
