@@ -281,6 +281,7 @@ def check_coach_chart():
         wait_done(r)
         panel = nt(r, NT1)
         lines = [panel[y*32+2:y*32+30].rstrip() for y in range(16,20)]
+        check_plan(r,[3])
         assert panel[24*32+2:24*32+30] == b"GOAL: TUCK & CLEAR THE GERM".ljust(28)
         if mirror:
             assert lines == [b"ROTATION & TUCKS", b"NO TURNS FOR RED RIGHT.",
@@ -290,6 +291,29 @@ def check_coach_chart():
         assert before == (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800))
         r.press(BTN_START, gap=10)
         assert not r.r("paused")
+
+
+def check_plan(r, queue):
+    row = nt(r,NT1)[15*32+3:15*32+30]
+    pairs = [bytes((0xE5+pill//3,0xE9+pill%3)) for pill in queue]
+    expected = b"PLAN " + b" ".join(pairs) if pairs else b""
+    assert row == expected.ljust(27), (row,expected)
+
+
+def check_long_plan():
+    from pulse import ROUTES
+    r = start(63)
+    # Final Pulse has seven playable pairs, followed by a spare preview.
+    queue = [2,6,7,1,2,7,3]
+    for turn,move in enumerate(ROUTES[-1]):
+        before = (frames(r),r.ram(0x311,8),r.ram(0x400,128))
+        r.press(BTN_START,gap=12)
+        check_plan(r,queue[turn:])
+        assert before == (frames(r),r.ram(0x311,8),r.ram(0x400,128))
+        r.press(BTN_START,gap=8)
+        steer_and_drop(r,*move)
+        r.step(0,12)
+    assert on_result(r) and r.nes[0x781E] == 1
 
 
 def check_pending_goal():
@@ -308,6 +332,7 @@ def check_pending_goal():
     r.press(BTN_START,gap=8)
     wait_done(r)
     chart = nt(r,NT1)
+    check_plan(r,[])
     assert b"DROP 1 STILL RESOLVING" in chart[13*32:14*32]
     assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
     r.press(BTN_START,gap=135)
@@ -331,6 +356,7 @@ def check_pending_goal():
         expected = b"2X OK 1/2" if verdict == 1 else b"2X OK 0/2"
         assert chart[16*32+2:16*32+30] == b"FIND THE BEAT".ljust(19)+expected
         assert chart[24*32+2:24*32+30] == b"GOAL: WAVES 1-2".ljust(28)
+        check_plan(r,[])
         assert b"DROP 2 STILL RESOLVING" in chart[13*32:14*32]
         assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
         assert (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800)) == frozen
@@ -343,8 +369,12 @@ def check_case_chart():
     from puzzle_draws import launch
 
     def check(r, header, category, rule):
+        from puzzle_mode import puzzle_records
+        rec = puzzle_records()[r.nes[0x7815]]
+        remaining = rec["queue"][r.nes[0x7817]:rec["par"]]
         frozen = frames(r), r.ram(0x400,128)
         r.press(BTN_START, gap=8)
+        check_plan(r,remaining)
         wait_done(r)
         panel = nt(r, NT1)
         rows = [panel[32*y+2:32*y+30].rstrip() for y in range(16,20)]
@@ -375,6 +405,7 @@ def check_case_chart():
 
 
 def main():
+    check_long_plan()
     check_pending_goal()
     check_case_chart()
     check_coach_chart()

@@ -1718,6 +1718,29 @@ pc_draw_static:
   ldy #@regular-@items
   lda exp_mode
   beq @label
+  ; Row 15 shares the meter palette. Show the queue from the first
+  ; unlocked pair through par, never the extra NEXT after the budget.
+  ; Do not promise another capsule while a clear or volley resolves.
+  lda P1::state
+  cmp #ST_FALL
+  bne @controls
+  ldy #@plan-@items
+  jsr @label
+  ldx P1::locked
+@pair:
+  ldy pills+1,x
+  lda pill_a,y
+  ora #$E4
+  sta PPUDATA
+  lda pill_b,y
+  ora #$E8
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  inx
+  cpx exp_caps_par
+  bcc @pair
+@controls:
   ldy #@preset-@items
 @label:
   jsr @position
@@ -1779,6 +1802,8 @@ pc_draw_static:
   chart_item 15, 3, pc_lbl_p2-pc_title
 @regular:
   chart_item 26, 3, pc_footer-pc_title
+@plan:
+  chart_item 15, 3, pc_plan-pc_title
 @preset:
   chart_item 26, 2, pc_list-pc_title
 
@@ -1837,7 +1862,7 @@ pc_danger_attr:
 @no:
   rts
 @yes:
-  ldx #10
+  ldx #11
 @queue:
   lda @warning,x
   sta hudbuf,x
@@ -1847,8 +1872,8 @@ pc_danger_attr:
   sta nmi_ready
   rts
 @warning:
-  ; Seven attributes at $27C8, leaving the right margin untouched.
-  .byte 7, $27, $C8, $11, 0, 0, 0, 0, 0, $44, 0
+  ; Tint columns 2-29. Both outer rails keep their own palette.
+  .byte 8, $27, $C8, $11, 0, 0, 0, 0, 0, 0, $44, 0
 ; X = record base. Carry set if that bottle is in danger.
 @danger:
   lda pc_rec+F_NECK,x
@@ -1933,6 +1958,7 @@ pc_lbl_p2:     .byte $1D,"2",0
 pc_lbl_cpu:    .byte $15,$1D,$62,0
 pc_lbl_rx:     .byte $1E,$64,0
 pc_footer:    .byte PT_PILL,"  START:RESUME  SEL:BOARD",0
+pc_plan:      .byte "PLAN ",0
 pc_list:      .byte "START:PLAY SEL:BOARD B:LIST",0
 pc_analyzing: .byte "READING THE CHART...",0
 .assert * - pc_title <= 256, error, "chart label offset overflow"
@@ -1943,7 +1969,8 @@ pc_palette:
 pc_attr:
   ; Length and attribute for each run, including the final blank band.
   .byte 1,$D5, 6,$F5, 1,$75
-  .byte 19,$55, 4,$05, 1,$45
+  ; Columns 8-29 include the first red icon and its first bar.
+  .byte 18,$55, 5,$05, 1,$45
   .byte 8,$55, 1,$99, 6,$AA, 1,$66, 16,$55
 pc_attr_end:
 .segment "BANK1"

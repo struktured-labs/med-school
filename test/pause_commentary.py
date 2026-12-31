@@ -367,16 +367,28 @@ def run_scenario(name, mode, b1, b2, expected):
             expected_bar = bytes([0x3A+color]*filled + [0x3F]*(5-filled))
             assert row[column:column+5] == expected_bar, (name,y,color,filled,row)
         assert row[10] == 0x5D and row[17] == 0x5F and row[24] == 0x60, f"{name}: virus meter missing on row {y}"
+        # A palette boundary used to split the red meter after cell one.
+        # Inspect the actual pixels, including both player rows.
+        def ink(x):
+            return tuple(r.frame[y*8+3, x*8+3])
+        red = ink(10)
+        assert red[0] > max(red[1:]), (name, y, red)
+        assert all(ink(x) == red for x in range(11,11+min(5,board.count(V(RED)))))
     attr = raw[0x3C0:]
     danger = name in ("1p_choked", "vs_cpu_neck", "2p_blocked")
-    want = [0x11, 0x00, 0x00, 0x00, 0x00, 0x00, 0x44] if danger else [0x55]*7
-    assert list(attr[8:15]) == want, f"{name}: VITALS band colour {list(attr[8:15])} != {want}"
+    if danger:
+        # Long warnings used to end with white letters. Both rails
+        # stay cyan while all ink between them uses the meter red.
+        pixels = r.frame[5*8:7*8,2*8:30*8].reshape(-1,3)
+        assert set(map(tuple,np.unique(pixels,axis=0))) == {(0,0,0),red}, name
+    want = [0x11] + [0]*6 + [0x44] if danger else [0x55]*8
+    assert list(attr[8:16]) == want, f"{name}: VITALS band colour {list(attr[8:16])} != {want}"
     # Check each full band including the right edge. A short run
     # moves every subsequent palette boundary by one attribute.
     plain = bytes([0x55]*8)
     bands = [bytes.fromhex("d5 f5 f5 f5 f5 f5 f5 75"),
-             bytes(want + [0x55]), plain,
-             bytes.fromhex("55 55 55 05 05 05 05 45"), plain,
+             bytes(want), plain,
+             bytes.fromhex("55 55 05 05 05 05 05 45"), plain,
              bytes.fromhex("99 aa aa aa aa aa aa 66"), plain, plain]
     assert attr == b"".join(bands), (name, attr.hex())
     assert 2 in seen and 3 in seen and 4 in seen and 6 in seen

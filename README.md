@@ -22,7 +22,10 @@ saved streak stay intact. SELECT switches between the chart and the
 paused board. Press START again to resume. If you press SELECT as
 the chart opens, hold it until the chart appears to switch straight
 to the frozen board. To exit, tap B once the chart is visible.
-The chart shows drops used against par. Pause a Training drill to reread the three coach tips below the virus
+The chart shows drops used against par. While a capsule is in play,
+PLAN below the meters shows that pair in its starting orientation and
+every pair left through par. The row stays blank while a drop resolves.
+Pause a Training drill to reread the three coach tips below the virus
 meters. Progress appears beside the lesson title when there is an extra
 goal. The goal itself sits below the advice, so you can check the rule
 while the clock is stopped. Mirror adjusts the directions, columns and turns for the side
