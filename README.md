@@ -40,6 +40,9 @@ Tap UP or DOWN for one lesson,
 hold to scroll, or press SELECT for the next list. Press UP and SELECT
 together for the previous list. Both directions wrap across the ten
 lists. Release between taps to keep paging while the list redraws.
+During a page change, A or START opens the lesson selected at that
+moment. A direction pressed at the same time still moves the cursor
+before confirmation. B cancels a pending confirmation.
 Each heading shows the stars earned on that list and how many
 are available. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and

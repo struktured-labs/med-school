@@ -245,6 +245,7 @@ PATH_COUNT = TRN_LESSONS / 5
 trn_page_from = $057B
 trn_page_grace = $057C
 trn_page_keys = $057D
+trn_page_held = $057E
 trn_picker_enter:
   jsr msr_reset
   ldx #ESCR_TRN_PICK
@@ -267,7 +268,7 @@ trn_page_poll:
   bcc @ret
   dec nmi_ready            ; consume the VBlank signal once
   jsr read_pads
-  ora trn_page_keys
+  jsr trn_pending_keys
   sta trn_page_keys
 @ret:
   rts
@@ -665,10 +666,27 @@ trn_find:
   jsr trn_board_text
   jmp trn_publish
 
-trn_picker_tick:
-  ; Deliver taps from the redraw alongside this frame's real edges.
+; Preserve edits through the first confirm edge, including a held
+; chord on that poll. A later cancel still takes priority. Continue
+; sampling both controllers so the coach sees real releases.
+trn_pending_keys:
+  lda trn_page_keys
+  and #(BTN_A|BTN_START)
+  beq @open
+  lda padnew
+  and #BTN_B
+  ora trn_page_keys
+  rts
+@open:
+  lda pad1
+  ora pad2
+  sta trn_page_held
   lda padnew
   ora trn_page_keys
+  rts
+
+trn_picker_tick:
+  jsr trn_pending_keys
   sta padnew
   lda #0
   sta trn_page_keys
@@ -692,8 +710,7 @@ trn_picker_tick:
   sta padnew
   jmp @set
 :
-  lda pad1
-  ora pad2
+  lda trn_page_held
   ora padnew                ; the whole chord can fit inside a redraw
   and #(BTN_SELECT|BTN_UP)
   beq @set

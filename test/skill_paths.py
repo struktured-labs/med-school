@@ -151,6 +151,28 @@ def check_page_steps():
         assert screen[771:798] == f"{page+1:02}/10    UP AND SEL: PREV  ".encode()
         assert screen[(6+offset)*32+3] == 0x82
 
+    # Confirmation during a blank page must bind to that selection.
+    # A later direction on either pad cannot retarget it. A direction
+    # before or alongside confirmation still edits the new page.
+    initial = r.nes.save()
+    for confirm, port in ((BTN_A,1),(BTN_START,2)):
+        for first, second, target in (
+                (confirm,BTN_DOWN,16), (confirm,BTN_UP,16), (confirm,BTN_SEL,16),
+                (BTN_DOWN,confirm,17), (BTN_DOWN|confirm,0,17),
+                (BTN_DOWN|confirm,BTN_UP,17), (BTN_UP|confirm,BTN_SEL,15),
+                (confirm,BTN_B,None)):
+            r.nes.load(initial)
+            r.step(BTN_SEL)
+            r.step(first if port == 1 else 0,btn2=first if port == 2 else 0)
+            r.step(second if port == 2 else 0,btn2=second if port == 1 else 0)
+            r.step(0,16)
+            if target is None:
+                assert r.r("mode") == 1
+            else:
+                assert r.ram(0x7811,2) == [2,target], (port,first,second,target)
+                assert f"LESSON {target+1:02} - COACH CARD".encode() in nt(r,NT0)
+            assert r.ram(0x6000,0x1800) == saved
+    r.nes.load(initial)
     check(0)
     # At the first row UP alone already crosses a page boundary.
     # SELECT alone starts the next list. Either order must end on
