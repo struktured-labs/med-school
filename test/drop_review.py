@@ -18,6 +18,19 @@ def check_board(screen, x, board):
         assert screen[index] == base + (cell & 3), (x,i,cell,screen[index])
 
 
+def check_markers(screen, player=None, coach=None):
+    # Coordinates are zero-based left or lower halves, as in the solver.
+    for origin, edge, arrow, lock in ((4,2,0x82,player), (20,29,0x83,coach)):
+        digits = bytearray(b"12345678")
+        if lock:
+            digits[lock[0]] |= 0x80
+        start = 23*32 + origin
+        assert screen[start:start+8] == digits, (origin,lock,screen[start:start+8])
+        rows = [row for row in range(16) if screen[(6+row)*32+edge] == arrow]
+        assert rows == ([lock[1]] if lock else []), (origin, lock, rows)
+    assert b"SELECT: RETRY   B: LIST" in screen[26*32:27*32]
+
+
 def check_preview(screen, pill):
     assert screen[21*32+14:21*32+18] == b"NEXT"
     assert screen[22*32+15:22*32+17] == bytes((0xE5+pill//3, 0xE9+pill%3))
@@ -51,6 +64,7 @@ def check_drill(idx, route, result):
         r.press(button,hold=2,gap=14)
         return nt(r,NT0)
     overview = press(BTN_RIGHT)
+    check_markers(overview)
     check_board(overview,4,opening)
     check_board(overview,20,history[-1][1])
     for direction in (BTN_DOWN,BTN_UP):
@@ -62,7 +76,7 @@ def check_drill(idx, route, result):
             check_preview(screen,preview)
             check_board(screen,4,before)
             check_board(screen,20,after)
-            assert [j for j in range(6,22) if screen[j*32+2] == 0x82] == [5+y]
+            check_markers(screen, (x-1,y-1))
             for i,(label,value) in enumerate(zip(("DROP","WAVE","LINE","COL ","ROW "),(turn,waves,lines,x,y))):
                 start = (6+i*3)*32+13
                 assert screen[start:start+6] == f"{label}{value:2d}".encode(), (turn,label,value,screen[start:start+6])
@@ -118,6 +132,7 @@ def check_case(pid, miss):
     check_board(overview,20,r.ram(0x400,128))
     for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):
         screen = tap(BTN_DOWN)
+        check_markers(screen, move)
         check_preview(screen,rec["queue"][turn])
         locked = gp.place_capsule(board,pill,*move)
         check_board(screen,4,locked)

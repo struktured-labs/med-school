@@ -318,7 +318,9 @@ coordinates refer to the left half of a flat capsule or the bottom half
 of an upright one. TUCK means the straight drop is blocked. A different
 winning route earns the same grade. Press RIGHT again to put your lock
 beside the coach’s suggestion on the board as it stood just before
-that move. UP and DOWN resume the usual drop review. LEFT returns to
+that move. The arrows point to each landing row and the highlighted
+digits below the bottles mark the corresponding columns. In ordinary
+review only the locked capsule has markers. UP and DOWN resume the usual drop review. LEFT returns to
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
 Every TUCK hint shows the last group of taps needed to enter the gap.

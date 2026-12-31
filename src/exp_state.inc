@@ -134,6 +134,8 @@ UI_VIR1  = $5D
 UI_VIR2  = $5F
 UI_VIR3  = $60
 UI_SOLID = $12
+UI_LEFT_ARROW = $83      ; PT1 setup arrow and highlighted numeric font
+UI_INVERSE_ZERO = $B0
 UI_ARROW = $82           ; selection arrow in PT1 (from menu-polish)
 
 TRN_LINK = 40

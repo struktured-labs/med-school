@@ -1,6 +1,6 @@
 """Replay misses and compare both locks on the exact pre-clear board."""
 import json
-from drop_review import check_board, check_preview, gp
+from drop_review import check_board, check_markers, check_preview, gp
 from pause_commentary import nt, NT0
 from puzzle_mode import (Rom, ROM, LAB, puzzle_records, solve_active, to_menu,
                          BTN_A, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
@@ -48,6 +48,7 @@ def main():
         assert b"RIGHT: COMPARE" in tap(BTN_RIGHT)
         compare = tap(BTN_RIGHT)
         assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
+        check_markers(compare, wrong, solutions[pid]["solution"][turn])
         check_board(compare,4,locked)
         check_board(compare,20,target)
         check_preview(compare,rec["queue"][turn+1])
@@ -56,6 +57,7 @@ def main():
         tap(BTN_DOWN)
         actual = tap(BTN_UP)
         assert b"LOCKED          AFTER" in actual
+        check_markers(actual, wrong)
         check_board(actual,4,locked)
         check_board(actual,20,gp.settle_board(locked)[0])
         assert tap(BTN_LEFT) == result

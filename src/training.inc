@@ -1124,6 +1124,7 @@ trn_study:
   lda trn_step
   beq @overview
   jsr @show_step
+  jsr @mark_locks
   jmp @foot
 @overview:
   lda #<mask2
@@ -1307,14 +1308,14 @@ trn_study:
   lda exp_caps_par
   ora #'0'
   sta PPUDATA
-  jmp @controls_row
+  jmp @review_actions
 @drill:
   ldx exp_lesson
   jsr trn_show_obj
   ; Race the side on display. Review screens have their own step controls.
   lda exp_screen
   cmp #ESCR_TRN_COACH
-  bne @controls_row
+  bne @review_actions
   lda trn_best
   ora trn_best+1
   beq @controls_row
@@ -1324,6 +1325,16 @@ trn_study:
   ldx #18
   jsr @text
   jsr trn_print_best
+  jmp @controls_row
+@review_actions:
+  lda #26
+  ldx #3
+  jsr b1_set_rc
+  lda #<str_trn_rp2
+  sta exp_ui_ptr
+  lda #>str_trn_rp2
+  sta exp_ui_ptr+1
+  jsr b1_puts
 @controls_row:
   lda #27
   ldx #3
@@ -1336,6 +1347,50 @@ trn_study:
 :
   jsr @text
   jmp screen_on
+@mark_locks:
+  ; Highlight the bottom or left half on the numbered column rail.
+  ldx trn_step
+  lda trn_col-1,x
+  ldx #3
+  jsr @highlight
+  lda exp_arm
+  cmp #4
+  bne :+
+  ; In Compare the second board is the coach lock, not a resolved drop.
+  ldx hint_turn
+  lda hint_target,x
+  and #$7F
+  pha
+  lsr
+  lsr
+  lsr
+  clc
+  adc #6
+  ldx #29
+  jsr b1_set_rc
+  lda #UI_LEFT_ARROW
+  sta PPUDATA
+  pla
+  and #7
+  clc
+  adc #1
+  ldx #19
+  jsr @highlight
+:
+  rts
+@highlight:
+  tay
+  stx exp_tmp1
+  clc
+  adc exp_tmp1
+  tax
+  lda #23
+  jsr b1_set_rc
+  tya
+  clc
+  adc #UI_INVERSE_ZERO
+  sta PPUDATA
+  rts
 @show_step:
   ; The six tiles between bottles fit a two-digit counter and label.
   ldx #0
