@@ -62,7 +62,10 @@ lv20_advance:
   inc P1::level
 @same:
   lda P1::level
+  cmp #21                   ; only selectable stages carry over into setup
+  bcs :+
   sta cfg_level
+:
   jmp call_start_round_b0
 @menu:
   jmp lv20_menu_gate       ; fixed-bank trampoline maps Bank 0 first
@@ -225,8 +228,7 @@ lv20_exit:
   sta exp_screen
   sta nmi_ready
   lda #21
-  sta P1::level
-  sta cfg_level
+  sta P1::level             ; keep setup at the graduation stage
   jmp call_start_round_b0
 
 ; -------------------------------------------------------------

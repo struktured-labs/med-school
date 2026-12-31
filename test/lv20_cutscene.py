@@ -11,7 +11,7 @@
 import os, sys
 sys.path.insert(0, "test")
 from emu import Rom
-from pause_commentary import nt, NT0
+from pause_commentary import nt, NT0, pause
 import numpy as np
 from PIL import Image
 
@@ -130,11 +130,30 @@ def run_level20(speed, preview=False):
         print(f"OK  preview saved to {PREVIEW}")
     return r
 
+def check_setup(r, quit_game):
+    if quit_game:
+        pause(r)
+        r.press(0x40, hold=1, gap=6)
+        r.press(BTN_A, hold=1, gap=6)
+    else:
+        r.w(r.L["P1::state"], 6)
+        r.step(0, 30)
+        press_start_banner(r)
+    r.step(0, 45)
+    assert r.r("mode") == 1 and r.nes[0x300] == 20, r.nes[0x300]
+    assert b"LEVEL    20" in nt(r, NT0)
+    r.press(1, hold=2, gap=8)  # RIGHT from solo to VS
+    r.press(BTN_START, hold=2, gap=30)
+    assert r.r("mode") == 2 and r.r("game_mode") == 1
+    assert r.r("P1::level") == 20
+    print("OK  returned to setup and started VS within selectable levels")
+
 def main():
     for sp in (0, 1, 2):
         check_level19(sp)
     for sp in (0, 1, 2):
-        run_level20(sp, preview=(sp == 2))
+        r = run_level20(sp, preview=(sp == 2))
+        check_setup(r, quit_game=False)
     # A also advances
     r = Rom(ROM, LAB)
     r.start_game(20, 1, 0x55, 0x66, mode=0)
@@ -160,6 +179,7 @@ def main():
             clear_stage(r)
             press_start_banner(r)
     print("OK  Level 21 through 99 and repeat 99 retain all 84 germs")
+    check_setup(r, quit_game=True)
     print("ALL LV20 CUTSCENE CHECKS PASSED")
 
 if __name__ == "__main__":
