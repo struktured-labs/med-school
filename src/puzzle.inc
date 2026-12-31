@@ -138,11 +138,8 @@ puz_count_tiers:
   sta puz_totals,x
   dex
   bpl @copy
-  lda #SV_PUZ_BASE
-  sta exp_ui_ptr
-  lda sram_slot_ptr+1
-  sta exp_ui_ptr+1
-  ldy #0
+  lda #0
+  jsr puz_get_solved_byte  ; initialize pointer and Y for the whole scan
 @category:
   ldx #10                  ; ones digit for Easy, then Medium and Hard
 @tier:
@@ -436,10 +433,7 @@ puz_picker_selectors:
   lda #'#'
   sta PPUDATA
   ; The selected grade is already staged for row 16.
-  lda exp_puz_idx
-  clc
-  adc #1
-  jsr b2_put_count
+  jsr b2_case_number
   lda #' '
   sta PPUDATA
   lda #'('
@@ -1437,10 +1431,7 @@ puz_result_draw:
 
   ; Case # & Capsules used / Par (row 7)
   b2_text 7, 5, str_puz_rcase
-  lda exp_puz_idx
-  clc
-  adc #1
-  jsr b2_put_count
+  jsr b2_case_number
 
   ui_position 8, 5
   jsr puz_chart_line
@@ -1520,9 +1511,7 @@ puz_result_grade:
 
   ; Streak (row 16)
   b2_text 16, 5, str_puz_rstrk
-  ldy #SV_PUZ_STREAK
-  jsr b2_profile_byte
-  jsr b2_put_count
+  jsr b2_put_streak
 
   ; As on the Training result, leave both review shortcuts visible
   ; while the hint replaces the prompt with its comparison control.
@@ -1539,13 +1528,7 @@ puz_result_grade:
   beq @foot
   b2_text 19, 5, str_puz_rdaily
   lda exp_daily_ok
-  clc
-  adc #'0'
-  sta PPUDATA
-  lda #'/'
-  sta PPUDATA
-  lda #'5'
-  sta PPUDATA
+  jsr b2_put_daily
 
 @foot:
   lda #23
@@ -1726,7 +1709,9 @@ puz_move_cue:
 @column:
   ldx hint_turn
   lda hint_entry,x
+puz_column_digit:
   and #7
+puz_one_based:
   clc
   adc #'1'
   sta PPUDATA
@@ -1799,19 +1784,13 @@ puz_miss_hint:
 @show:
   ldx #1
   jsr @word
-  ldy hint_turn
-  tya
-  clc
-  adc #'1'
-  sta PPUDATA
+  lda hint_turn
+  jsr puz_one_based
   ldx #2
   jsr @word
   ldy hint_turn
   lda hint_target,y
-  and #7
-  clc
-  adc #'1'
-  sta PPUDATA
+  jsr puz_column_digit
   ldx #3
   jsr @word
   ldy hint_turn
@@ -1831,25 +1810,8 @@ puz_miss_hint:
 :
   jsr puz_move_cue
   ui_position 22, 4
-  ldx hint_turn
-  ldy pills+1,x
-  lda pill_a,y
-  ldx pill_b,y
-  pha
-  lda hint_turns
-  and #3
-  beq @normal
-  cmp #3
-  beq @normal
-  stx exp_tmp3
-  pla
-  tax
-  lda exp_tmp3
-  pha
-@normal:
-  stx exp_tmp3
-  pla
-  tax
+  jsr puz_hint_colors
+  sta exp_tmp3
   jsr @color
   lda hint_turns
   and #1
@@ -1873,6 +1835,30 @@ puz_miss_hint:
   .byte str_hint_up-str_rec_empty, str_hint_r-str_rec_empty
   .byte str_hint_y-str_rec_empty, str_hint_b-str_rec_empty
 
+; Both hints read left to right or top to bottom. X is the first
+; color and A the second. Orientations 1 and 2 reverse the pair.
+; Return the column/row index in Y and vertical orientation in carry.
+puz_hint_colors:
+  ldx hint_turn
+  ldy pills+1,x
+  lda hint_target,x
+  and #127
+  sta exp_tmp0
+  lda hint_turns
+  lsr
+  eor hint_turns           ; low bit = orientation bits differ
+  and #1
+  beq @forward
+  ldx pill_b,y
+  lda pill_a,y
+  bne @position
+@forward:
+  ldx pill_a,y
+  lda pill_b,y
+@position:
+  ldy exp_tmp0
+  rts
+
 ; Replay only the coach lock at the first deviation. Puzzle drops
 ; have no incoming junk, so the previous resolved snapshot is exact.
 puz_compare:
@@ -1893,41 +1879,23 @@ puz_compare:
   sta mask1,y
   dey
   bpl @copy
-  lda hint_target,x
-  and #127
-  tay
-  lda hint_turns
-  and #3
-  sta exp_tmp0
-  lda pills+1,x
-  tax
-  lda pill_a,x
-  pha
-  lda pill_b,x
-  ldx exp_tmp0
-  cpx #2
-  bcc :+
-  tax
-  pla
-  sta exp_tmp1
-  txa
-  pha
-  lda exp_tmp1
-:
-  lsr exp_tmp0
+  jsr puz_hint_colors
   bcs @up
   ora #$30
   sta mask1+1,y
-  pla
+  txa
   ora #$40
   bne @anchor
 @up:
+  ora #$10
+  sta mask1,y
+  txa
   ora #$20
   sta mask1-8,y
-  pla
-  ora #$10
+  bne @step
 @anchor:
   sta mask1,y
+@step:
   lda hint_turn
   ora #$80
   clc

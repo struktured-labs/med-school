@@ -8,6 +8,7 @@ import chief_rounds, on_call, link_lab, endurance, pulse, overtime, zero_waste, 
 from pathlib import Path
 from study_board import lessons, incoming, check_turns
 from fellowship import old_profile, frames
+from clock_cases import REVISED
 from mmc1_sram import verify_slot
 
 def routes():
@@ -159,8 +160,12 @@ def main():
     for i, clock in enumerate(clocks):
         offset = 0x480 + 4*i + (0 if i < 16 else 0x100 if i < 64 else 0x200)
         assert r.ram(base+offset,4) == [1,5,len(plans[i]),3], i
-        clock_id = {1:85, 2:86, 3:87, 5:89, 8:88, 12:90, 13:91, 14:92, 4:93, 6:94, 80:95, 82:96, 66:97, 33:98, 83:99, 45:100, 81:101, 20:102, 32:103, 42:104, 48:105, 49:106, 10:107, 16:108, 17:109, 21:110}.get(i,i)
-        assert r.ram(base+0x680+2*clock_id,2) == list(clock.to_bytes(2,"little")), i
+        old = 0x680 + 2*i
+        slot = old
+        if i in REVISED:
+            slot = 0x400 + REVISED[i][2]
+            assert r.ram(base+old,2) == [0,0], (i, "wrote obsolete Mirror clock")
+        assert r.ram(base+slot,2) == list(clock.to_bytes(2,"little")), i
     for _ in range(6):
         r.press(BTN_RIGHT,gap=10)
     r.press(BTN_START,gap=16)

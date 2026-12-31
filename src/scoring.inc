@@ -68,6 +68,7 @@ b2_solved_streak:
   jsr b2_put_count
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
+b2_put_streak:
   ldy #SV_PUZ_STREAK
   jsr b2_profile_byte
   jmp b2_put_count
@@ -80,8 +81,8 @@ b2_best_daily:
   jsr b2_short_text
   ldy #SV_DAILY_BEST
   jsr b2_profile_byte
-  clc
-  adc #'0'
+b2_put_daily:
+  ora #'0'
   sta PPUDATA
   lda #'/'
   sta PPUDATA
@@ -90,6 +91,10 @@ b2_best_daily:
   rts
 
 ; Preserve two digits below 100, handle case 252 and streaks to 255.
+b2_case_number:
+  lda exp_puz_idx
+  clc
+  adc #1
 b2_put_count:
   cmp #100
   bcc @digits

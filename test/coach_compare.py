@@ -9,7 +9,7 @@ from puzzle_mode import (Rom, ROM, LAB, direct_keys, puzzle_records, solve_activ
 def main():
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
-    for pid,turn,wrong in ((6,0,(0,12,0)), (26,0,(2,11,0)),
+    for pid,turn,wrong in ((6,0,(0,12,0)), (36,0,(6,12,0)), (26,0,(2,11,0)),
                            (120,1,(2,2,0)), (216,1,(3,12,3)),
                            (178,4,None), (79,1,None), (203,1,None)):
         r = Rom(ROM,LAB)
@@ -62,6 +62,13 @@ def main():
             buttons = keys.encode().translate(bytes.maketrans(b"LR", bytes([0x83,0x82])))
             expected = b"".join(bytes([key,32]) for key in buttons) + b"DROP"
             assert hint[20*32+4:20*32+29].rstrip() == expected, pid
+        # Read the two new cells in screen order, including flipped pairs.
+        # The text must name the same pair shown on the coach board.
+        cells = [i for i,(a,b) in enumerate(zip(board,target)) if a != b]
+        words = [b"",b"RED",b"YELLOW",b"BLUE"]
+        joiner = b" LEFT OF " if cells[1]-cells[0]==1 else b" OVER "
+        label = joiner.join(words[target[i]&3] for i in cells)
+        assert hint[22*32+4:22*32+29].rstrip() == label, (pid,label,hint[704:736])
         compare = tap(BTN_RIGHT)
         assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
         check_markers(compare, wrong, solutions[pid]["solution"][turn])
