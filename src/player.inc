@@ -1704,40 +1704,9 @@ plan_rows:
   sta pl_sa,x
   lda py
   sta pl_y
-@fwd:
-  ldy pl_y
-  jsr close_fwd
-  lda pl_y
-  asl a
-  asl a
-  tax
-  lda pl_sa
-  sta PL_RCH,x
-  lda pl_sa+1
-  sta PL_RCH+1,x
-  lda pl_sa+2
-  sta PL_RCH+2,x
-  lda pl_sa+3
-  sta PL_RCH+3,x
-  lda pl_y
-  cmp ai_ty
-  beq @fwd_done
-@fwd_next:
-  inc pl_y
-  ldy pl_y                 ; seed next row: reach(y-1) & legal(y)
-  lda pl_sa
-  and PL_LH,y
-  sta pl_sa
-  lda pl_sa+2
-  and PL_LH,y
-  sta pl_sa+2
-  lda pl_sa+1
-  and PL_LV,y
-  sta pl_sa+1
-  lda pl_sa+3
-  and PL_LV,y
-  sta pl_sa+3
-  jmp @fwd
+  lda ai_ty
+  sta pl_row
+  jsr ::P1::plan_forward
 @fwd_done:
   ; target reachable?
   lda ai_ty
@@ -1765,7 +1734,9 @@ plan_rows:
   inc ai_ty
   ldx ai_ty
   jsr build_row          ; extend legal masks with the new target
-  jmp @fwd_next
+  inc pl_row
+  jsr ::P1::plan_extend
+  jmp @fwd_done
 @tgt:
   lda ai_o
   asl a
@@ -1773,20 +1744,72 @@ plan_rows:
   asl a
   ora ai_fin
   ldx ai_ty
-  sta PLAN,x
   stx pl_y
-@back:
-  lda pl_y
-  cmp py
-  bne @b1
-  lda #1
+  ldx py
+  stx pl_row
+  ldx #PNUM*16
+  stx tmp5
+  jsr ::P1::plan_back
   sta ai_ok
   rts
-@b1:
-  dec pl_y                 ; row y; goal = PLAN[y+1]
-  ldx pl_y
-  lda PLAN+1,x
+
+.if PNUM = 0
+; Propagate reachable poses from pl_y to the requested row in pl_row.
+; A lower trigger needs only one more step from the existing frontier.
+plan_forward:
+  ldy pl_y
+  jsr close_fwd
+  lda pl_y
+  asl a
+  asl a
+  tax
+  lda pl_sa
+  sta PL_RCH,x
+  lda pl_sa+1
+  sta PL_RCH+1,x
+  lda pl_sa+2
+  sta PL_RCH+2,x
+  lda pl_sa+3
+  sta PL_RCH+3,x
+  lda pl_y
+  cmp pl_row
+  bne plan_extend
+  rts
+plan_extend:
+  inc pl_y
+  ldy pl_y                 ; seed next row: reach(y-1) & legal(y)
+  lda pl_sa
+  and PL_LH,y
+  sta pl_sa
+  lda pl_sa+2
+  and PL_LH,y
+  sta pl_sa+2
+  lda pl_sa+1
+  and PL_LV,y
+  sta pl_sa+1
+  lda pl_sa+3
+  and PL_LV,y
+  sta pl_sa+3
+  jmp plan_forward
+
+; Backtrack in the shared reachability masks. tmp5 selects the 16-byte
+; plan, pl_row is the current row and A holds the goal for row pl_y.
+plan_back:
   sta pl_want
+@store:
+  lda pl_y
+  ora tmp5
+  tax
+  lda pl_want
+  sta PLAN,x
+  ldx pl_y
+  cpx pl_row
+  bne @b1
+  lda #1
+  rts
+@b1:
+  dex
+  stx pl_y
   ; fast path: the goal itself is reachable at row y and can descend
   lsr a
   lsr a
@@ -1814,11 +1837,7 @@ plan_rows:
   lda PL_LV,y
 @fm:
   and bit_tab,x
-  beq @slow
-  lda pl_want
-  ldx pl_y
-  sta PLAN,x
-  jmp @back
+  bne @store
 @slow:
   lda pl_want
   jsr set_single           ; pl_sa = {goal}
@@ -1859,6 +1878,7 @@ plan_rows:
   dec pl_k
   bne @lay
 @fail:
+  lda #0
   rts
 @pick:                     ; X = orientation, A = column bits -> lowest column
   ldy #0
@@ -1874,9 +1894,8 @@ plan_rows:
   asl a
   sty tmp0
   ora tmp0
-  ldx pl_y
-  sta PLAN,x
-  jmp @back
+  jmp plan_back
+.endif
 
 ; =====================================================================
 ;  Built-in CPU clear bonus (VS CPU on a machine without the coprocessor).

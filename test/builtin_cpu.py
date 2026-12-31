@@ -39,6 +39,37 @@ def check_row_masks():
     print("PASS single, horizontal and clipped vertical anchors on both boards")
 
 
+def check_delayed_turn():
+    # A ceiling block separates each outer stack from spawn on row
+    # zero. Both CPUs must descend flat, then turn toward opposite walls.
+    r = Rom(ROM, LAB)
+    r.start_game(0, 0, 27, 37, mode=3, boards=0, nocopro=True)
+    sides = ("P1::","P2::")
+    for i in range(2):
+        for j in range(128):
+            value = 6 if j in (104,112,120) else 7 if j in (2,97) else 0
+            r.w(0x400+256*i+(j^(7*i)), value)
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"state") == 1 for p in sides):
+            break
+    for p in sides:
+        for key, value in (("vcount",5),("cur_a",2),("cur_b",1),("pflags",3),("react_t",0)):
+            r.w(r.L[p+key],value)
+    for _ in range(80):
+        r.step(0)
+        if all(r.r(p+"ai_have") == 2 for p in sides):
+            break
+    for i,p in enumerate(sides):
+        assert r.r(p+"ai_ok") and r.r(p+"ai_ty") == 12
+        # The other side must not overwrite this plan in shared scratch.
+        assert r.ram(0x3C0+16*i,13) == [3] + [8+7*i]*12, p
+    r.step(0,180)
+    for i,p in enumerate(sides):
+        assert r.r(p+"vcount") == 2
+        assert all(not r.nes[0x400+256*i+8*y+7*i] & 4 for y in range(13,16))
+
+
 def check_blocked_candidate():
     # A blocked first drop used to leave the previous turn's scratch board
     # in service. Seed a tempting phantom clear and a different real one.
@@ -113,6 +144,7 @@ def check_edge_scores():
 
 
 check_edge_scores()
+check_delayed_turn()
 check_row_masks()
 check_blocked_candidate()
 out = []
