@@ -71,6 +71,10 @@ k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck 
 
 .segment "BANK0"
 
+; Both copies reserve the same block of zero page in the same order.
+PLAYER_OFFSET = state - ::P1::state
+.assert k_sdt - ::P1::k_sdt = PLAYER_OFFSET, error, "player field layout"
+
 ; ------------------------------------------------------------- setup
 ; clear board, place viruses for `level` (shared LFSR), reset play state
 new_round:
@@ -508,49 +512,65 @@ st_spawn:
   sta state
   rts
 @ok:
+  ldx #PLAYER_OFFSET
+  jsr ::P1::init_capsule
+  sta bi_c
+  sta bi_best
+  sta H_VT
+  sta H_VPY
+  lda cpu
+  beq @h
+  jsr copro_publish
+@h:
+  lda #ST_FALL
+  sta state
+  rts
+
+.if PNUM = 0
+; X = player offset throughout, Y indexes the queue and color tables.
+; Return zero for the port-specific planner scratch and fall timers.
+init_capsule:
   lda #THROW_F
-  sta throw_t
+  sta throw_t,x
   lda #1                   ; held DOWN carries into the next capsule (Dec 2026 playtest fix);
-  sta down_ok              ; soft-drops as soon as the throw ends, including the attract demo
-  ldx pidx
-  lda pills,x
-  sta cur_id
+  sta down_ok,x              ; soft-drops as soon as the throw ends, including the attract demo
+  ldy pidx,x
+  lda pills,y
+  sta cur_id,x
   tay
   lda pill_a,y
-  sta cur_a
+  sta cur_a,x
   lda pill_b,y
-  sta cur_b
-  inx
-  txa
+  sta cur_b,x
+  inc pidx,x
+  lda pidx,x
   and #127
-  sta pidx
-  tax
-  lda pills,x
-  sta nxt_id
+  sta pidx,x
+  tay
+  lda pills,y
+  sta nxt_id,x
   lda #3
-  sta px
+  sta px,x
   lda #0
-  sta py
-  sta po
-  sta pcnt
-  sta pdas
-  sta ai_have
-  sta ai_rel
-  sta bi_c
+  sta py,x
+  sta po,x
+  sta pcnt,x
+  sta pdas,x
+  sta ai_have,x
+  sta ai_rel,x
   lda #$FF
-  sta ai_lc
-  sta ai_lo
+  sta ai_lc,x
+  sta ai_lo,x
   lda #0
-  sta bi_best
-  sta pace_t
+  sta pace_t,x
   jsr cpu_roll
   jsr cpu_rand             ; human reaction: HUM_REACT floor + personality/difficulty + 0..3 jitter
   and #3                   ; (CPU-local seeded LFSR: deterministic), clamped to the planner's tlat
   clc
-  adc k_react
+  adc k_react,x
   bcs @rsat
-  ldx k_react
-  cpx #HUM_SLOW
+  ldy k_react,x
+  cpy #HUM_SLOW
   bcs @rslow
   adc #HUM_REACT
   cmp #HUM_REACT_MAX+1
@@ -564,17 +584,10 @@ st_spawn:
 @rsat:
   lda #255
 @rk:
-  sta react_t
+  sta react_t,x
   lda #0
-  sta H_VT
-  sta H_VPY
-  lda cpu
-  beq @h
-  jsr copro_publish
-@h:
-  lda #ST_FALL
-  sta state
   rts
+.endif
 
 st_fall:
   ldx speed
@@ -1491,7 +1504,8 @@ copro_publish:
   sec
   sbc #1
   sta WIN+$82
-  jsr hum_pp               ; tap period the reach mask assumes: pp = max(HUM_REP, HUM_GAP+k_pace)
+  ldx #PLAYER_OFFSET
+  jsr ::P1::hum_pp               ; tap period the reach mask assumes: pp = max(HUM_REP, HUM_GAP+k_pace)
   and #3
   asl a
   asl a
@@ -1518,7 +1532,8 @@ copro_publish:
   sec
   sbc #1
   sta WIN+$83
-  jsr hum_pp               ; pp bits 2-3 -> nb bits 2-3
+  ldx #PLAYER_OFFSET
+  jsr ::P1::hum_pp               ; pp bits 2-3 -> nb bits 2-3
   and #$0C
   ora WIN+$83
   sta WIN+$83
@@ -2085,7 +2100,8 @@ bi_think:
   lda pflags
   and #4
   beq @fn
-  jsr mistake
+  ldx #PLAYER_OFFSET
+  jsr ::P1::mistake
 @fn:
   jsr straight_row
   jsr plan_rows
@@ -2176,7 +2192,8 @@ bi_cand:
   jsr ev_clear_bonus
   lda k_nz
   beq @tp
-  jsr cpu_rand
+  ldx #PLAYER_OFFSET
+  jsr ::P1::cpu_rand
   and k_nz
   jsr bi_add
 @tp:
@@ -2318,19 +2335,22 @@ avatar_anim:
   jmp avatar_mood
 
 ; ---- CPU personality / difficulty layer
+.if PNUM = 0
+; Keep the RNG, difficulty settings and per-capsule decisions independent.
+; All helpers take and preserve X = PLAYER_OFFSET.
 cpu_rand:                  ; 8-bit Galois LFSR (x^8+x^4+x^3+x^2+1)
-  lda crng
+  lda crng,x
   asl a
   bcc @n
   eor #$1D
 @n:
-  sta crng
+  sta crng,x
   rts
 
 cpu_roll:                  ; per-capsule seeded decisions
   lda #0
-  sta pflags
-  lda k_soft
+  sta pflags,x
+  lda k_soft,x
   cmp #1
   beq @s
   cmp #2
@@ -2340,26 +2360,26 @@ cpu_roll:                  ; per-capsule seeded decisions
   beq @a
 @s:
   lda #1
-  sta pflags
+  sta pflags,x
 @a:
   jsr cpu_rand
-  cmp k_alt
+  cmp k_alt,x
   bcs @b
-  lda pflags
+  lda pflags,x
   ora #2
-  sta pflags
+  sta pflags,x
 @b:
   jsr cpu_rand
-  cmp k_mist
+  cmp k_mist,x
   bcs @r
-  lda pflags
+  lda pflags,x
   ora #4
-  sta pflags
-  lda cpu
+  sta pflags,x
+  lda cpu,x
   beq @r
-  inc mist_n
+  inc mist_n,x
   bne @r
-  inc mist_n+1
+  inc mist_n+1,x
 @r:
   rts
 
@@ -2369,39 +2389,39 @@ mistake:                   ; nudge the chosen target: wrong rotation or column +
   beq @rot
   and #1
   beq @lf
-  lda ai_fin
+  lda ai_fin,x
   cmp #7
   bcs @lf
-  inc ai_fin
+  inc ai_fin,x
   jmp @fix
 @lf:
-  lda ai_fin
+  lda ai_fin,x
   beq @rt
-  dec ai_fin
+  dec ai_fin,x
   jmp @fix
 @rt:
-  inc ai_fin
+  inc ai_fin,x
   jmp @fix
 @rot:
-  lda ai_o
+  lda ai_o,x
   clc
   adc #1
   and #3
-  sta ai_o
+  sta ai_o,x
 @fix:
-  lda ai_o
+  lda ai_o,x
   and #1
   bne @x
-  lda ai_fin
+  lda ai_fin,x
   cmp #7
   bcc @x
   lda #6
-  sta ai_fin
+  sta ai_fin,x
 @x:
   rts
 
 hum_pp:
-  lda k_pace
+  lda k_pace,x
   clc
   adc #HUM_GAP
   cmp #HUM_REP
@@ -2413,6 +2433,8 @@ hum_pp:
   lda #15
 @r:
   rts
+
+.endif
 
 ; ---------------------------------------------------------------- human input limits (Dec 2026)
 ; Carmelo 2026-12-07: the CPU gets the same inputs, reaction windows and rules as a human, only
@@ -2624,7 +2646,8 @@ drive_core:
   lda pflags
   and #4
   beq @a3
-  jsr mistake
+  ldx #PLAYER_OFFSET
+  jsr ::P1::mistake
   jmp @nt
 @a3:
   lda k_tuck

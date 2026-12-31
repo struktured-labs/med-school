@@ -118,7 +118,42 @@ def check_difficulty_profiles():
                 assert r.r(side + "::k_sdt") == (0 if level == 0 else 5)
     print("PASS independent difficulty and personality settings on both sides")
 
+def simultaneous_spawn():
+    """Wrap one queue and overflow one mistake counter on the same frame."""
+    r = Rom(ROM, LAB)
+    r.start_game(0,0,27,37,mode=3,level2=0,speed2=1,boards=0,nocopro=True)
+    r.step(0,14)
+    for pos, pill in ((127,7),(0,4),(41,2),(42,5)):
+        r.w(0x310+pos,pill)
+
+    # One quick player with soft drops and a deliberate mistake, one slow
+    # player with the alternative planner. Swap ports to catch fixed writes.
+    keys = "pidx crng k_soft k_alt k_mist k_react".split()
+    profiles = ((127,43,1,0,255,2), (41,175,0,255,0,32))
+    read = "pidx cur_id nxt_id cur_a cur_b pflags crng react_t".split()
+    # Each seed advances three times. Both final draws add one jitter
+    # frame to the quick reaction floor (12) or slow throw delay (24).
+    expected = ((0,7,4,3,2,5,69,15), (42,2,5,1,3,2,17,57))
+    for swap in (0,1):
+        for side, port in enumerate(("P1::","P2::")):
+            r.w(r.L[port+"state"],0)
+            for name, value in zip(keys,profiles[side^swap]):
+                r.w(r.L[port+name],value)
+            counter = r.L[port+"mist_n"]
+            r.w(counter,255)
+            r.w(counter+1,0)
+        r.step()
+        for side, port in enumerate(("P1::","P2::")):
+            who = side^swap
+            assert (r.r(port+"state"),r.r(port+"throw_t")) == (1,24)
+            got = tuple(r.r(port+key) for key in read)
+            assert got == expected[who], (port,swap,got)
+            assert r.ram(r.L[port+"mist_n"],2) == ([255,0] if who else [0,1])
+    print("PASS simultaneous queue wrap, CPU rolls, reaction and mistake carry on both ports")
+
+
 def main():
+    simultaneous_spawn()
     check_difficulty_profiles()
     # 1. cold boot defaults
     r = menu()
