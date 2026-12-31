@@ -270,8 +270,10 @@ on even drops. Two lines together count as one wave. Clear a support and
 let a second match fall into place for two. The HUD shows the next wave
 target and how many drops hit it. In Turn the Beat, use the red half to
 clear a row and a column while blue clears the other column. Starting
-upright can keep the beat but strand the blue germ. Finish with two floor slides in Two
-Pockets and a seven-drop sequence in Final Pulse.
+upright can keep the beat but strand the blue germ. In Switch Sides,
+either center pair can go first. Ignore the loose triples and stand red
+at each wall so its partner falls into the second clear. Finish with two
+floor slides in Two Pockets and a seven-drop sequence in Final Pulse.
 
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.
 In Quick Turn, placing a color on its tallest stack earns a clear

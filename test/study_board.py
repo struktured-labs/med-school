@@ -218,6 +218,21 @@ def check_par(title, objective, opening, study):
         wins = {path for after, path in paths if not gp.count_viruses(after)}
         assert wins == {((0,1,1), (1,1,1), (5,0,1), fourth, (0,2,2))
                         for fourth in ((6,0,1), (6,1,1), (5,2,1))}, wins
+    if lesson == 60:
+        # Either center pair can go first. Both walls need upright drops,
+        # even allowing slides and rotations after falling past the stacks.
+        paths = [(board, ())]
+        for pill, beat in zip(queue, (1, 2, 1, 2)):
+            following = []
+            for before, path in paths:
+                for pose in gp.reachable_locks(before):
+                    after, waves, _ = gp.lock_capsule(before, pill, *pose)
+                    if waves == beat and (len(path) == 3 or gp.count_viruses(after)):
+                        following.append((after, path + ((pose[0], pose[2]),)))
+            paths = following
+        wins = {path for after, path in paths if not gp.count_viruses(after)}
+        assert wins == {((2,0), (0,1), (4,0), (7,3)),
+                        ((4,2), (0,1), (2,2), (7,3))}, wins
     if objective in ("OBJ_RUN", "OBJ_SEND", "OBJ_RELAY", "OBJ_PULSE"):
         # At most one credit per locked capsule, even for a long chain.
         assert target == par, title

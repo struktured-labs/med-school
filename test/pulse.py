@@ -57,6 +57,20 @@ def main():
                 assert r.nes[0x783E] == hits
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
+        if idx == 59:
+            # Both of these flat wall clears used to win. Each must
+            # now strand two germs and miss just the corresponding beat.
+            opening = r.nes.save()
+            saved = r.ram(0x6000,0x1800)
+            for wrong, drop in (([(2,1),(0,0),(4,0),(7,3)], 2),
+                                ([(2,0),(0,1),(4,1),(6,0)], 4)):
+                play(r,idx,wrong)
+                r.step(0,12)
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 2
+                assert r.nes[0x783E] == 3
+                assert f"MISSED DROP {drop:02d}".encode() in nt(r,NT0)
+                assert r.ram(0x6000,0x1800) == saved
+                r.nes.load(opening)
         play(r,idx,miss)
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)

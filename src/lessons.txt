@@ -775,16 +775,16 @@ R  r  .  .  .  Y  R  Y
 
 60 SWITCH SIDES
 FLAT THEN UPRIGHT.
-WATCH THE NEXT COLORS.
+STAND RED AT THE EDGES.
 END WITH RED UNDER YELLOW.
 WAVES 1-2-1-2
 OBJ_PULSE 4 2 yb rb by yr rb BANDGE
 r  .  .  .  .  .  .  r
 r  .  .  .  .  .  .  r
 R  .  .  .  .  .  .  R
-b  .  y  b  b  y  .  y
-b  .  y  b  b  y  .  y
-B  .  Y  B  B  Y  .  Y
+b  r  y  b  b  y  b  y
+b  r  y  b  b  y  b  y
+B  r  Y  B  B  Y  b  Y
 
 61 READ THE STEPS
 USE LEVEL PAIRS FIRST.
