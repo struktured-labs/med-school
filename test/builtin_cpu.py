@@ -53,19 +53,80 @@ def check_row_masks():
     print("PASS all row masks and grounded landings on both boards")
 
 
-def plan_pair(r, a, b, germs):
+def plan_pair(r, a, b, germs, *, neutral=False):
     sides = ("P1::","P2::")
     for _ in range(80):
         r.step(0)
         if all(r.r(p+"state") == 1 for p in sides):
             break
     for p in sides:
+        if neutral:
+            for key in ("k_wr","k_wm","k_wg","k_wc","k_tp","k_nz"):
+                r.w(r.L[p+key],0)
         for key, value in (("vcount",germs),("cur_a",a),("cur_b",b),("pflags",3),("react_t",0)):
             r.w(r.L[p+key],value)
     for _ in range(80):
         r.step(0)
         if all(r.r(p+"ai_have") == 2 for p in sides):
             break
+
+
+def check_double_choice():
+    # An upright or flat double can take two germs at the left wall.
+    # Both it and a six-germ attack reach the score cap. A tie used
+    # to favor the first candidate, regardless of the extra germs.
+    for decoy in ((120,121),(112,120)):
+        r = Rom(ROM,LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+        for i in range(2):
+            for j in range(128):
+                tower = j//8 >= 13 and j%8 in (5+i,6+i)
+                r.w(0x400+256*i+j, 6 if tower or j in decoy else 0)
+        plan_pair(r,2,2,8)
+        for i, side in enumerate(("P1::","P2::")):
+            assert r.r(side+"ai_have") == 2 and r.r(side+"ai_ok")
+            assert r.r(side+"ai_fin") == 5+i and not r.r(side+"ai_o") & 1
+            assert r.nes[0x3AD+10*i] == 255 and r.nes[0x3B0+10*i] == 6
+        r.step(0,110)
+        for i, side in enumerate(("P1::","P2::")):
+            assert r.r(side+"vcount") == 2
+            assert [r.nes[0x400+256*i+j] for j in decoy] == [6,6]
+
+
+def check_double_scores():
+    # Score two germs in the shared line, then add a junk-only line
+    # through the partner. Its perpendicular clear must still count.
+    for vertical in (False, True):
+        for cross in (False, True):
+            r = Rom(ROM, LAB)
+            r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+            board = [0]*128
+            if vertical:
+                board[112] = board[120] = 6
+                if cross:
+                    board[97:100] = [2]*3
+                    for y in range(13,16):
+                        board[8*y+1:8*y+4] = [5,7,5]
+            else:
+                start = 96 if cross else 120
+                board[start:start+2] = [6]*2
+                if cross:
+                    for y in range(13,16):
+                        board[8*y:8*y+4] = [5,7,0,2]
+            for i in range(2):
+                for j,v in enumerate(board):
+                    r.w(0x400+256*i+(j^(7*i)),v)
+            plan_pair(r,2,2,sum(v>=5 for v in board),neutral=True)
+            # Preserve the per-half heuristic for non-tied placements.
+            # The shared line counts once for the actual germ total.
+            # Matched neighbors add four, mismatches subtract one.
+            neighbors = (3 if cross else 0) if vertical else 4
+            expected = 20 + 2*(2*48 + 12) + 12*cross + neighbors
+            for i, side in enumerate(("P1::","P2::")):
+                assert r.r(side+"ai_have") == 2
+                assert r.nes[0x3AD+10*i] == expected, (vertical,cross,i)
+                assert r.nes[0x3B0+10*i] == 2
+    print("PASS shared double runs, both partner crossings and six-germ attacks")
 
 
 def check_flat_pair():
@@ -225,6 +286,8 @@ def check_trigger_rows():
 
 check_trigger_rows()
 check_flat_pair()
+check_double_choice()
+check_double_scores()
 check_edge_scores()
 check_delayed_turn(2,1,1)
 check_delayed_turn(1,2,3)
@@ -237,12 +300,21 @@ for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
     r = Rom(ROM, LAB)
     r.start_game(lv, 1, s0, s1, mode=3, level2=lv, speed2=1, boards=0, nocopro=True)
     v0 = (r.r("P1::vcount"), r.r("P2::vcount")); f = 0; locks = [0, 0]; last = [None, None]
+    missed = 0
     while r.r("mode") == 2 and f < 20000:
+        tick = r.r("ticks")
         r.step(0, 1); f += 1
+        if gid == 0 and 30 < f <= 5030 and tick == r.r("ticks"):
+            missed += 1
         for i, p in enumerate(("P1", "P2")):
             pi = r.r(p + "::pidx")
             if pi != last[i]: locks[i] += 1; last[i] = pi
         if r.r("P1::state") in (5, 6) or r.r("P2::state") in (5, 6): break
+    if gid == 0:
+        # Same board, simultaneous plans. Exclude setup and keep at
+        # least 99.4 percent of the first 5000 frames playable.
+        assert missed * 5000 <= 30 * min(5000, f-30), missed
+        print(f"Level 8 simultaneous planning: {missed}/{min(5000, f-30)} missed ticks")
     out.append(dict(gid=gid, lv=lv, frames=f, v0=v0, v1=(r.r("P1::vcount"), r.r("P2::vcount")),
                     locks=locks, st=(r.r("P1::state"), r.r("P2::state"))))
     print(out[-1], flush=True)

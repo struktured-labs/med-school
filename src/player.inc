@@ -1250,10 +1250,14 @@ build_tiles:
   cmp #ST_CLEARWAIT
   beq @pop
 @l:
-  ldy board,x
-  lda (ctp),y
-  sta tilebuf,x
-  inx
+  ; The 128-cell page is rendered in full even when neither board
+  ; changes. Group writes to keep time for both built-in planners.
+  .repeat 4
+    ldy board,x
+    lda (ctp),y
+    sta tilebuf,x
+    inx
+  .endrepeat
   bpl @l
   rts
 @pop:
@@ -1917,13 +1921,16 @@ ev_copy:
 ; A board copy survives between frames. Run counters are only live
 ; during one candidate, after bi_cell has finished with bi_k (pl_k).
 ; The players evaluate sequentially and NMI does not run a planner.
-ev_clrv  = tmp0            ; germs cleared
+ev_clrv  = tmp0            ; germ hits through both halves
 ev_clr   = tmp1            ; runs of at least four
 ev_set2  = tmp2            ; setup bonus
 ev_pc    = tmp3            ; cell under examination
 ev_len   = tmp4
 ev_vir   = tmp5
 ev_s0    = pl_k
+; Landing coordinates are dead after both halves have been placed.
+ev_shared = lx             ; germs scored by both halves of a double
+ev_row_hits = ly
 
 .if PNUM = 0
 ; Y is a newly placed half. A capsule half never counts as a virus.
@@ -1938,6 +1945,8 @@ ev_scan_cell:
   jsr ev_hrun
   lda ev_len
   jsr ev_run_score
+  lda ev_clrv
+  sta ev_row_hits
   lda #1
   sta ev_len
   lda #0
@@ -2068,11 +2077,26 @@ ev_clear_bonus:
   sta ev_clrv
   sta ev_clr
   sta ev_set2
+  sta ev_shared
   ldy bi_p
   jsr P1::ev_scan_cell
   ldy bi_q
   cpy bi_p
   beq @sum
+  lda cur_a
+  cmp cur_b
+  bne @partner
+  ; Keep the original per-half weights. For tied scores, compare
+  ; actual germs removed. Only the shared axis can count twice.
+  lda ev_row_hits
+  cpy bi_p
+  bcs @save
+  lda ev_clrv
+  sec
+  sbc ev_row_hits
+@save:
+  sta ev_shared
+@partner:
   jsr P1::ev_scan_cell
 @sum:
   ldx ev_clrv
@@ -2093,6 +2117,10 @@ ev_clear_bonus:
 @nc:
   lda ev_set2
   jsr bi_add
+  lda ev_clrv
+  sec
+  sbc ev_shared
+  sta ev_clrv
   ; legal checked both cells on this board before scoring the drop.
   lda #0
   ldy bi_p
@@ -2111,7 +2139,7 @@ bi_c  = BI+0
 bi_best = BI+1
 bi_bc = BI+2
 bi_n  = BI+3
-; BI+4 and BI+6 are free. The pose stays in lx and lo_ for one candidate.
+bi_germs = BI+4             ; unique germs in the best landing
 bi_y  = BI+5
 bi_p  = BI+7
 bi_s  = BI+8
@@ -2252,8 +2280,17 @@ bi_cand:
   lda bi_s
   cmp bi_best
   bcc @r
+  bne @take
+  cmp #255
+  bne @r
+  ldx ev_clrv
+  cpx bi_germs
+  bcc @r
   beq @r
+@take:
   sta bi_best
+  lda ev_clrv
+  sta bi_germs
   lda bi_c
   sta bi_bc
 @r:
