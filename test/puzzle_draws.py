@@ -37,11 +37,13 @@ def check_hard_run():
         solve_active(r,pid,cases[pid],solutions[pid])
         r.step(0,12)
         if turn == 0:
+            before = r.ram(0x6000,0x1800)
             # Even reviewing and solving the first case again counts once.
             r.press(BTN_LEFT, hold=2, gap=14)
             r.press(BTN_SEL, hold=2, gap=14)
             solve_active(r,pid,cases[pid],solutions[pid])
             r.step(0,12)
+            assert r.ram(0x6000,0x1800) == before
         base = active_slot_base(r)
         assert r.ram(base+0x11,4) == [turn+1]*4
         assert r.nes[base+0x18] == pid+1
@@ -61,6 +63,12 @@ def check_hard_run():
     base = active_slot_base(r)
     assert r.nes[0x781E] == 2 and r.ram(base+0x11,4) == [5,0,5,5]
     assert r.nes[base+0x18] == 0
+    # Another miss changes neither the active slot nor the rollback copy.
+    before = r.ram(0x6000,0x1800)
+    r.press(BTN_SEL,hold=2,gap=14)
+    steer_and_drop(r,3,0)
+    r.step(0,16)
+    assert r.nes[0x781E] == 2 and r.ram(0x6000,0x1800) == before
     r.press(BTN_A,hold=2,gap=14)
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,12)
@@ -166,6 +174,41 @@ def check_filtered_search():
     print("PASS filtered SELECT, full tiers and two-row navigation")
 
 
+def check_replay_updates():
+    import json
+    import sys
+    sys.path.insert(0, "tools")
+    from puzzle_mode import (BTN_B, BTN_SEL, active_slot_base, puzzle_records, solve_active)
+    from mmc1_sram import verify_slot
+
+    # Seed 17 starts both Hard draw modes on the same case. A retry earns A,
+    # a fresh attempt improves it to S, and Daily still deserves its first point.
+    r = launch(17,14,3)
+    pid = 157
+    case = puzzle_records()[pid]
+    solution = json.load(open("test/puzzle_solutions.json"))[pid]
+    original = r.ram(0x6000,0x1800)
+    r.press(BTN_SEL, hold=2, gap=18)
+    for turn, (grade, daily) in enumerate(((4,0), (5,0), (5,1), (5,1))):
+        if turn:
+            r.press(BTN_B, hold=2, gap=14)
+            if turn == 2:
+                r.press(BTN_RIGHT, hold=2, gap=12)
+            r.w(0x7822,17)
+            r.w(0x7823,0)
+            r.press(BTN_A, hold=2, gap=24)
+        solve_active(r,pid,case,solution)
+        r.step(0,14)
+        base = active_slot_base(r)
+        verify_slot(r,base)
+        assert r.ram(base+0x11,4) == [1,1,1,daily], turn
+        assert r.nes[base+0xC0+pid] == 0x80+grade, turn
+        after = r.ram(0x6000,0x1800)
+        assert (after == original) == (turn == 3), turn
+        original = after
+    print("PASS grade and Daily upgrades on repeated case, no duplicate save")
+
+
 def main():
     # $FC falls outside the complete bucket. $8F maps to case 144.
     random_case = launch(3655, 14)
@@ -215,3 +258,4 @@ if __name__ == "__main__":
     main()
     check_hard_run()
     check_repeat_draws()
+    check_replay_updates()

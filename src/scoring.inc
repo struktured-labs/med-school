@@ -511,6 +511,39 @@ exp_save_puzzle_b2:
   bmi @sp_ok
   rts
 @sp_ok:
+  ; Avoid copying and checksumming a whole slot for an unchanged result.
+  ; Keep both copies intact until a grade, streak or Daily best changes.
+  ldy #SV_STREAK_CASE
+  jsr b2_profile_byte
+  ldx exp_tmp7
+  bne @win
+  cmp #0
+  bne @save
+  ldy #SV_PUZ_STREAK
+  lda (exp_ui_ptr),y
+  beq @unchanged
+  bne @save
+@win:
+  sec
+  sbc #1
+  cmp exp_puz_idx
+  bne @save
+  lda exp_in_daily
+  beq @grade
+  ldy #SV_DAILY_BEST
+  lda (exp_ui_ptr),y
+  cmp exp_daily_ok
+  bcc @save
+@grade:
+  lda exp_puz_idx
+  jsr puz_get_solved_byte
+  bpl @save
+  and #7
+  cmp exp_grade
+  bcc @save
+@unchanged:
+  rts
+@save:
   jsr sram_begin_save
   lda sram_target_ptr
   sta exp_ui_ptr

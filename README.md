@@ -260,6 +260,8 @@ Consecutive wins on the same case count once toward the streak. A replay
 can improve the grade. A miss breaks the streak. Slot byte $18 records
 the last case in the streak, counting from 1. Zero means no previous case,
 including older saves.
+A repeat miss with no streak or a replay with no new record leaves
+both save slots intact. A better grade or Daily best still saves.
 
 On a puzzle result card, press LEFT to review the drops. UP and DOWN
 step through each placement just as in Training. LEFT returns to the
