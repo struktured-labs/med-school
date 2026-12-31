@@ -1,0 +1,74 @@
+"""Replay misses and compare both locks on the exact pre-clear board."""
+import json
+from drop_review import check_board, check_preview, gp
+from pause_commentary import nt, NT0
+from puzzle_mode import (Rom, ROM, LAB, puzzle_records, solve_active, to_menu,
+                         BTN_A, BTN_RIGHT, BTN_LEFT, BTN_START, BTN_DOWN, BTN_UP, BTN_SEL)
+
+
+def main():
+    cases = puzzle_records()
+    solutions = json.load(open("test/puzzle_solutions.json"))
+    for pid,turn,wrong in ((6,0,(0,12,0)), (26,0,(2,11,0)),
+                           (120,1,(2,2,0)), (216,1,(3,12,3)),
+                           (178,4,None)):
+        r = Rom(ROM,LAB)
+        to_menu(r)
+        def tap(btn):
+            r.press(btn,hold=2,gap=14)
+            return nt(r,NT0)
+        cat,sub = divmod(pid,18)
+        diff,sub = divmod(sub,6)
+        for btn in ([BTN_RIGHT]*5+[BTN_START]+[BTN_RIGHT]*cat+
+                    [BTN_DOWN]+[BTN_RIGHT]*diff+[BTN_DOWN]+[BTN_RIGHT]*sub+[BTN_A]):
+            tap(btn)
+        rec = cases[pid]
+        board = r.ram(0x400,128)
+        route = list(solutions[pid]["solution"])
+        for move,pill in zip(route[:turn],rec["queue"]):
+            board,_,_ = gp.lock_capsule(board,pill,*move)
+        pill = rec["queue"][turn]
+        target = gp.place_capsule(board,pill,*route[turn])
+        if wrong is None:
+            wrong = next(m for m in sorted(gp.reachable_locks(board))
+                         if gp.count_viruses(gp.lock_capsule(board,pill,*m)[0]))
+        locked = gp.place_capsule(board,pill,*wrong)
+        route[turn] = wrong
+        if pid == 26:
+            route[-1] = (0,13,0)
+        if pid == 120:
+            route[0] = (3,8,3)
+        solve_active(r,pid,rec,{"solution": route},expect_pass=False)
+        r.step(0,14)
+        saved = r.ram(0x6000,0x1800)
+        final = r.ram(0x400,128)
+        result = nt(r,NT0)
+        if pid == 178:
+            assert rec["targets"][turn] & 128
+        assert b"RIGHT: COMPARE" in tap(BTN_RIGHT)
+        compare = tap(BTN_RIGHT)
+        assert b"YOURS           COACH" in compare and r.nes[0x7857] == turn+1
+        check_board(compare,4,locked)
+        check_board(compare,20,target)
+        check_preview(compare,rec["queue"][turn+1])
+        # Resume the ordinary replay from the compared turn. A trip
+        # down and back must recover the actual outcome, even across wrap.
+        tap(BTN_DOWN)
+        actual = tap(BTN_UP)
+        assert b"LOCKED          AFTER" in actual
+        check_board(actual,4,locked)
+        check_board(actual,20,gp.settle_board(locked)[0])
+        assert tap(BTN_LEFT) == result
+        tap(BTN_LEFT)
+        for _ in range(turn+1):
+            review = tap(BTN_DOWN)
+        check_board(review,4,locked)
+        check_board(review,20,gp.settle_board(locked)[0])
+        assert final == r.ram(0x400,128) and saved == r.ram(0x6000,0x1800)
+        tap(BTN_SEL)
+        solve_active(r,pid,rec,solutions[pid])
+        print("OK hint comparison",pid+1,"drop",turn+1)
+
+
+if __name__ == "__main__":
+    main()

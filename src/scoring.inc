@@ -31,32 +31,33 @@ b2_load_ui_pal:
   bne @l
   rts
 
-; Clear $2000 nametable to spaces and fill attributes from exp_ui_ptr (64 bytes)
+; Clear $2000 nametable to spaces and repeat each of the eight row attributes
 b2_clear_nt:
   bit PPUSTATUS
   lda #$20
   sta PPUADDR
   lda #0
   sta PPUADDR
-  ldx #0
+  ; Five tiles per iteration keep a full sixteen-title picker redraw
+  ; inside the input window even when the compressed text crosses pages.
+  ldx #192
   lda #' '
-@c1:
+@clear:
+.repeat 5
   sta PPUDATA
-  sta PPUDATA
-  sta PPUDATA
-  inx
-  bne @c1
-@c2:
-  sta PPUDATA
-  inx
-  cpx #192
-  bne @c2
+.endrepeat
+  dex
+  bne @clear
   ldy #0
 @at:
   lda (exp_ui_ptr),y
+  ldx #8
+@fill:
   sta PPUDATA
+  dex
+  bne @fill
   iny
-  cpy #64
+  cpy #8
   bne @at
   rts
 
@@ -85,17 +86,31 @@ b2_set_rc:
   rts
 
 ; Write null-terminated string at (exp_ui_ptr) to PPUDATA. Clobbers A, Y.
+; Each static label needs just its PPU address and string pointer.
+.pushseg
+.segment "TEXT2"
+b2_labels:
+.popseg
+b2_offset .set 0
 .macro b2_text row, col, msg
-  lda #row
-  ldx #col
-  ldy #<msg
-  sty exp_ui_ptr
-  ldy #>msg
+  .assert b2_offset < 256, error, "label offset exceeds one byte"
+  ldx #b2_offset
   jsr b2_at
+  .pushseg
+  .segment "TEXT2"
+  .word $2000 + 32*row + col, msg
+  .popseg
+  b2_offset .set b2_offset + 4
 .endmacro
 b2_at:
-  sty exp_ui_ptr+1
-  jsr b2_set_rc
+  lda b2_labels+1,x
+  sta PPUADDR
+  lda b2_labels,x
+  sta PPUADDR
+  lda b2_labels+2,x
+  sta exp_ui_ptr
+  lda b2_labels+3,x
+  sta exp_ui_ptr+1
 b2_puts:
   ldy #0
 @l:
@@ -986,23 +1001,7 @@ b2_ui_palette:
   .byte $0F, $16, $28, $21
 
 b2_rec_attr:
-  ; 8x8 attribute blocks (each covers 4x4 tiles = rows 0..3, 4..7, 8..11, 12..15, 16..19, 20..23, 24..27, 28..31)
-  ; Row 0..3: top pal2 (cyan), bottom pal1 (gold banner) -> %01011010 = $5A
-  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
-  ; Row 4..7: pal0 (white) for 1P scores -> $00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  ; Row 8..11: pal0 (white) -> $00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  ; Row 12..15: pal3 (green) for Residency -> $FF
-  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  ; Row 16..19: top pal3 (green), bottom pal2 (cyan) -> %10101111 = $AF
-  .byte $AF,$AF,$AF,$AF,$AF,$AF,$AF,$AF
-  ; Row 20..23: pal1 (gold) for Case Files -> $55
-  .byte $55,$55,$55,$55,$55,$55,$55,$55
-  ; Row 24..27: pal2 (cyan) for footer -> $AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  ; Row 28..31: pal2 (cyan) bottom frame -> $AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $5A,$00,$00,$FF,$AF,$55,$AA,$AA
 
 b2_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 b2_spd2:        .byte "LOMDHI"

@@ -142,6 +142,51 @@ puz_get_solved_byte:
 ; -------------------------------------------------------------
 ;  Case Files Selector Screen (ESCR_PUZ_PICK)
 ; -------------------------------------------------------------
+; Stage the six grades before requesting a refresh. The solo match
+; mask is idle on the picker and cleared when the next case loads.
+puz_grades:
+  ldx #21
+  lda #' '
+@blank:
+  sta mask1,x
+  dex
+  bpl @blank
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs @done
+  ldx #6
+@caption:
+  lda @label,x
+  sta mask1,x
+  dex
+  bpl @caption
+  lda exp_puz_idx
+  sec
+  sbc exp_puz_sub
+  ldx #11
+@slot:
+  pha
+  jsr puz_get_solved_byte
+  and #7
+  tay
+  lda b2_grade_chars,y
+  sta mask1,x
+  pla
+  clc
+  adc #1
+  inx
+  inx
+  cpx #23
+  bcc @slot
+  lda exp_puz_sub
+  asl
+  tax
+  lda #UI_ARROW
+  sta mask1+10,x
+@done:
+  rts
+@label: .byte "GRADES:"
+
 puz_picker_enter:
   jsr msr_reset
   lda #3
@@ -158,6 +203,7 @@ puz_picker_enter:
 ; Update only the three selector rows at the beginning of the next NMI,
 ; before audio processing consumes the VBlank.
 puz_picker_refresh:
+  jsr puz_grades
   ; Stay in bank 2 until NMI has drawn the update.
   lda #4
   sta nmi_ready
@@ -184,6 +230,7 @@ puz_nmi_refresh:
   jmp puz_picker_selectors
 
 puz_picker_draw:
+  jsr puz_grades
   jsr screen_off
   jsr hide_sprites
   jsr b2_load_ui_pal
@@ -436,6 +483,16 @@ puz_picker_selectors:
   jsr b2_puts
 
 @info_card:
+  lda #16
+  ldx #5
+  jsr b2_set_rc
+  ldx #0
+@grades:
+  lda mask1,x
+  sta PPUDATA
+  inx
+  cpx #22
+  bcc @grades
   pla
   beq @full_info
   bit PPUSTATUS
@@ -840,25 +897,23 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ;  Preset Board & Queue Loader (called from start_round via trampoline)
 ; -------------------------------------------------------------
-; Four adjacent pointers share a high byte. If the low byte went
-; backwards since the group start, add one page. Generator bounds the span.
+; Adjacent records are shorter than a page. Each low-byte wrap
+; advances the page. Only the untimed loader walks this table.
 puz_pointer:
-  txa
-  lsr
-  lsr
-  tay
-  txa
-  and #$FC
-  sta exp_ui_ptr
-  lda puz_ptr_lo,x
-  ldx exp_ui_ptr
-  sta exp_ui_ptr
-  cmp puz_ptr_lo,x
-  lda puz_ptr_hi,y
-  bcs :+
-  adc #1
-:
+  lda #>puz_rec_0
   sta exp_ui_ptr+1
+  lda puz_ptr_lo,x
+  sta exp_ui_ptr
+@walk:
+  cpx #0
+  beq @done
+  dex
+  lda puz_ptr_lo+1,x
+  cmp puz_ptr_lo,x
+  bcs @walk
+  inc exp_ui_ptr+1
+  bne @walk
+@done:
   rts
 
 ; Codes $C0..$FF expand to pairs of earlier symbols (bounded at build time).
@@ -1472,7 +1527,14 @@ puz_result_draw:
   jsr b2_profile_byte
   jsr b2_put_count
 
+  lda exp_arm
+  cmp #2
+  bne :+
+  b2_text 18, 5, str_side
+  jmp :++
+:
   b2_text 18, 5, str_case_review
+:
   jsr puz_hint
 
   ; Daily Dose status if active (row 19)
@@ -1666,6 +1728,68 @@ puz_hint:
 @y:    .byte "YELLOW",0
 @b:    .byte "BLUE",0
 
+; Replay only the coach lock at the first deviation. Puzzle drops
+; have no incoming junk, so the previous resolved snapshot is exact.
+puz_compare:
+  ldx hint_turn
+  lda #128
+  sta exp_ui_ptr
+  lda #>mask2
+  cpx #0
+  beq :+
+  txa
+  clc
+  adc #>TRN_HISTORY-1
+:
+  sta exp_ui_ptr+1
+  ldy #127
+@copy:
+  lda (exp_ui_ptr),y
+  sta mask1,y
+  dey
+  bpl @copy
+  lda hint_target,x
+  and #127
+  tay
+  lda hint_turns
+  and #3
+  sta exp_tmp0
+  lda pills+1,x
+  tax
+  lda pill_a,x
+  pha
+  lda pill_b,x
+  ldx exp_tmp0
+  cpx #2
+  bcc :+
+  tax
+  pla
+  sta exp_tmp1
+  txa
+  pha
+  lda exp_tmp1
+:
+  lsr exp_tmp0
+  bcs @up
+  ora #$30
+  sta mask1+1,y
+  pla
+  ora #$40
+  bne @anchor
+@up:
+  ora #$20
+  sta mask1-8,y
+  pla
+  ora #$10
+@anchor:
+  sta mask1,y
+  lda hint_turn
+  ora #$80
+  clc
+  adc #1
+  sta trn_step
+  jmp call_case_review
+
 puz_result_tick:
   lda exp_arm
   bne @armed
@@ -1680,7 +1804,7 @@ puz_result_tick:
 @armed:
   lda exp_arm
   cmp #3
-  beq @review
+  bcs @review
   lda padnew
   and #BTN_LEFT
   beq @hint
@@ -1726,7 +1850,9 @@ puz_result_tick:
   beq @buttons
   lda exp_arm
   cmp #2
-  beq @buttons
+  bne :+
+  jmp puz_compare
+:
   lda #2
   sta exp_arm
   jmp puz_result_draw
@@ -1804,14 +1930,7 @@ puz_result_tick:
 .segment "BANK2_RO"
 
 b2_puz_attr:
-  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  .byte $55,$55,$55,$55,$55,$55,$55,$55
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $5A,$AA,$00,$00,$FF,$55,$AA,$AA
 
 ; Indexed by packed group and color. Group 0 is loose, group 1 a
 ; germ, then the bottom, top, right and left halves of linked capsules.
@@ -1876,6 +1995,7 @@ str_puz_attacks:  .byte "ATTACKS:      ",0
 str_puz_left:     .byte "GERMS LEFT:   ",0
 str_puz_lines:    .byte "BEST LINES:   ",0
 str_puz_chain:    .byte "BEST CHAIN:   ",0
+str_side: .byte "RIGHT: COMPARE",0
 str_case_review: .byte "LEFT: REVIEW DROPS",0
 str_puz_rcase:    .byte "CASE NUMBER:  N",0
 str_puz_rcaps:    .byte "CAPSULES:     ",0

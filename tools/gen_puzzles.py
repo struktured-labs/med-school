@@ -53,43 +53,41 @@ OBJ_PULSE     = 9
 
 def idx(r, c): return r * 8 + c
 
+# Each cell occupies one byte. A bit in its low position represents
+# membership in a color, preserving the board's original indexing.
+_CELLS = int.from_bytes(b"\x01" * 128, "little")
+_GERMS = _CELLS << 2
+# A four-cell horizontal window may only start in columns 0..4.
+_ROW_STARTS = int.from_bytes((b"\x01"*5 + b"\0"*3)*16, "little")
+
+
 def count_viruses(board):
-    return sum(1 for v in board if v & 0x04)
+    return (int.from_bytes(bytes(board), "little") & _GERMS).bit_count()
+
 
 def find_clears(board):
-    mask = [0] * 128
-    lines = 0
-    for r in range(16):
-        c = 0
-        while c < 8:
-            col = board[r * 8 + c] & 3
-            if col == 0:
-                c += 1
-                continue
-            c2 = c
-            while c2 < 8 and (board[r * 8 + c2] & 3) == col:
-                c2 += 1
-            if c2 - c >= 4:
-                lines += 1
-                for k in range(c, c2):
-                    mask[r * 8 + k] = 1
-            c = c2
-    for c in range(8):
-        r = 0
-        while r < 16:
-            col = board[r * 8 + c] & 3
-            if col == 0:
-                r += 1
-                continue
-            r2 = r
-            while r2 < 16 and (board[r2 * 8 + c] & 3) == col:
-                r2 += 1
-            if r2 - r >= 4:
-                lines += 1
-                for k in range(r, r2):
-                    mask[k * 8 + c] = 1
-            r = r2
-    return mask, lines
+    """Return simultaneous clear mask and maximal line count, including crosses."""
+    cells = int.from_bytes(bytes(board), "little")
+    low = cells & _CELLS
+    high = (cells >> 1) & _CELLS
+    both = low & high
+    marked = lines = 0
+    for color in (low ^ both, high ^ both, both):
+        pairs = color & (color >> 8)
+        across = pairs & (pairs >> 16) & _ROW_STARTS
+        pairs = color & (color >> 64)
+        down = pairs & (pairs >> 128)
+        # Overlapping windows in the same direction and color count once.
+        if across:
+            lines += (across & ~(across << 8)).bit_count()
+            pairs = across | (across << 8)
+            marked |= pairs | (pairs << 16)
+        if down:
+            lines += (down & ~(down << 64)).bit_count()
+            pairs = down | (down << 64)
+            marked |= pairs | (pairs << 128)
+    return list(marked.to_bytes(128, "little")), lines
+
 
 def apply_clear(board, mask):
     b = list(board)
@@ -1363,14 +1361,15 @@ def main():
                 else:
                     raise ValueError(f"No valid layout for {case}")
                 # Record a route for optional coaching. The first four rotations
-                # use a byte and the fifth occupies two unused bits of the goal. Each move adds its anchor cell
+                # use one byte. The fifth gets a second byte. Each move adds its anchor cell
                 # (left or bottom half) and a flag for an obstructed drop.
                 assert par <= 5, case
                 targets = []
                 current = board
                 for pill, target in zip(queue, sol):
                     controller_route(current, target)
-                    x, y, _ = target
+                    x, y, orientation = target
+                    assert y or not orientation & 1, "coach needs both halves visible"
                     blocked = not is_straight_drop_reachable(current, *target)
                     targets.append(idx(y, x) | (0x80 if blocked else 0))
                     if cat == 8 and len(targets) == par:
@@ -1425,12 +1424,7 @@ def main():
     for p in puzzles:
         out.append(f"  .byte <puz_rec_{p['id']}")
     out.append("  .byte <puz_records_end")
-    out.append("puz_ptr_hi:")
-    # One high byte per four starts. A low-byte wrap identifies a
-    # page crossing regardless of where the linker puts this table.
-    for p in puzzles[::4]:
-        out.append(f"  .byte >puz_rec_{p['id']}")
-    total_bytes += len(puzzles) + len(puzzles[::4])
+    total_bytes += len(puzzles)
     out.append("")
     for p in puzzles:
         route = solutions[p["id"]]["solution"]
@@ -1441,9 +1435,6 @@ def main():
         packed = p["targets"] + tags
         rec_size = len(hdr) + len(q_bytes) + len(packed)
         assert rec_size < 256  # the 6502 indexes this record with Y
-        if p["id"] % 4 == 0:
-            group_start = total_bytes
-        assert total_bytes - group_start < 256, "pointer group spans a full page"
         total_bytes += rec_size
         out.append(f"puz_rec_{p['id']}: ; cat={p['cat']} diff={p['diff']} par={p['par']} cells={len(p['cells'])} ({rec_size}B)")
         out.append("  .byte " + ", ".join(f"${b:02X}" for b in hdr))

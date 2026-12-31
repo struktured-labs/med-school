@@ -224,6 +224,8 @@ local function main()
   log("OK controller 2 and player 2 LEVEL")
 
   -- Leave the menu while holding Right.
+  local initial=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
+  for i=0,5 do wr(initial+i,0) end
   wr(0x0305,5)
   run(30,"right")
   run(1,"right+start")
@@ -274,6 +276,15 @@ local function main()
     end
     return s
   end
+  local function check_grades(expected,sel)
+    check(rowtext(16):find("GRADES:",1,true),rowtext(16))
+    for i=1,6 do
+      local pos=0x2000+16*32+14+2*i
+      check(ppu(pos)==string.byte(expected,i),"grade "..i.." "..rowtext(16))
+      check(ppu(pos-1)==(sel==i and 0x82 or 32),"grade cursor "..rowtext(16))
+    end
+  end
+  check_grades("------",rd(0x7816)+1)
   local want=string.format("CASE:     %d/6 N%02d",rd(0x7816)+1,rd(0x7815)+1)
   check(string.find(rowtext(14),want,1,true)~=nil,"puzzle display mismatch: "..rowtext(14).." wanted "..want)
 
@@ -332,6 +343,7 @@ local function main()
   check(rowtext(8):find("HOLD FIRE",1,true),rowtext(8))
   check(rowtext(11):find("HARD PAR 4 END",1,true),rowtext(11))
   tap("right"); idle(3)
+  check(not rowtext(16):find("%S"),"stale grades "..rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   check(string.find(rowtext(14),"RANDOM / 252",1,true)~=nil,"random category display: "..rowtext(14))
   check(string.find(rowtext(11),"MIXED",1,true)~=nil,"random difficulty display: "..rowtext(11))
@@ -353,14 +365,17 @@ local function main()
   tap("right"); idle(4)
   local grades=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
   for id=0,251 do wr(grades+id,0x85) end
+  wr(grades+61,0x84)
   wr(grades+64,0)
   wr(grades+251,0)
   tap("select"); idle(5)
+  check_grades("SASS-S",5)
   check(rd(0x7815)==64 and rd(0x7825)==2,"SELECT missed first ungraded case")
   check(rowtext(8):find("TUCK & SLIDE",1,true),rowtext(8))
   check(rowtext(11):find("MED",1,true),rowtext(11))
   check(rowtext(14):find("5/6 N65 (-)",1,true),rowtext(14))
   tap("select"); idle(5)
+  check_grades("SSSSS-",6)
   check(rd(0x7815)==251 and rowtext(14):find("6/6 N252 (-)",1,true),rowtext(14))
   check(rowtext(8):find("HOLD FIRE",1,true),rowtext(8))
   check(rowtext(11):find("HARD PAR 4 END",1,true),rowtext(11))
@@ -448,7 +463,7 @@ local function main()
   tap("down")
   check(rd(0x7812)==(lesson+1)%85,"training Down stopped working")
   tap("select"); idle(10)
-  check(rd(0x7812)==16,"SELECT did not switch to Fellowship")
+  check(rd(0x7812)==16,"SELECT did not switch to Fellowship, lesson "..rd(0x7812).." screen "..rd(0x7811))
   check(rowtext(6):find("17. CLEAN SWEEP",1,true) and rowtext(6):find("(S)",1,true),rowtext(6))
   check(rowtext(13):find("24. GRAND ROUNDS",1,true) and rowtext(13):find("(A)",1,true),rowtext(13))
   check(rowtext(16):find("EMPTY THE BOTTLE",1,true),rowtext(16))
@@ -656,7 +671,12 @@ def main():
         env.pop("WAYLAND_DISPLAY", None)
         env.pop("DISPLAY", None)
         env["HOME"] = str(tmp)
-        cmd = ["xvfb-run", "-a", mesen, "--testrunner", str(rom), str(script), "--timeout=60"]
+        env["XDG_CONFIG_HOME"] = str(tmp / ".config")
+        env["XDG_DATA_HOME"] = str(tmp / "data")
+        env["XDG_CACHE_HOME"] = str(tmp / "cache")
+        private_rom = tmp / (tmp.name + ".nes")
+        private_rom.write_bytes(rom.read_bytes())
+        cmd = ["xvfb-run", "-a", mesen, "--testrunner", str(private_rom), str(script), "--timeout=60"]
         try:
             p = subprocess.run(cmd, env=env, text=True, stdout=subprocess.PIPE,
                                stderr=subprocess.STDOUT, timeout=90)

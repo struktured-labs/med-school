@@ -4,6 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
+    .venv/bin/python tools/check_release.py    # 34 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -19,7 +20,8 @@ SELECT to cycle through the ten lists. RIGHT finds the next lesson
 with no grade. LEFT finds a completed lesson below S. Both wrap and
 keep your place if nothing qualifies. Open the coach card with A,
 then press RIGHT to study the board without starting the clock. Check the
-first two capsules, speed and par. In junk drills the numbered rows show
+first two capsules, speed and par. For longer drills PLAN shows every
+capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. During a drill, SELECT retries it.
 
@@ -112,7 +114,8 @@ Older profiles start with no time to beat.
 Puzzle has 252 cases in fourteen categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
-The picker shows the capsule budget and any required
+The picker shows six grades for the selected tier. A dash means unsolved.
+The arrow marks the current case. Check the capsule budget and any required
 chain length. A chain counts successive waves from one lock.
 
 Medium 1-Move Clear has four cascades and two upright slides. Every board
@@ -191,7 +194,10 @@ The coach follows a verified route up to the first different placement.
 Columns count from the left and rows from the top, starting at 1. The
 coordinates refer to the left half of a flat capsule or the bottom half
 of an upright one. TUCK means the straight drop is blocked. A different
-winning route earns the same grade. Viewing a hint leaves your save alone.
+winning route earns the same grade. Press RIGHT again to put your lock
+beside the coach’s suggestion on the board as it stood just before
+that move. UP and DOWN resume the usual drop review. LEFT returns to
+the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
@@ -199,7 +205,8 @@ straight-only clears for tuck cases and finds a timed route for each placement.
 After rebuilding, `python test/puzzle_mode.py` plays all 252 cases with controller
 input and checks the board after every lock. Six cases share one goal and one byte for
 target, speed and capsule budget. Mixed groups point to six individual
-entries. The difference between consecutive record addresses gives the
+entries. The loader counts page crossings in the low-byte address table.
+The difference between consecutive record addresses gives the
 length, including the last record thanks to an end marker. Each record
 starts with two rotation bits per move, low bits first. Five-drop hints
 use a second byte. The queue packs two capsule IDs per byte, low nibble first, followed by one position byte
@@ -225,6 +232,8 @@ after reset and recovery from a corrupt final grade.
 `python test/finals.py` checks premature clears, retries and winning routes
 for all five Finals, then verifies all 255 stars and CRC recovery.
 
+Run `python test/puzzle_lines.py` to check every cascade wave against a separate row and column scan.
+Run `python test/coach_compare.py` to check both boards for first, second and fifth drop hints.
 Run `python test/puzzle_draws.py` for seeded Random Case and Daily Dose checks. `python test/training_mode.py`
 checks drills, grading and loading a nine-lesson save. Run
 `python test/fellowship.py` to exercise the new objectives, 108-case save

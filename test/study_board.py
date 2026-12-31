@@ -34,13 +34,21 @@ def main():
         saved = r.ram(0x6000, 0x1800)
         r.press(BTN_A, gap=10)
         assert r.ram(0x7810, 3) == [0, 2, idx]
-        # Compare all 400 on-screen strings with their uncompressed source.
+        # Compare all 425 on-screen strings with their uncompressed source.
         screen = nt(r, NT0)
         for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
             start = row*32+x
             assert screen[start:start+len(line)] == line.encode(), (title, line, screen[start:start+26])
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
+        study = nt(r,NT0)
+        plan = study[4*32+3:4*32+28]
+        if len(queue) > 3:
+            icons = [bytes((0xE5+pill//3,0xE9+pill%3)) for pill in queue[:-1]]
+            assert plan == (b"PLAN " + b" ".join(icons)).ljust(25), (title, plan)
+            assert study[0x3CA:0x3CF] == bytes((0,0xA0,0xA0,0xA0,0x80))
+        else:
+            assert not plan.strip(), (title,plan)
         before = opening(r)
         assert before[:2] == (board, queue), title
         assert (before[2][2], before[3]) == (param, speed), title

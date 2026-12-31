@@ -168,30 +168,36 @@ b1_load_ui_pal:
   rts
 
 b1_clear_nt:
+  jsr b1_blank
+  jmp b1_row_palettes
+b1_blank:
   bit PPUSTATUS
   lda #$20
   sta PPUADDR
   lda #0
   sta PPUADDR
-  ldx #0
+  ; Five tiles per iteration keep a full sixteen-title picker redraw
+  ; inside the input window even when the compressed text crosses pages.
+  ldx #192
   lda #' '
-@c1:
+@clear:
+.repeat 5
   sta PPUDATA
-  sta PPUDATA
-  sta PPUDATA
-  inx
-  bne @c1
-@c2:
-  sta PPUDATA
-  inx
-  cpx #192
-  bne @c2
+.endrepeat
+  dex
+  bne @clear
   ldy #0
+  rts
+b1_row_palettes:
 @at:
   lda (exp_ui_ptr),y
+  ldx #8
+@fill:
   sta PPUDATA
+  dex
+  bne @fill
   iny
-  cpy #64
+  cpy #8
   bne @at
   rts
 
@@ -218,17 +224,31 @@ b1_set_rc:
   sta PPUADDR
   rts
 
+; Each static label needs just its PPU address and string pointer.
+.pushseg
+.segment "TEXT1"
+b1_labels:
+.popseg
+b1_offset .set 0
 .macro b1_text row, col, msg
-  lda #row
-  ldx #col
-  ldy #<msg
-  sty exp_ui_ptr
-  ldy #>msg
+  .assert b1_offset < 256, error, "label offset exceeds one byte"
+  ldx #b1_offset
   jsr b1_at
+  .pushseg
+  .segment "TEXT1"
+  .word $2000 + 32*row + col, msg
+  .popseg
+  b1_offset .set b1_offset + 4
 .endmacro
 b1_at:
-  sty exp_ui_ptr+1
-  jsr b1_set_rc
+  lda b1_labels+1,x
+  sta PPUADDR
+  lda b1_labels,x
+  sta PPUADDR
+  lda b1_labels+2,x
+  sta exp_ui_ptr
+  lda b1_labels+3,x
+  sta exp_ui_ptr+1
 b1_puts:
   txa
   pha
@@ -947,11 +967,13 @@ trn_study:
   inx
   cpx #4
   bne @pal
-  lda #<@attr
-  sta exp_ui_ptr
-  lda #>@attr
-  sta exp_ui_ptr+1
-  jsr b1_clear_nt
+  jsr b1_blank
+@palette_map:
+  lda @attr,y
+  sta PPUDATA
+  iny
+  cpy #64
+  bne @palette_map
   jsr b1_draw_shell
 
   lda #2
@@ -962,6 +984,12 @@ trn_study:
   bne @lesson
   lda #3
   sta exp_arm
+  lda trn_step
+  bpl :+
+  and #127
+  sta trn_step
+  inc exp_arm
+:
   ldx #14
   jsr @text
   lda exp_puz_idx
@@ -1000,6 +1028,10 @@ trn_study:
   lda trn_step
   beq :+
   ldx #13
+  lda exp_arm
+  cmp #4
+  bne :+
+  ldx #16
 :
   jsr @text
   ; Mirror the left bottle's attributes onto columns 20..27.
@@ -1038,6 +1070,42 @@ trn_study:
   jsr @live
   jmp @foot
 @opening:
+  ; FIRST and NEXT already cover a two-drop lesson. Show longer
+  ; sequences across the top, excluding the unused preview after par.
+  lda exp_caps_par
+  cmp #3
+  bcc @short
+  lda #30
+  ldx #10
+  jsr b1_set_rc
+  lda #0
+  sta PPUDATA
+  lda #$A0
+  sta PPUDATA
+  sta PPUDATA
+  sta PPUDATA
+  lda #$80
+  sta PPUDATA
+  lda #4
+  ldx #3
+  jsr b1_set_rc
+  ldx #0
+@plan:
+  lda @plan_label,x
+  sta PPUDATA
+  inx
+  cpx #4
+  bne @plan
+  ldx #0
+@order:
+  lda #' '
+  sta PPUDATA
+  inx
+  ldy pills,x
+  jsr @pill
+  cpx exp_caps_par
+  bcc @order
+@short:
   ldx #3
   jsr @live
   lda #6
@@ -1283,6 +1351,12 @@ trn_study:
   sta exp_ui_ptr
   ldx #3
   jsr @bottle
+  lda exp_arm
+  cmp #4
+  bne :+
+  lda #>mask1
+  sta exp_ui_ptr+1
+:
   lda #128
   sta exp_ui_ptr
   ldx #19
@@ -1393,8 +1467,9 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked,<@case,<@caps,<@coach
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked,>@case,>@caps,>@coach
+@plan_label: .byte "PLAN"
 @first: .byte "FIRST    ",0
 @next: .byte "NEXT     ",0
 @par: .byte "PAR ",0
@@ -1408,6 +1483,7 @@ trn_study:
 @compare: .byte "BEFORE          AFTER",0
 @case: .byte "CASE REVIEW   N",0
 @caps: .byte "CAPSULES: ",0
+@coach: .byte "YOURS           COACH",0
 @locked: .byte "LOCKED          AFTER",0
 @back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
 @controls: .byte "LEFT: TIPS  A/START: PLAY",0
@@ -2183,24 +2259,10 @@ b1_ui_palette:
   .byte $0F, $16, $28, $21
 
 b1_trn_attr:
-  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $5A,$AA,$00,$00,$00,$FF,$AA,$AA
 
 b1_coach_attr:
-  .byte $5A,$5A,$5A,$5A,$5A,$5A,$5A,$5A
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $00,$00,$00,$00,$00,$00,$00,$00
-  .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-  .byte $55,$55,$55,$55,$55,$55,$55,$55
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+  .byte $5A,$AA,$00,$00,$FF,$55,$AA,$AA
 
 b1_grade_chars: .byte '-', 'D', 'C', 'B', 'A', 'S'
 ; First frame past each whole-second limit (NTSC).
