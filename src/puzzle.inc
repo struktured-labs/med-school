@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (234 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (252 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -11,7 +11,7 @@ hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
 puz_filter  = $7849     ; mixed, easy, medium, hard
-PUZ_RANDOM = 13
+PUZ_RANDOM = 14
 PUZ_DAILY = PUZ_RANDOM + 1
 .assert PUZ_COUNT = PUZ_RANDOM * 18, error, "Case category count"
 
@@ -53,7 +53,7 @@ puz_rng_step:
   sta exp_puz_rng+1
   rts
 
-; One full 234-case bucket fits in a byte. Reject the partial tail.
+; One full 252-case bucket fits in a byte. Reject the partial tail.
 .assert PUZ_COUNT >= 128, error, "Random draw expects one full bucket"
 puz_pick_random:
   jsr puz_rng_step
@@ -118,7 +118,7 @@ puz_calc_idx:
 @ret:
   rts
 
-; Read solved byte for puzzle A (0..233) from active SRAM slot -> A
+; Read solved byte for puzzle A (0..251) from active SRAM slot -> A
 puz_get_solved_byte:
   sta exp_tmp0
   lda sram_slot_ptr
@@ -305,6 +305,9 @@ puz_picker_selectors:
   sta PPUDATA
   lda puz_goals,x
   ldy puz_flags,x
+  ldx #20
+  cmp #OBJ_HOLD
+  beq @send
   cmp #OBJ_COMBO_2L
   bne :+
   ldx #12
@@ -330,7 +333,7 @@ puz_picker_selectors:
   and #3
   bne @send
   beq @row_case
-@send_text: .byte " 2L+"," 2X+", " 1-2"," 2L "," 3L "
+@send_text: .byte " 2L+"," 2X+", " 1-2"," 2L "," 3L "," END"
 :
   cmp #OBJ_CHAIN_2X
   bne @row_case
@@ -1195,10 +1198,19 @@ puz_eval_lock:
   jsr puz_track_route
   inc exp_caps_used
 
-  ; Check if objective satisfied!
+  ; A clearing lock in Hold Fire must finish every germ, even if
+  ; the matched cells were all loose halves.
   lda P1::vcount
   beq :+
+  lda exp_obj_type
+  cmp #OBJ_HOLD
+  bne @pending
+  lda exp_max_lines
+  bne @early
+@pending:
   jmp @not_met
+@early:
+  jmp @failed
 :
   lda exp_obj_type
   cmp #OBJ_EMPTY
@@ -1361,6 +1373,16 @@ puz_result_draw:
 
   ; Show the actual goal even on a missed all-germ clear.
   lda exp_obj_type
+  cmp #OBJ_HOLD
+  bne :+
+  lda P1::vcount
+  beq @hold_done
+  lda exp_max_lines
+  beq @hold_done
+  b2_text 11, 5, str_early
+@hold_done:
+  jmp @grade
+:
   cmp #OBJ_COMBO_2L
   bne :+
   lda #<str_puz_lines
@@ -1819,6 +1841,7 @@ puz_cat_names:
   .byte "PULSE CHECK "
   .byte "CLEAN SWEEP "
   .byte "TRIPLE PLAY "
+  .byte "HOLD FIRE   "
   .byte "RANDOM CASE "
   .byte "DAILY DOSE 5"
 
@@ -1834,8 +1857,9 @@ str_puz_cat_lbl:  .byte " CATEGORY: ",0
 str_puz_diff_lbl: .byte " DIFF:     ",0
 str_puz_case_lbl: .byte " CASE:     ",0
 str_puz_all:      .byte "MIXED",0
-str_filtered:     .byte "RANDOM / 78",0
-str_puz_rnd_desc: .byte "RANDOM / 234",0
+str_early:        .byte "CLEARED TOO SOON",0
+str_filtered:     .byte "RANDOM / 84",0
+str_puz_rnd_desc: .byte "RANDOM / 252",0
 str_puz_day_desc: .byte "5-CASE GAUNTLET",0
 str_puz_f1:       .byte "A/START: PLAY   B: MENU",0
 str_puz_f2:       .byte "SELECT: NEXT UNSOLVED",0

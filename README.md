@@ -102,7 +102,7 @@ Personal bests use two bytes per lesson at $280–$31F in each slot.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
-Puzzle has 234 cases in thirteen categories. On the picker, SELECT jumps
+Puzzle has 252 cases in fourteen categories. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it starts at case 1. A complete file keeps the current selection.
 The picker shows the capsule budget and any required
@@ -150,11 +150,16 @@ for a pair of crossings that can clear four lines together.
 Triple Play requires at least three lines from one capsule. Each row and
 column counts once, including later waves from that lock. Easy takes two
 drops, Medium three and Hard four. Six cases require sliding a vertical
-capsule beneath a suspended column. The first 216 cases and saved grades
-carry over. Daily Dose draws five distinct categories each run.
+capsule beneath a suspended column.
+
+Hold Fire ends the attempt if a drop clears even one line and leaves a
+germ behind. Build both rows before closing the gap, or support a bridge
+until the final cascade. Watch for tempting stacks of loose halves. Six
+cases require threading a vertical capsule under a roof. The first 234
+cases and saved grades carry over. Daily Dose draws five distinct categories each run.
 
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
-from the 78 cases in that tier. MIXED draws from all 234. The filter
+from the 84 cases in that tier. MIXED draws from all 252. The filter
 is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
@@ -177,7 +182,7 @@ winning route earns the same grade. Viewing a hint leaves your save alone.
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes
 straight-only clears for tuck cases and finds a timed route for each placement.
-After rebuilding, `python test/puzzle_mode.py` plays all 234 cases with controller
+After rebuilding, `python test/puzzle_mode.py` plays all 252 cases with controller
 input and checks the board after every lock. Six cases share one goal and one byte for
 target, speed and capsule budget. Mixed groups point to six individual
 entries. The difference between consecutive record addresses gives the

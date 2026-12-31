@@ -30,6 +30,7 @@ OBJ_EMPTY       = 4      ; leave no capsule halves behind
 OBJ_SEND        = 5      ; count locks sending two or more lines
 OBJ_TIME        = 6      ; obj_param seconds of active play, including resolution
 OBJ_PULSE       = 9      ; alternate one and two waves on successive drops
+OBJ_HOLD        = 10     ; any clearing drop must finish the case
 OBJ_RUN         = 8      ; count capsules that clear a line
 OBJ_RELAY       = 7      ; count locks with at least two waves
 exp_successes   = $783E  ; qualifying locks this attempt
@@ -46,9 +47,9 @@ GR_S    = 5
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
 exp_lesson      = $7812  ; 0..63
-exp_puz_cat     = $7813  ; 0..14 (0..12 cats, 13=RANDOM, 14=DAILY DOSE)
+exp_puz_cat     = $7813  ; 0..15 (0..13 cats, 14=RANDOM, 15=DAILY DOSE)
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
-exp_puz_idx     = $7815  ; 0..233 active puzzle ID
+exp_puz_idx     = $7815  ; 0..251 active puzzle ID
 exp_puz_sub     = $7816  ; 0..5 sub-index inside bucket
 exp_caps_used   = $7817  ; capsules locked so far in drill/puzzle
 exp_caps_par    = $7818  ; par / max capsule budget
@@ -86,7 +87,7 @@ exp_ui_ptr      = $FD    ; [2] ZP pointer (shared with pc_ptr/SRAM_DST_ZP; never
 ;   +$00..+$0F : 16-byte slot header (owned by sram.inc)
 ;   +$10..+$1F : Global profile counters (16 bytes)
 SV_1P_GAMES     = $10    ; 1B
-SV_PUZ_SOLVED   = $11    ; 1B (0..234)
+SV_PUZ_SOLVED   = $11    ; 1B (0..252)
 SV_PUZ_STREAK   = $12    ; 1B current puzzle streak
 SV_PUZ_BEST_STR = $13    ; 1B best puzzle streak
 SV_DAILY_BEST   = $14    ; 1B best Daily Dose score (0..5)

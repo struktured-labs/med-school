@@ -5,7 +5,7 @@ from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, BT
 def launch(seed, category, difficulty=0):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(15-category):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*(16-category):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     if difficulty:
@@ -29,7 +29,7 @@ def check_hard_run():
                              steer_and_drop)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
-    r = launch(17,14,3)
+    r = launch(17,15,3)
     order = [157,105,179,140,17]
     for turn,pid in enumerate(order):
         if turn:
@@ -69,30 +69,30 @@ def check_hard_run():
 
 
 def main():
-    # $FB falls outside the complete bucket. $8F maps to case 144.
-    random_case = launch(3226, 13)
-    assert random_case.ram(0x7822, 2) == [0xA9, 0x8F]
+    # $FC falls outside the complete bucket. $8F maps to case 144.
+    random_case = launch(3655, 14)
+    assert random_case.ram(0x7822, 2) == [0x1B, 0x8F]
     assert random_case.nes[0x7815] == 143
     assert random_case.nes[0x7818] == 4 and random_case.nes[0x781A] == 4
     assert random_case.r("P1::vcount") > 0
 
-    # $FC is rejected and $E9 reaches the very last case.
-    last = launch(10422, 13)
-    assert last.ram(0x7822, 2) == [0x52,0xE9]
-    assert last.nes[0x7815] == 233 and last.ram(0x7818,3) == [4,2,3]
+    # $FC is rejected and $FB reaches the very last case.
+    last = launch(15010, 14)
+    assert last.ram(0x7822, 2) == [0x4C,0xFB]
+    assert last.nes[0x7815] == 251 and last.ram(0x7818,3) == [4,10,1]
 
     # $BA now belongs to Pulse Check. Accept four distinct high categories.
-    daily = launch(0x23, 14)
+    daily = launch(0x23, 15)
     assert daily.ram(0x782A, 5) == [186,179,79,199,221]
     assert daily.ram(0x7822, 2) == [0x8A,0xDD]
 
-    # The last case can appear in the middle of a mixed run.
-    daily = launch(1, 14)
+    # The last Triple Play case can appear in the middle of a mixed run.
+    daily = launch(1, 15)
     assert daily.ram(0x782A, 5) == [129, 96, 233, 46, 181]
     assert daily.nes[0x7815] == 129
     assert daily.ram(0x7822, 2) == [0x9E, 0xB5]
     # Pick from both category masks in one run, including Triple Play.
-    daily = launch(17, 14)
+    daily = launch(17, 15)
     assert daily.ram(0x782A, 5) == [157, 105, 179, 220, 200]
     assert daily.nes[0x7815] == 157
     assert daily.ram(0x7822, 2) == [0x36, 0xC8]
@@ -102,13 +102,13 @@ def main():
             ([220,163,200,147,90], 0x5A2A),
             ([170,227,154,45,187], 0xBBBD),
             ([157,105,179,140,17], 0x11FB)),1):
-        daily = launch(17,14,diff)
+        daily = launch(17,15,diff)
         assert daily.ram(0x782A,5) == picks
         assert daily.ram(0x7822,2) == [final & 255,final >> 8]
         assert daily.r("P1::speed") == diff-1
-        random_case = launch(17,13,diff)
+        random_case = launch(17,14,diff)
         assert random_case.nes[0x7815] == picks[0]
-    print("PASS Random Case rejection, case 234 and Daily Dose without replacement")
+    print("PASS Random Case rejection, case 252 and Daily Dose without replacement")
 
 
 if __name__ == "__main__":
