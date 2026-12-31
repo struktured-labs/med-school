@@ -9,11 +9,67 @@ from puzzle_mode import (Rom, ROM, LAB, puzzle_records, play_route, cue_line, to
 sys.path.insert(0, "tools")
 
 
+def check_approaches(cases, solutions):
+    """Compare the extra instruction with the inputs used on the winning run."""
+    import gen_puzzles as gp
+    from itertools import groupby
+    from puzzle_draws import launch
+    checked = 0
+    for number in (11,17,44,51,52,54,58,61,64,69,71,105,227,228,239,249):
+        pid = number-1
+        if number == 58:
+            # Exercise the Daily score, comparison prompt and both cue lines together.
+            r = launch(333,15)
+        else:
+            r = Rom(ROM, LAB)
+            to_menu(r)
+            keys = [BTN_RIGHT]*5 + [BTN_START] + [BTN_RIGHT]*(pid//18)
+            keys += [BTN_DOWN] + [BTN_RIGHT]*(pid//6%3) + [BTN_DOWN] + [BTN_RIGHT]*(pid%6)
+            for key in keys + [BTN_A]:
+                r.press(key, hold=2, gap=12)
+        assert r.nes[0x7815] == pid
+        for index, move in enumerate(solutions[pid]["solution"]):
+            board = r.ram(0x400,128)
+            target = tuple(move)
+            if cases[pid]["targets"][index] & 128:
+                target = gp.tuck_target(board,cases[pid]["queue"][index],target)
+            before = r.nes.save()
+            taps = play_route(r,board,target)
+            if not taps or gp.is_straight_drop_reachable(board,*taps[0][0]):
+                continue
+            after = r.nes.save()
+            r.nes.load(before)
+            for _ in range(200):
+                r.step(BTN_DOWN,6)
+                if r.nes[0x7811] == 5:
+                    break
+            r.step(0,14)
+            assert r.nes[0x781E] == 2 and r.nes[0x784D] == index, (number,index)
+            r.press(BTN_RIGHT,hold=2,gap=16)
+            screen = nt(r,NT0)
+            route = gp.controller_route(board,target)
+            groups = groupby(route[:-len(taps)],key=lambda step: step[0])
+            text = " ".join(f"R{row+1:02}:" + "".join(k for _,k in group) for row,group in groups)
+            assert screen[19*32+4:19*32+29].rstrip() == text.encode(), (number,index,screen[608:640],text)
+            if number == 58:
+                assert b"DAILY SCORE:  0/5" in screen[17*32:18*32]
+                assert b"RIGHT: COMPARE" in screen[18*32:19*32]
+                assert text == "R13:R R15:L" and b"FROM 4 FLAT TAP B" in screen
+            checked += 1
+            r.nes.load(after)
+        r.step(0,15)
+        assert r.nes[0x781E] == 1, number
+    assert checked == 19, checked
+    print("OK verified",checked,"approaches to sheltered entries")
+
+
+
 def main():
     r = Rom(ROM, LAB)
     to_menu(r)
     cases = puzzle_records()
     solutions = json.load(open("test/puzzle_solutions.json"))
+    check_approaches(cases, solutions)
 
     def tap(btn):
         r.press(btn, hold=2, gap=13)

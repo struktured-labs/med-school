@@ -530,6 +530,10 @@ Tap each button once at spawn, shift one column per arrow, then drop.
 DROP alone means the starting column and orientation are already right.
 
 Every TUCK hint shows the last group of taps needed to enter the gap.
+If a shelf blocks the approach, read the row above it first. In case
+58, `R13:R R15:L` means tap RIGHT at row 13 and LEFT at row 15.
+Then follow `FROM 4 FLAT TAP B` on the floor. Count rows from the top
+using the lower half of an upright capsule.
 On doubles the coach accepts the same landing with either end leading.
 In case 66, keep the second pair flat and tap RIGHT at the floor.
 For `FROM 5 FLAT TAP LEFT`, line up in column 5 in the starting

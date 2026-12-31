@@ -1649,10 +1649,10 @@ puz_result_grade:
 :
   jsr puz_hint
 
-  ; Daily Dose status if active (row 19)
+  ; Leave row 19 for the approach to a sheltered entry.
   lda exp_in_daily
   beq @foot
-  b2_text 19, 5, str_puz_rdaily
+  b2_text 17, 5, str_puz_rdaily
   lda exp_daily_ok
   jsr ui_fifths
 
@@ -1740,8 +1740,54 @@ puz_track_route:
 @ret:
   rts
 
+; A few tucks need a second instruction to reach the entry itself.
+; Each record starts with case, turn and the offset of the next record.
+; Row numbers (1..16) delimit groups of ASCII controller inputs.
+puz_approach:
+  ldy #0
+@find:
+  lda puz_prep,y
+  cmp exp_puz_idx
+  bne @skip
+  lda puz_prep+1,y
+  cmp hint_turn
+  beq @show
+@skip:
+  lda puz_prep+2,y
+  tay
+  cpy #puz_prep_end-puz_prep
+  bcc @find
+  rts
+@show:
+  ui_position 19, 4
+  lda puz_prep+2,y
+  sta exp_tmp3
+  iny
+  iny
+  iny
+  jmp @row
+@token:
+  lda puz_prep,y
+  cmp #17
+  bcs @emit
+  lda #' '
+  sta PPUDATA
+@row:
+  lda #'R'
+  sta PPUDATA
+  lda puz_prep,y
+  jsr ui_put2d
+  lda #':'
+@emit:
+  sta PPUDATA
+  iny
+  cpy exp_tmp3
+  bcc @token
+  rts
+
 ; FROM denotes the landing row. C and R give an earlier tap position.
 puz_move_cue:
+  jsr puz_approach
   ui_position 20, 4
   ldx hint_turn
   lda hint_target,x
