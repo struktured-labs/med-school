@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
-    .venv/bin/python tools/check_release.py    # 34 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 35 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -24,6 +24,38 @@ first two capsules, speed and par. For longer drills PLAN shows every
 capsule through par, from left to right. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. During a drill, SELECT retries it.
+
+On a coach card, SELECT starts a five-drill path for that skill. You
+begin at the first drill even if you opened the card for a later one.
+The arrow after PATH shows the next lesson. A or START after a pass
+continues the path. Retry a miss without losing your place. B exits to
+the list. Each lesson keeps its own best grade and time. Path position
+lasts until you leave Training or return to the list.
+
+<details>
+<summary>All 17 practice paths</summary>
+
+| Practice path | Lessons in order |
+| --- | --- |
+| Foundations | 1 → 3 → 4 → 5 → 6 |
+| Tucks | 2 → 13 → 20 → 21 → 53 |
+| Cascades | 7 → 8 → 16 → 24 → 55 |
+| Neck rescue | 9 → 15 → 23 → 30 → 52 |
+| Read ahead | 10 → 43 → 44 → 45 → 54 |
+| Buried targets | 11 → 41 → 42 → 46 → 48 |
+| Incoming junk | 12 → 28 → 29 → 37 → 38 |
+| Drop timing | 14 → 19 → 35 → 65 → 66 |
+| Empty bottle | 17 → 73 → 74 → 36 → 50 |
+| Crosses and attacks | 18 → 26 → 33 → 34 → 75 |
+| Relay | 22 → 27 → 31 → 32 → 51 |
+| Rhythm | 25 → 49 → 57 → 58 → 59 |
+| Under the roof | 47 → 76 → 77 → 78 → 79 |
+| Long pulses | 60 → 61 → 62 → 63 → 64 |
+| Deadlines | 67 → 68 → 69 → 70 → 71 |
+| Mixed final | 39 → 40 → 56 → 72 → 80 |
+| Hold Fire | 81 → 82 → 83 → 84 → 85 |
+
+</details>
 
 After a drill, press RIGHT to compare the opening bottle with your final
 board. DOWN steps from the first drop forward. UP steps back from the

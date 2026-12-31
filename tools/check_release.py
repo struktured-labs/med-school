@@ -17,7 +17,7 @@ puzzle_mode builtin_cpu cpu_vs_controller cpu_random
 study_board endurance pulse on_call chief_rounds drop_review
 fellowship overtime zero_waste pause_commentary puzzle_draws
 training_mode menu_music menu_fast_scroll preset_status coach_compare
-attract_demo link_lab lv20_cutscene finals personal_best variant_saves
+attract_demo link_lab lv20_cutscene finals skill_paths personal_best variant_saves
 mmc1_sram menu_cursor menu_sfx pause_music democheck smoke
 leaderboards puzzle_lines
 """.split()

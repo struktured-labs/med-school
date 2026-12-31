@@ -256,9 +256,14 @@ b1_puts:
 @l:
   lda (exp_ui_ptr),y
   beq @d
+  cmp #'_'
+  beq @period
   jsr @expand
   iny
   bne @l
+@period:
+  lda #'.'
+  sta PPUDATA
 @d:
   pla
   tax
@@ -363,6 +368,12 @@ trn_number:
   adc #1
   jmp trn_put_number
 
+; Training and Daily Dose never run together. Track the current
+; path through the same session bytes. Ordinary play uses step zero.
+trn_path_step = exp_daily_step
+trn_path_pos = exp_puz_list
+PATH_COUNT = TRN_LESSONS / 5
+
 trn_picker_enter:
   lda #3
   sta mode
@@ -370,6 +381,7 @@ trn_picker_enter:
   sta exp_screen
   lda #0
   sta exp_arm
+  sta trn_path_step
   jmp trn_picker_draw
 
 trn_picker_draw:
@@ -479,7 +491,9 @@ trn_picker_draw:
   ; Selected lesson instructor (row 22)
   b1_text 22, 4, str_trn_coach
   ldy exp_lesson
-  ldx trn_mascot_id,y
+  lda trn_budgets,y
+  and #7
+  tax
   lda trn_inst_lo,x
   sta exp_ui_ptr
   lda trn_inst_hi,x
@@ -730,7 +744,9 @@ trn_coach_draw:
   ldx #4
   jsr b1_set_rc
   ldy exp_lesson
-  ldx trn_mascot_id,y
+  lda trn_budgets,y
+  and #7
+  tax
   lda trn_inst_lo,x
   sta exp_ui_ptr
   lda trn_inst_hi,x
@@ -806,6 +822,26 @@ trn_coach_draw:
   jsr trn_draw_par
 
   b1_text 23, 3, str_study
+  lda trn_path_step
+  beq @offer
+  ora #'0'
+  sta PPUDATA
+  lda #'/'
+  sta PPUDATA
+  lda #'5'
+  sta PPUDATA
+  lda trn_path_step
+  cmp #5
+  beq @footer
+  lda #UI_ARROW
+  sta PPUDATA
+  ldx trn_path_pos
+  lda trn_paths+PATH_COUNT,x
+  jsr trn_number
+  jmp @footer
+@offer:
+  b1_text 23, 17, str_offer
+@footer:
 
   ; Footer (row 26)
   lda #UI_H
@@ -829,6 +865,9 @@ trn_coach_draw:
 trn_draw_par:
   ldx exp_lesson
   lda trn_budgets,x
+  lsr
+  lsr
+  lsr
   clc
   adc #'0'
   sta PPUDATA
@@ -840,12 +879,35 @@ trn_draw_par:
 
   rts
 
+trn_path_begin:
+  ldx #TRN_LESSONS-1
+@find:
+  lda trn_paths,x
+  cmp exp_lesson
+  beq @found
+  dex
+  bpl @find
+@found:
+  txa
+@first:
+  cmp #PATH_COUNT
+  bcc trn_path_load
+  sbc #PATH_COUNT
+  bcs @first
+trn_path_load:
+  sta trn_path_pos
+  tax
+  lda trn_paths,x
+  sta exp_lesson
+  inc trn_path_step
+  jmp trn_coach_enter
+
 trn_coach_tick:
   lda exp_arm
   bne @armed
   lda pad1
   ora pad2
-  and #(BTN_START|BTN_A|BTN_B)
+  and #(BTN_START|BTN_A|BTN_B|BTN_SELECT)
   bne @wait
   lda #1
   sta exp_arm
@@ -862,6 +924,12 @@ trn_coach_tick:
   lda exp_arm
   cmp #2
   beq @tips
+  lda trn_path_step
+  bne :+
+  lda padnew
+  and #BTN_SELECT
+  bne trn_path_begin
+:
   lda padnew
   and #BTN_LEFT
   beq :+
@@ -1515,7 +1583,8 @@ trn_launch_play:
   sta P1::score+1
   sta P1::score+2
   ldx exp_lesson
-  lda trn_mascot_id,x
+  lda trn_budgets,x
+  and #7
   sta P1::avatar
   jmp call_start_round_b0
 
@@ -1862,9 +1931,18 @@ trn_result_draw:
   lda exp_result
   cmp #1
   bne @ff
+  lda trn_path_step
+  cmp #5
+  bne :+
+  lda #<str_path_end
+  sta exp_ui_ptr
+  lda #>str_path_end
+  bne @success_text
+:
   lda #<str_trn_rp1
   sta exp_ui_ptr
   lda #>str_trn_rp1
+@success_text:
   sta exp_ui_ptr+1
   jmp @pf
 @ff:
@@ -2200,12 +2278,21 @@ trn_result_tick:
   bne @retry
   lda #0
   sta exp_retries
+  lda trn_path_step
+  beq :+
+  cmp #5
+  bcs @finished
+  lda trn_path_pos
+  adc #PATH_COUNT
+  jmp trn_path_load
+:
   inc exp_lesson
   lda exp_lesson
   cmp #TRN_LESSONS
   bcc @next_coach
   lda #0
   sta exp_lesson
+@finished:
   jmp trn_picker_enter
 @next_coach:
   jmp trn_coach_enter
@@ -2274,21 +2361,8 @@ trn_limit_hi:
 .repeat 7, secno
   .byte >(60*secno+1)
 .endrepeat
-; Same order as char_names. The two cards and the active player
+; The three low bits of trn_budgets select the instructor. Cards and player
 ; all use this single roster.
-trn_mascot_id:
-  .byte 0, 3, 2, 1, 1, 4, 0, 2
-  .byte 3, 2, 1, 1, 3, 3, 3, 0
-  .byte 0, 4, 3, 1, 1, 2, 3, 0
-  .byte 2, 4, 3, 4, 0, 1, 4, 0
-  .byte 1, 4, 3, 2, 0, 4, 3, 0
-  .byte 2, 1, 1, 3, 4, 1, 4, 0
-  .byte 2, 1, 4, 3, 1, 0, 4, 0
-  .byte 2, 1, 4, 3, 1, 0, 4, 0
-  .byte 3, 1, 2, 4, 3, 1, 2, 0
-  .byte 4, 1, 4, 2, 3, 1, 4, 0
-  .byte 1, 4, 3, 2, 0
-.assert *-trn_mascot_id = TRN_LESSONS, error, "missing instructor"
 trn_inst_lo: .byte <trn_grad, <trn_monitr, <trn_pill, <trn_bandge, <trn_petri
 trn_inst_hi: .byte >trn_grad, >trn_monitr, >trn_pill, >trn_bandge, >trn_petri
 
@@ -2312,9 +2386,5 @@ trn_page_lo: .byte <str_trn_sub,<str_trn_sub,<str_fellow,<str_chief,<str_call,<s
 trn_page_hi: .byte >str_trn_sub,>str_trn_sub,>str_fellow,>str_chief,>str_call,>str_link,>str_long,>str_pulse,>str_overtime,>str_zero,>str_finals
 
 ; --- Verified Solvable Lesson Boards & Fixed Capsule Queues ---
-trn_budgets:
-.repeat TRN_LESSONS, number
-  .byte .ident(.sprintf("trn_par_%d",number))
-.endrepeat
 
 .include "lesson_boards.inc"

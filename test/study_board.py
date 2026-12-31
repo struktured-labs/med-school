@@ -22,6 +22,13 @@ def main():
     maps = list(lessons(source))
     coach = list(cards(source))
     assert len(maps) == TRN_LESSONS
+    paths = {}
+    for row in Path("src/lesson_paths.txt").read_text().splitlines():
+        path = [int(value)-1 for value in row.split("#")[0].split()]
+        for lesson in path:
+            assert lesson not in paths
+            paths[lesson] = path
+    assert sorted(paths) == list(range(TRN_LESSONS))
     for idx, (title, _, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
         enter_picker(r)
@@ -39,6 +46,15 @@ def main():
         for line, (row, x) in zip(coach[idx][1], ((5,4),(11,3),(13,3),(15,3),(20,9))):
             start = row*32+x
             assert screen[start:start+len(line)] == line.encode(), (title, line, screen[start:start+26])
+        # Check the path offered by each card, then restore the emulator
+        # to that card to launch its ordinary lesson as well.
+        state = r.nes.save()
+        r.press(BTN_SEL, gap=12)
+        first, second = paths[idx][:2]
+        assert r.ram(0x7811,2) == [2,first]
+        assert b"PATH 1/5" + bytes([0x82]) + f"{second+1:02}".encode() in nt(r,NT0)
+        assert r.ram(0x6000,0x1800) == saved
+        r.nes.load(state)
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         study = nt(r,NT0)
@@ -70,6 +86,7 @@ def main():
         assert r.ram(0x7810, 3) == [1, 0, idx] and frames(r) < 15
         assert opening(r) == before, idx
         instructor = (b"GRAD",b"MONITR",b"PILL",b"BANDGE",b"PETRI")[r.r("P1::avatar")]
+        assert instructor == coach[idx][2].split()[-1].encode(), title
         assert screen[7*32+4:7*32+10].strip() == instructor, (idx,instructor)
         assert b"COACH: " + instructor in picker[22*32:23*32], (idx,instructor)
     print("OK  Study Board matches every staged board, queue, objective and speed")

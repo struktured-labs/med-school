@@ -18,7 +18,6 @@ TRN_SPLIT = 33
   .if number = TRN_SPLIT
     .segment "BANK2_RO"
   .endif
-  .ident(.sprintf("trn_par_%d",number)) = budget
   .ident(.sprintf("trn_rec_%d",number)):
   .assert budget <= 7 .and speed_id <= 2 .and param <= 7, error, "lesson header overflow"
   .byte budget | (speed_id << 3) | (param << 5), objective, count

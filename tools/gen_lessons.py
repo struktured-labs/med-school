@@ -30,6 +30,13 @@ def coach_text(source):
         assert literal[0] == literal[-1] == '"' and name not in ui
         ui.append(name)
         strings.append(literal[1:-1].encode("ascii"))
+    # A final period can stand in for a separate zero terminator.
+    # Titles still need an explicit zero so the coach can skip to tip one.
+    assert all(b"_" not in s for s in strings)
+    ends = [s.endswith(b".") and i < count and i % 5 in (1,2,3)
+            for i,s in enumerate(strings)]
+    originals = strings
+    strings = [s[:-1] if cut else s for s,cut in zip(strings,ends)]
     # Reserve zero for terminators and shift printable tile codes down.
     strings = [bytes(c-31 for c in line) for line in strings]
     packed = strings.copy()
@@ -81,16 +88,19 @@ def coach_text(source):
         assert b"".join(phrases[k] for k in encoded) == original
         # Keep the three tips immediately after each title. The coach
         # advances over each terminator instead of storing three pointers per card.
+        # Internal symbol 64 maps to tile code "_" on the wire. It prints
+        # a final period and returns at the same offset as a zero.
+        end = bytes([64 if ends[i] else 0])
         if i >= count:
-            lines += [f"{ui[i-count]}:", data(encoded + b"\0")]
-        elif i % 5 != 4 or original not in strings[:i]:
-            lines += [f"trn_line_{i}:", data(encoded + b"\0")]
+            lines += [f"{ui[i-count]}:", data(encoded + end)]
+        elif i % 5 != 4 or originals[i] not in originals[:i]:
+            lines += [f"trn_line_{i}:", data(encoded + end)]
     for j in (0, 4):
         label = labels[j]
         for part, op in (("lo","<"), ("hi",">")):
             lines.append(f"trn_{label}_{part}:")
             for i in range(j,count,len(labels)):
-                ref = i if j == 0 else strings.index(strings[i])
+                ref = i if j == 0 else originals.index(originals[i])
                 lines.append(f"  .byte {op}trn_line_{ref}")
     return lines + [".popseg"]
 
@@ -99,6 +109,7 @@ def lessons(source):
     for idx, (title, _, header, rows) in enumerate(cards(source)):
         assert int(title.split()[0]) == idx+1, title
         objective, param, speed, *pairs = header.split()
+        pairs.pop()  # instructor
         pills = [PILL_ID[color(a), color(b)] for a, b in pairs]
         assert 2 <= len(pills) <= 8 and int(speed) in range(3), title
         assert 1 <= len(rows) <= 16, title
@@ -124,6 +135,20 @@ def lessons(source):
 
 def assemble(source):
     lines = coach_text(source)
+    roster = ("GRAD","MONITR","PILL","BANDGE","PETRI")
+    lines.append("trn_budgets:")
+    for _, _, header, _ in cards(source):
+        _, _, _, *queue, instructor = header.split()
+        budget = len(queue)-1
+        lines.append(f"  .byte {(budget << 3) | roster.index(instructor)}")
+    paths = [list(map(int, row.split("#")[0].split()))
+             for row in Path("src/lesson_paths.txt").read_text().splitlines()
+             if row.split("#")[0].strip()]
+    assert all(len(path)==5 for path in paths)
+    assert sorted(sum(paths, [])) == list(range(1, 1+len(list(cards(source)))))
+    lines += [f'.assert PATH_COUNT = {len(paths)}, error, "incomplete paths"', "trn_paths:"]
+    for stage in zip(*paths):
+        lines.append("  .byte " + ", ".join(str(n-1) for n in stage))
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
         count, data = pack_cells(cells)

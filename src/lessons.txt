@@ -1,4 +1,4 @@
-# Number and title, three tips, goal, then objective, target, speed and queue (last pair is NEXT).
+# Number and title, three tips, goal, then objective, target, speed, queue (last pair is NEXT), instructor.
 # Boards are bottom aligned. Capitals are germs, lowercase are loose.
 # A direction after a half points to its partner.
 
@@ -7,7 +7,7 @@ MATCH 4 OF ONE COLOR IN
 A ROW OR COLUMN TO CLEAR
 THE RED AND YELLOW GERMS.
 CLEAR BOTH VIRUSES
-OBJ_CLEAR_ALL 0 0 rb yb rr
+OBJ_CLEAR_ALL 0 0 rb yb rr GRAD
 .  .  r  .  .  .  .  .
 .  .  r  .  .  .  .  .
 .  .  R  .  Y  y  y  .
@@ -17,7 +17,7 @@ DROP BESIDE THE OVERHANG
 AND SLIDE LEFT INTO THE
 BOTTOM POCKET TO CLEAR!
 TUCK & CLEAR VIRUS
-OBJ_CLEAR_ALL 0 0 ry bb
+OBJ_CLEAR_ALL 0 0 ry bb BANDGE
 .  .  b> y< .  .  .  .
 .  .  b  .  .  .  .  .
 R  r  r  .  .  .  .  .
@@ -27,7 +27,7 @@ KEEP COLORS SEPARATE SO
 YOU NEVER BURY A VIRUS.
 CLEAR BOTH COLUMNS CLEAN.
 CLEAR BOTH COLUMNS
-OBJ_CLEAR_ALL 0 0 ry ry bb
+OBJ_CLEAR_ALL 0 0 ry ry bb PILL
 .  .  .  r  y  .  .  .
 .  .  .  R  Y  .  .  .
 
@@ -36,7 +36,7 @@ LAY THE CAPSULE FLAT IN
 THE GAP. ONE FLAT DROP
 SHAVES BOTH SIDES AT ONCE.
 SHAVE THE WIDE ROW
-OBJ_CLEAR_ALL 0 0 ry rr
+OBJ_CLEAR_ALL 0 0 ry rr MONITR
 R  r  r  .  .  Y  y  y
 
 05 VERTICAL DRILL
@@ -44,7 +44,7 @@ STAND THE CAPSULE UP AND
 DRILL STRAIGHT DOWN ONE
 COLUMN. NO HALF LEFT OVER.
 DRILL ONE COLUMN
-OBJ_CLEAR_ALL 0 0 rr rr
+OBJ_CLEAR_ALL 0 0 rr rr MONITR
 .  .  .  .  .  .  r  .
 .  .  .  .  .  .  R  .
 
@@ -53,7 +53,7 @@ FIRST CAPSULE IS JUNK.
 PARK IT ON A SIDE WALL,
 NEVER ON THE VIRUS STACK.
 PARK JUNK, CLEAR
-OBJ_CLEAR_ALL 0 0 yb rr rr
+OBJ_CLEAR_ALL 0 0 yb rr rr PETRI
 .  .  .  .  r  .  .  .
 .  .  .  .  r  .  .  .
 .  .  .  .  R  .  .  .
@@ -63,7 +63,7 @@ CLEAR COL 2 RED TO UNLINK
 THE YELLOW HALF. IT DROPS
 INTO A 2X GRAVITY CHAIN!
 TRIGGER 2X CASCADE
-OBJ_CHAIN_2X 2 0 rb yb
+OBJ_CHAIN_2X 2 0 rb yb GRAD
 .  r> y< .  .  .  .  .
 .  r  .  .  .  .  .  .
 .  R  .  Y  y  y  .  .
@@ -73,7 +73,7 @@ STAGE RED-YELLOW BRIDGE
 AND THE BLUE OVERHANG.
 THEN TRIGGER A 3X CASCADE.
 BUILD A 3X CASCADE
-OBJ_CHAIN_2X 3 0 ry bb rr rr
+OBJ_CHAIN_2X 3 0 ry bb rr rr PILL
 .  .  .  .  .  r  .  .
 .  .  .  .  .  r  b  .
 .  r  .  .  .  r  b  .
@@ -84,7 +84,7 @@ THE BOTTLE NECK IS CHOKED!
 CLEAR COL 4 IMMEDIATELY
 TO REOPEN THE CENTER.
 CLEAR NECK & VIRUS
-OBJ_NECK_CLR 0 0 ry yb
+OBJ_NECK_CLR 0 0 ry yb BANDGE
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -104,7 +104,7 @@ NEXT IS DOUBLE RED.
 SAVE THE SHORT RED STACK.
 PAIR THE TALL TWO FIRST.
 CLEAR ALL GERMS
-OBJ_CLEAR_ALL 0 1 ry rr yb
+OBJ_CLEAR_ALL 0 1 ry rr yb PILL
 .  .  .  .  y  .  .  .
 r  r  y  .  r  .  .  b
 y  r  y  r  b  r  y  y
@@ -115,7 +115,7 @@ YELLOW JUNK COVERS RED.
 PEEL IT OFF WITH A PAIR.
 KEEP THE SHAFT OPEN.
 CLEAR ALL GERMS
-OBJ_CLEAR_ALL 0 1 yy rb yb
+OBJ_CLEAR_ALL 0 1 yy rb yb MONITR
 .  .  .  .  .  y  .  .
 r  .  .  b  .  y  y  .
 b  y  .  r  .  r  b  .
@@ -127,7 +127,7 @@ TWO COLORS LANDED ON TOP.
 LEVEL BOTH STACKS AT ONCE.
 THEN SPLIT THE BLUE PAIR.
 CLEAR ALL GERMS
-OBJ_CLEAR_ALL 0 1 yr bb yb
+OBJ_CLEAR_ALL 0 1 yr bb yb MONITR
 .  .  r  y  .  .  .  .
 .  .  r  y  .  .  .  .
 y  .  r  y  .  b  .  .
@@ -140,7 +140,7 @@ THE ROOF BLOCKS A DROP.
 DESCEND FLAT ON ITS RIGHT.
 RELEASE DOWN AND TAP LEFT.
 CLEAR ALL GERMS
-OBJ_CLEAR_ALL 0 1 ry yb
+OBJ_CLEAR_ALL 0 1 ry yb BANDGE
 .  .  .  .  .  .  .  y
 .  .  b> y< .  .  r  b
 .  .  b  .  .  .  y  r
@@ -151,7 +151,7 @@ HI SPEED. DROP LEFT OF
 THE ROOF. LET GO OF DOWN
 AND SLIDE RIGHT AT FLOOR.
 CLEAR ALL GERMS
-OBJ_CLEAR_ALL 0 2 by yb
+OBJ_CLEAR_ALL 0 2 by yb BANDGE
 r  .  .  .  .  .  .  .
 b  r  .  .  b> r< .  .
 y  y  .  .  .  r  .  .
@@ -162,7 +162,7 @@ THE CENTER CAN ONLY TAKE
 ONE MORE ROW. SHAVE RED
 BEFORE TREATING THE WALL.
 CLEAR NECK & GERMS
-OBJ_NECK_CLR 0 2 ry bb yb
+OBJ_NECK_CLR 0 2 ry bb yb BANDGE
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -184,7 +184,7 @@ CURE THE WALL FIRST.
 HANG BLUE OVER BLUE. LEAVE
 YELLOW ON THE RED FUSE.
 CLEAR ALL WITH 3X
-OBJ_CHAIN_2X 3 2 yy yr bb rr yb
+OBJ_CHAIN_2X 3 2 yy yr bb rr yb GRAD
 .  .  .  .  .  .  .  y
 .  .  r  .  .  .  .  b
 .  b  r  .  .  .  .  r
@@ -196,7 +196,7 @@ LOOSE BLUE HALVES COUNT.
 CLEAR RED AND YELLOW AS
 A PAIR. FINISH FLAT TOO.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 1 ry bb yb
+OBJ_EMPTY 0 1 ry bb yb GRAD
 .  r  y  .  .  b  b  .
 .  r  y  .  .  b  b  .
 .  R  Y  .  .  B  b  .
@@ -206,7 +206,7 @@ TWO LINES IN ONE DROP
 MAKE A VS ATTACK. SEND
 TWO ATTACKS THIS TIME.
 SEND TWO ATTACKS
-OBJ_SEND 2 1 yr by yb
+OBJ_SEND 2 1 yr by yb PETRI
 .  .  .  r  .  .  .  .
 .  r  y  b  .  b  y  b
 y  r  y  y  b  b  y  y
@@ -217,7 +217,7 @@ ROTATE EARLY AND USE DOWN.
 THE THROW AND THE CLEAR
 BOTH COST TIME.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 1 rr bb yb
+OBJ_TIME 4 1 rr bb yb BANDGE
 .  .  .  .  b  .  .  .
 .  y  .  .  y  .  y  .
 .  r  b  .  r  .  b  .
@@ -229,7 +229,7 @@ GO UPRIGHT DOWN THE WALL.
 AT THE FLOOR ROTATE FLAT.
 THE WALL SHIFTS YOU LEFT.
 CLEAR UNDER LIP
-OBJ_CLEAR_ALL 0 1 ry yb
+OBJ_CLEAR_ALL 0 1 ry yb MONITR
 y  .  .  .  .  .  .  .
 b  .  y  .  .  .  .  .
 y  b  r  .  .  .  .  .
@@ -241,7 +241,7 @@ DROP FLAT DOWN THE CENTER.
 WAIT FOR THE FLOOR BEFORE
 SLIDING UNDER EACH ROOF.
 CLEAR BOTH SIDES
-OBJ_CLEAR_ALL 0 2 rr bb yb
+OBJ_CLEAR_ALL 0 2 rr bb yb MONITR
 .  y> b< .  .  r> y< .
 R  r  .  .  .  .  b  B
 
@@ -250,7 +250,7 @@ ONE TOWER IN EACH PAIR
 IS TALLER. BREAK IT FIRST
 TO DROP ITS PARTNER.
 TWO 2X CASCADES
-OBJ_RELAY 2 2 yr yb yb
+OBJ_RELAY 2 2 yr yb yb PILL
 .  r  .  y  .  .  y  .
 .  r  y  b  b  b  y  .
 r  R  y  r  y  b  Y  r
@@ -261,7 +261,7 @@ STAND RED AT THE NECK.
 CLIP OFF THE TOP HALF.
 RACE TO BOTH WALLS.
 CLEAR IN 6 SECONDS
-OBJ_TIME 6 2 ry bb yy yb
+OBJ_TIME 6 2 ry bb yy yb BANDGE
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -283,7 +283,7 @@ UNCOVER RED. STACK BLUE
 ON YELLOW AND RED ON BLUE.
 SPLIT THE LAST PAIR LEFT.
 BUILD A 4X CASCADE
-OBJ_CHAIN_2X 4 2 yy bb rb ry yb
+OBJ_CHAIN_2X 4 2 yy bb rb ry yb GRAD
 y  .  .  .  .  .  .  .
 y  .  .  .  .  .  .  .
 r  .  .  .  .  .  .  .
@@ -298,7 +298,7 @@ CLEAR ON EVERY DROP.
 USE THE SPARE REDS ON
 JUNK BEFORE THE GERMS.
 3 CLEARING DROPS
-OBJ_RUN 3 1 rr ry bb yb
+OBJ_RUN 3 1 rr ry bb yb PILL
 .  .  r  .  y  .  .  .
 y  r  y  b  y  b  b  r
 r  r  b  y  Y  r  B  y
@@ -308,7 +308,7 @@ SEND THREE VS ATTACKS.
 PAIR UP EQUAL HEIGHTS.
 CHECK BOTH COLORS.
 SEND THREE ATTACKS
-OBJ_SEND 3 2 yr rb by yb
+OBJ_SEND 3 2 yr rb by yb PETRI
 .  .  .  .  .  r  y  b
 r  y  .  .  .  y  y  b
 r  y  .  b  r  b  Y  b
@@ -320,7 +320,7 @@ CLEAR THE TALLER STACK.
 LET THE OTHER HALF DROP
 TO COMPLETE A SECOND LINE.
 THREE 2X CASCADES
-OBJ_RELAY 3 2 rb yr br yb
+OBJ_RELAY 3 2 rb yr br yb BANDGE
 .  .  y  .  .  b  .  .
 r  .  y  r  .  b  r  .
 r  b  Y  r  b  B  r  .
@@ -332,7 +332,7 @@ AFTER ONE DROP YELLOW AND
 BLUE HIT THE TWO GERMS.
 REMOVE THE RED LID FIRST.
 USE THE FALLING JUNK
-OBJ_CLEAR_ALL 0 1 rr yb yb yb
+OBJ_CLEAR_ALL 0 1 rr yb yb yb PETRI
 .  r  .  .  .  .  y  .
 r  r  r  .  r  .  b  .
 y  y  b  b  y  b  y  r
@@ -343,7 +343,7 @@ RED AND BLUE WILL LAND ON
 THE TWO GERM TOWERS.
 BUILD THE SHORT ONE NOW.
 WIN ON THEIR ATTACK
-OBJ_CLEAR_ALL 0 1 ry yb
+OBJ_CLEAR_ALL 0 1 ry yb GRAD
 .  .  .  .  y  .  .  .
 b  .  .  .  r  r  b  r
 r  r  r  y  b  y  b  b
@@ -354,7 +354,7 @@ CLEAR SPACE OR TOP OUT.
 YELLOW HITS THE NECK AND
 BLUE HITS THE RIGHT WALL.
 SURVIVE THE IMPACT
-OBJ_CLEAR_ALL 0 2 rb ry yb
+OBJ_CLEAR_ALL 0 2 rb ry yb MONITR
 .  .  .  R  .  .  .  .
 .  .  .  r  .  .  .  .
 .  .  .  r  .  .  .  .
@@ -376,7 +376,7 @@ FOUR HITS AFTER ONE DROP.
 UNSEAL RED. LET THE HITS
 WORK. SWEEP THE FAR WALL.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 yy yy yb
+OBJ_EMPTY 0 2 yy yy yb PETRI
 .  y  .  .  .  .  .  .
 .  y  .  .  .  .  .  .
 .  r  .  b  .  r  .  .
@@ -388,7 +388,7 @@ SAVE THE BOTTOM YELLOWS.
 FEED RED TO THE FAR WALL.
 TRIGGER FROM THE RIGHT.
 BUILD A 5X CASCADE
-OBJ_CHAIN_2X 5 2 yy ry bb ry yb
+OBJ_CHAIN_2X 5 2 yy ry bb ry yb GRAD
 .  .  .  .  .  .  .  y
 .  .  .  .  .  .  .  y
 .  .  .  .  .  .  .  r
@@ -403,7 +403,7 @@ FIND THE MISSING CORNER.
 SLIDE RED UNDER THE GAP.
 HIT BOTH LINES AT ONCE.
 SEND ONE ATTACK
-OBJ_SEND 1 1 ry yb
+OBJ_SEND 1 1 ry yb MONITR
 .  .  .  R  .  .  r  .
 .  .  .  R  .  .  b  y
 .  .  .  R  .  .  y  b
@@ -414,7 +414,7 @@ ENTER DOWN THE MIDDLE.
 SLIDE JUST ONCE EACH WAY.
 TWO CROSSES SEND TWICE.
 SEND TWO ATTACKS
-OBJ_SEND 2 2 rr yy yb
+OBJ_SEND 2 2 rr yy yb PETRI
 .  .  R  .  .  Y  .  .
 .  .  R  .  .  Y  .  .
 .  .  R  .  .  Y  .  .
@@ -425,7 +425,7 @@ CLEAR THE TWO TOWERS.
 HOLD DOWN INTO THE SHAFT.
 SLIDE LEFT AT THE FLOOR.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 2 by ry yb
+OBJ_TIME 4 2 by ry yb BANDGE
 .  .  .  .  .  .  y  b
 .  .  .  R  .  .  r  r
 .  .  .  R  b  y  b  y
@@ -437,7 +437,7 @@ THREE PAIRS. NO SCRAPS.
 PEEL TWO CAPS TOGETHER.
 FINISH WITH TWO CROSSES.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rb rr yy yb
+OBJ_EMPTY 0 2 rb rr yy yb PILL
 .  .  R  .  .  Y  .  .
 .  .  R  b  r  Y  .  .
 .  .  R  b  r  Y  .  .
@@ -448,7 +448,7 @@ TWO VOLLEYS ARE COMING.
 UNCAP YELLOW THEN BLUE.
 THE SECOND HIT CAN WIN.
 WIN ON SECOND HIT
-OBJ_CLEAR_ALL 0 2 rr yb yb
+OBJ_CLEAR_ALL 0 2 rr yb yb GRAD
 b  .  r  r  .  .  y  .
 r  b  r  b  .  y  y  .
 y  r  y  y  r  b  b  b
@@ -459,7 +459,7 @@ TWO HITS ON EACH SIDE.
 UNSEAL RED. CLEAR BLUE IN
 THE MIDDLE. SAVE YELLOW.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 yy bb yy yb
+OBJ_EMPTY 0 2 yy bb yy yb PETRI
 .  .  .  .  .  r  .  .
 .  .  .  .  .  r  .  .
 .  y  .  .  .  R  .  .
@@ -472,7 +472,7 @@ COUNTER WITH A DOUBLE.
 TAKE THE TALL PAIR FIRST.
 JUNK WILL EVEN THE REST.
 SEND THREE ATTACKS
-OBJ_SEND 3 2 ry ry br yb
+OBJ_SEND 3 2 ry ry br yb BANDGE
 y  r  y  .  .  .  .  .
 r  r  y  .  .  .  .  y
 b  R  Y  .  b  .  y  r
@@ -484,7 +484,7 @@ SEND AFTER EVERY HIT.
 CLEAR HIGH THEN FAR RIGHT.
 SLIDE UNDER RED TO FINISH.
 SEND FOUR ATTACKS
-OBJ_SEND 4 2 yb br by ry yb
+OBJ_SEND 4 2 yb br by ry yb GRAD
 .  .  .  .  y  .  .  .
 .  .  .  .  y  b  .  .
 .  .  .  R  Y  b  .  .
@@ -497,7 +497,7 @@ RED HOLDS YELLOW UP.
 CUT RED FROM ABOVE.
 WATCH THE FREE HALF FALL.
 CHAIN TWO WAVES
-OBJ_CHAIN_2X 2 1 rb rb
+OBJ_CHAIN_2X 2 1 rb rb PILL
 r> y< .  .  .  .  .  .
 r  .  .  .  .  .  .  .
 R  .  Y  y  y  .  .  .
@@ -507,7 +507,7 @@ CLEAR THE RED SUPPORT.
 BOTH HALVES FALL AS ONE.
 AIM FOR TWO ROWS AT ONCE.
 CHAIN TWO WAVES
-OBJ_CHAIN_2X 2 1 ry rb
+OBJ_CHAIN_2X 2 1 ry rb MONITR
 .  .  .  y> b< .  .  .
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  b  b  B
@@ -517,7 +517,7 @@ MAKE THE MISSING BRIDGE.
 HANG BLUE OVER THE GAP.
 THEN CUT THE RED ROW.
 CHAIN TWO WAVES
-OBJ_CHAIN_2X 2 1 by rb rb
+OBJ_CHAIN_2X 2 1 by rb rb MONITR
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  b  b  B
 
@@ -526,7 +526,7 @@ RED STOPS THE LEFT HALF.
 YELLOW MUST BREAK FIRST.
 BLUE THEN FALLS AGAIN.
 CHAIN THREE WAVES
-OBJ_CHAIN_2X 3 2 yb ry rb
+OBJ_CHAIN_2X 3 2 yb ry rb BANDGE
 .  r  r  R  .  .  .  .
 Y  y  y  .  .  .  .  .
 b  r  b  r  .  b  b  B
@@ -536,7 +536,7 @@ READ BOTH HANGING ENDS.
 CUT THE RED PIN FIRST.
 FREE BLUE WITH YELLOW.
 START TWO CHAINS
-OBJ_RELAY 2 2 ry by rb
+OBJ_RELAY 2 2 ry by rb PETRI
 y> r< .  .  .  .  y> b<
 .  r  .  .  .  .  y  .
 y  R  .  .  .  .  Y  b
@@ -548,7 +548,7 @@ DROP RIGHT OF THE ROOF.
 SLIDE RED UNDER RED.
 SWEEP THE LONG ROW.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 ry rb
+OBJ_EMPTY 0 2 ry rb MONITR
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .
 .  .  .  R  .  .  .  .
@@ -560,7 +560,7 @@ OPEN THE OUTER LANES.
 SAVE THE MIDDLE FOR LAST.
 SLIDE LEFT TO CUT RED.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 br by yr rb
+OBJ_EMPTY 0 2 br by yr rb PETRI
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .
 .  .  .  R  b  y  r  b
@@ -572,7 +572,7 @@ STACK BLUE OVER YELLOW.
 CLEAR A LANE UNDER RED.
 LEAVE NO LOOSE HALVES.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 bb br by yr rb
+OBJ_EMPTY 0 2 bb br by yr rb GRAD
 .  .  y> y< .  .  .  .
 .  .  .  R  .  .  .  .
 .  .  .  R  b  y  r  b
@@ -584,7 +584,7 @@ SPLIT THE OUTER PAIR.
 STAND ONE ON EACH TOWER.
 KEEP A FIVE DROP STREAK.
 5 CLEARING DROPS
-OBJ_RUN 5 2 rb yr by yb rb rb
+OBJ_RUN 5 2 rb yr by yb rb rb PILL
 r  y  .  b  .  y  .  r
 r  y  .  b  .  y  .  r
 R  Y  .  B  .  Y  .  R
@@ -594,7 +594,7 @@ CHECK THE STACK HEIGHTS.
 SAVE A FLAT PAIR FOR LAST.
 USE EVERY HALF.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rb rr yy by ry rb
+OBJ_EMPTY 0 2 rb rr yy by ry rb MONITR
 b  r  .  .  .  .  .  .
 b  r  .  .  .  .  .  .
 b  r  .  .  .  .  .  .
@@ -607,7 +607,7 @@ LAND ON THE HIGH SIDE.
 ONE HALF SHOULD DROP.
 CHAIN ON EVERY TURN.
 START FIVE CHAINS
-OBJ_RELAY 5 2 br ry by ry yb rb
+OBJ_RELAY 5 2 br ry by ry yb rb PETRI
 b  .  .  .  .  .  r  .
 b  r  .  .  .  .  r  Y
 b  r  .  .  .  .  r  Y
@@ -621,7 +621,7 @@ KEEP THE NECK OPEN.
 PEEL FOUR LAYERS FIRST.
 THEN CLEAN BOTH WALLS.
 SEND SIX ATTACKS
-OBJ_SEND 6 2 rb by yr br yb ry rb
+OBJ_SEND 6 2 rb by yr br yb ry rb BANDGE
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
@@ -640,7 +640,7 @@ DIG STRAIGHT DOWN.
 ENTER BOTH POCKETS LOW.
 SLIDE ONLY AT THE FLOOR.
 6 CLEARING DROPS
-OBJ_RUN 6 2 ry by rb yr rr bb rb
+OBJ_RUN 6 2 ry by rb yr rr bb rb MONITR
 .  .  .  y  r  .  .  .
 .  .  .  y  r  .  .  .
 .  .  .  Y  R  .  .  .
@@ -659,7 +659,7 @@ UNCAP THE TWO WALLS.
 BRIDGE THE GAP IN YELLOW.
 CUT RED FOR A TRIPLE.
 CHAIN THREE WAVES
-OBJ_CHAIN_2X 3 2 ry bb ry by yr rb
+OBJ_CHAIN_2X 3 2 ry bb ry by yr rb GRAD
 .  .  .  .  .  .  y  r
 .  .  .  .  .  .  y  r
 .  .  .  .  .  .  y  r
@@ -673,7 +673,7 @@ CHECK THE OFFSET PAIRS.
 USE THE HIGH SIDE FIRST.
 KEEP EVERY DROP CHAINING.
 START SEVEN CHAINS
-OBJ_RELAY 7 2 br ry br yb ry by yb rb
+OBJ_RELAY 7 2 br ry br yb ry by yb rb PETRI
 b  .  .  .  .  .  .  .
 b  r  .  .  .  .  .  .
 b  r  .  .  .  .  .  .
@@ -690,7 +690,7 @@ ALTERNATE THE TWO LANES.
 LET THE HITS FILL PAIRS.
 SLIDE RED IN AT THE END.
 SEND SEVEN ATTACKS
-OBJ_SEND 7 2 rb yr br by ry yr rb rb
+OBJ_SEND 7 2 rb yr br by ry yr rb rb GRAD
 .  .  .  .  .  .  y  r
 .  .  .  .  r  b  y  r
 .  .  .  .  r  b  Y  R
@@ -705,7 +705,7 @@ TWO LINES AT ONCE COUNT
 AS ONE WAVE. THEN USE
 THE STEP FOR TWO WAVES.
 WAVES 1-2
-OBJ_PULSE 2 1 ry ry rb
+OBJ_PULSE 2 1 ry ry rb PILL
 .  .  .  .  .  .  r  .
 r  y  .  .  .  .  r  y
 r  y  .  .  .  .  R  y
@@ -716,7 +716,7 @@ OPEN WITH A FLAT PAIR.
 STAND THE NEXT ONE UP.
 BLUE GOES UNDER RED.
 WAVES 1-2
-OBJ_PULSE 2 1 br rb rb
+OBJ_PULSE 2 1 br rb rb MONITR
 b  .  .  .  .  .  .  .
 b  .  .  .  .  .  .  .
 B  .  .  .  .  .  .  .
@@ -729,7 +729,7 @@ SLIDE UNDER THE LINK.
 FOLLOW WITH A CHAIN.
 FINISH ON THE WALL.
 WAVES 1-2-1
-OBJ_PULSE 3 2 rr by ry rb
+OBJ_PULSE 3 2 rr by ry rb PETRI
 .  .  .  .  .  b  .  .
 .  .  .  .  .  b  .  .
 .  .  .  .  .  B  .  .
@@ -742,7 +742,7 @@ FLAT THEN UPRIGHT.
 WATCH THE NEXT COLORS.
 REVERSE THE LAST PAIR.
 WAVES 1-2-1-2
-OBJ_PULSE 4 2 yb rb by yr rb
+OBJ_PULSE 4 2 yb rb by yr rb BANDGE
 r  .  .  .  .  .  .  r
 r  .  .  .  .  .  .  r
 R  .  .  .  .  .  .  R
@@ -755,7 +755,7 @@ USE LEVEL PAIRS FIRST.
 CHAIN ON UNEVEN PAIRS.
 READ THE COLORS AGAIN.
 WAVES 1-2-1-2
-OBJ_PULSE 4 2 by yb yr rb rb
+OBJ_PULSE 4 2 by yb yr rb rb MONITR
 .  .  .  b  r  .  .  .
 b  y  y  b  r  b  y  r
 b  y  y  B  R  b  y  r
@@ -766,7 +766,7 @@ PEEL THE NECK FIRST.
 CHAIN DOWN THE LEFT.
 KEEP THE MIDDLE OPEN.
 WAVES 1-2-1-2-1
-OBJ_PULSE 5 2 rb yr by ry yb rb
+OBJ_PULSE 5 2 rb yr by ry yb rb GRAD
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
 .  .  .  R  B  .  .  .
@@ -782,7 +782,7 @@ OPEN THE CENTER FIRST.
 CHAIN BEFORE EACH SLIDE.
 TUCK BLUE TO FINISH.
 WAVES 1-2-1-2-1
-OBJ_PULSE 5 2 ry br rr br bb rb
+OBJ_PULSE 5 2 ry br rr br bb rb PETRI
 .  b  .  .  .  .  b  .
 .  b  .  .  .  .  b  .
 .  B  .  .  .  .  B  .
@@ -797,7 +797,7 @@ MATCH THE EVEN HEIGHTS.
 CHAIN ON THE WALLS.
 END ON A SINGLE WAVE.
 WAVES 1-2-1-2-1-2-1
-OBJ_PULSE 7 2 rb br by ry rb by yr rb
+OBJ_PULSE 7 2 rb br by ry rb by yr rb GRAD
 .  .  .  r  b  .  .  .
 .  .  .  r  b  .  .  .
 .  .  .  R  B  .  .  .
@@ -816,7 +816,7 @@ STAND BOTH PAIRS.
 START ON THE LEFT.
 TURN BEFORE YOU DROP.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 2 yy rr by
+OBJ_TIME 4 2 yy rr by BANDGE
 . . . b . . . .
 . y . y b . r .
 . Y . b y . R .
@@ -826,7 +826,7 @@ TURN TWICE.
 RED GOES LEFT.
 KEEP THE NEXT PAIR FLAT.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 2 yr by ry
+OBJ_TIME 4 2 yr by ry MONITR
 r y . . . . b y
 r y . . . . b y
 R Y b r y b B Y
@@ -836,7 +836,7 @@ TUCK BOTH PAIRS.
 DROP DOWN THE CENTER.
 SLIDE AT THE FLOOR.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 2 yy rr by
+OBJ_TIME 4 2 yy rr by PILL
 b r . . . . y b
 y b> r< . . b> r< y
 Y y . . . . r R
@@ -846,7 +846,7 @@ CLEAR RED FIRST.
 LET BLUE FALL ONE ROW.
 STAND YELLOW.
 CLEAR IN 4 SECONDS
-OBJ_TIME 4 2 rb yy br
+OBJ_TIME 4 2 rb yy br PETRI
 . r . . . . . .
 . r b . . . . .
 . R b . . . y .
@@ -857,7 +857,7 @@ STAND BLUE UNDER RED.
 FREE THE RED ON THE LEFT.
 THEN SLIDE RIGHT.
 CLEAR IN 5 SECONDS
-OBJ_TIME 5 2 br yy ry
+OBJ_TIME 5 2 br yy ry BANDGE
 r> b< . . . . . .
 . b . . . . . .
 r B . . . . . .
@@ -869,7 +869,7 @@ START ON THE RIGHT.
 STAND BOTH PAIRS.
 TUCK ON THE LEFT.
 CLEAR IN 6 SECONDS
-OBJ_TIME 6 2 yy bb rr yr
+OBJ_TIME 6 2 yy bb rr yr MONITR
 . . . . . . . b
 . . . . . . . B
 . y> b< . . . y r
@@ -880,7 +880,7 @@ TAKE THE HIGH PAIR.
 PUT BLUE UNDER RED.
 STAND YELLOW LAST.
 CLEAR IN 6 SECONDS
-OBJ_TIME 6 2 by rb yy rb
+OBJ_TIME 6 2 by rb yy rb PILL
 b y . . . . . .
 b y . . . . . .
 B Y . . b . . .
@@ -893,7 +893,7 @@ STAND BLUE FIRST.
 SLIDE LEFT UNDER RED.
 CHAIN AT THE WALL.
 CLEAR IN 6 SECONDS
-OBJ_TIME 6 2 bb yy br ry
+OBJ_TIME 6 2 bb yy br ry GRAD
 . . . . . . b .
 . . . . b . b r
 . b> r< . b . B r
@@ -904,7 +904,7 @@ CLEAR BLUE FIRST.
 KEEP RED FLAT.
 TAKE YELLOW TOO.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 bb ry br
+OBJ_EMPTY 0 2 bb ry br PETRI
 . r y . . . . .
 . r y . . . . b
 . R y . . . . B
@@ -914,7 +914,7 @@ STAND RED FIRST.
 BLUE IS HIGHER.
 LET YELLOW FALL.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rr by rb
+OBJ_EMPTY 0 2 rr by rb MONITR
 . b . . . . . .
 . b y . . . . .
 . B y . . . r .
@@ -925,7 +925,7 @@ CLEAR THE CROSS.
 STAND BLUE UP.
 FINISH FLAT.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 ry bb yr by
+OBJ_EMPTY 0 2 ry bb yr by PETRI
 R R R . . . . .
 . . . r y . y r
 b . . r y . y r
@@ -936,7 +936,7 @@ OPEN THE SHAFT.
 SLIDE LEFT.
 DROP THE BRIDGE.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rb yy ry br
+OBJ_EMPTY 0 2 rb yy ry br PILL
 . . y> y< . . . .
 . . . R . . . .
 . . . R . . r b
@@ -948,7 +948,7 @@ TUCK RED FIRST.
 JOIN THE YELLOWS.
 FLIP THE LAST PAIR.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 rr yy rb br
+OBJ_EMPTY 0 2 rr yy rb br BANDGE
 . . . . . . b r
 . y> y< . . . b r
 R r . . . Y B r
@@ -958,7 +958,7 @@ PEEL BOTH CAPS.
 CUT THE CROSS.
 SAVE RED FOR LAST.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 by rb yr rr by
+OBJ_EMPTY 0 2 by rb yr rr by MONITR
 . . . b y . . .
 . . . b y . . .
 . . . B Y . . .
@@ -974,7 +974,7 @@ FLIP THE HIGH PAIR.
 DROP YELLOW OFF BLUE.
 SLIDE LEFT AT THE FLOOR.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 br yr by ry br
+OBJ_EMPTY 0 2 br yr by ry br PETRI
 . . . . . . r b
 . . y> y< . . r b
 . . . R b . R B
@@ -987,7 +987,7 @@ CUT BOTH CROSSES.
 PEEL THE WALLS.
 EMPTY BOTH SIDES.
 EMPTY THE BOTTLE
-OBJ_EMPTY 0 2 by yr rb ry by rb
+OBJ_EMPTY 0 2 by yr rb ry by rb GRAD
 B B B . . Y Y Y
 . . . b y . . .
 . . . b y . . .
@@ -1008,7 +1008,7 @@ RAISE THE SHORT RED.
 SAVE THE PAIR FOR BOTH.
 CLEAR BOTH AT ONCE.
 NO EARLY CLEARS
-OBJ_HOLD 1 0 rr rr yb
+OBJ_HOLD 1 0 rr rr yb MONITR
 . r . . . . . .
 . r . . . . . .
 R R . . . . . .
@@ -1018,7 +1018,7 @@ SKIP THE YELLOW STACK.
 PUT BLUE BELOW YELLOW.
 JOIN BOTH ROWS AT ONCE.
 NO EARLY CLEARS
-OBJ_HOLD 1 0 yb by yr
+OBJ_HOLD 1 0 yb by yr PETRI
 . . . . . . y .
 . Y . . Y . y .
 . B . . B . y .
@@ -1028,7 +1028,7 @@ BUILD FROM BOTH ENDS.
 LEAVE A GAP IN THE ROW.
 CLOSE IT WITH NEXT.
 NO EARLY CLEARS
-OBJ_HOLD 1 1 rb yr br ry yb
+OBJ_HOLD 1 1 rb yr br ry yb BANDGE
 . R . . . . R .
 
 84 DELAYED FALL
@@ -1036,7 +1036,7 @@ BUILD THREE YELLOWS.
 FINISH RED WITH YELLOW
 ON TOP FOR THE CHAIN.
 NO EARLY CLEARS
-OBJ_HOLD 1 1 yb ry by
+OBJ_HOLD 1 1 yb ry by PILL
 . . . . . . . y
 . . . . . . . y
 Y y . . R r r y
@@ -1046,7 +1046,7 @@ SLIDE UNDER THE PAIR.
 BUILD FROM THE RIGHT.
 JOIN BOTH ROWS LAST.
 NO EARLY CLEARS
-OBJ_HOLD 1 2 ry yr ry yr rb
+OBJ_HOLD 1 2 ry yr ry yr rb GRAD
 b . . . . . . r
 r . . . . . . b
 y . . . . . . r
