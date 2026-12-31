@@ -402,9 +402,6 @@ trn_picker_draw:
 trn_picker_move:
   lda #9
   jsr audio_sfx
-  lda exp_arm
-  cmp #1
-  bne @full               ; clear a previous unsuccessful search
   lda exp_tmp7
   ora exp_lesson
   cmp #TRN_FIRST_PAGE
@@ -414,8 +411,6 @@ trn_picker_move:
   cmp #8
   bcc @stage
 @full:
-  lda #1
-  sta exp_arm
   jmp trn_picker_draw
 @stage:
   lda #$81
@@ -431,14 +426,14 @@ trn_picker_move:
   jsr trn_instructor
   ldx exp_lesson
   cpx #TRN_FIRST_PAGE
-  bcc @publish
+  bcc trn_publish
   lda #17
   sta exp_tmp6
   jsr trn_show_obj
   lda #38
   sta exp_tmp6
   jsr trn_draw_par
-@publish:
+trn_publish:
   lda #1
   sta exp_arm
   lda #5
@@ -453,13 +448,23 @@ trn_picker_move:
   pla
   jmp puz_refresh_resume
 
+; mask1 holds 51 tiles for the selection, a 25-tile page hint cached
+; at page entry and a 25-tile search notice. No OAM DMA is needed.
 trn_nmi_refresh:
+  ldy #76
   lda exp_tmp7
-  jsr @arrow
+  cmp exp_lesson
+  bne :+
+  jmp trn_upload_hint     ; failed search keeps the same selection
+:
+  ldy #51
+  jsr trn_upload_hint
+  lda exp_tmp7
+  jsr trn_arrow
   lda #' '
   sta PPUDATA
   lda exp_lesson
-  jsr @arrow
+  jsr trn_arrow
   lda #UI_ARROW
   sta PPUDATA
   lda #22
@@ -467,28 +472,28 @@ trn_nmi_refresh:
   jsr ui_set_rc
   ldy #0
   ldx #17
-  jsr @write
+  jsr trn_write
   lda exp_lesson
   cmp #TRN_FIRST_PAGE
-  bcc @done
+  bcc trn_written
   lda #16
   ldx #9
   jsr ui_set_rc
   ldx #21
-  jsr @write
+  jsr trn_write
   lda #19
   ldx #8
   jsr ui_set_rc
   ldx #13
-@write:
+trn_write:
   lda mask1,y
   sta PPUDATA
   iny
   dex
-  bne @write
-@done:
+  bne trn_write
+trn_written:
   rts
-@arrow:
+trn_arrow:
   cmp #TRN_FIRST_PAGE
   bcc :+
   and #7
@@ -498,10 +503,16 @@ trn_nmi_refresh:
   ldx #3
   jmp ui_set_rc
 
+trn_board_text:
+  clc
+  adc #<st_board_flipped
+  sta exp_ui_ptr
+  lda #>st_board_flipped
+  adc #0
+  sta exp_ui_ptr+1
+  jmp b1_puts
+
 trn_page_hint:
-  lda #24
-  ldx #3
-  jsr ui_set_rc
   lda exp_lesson
   lsr
   lsr
@@ -509,9 +520,26 @@ trn_page_hint:
   bne :+
   lda #1                  ; lessons 1 through 16 share the first page
 :
-  jsr ui_put2d
-  b1_text 24, 5, st_prev_page
-  rts
+  jsr two_digits
+  stx mask1+51
+  sta mask1+52
+  lda exp_arm
+  pha
+  lda #$81
+  sta exp_arm
+  lda #53
+  sta exp_tmp6
+  lda #(st_prev_page-st_board_flipped)
+  jsr trn_board_text
+  pla
+  sta exp_arm
+  ldy #51
+trn_upload_hint:
+  lda #24
+  ldx #3
+  jsr ui_set_rc
+  ldx #25
+  jmp trn_write
 
 trn_picker_coach:
   b1_text 22, 4, str_trn_coach
@@ -587,16 +615,19 @@ trn_find:
   jmp trn_picker_move
 @none:
   ; Only the current lesson may qualify. Leave the selection intact.
-  lda #2
+  lda #$81
   sta exp_arm
-  jsr screen_off
+  lda #76
+  sta exp_tmp6
   lda exp_tmp4
   beq :+
-  b1_text 24, 3, st_no_improve
-  jmp screen_on
+  lda #(st_no_improve-st_board_flipped)
+  bne :++
 :
-  b1_text 24, 3, st_no_new
-  jmp screen_on
+  lda #(st_no_new-st_board_flipped)
+:
+  jsr trn_board_text
+  jmp trn_publish
 
 trn_picker_tick:
   lda exp_lesson
@@ -1746,13 +1777,7 @@ trn_study:
   rts
 @text:
   lda @offset,x
-  clc
-  adc #<st_board_flipped
-  sta exp_ui_ptr
-  lda #>st_board_flipped
-  adc #0
-  sta exp_ui_ptr+1
-  jmp b1_puts
+  jmp trn_board_text
 @offset: .byte st_board_first-st_board_flipped,st_board_next-st_board_flipped,st_board_par-st_board_flipped,st_board_low-st_board_flipped
      .byte st_board_med-st_board_flipped,st_board_hi_sp-st_board_flipped,st_board_germs-st_board_flipped,st_board_junk-st_board_flipped
      .byte st_board_link-st_board_flipped,st_board_after-st_board_flipped,st_board_controls-st_board_flipped,st_board_compare-st_board_flipped

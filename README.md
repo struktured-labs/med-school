@@ -3,7 +3,7 @@
 A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB battery SRAM). See CLEANROOM.md for provenance.
 
     make            # build/medschool.nes (music on)
-    make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
+    make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
     .venv/bin/python tools/check_release.py    # 37 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame

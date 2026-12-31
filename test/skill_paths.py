@@ -23,12 +23,16 @@ def check_fast_open():
             tap(r,BTN_SEL)
         assert r.nes[0x7812] == first
         state = r.nes.save()
-        for port in (1,2):
+        for port,search in ((1,False),(2,False),(1,True),(2,True)):
             r.nes.load(state)
+            if search:
+                # No lower grades on this profile. A failed search must
+                # not swallow either of the next two controller edges.
+                r.step(BTN_LEFT if port == 1 else 0,btn2=BTN_LEFT if port == 2 else 0)
             r.step(BTN_DOWN if port == 1 else 0,btn2=BTN_DOWN if port == 2 else 0)
             r.step(BTN_A if port == 1 else 0,btn2=BTN_START if port == 2 else 0)
             r.step(0,10)
-            assert r.ram(0x7811,2) == [2,first+1], (first,port)
+            assert r.ram(0x7811,2) == [2,first+1], (first,port,search)
         tap(r,BTN_B)
         r.press(BTN_UP,hold=1,gap=3)
         updated = nt(r,NT0)

@@ -19,6 +19,7 @@ variants:
 	$(MAKE) NAME=medschool_pastel PASTEL=1
 	$(MAKE) NAME=medschool_silent AUDIO=0
 	$(MAKE) copro
+	python3 tools/cart_space.py
 # same PRG/CHR, iNES mapper 100 (MMC1 + copro window)
 copro: build/medschool.nes
 	python3 -c "b=bytearray(open('build/medschool.nes','rb').read()); b[6]=0x43; b[7]=0x68; b[10]=0x70; open('build/medschool_copro.nes','wb').write(b)"

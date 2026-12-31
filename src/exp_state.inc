@@ -71,7 +71,7 @@ exp_lock_flag   = $7827  ; 1 = capsule just finished resolving (st_check @none)
 exp_orig_mode   = $7828  ; saved cfg_mode
 exp_stars       = $7829  ; stars earned on current lesson (1..3)
 exp_puz_list    = $782A  ; [5] 5 puzzle IDs for Daily Dose gauntlet
-exp_arm         = $782F  ; 1 after release. Picker uses 2 for search feedback and bit 7 for staged text.
+exp_arm         = $782F  ; 1 after release. Bit 7 stages picker text. Other screens use 2–4 for study or review.
 exp_tmp0        = $7830
 exp_tmp1        = $7831
 exp_tmp2        = $7832
