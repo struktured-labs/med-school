@@ -682,125 +682,124 @@ pc_combo_next:
   sta pc_state
   rts
 
-; A horizontal clear may drop a loose single half sitting above it.
-; Report a chain only if that half then completes another line.
+; A horizontal clear can release several loose halves at once. Plan
+; all their destinations before checking for a new line. The text
+; buffer is idle until composition. Keep both playfields read-only.
+pc_from = pc_buf
+pc_dest = pc_buf+8
+pc_tint = pc_buf+16
 pc_chain:
+  ldx #7
+  lda #$FF
+@reset:
+  sta pc_from,x
+  sta pc_dest,x
+  dex
+  bpl @reset
   lda pc_left
   sta pc_scan
-@l:
+@plan:
   lda pc_scan
   cmp #8
-  bcs @skip668
-  jmp @next
-@skip668:
-  sec
+  bcc @no                    ; nothing can fall from above row zero
   sbc #8
   tay
   lda (ptr),y
-  bne @skip673
-  jmp @next
-@skip673:
-  and #$F4                 ; virus or linked half: skip
-  beq @skip675
-  jmp @next
-@skip675:
-  sty pc_org
+  beq @next
+  and #$F4                   ; skip germs and linked halves
+  bne @next
+  tya
+  and #7
+  tax
+  tya
+  sta pc_from,x
   lda (ptr),y
-  and #3
-  sta pc_fc
+  sta pc_tint,x
   lda pc_scan
-  sta pc_fp
 @fall:
-  lda pc_fp
+  sta pc_dest,x
   cmp #120
-  bcs @land
-  clc
-  adc #8
+  bcs @next
+  adc #8                     ; carry clear
   tay
-  jsr pc_after
-  bne @land
-  sty pc_fp
+  lda (ptr),y
+  bne @next
+  tya
   jmp @fall
-@land:
-  lda #1
-  sta pc_cnt
-  ldy pc_fp
-@hl:
-  tya
-  and #7
-  beq @hr0
-  dey
-  jsr pc_after
-  cmp pc_fc
-  bne @hr0
-  inc pc_cnt
-  jmp @hl
-@hr0:
-  ldy pc_fp
-@hr:
-  tya
-  and #7
-  cmp #7
-  beq @hd
-  iny
-  jsr pc_after
-  cmp pc_fc
-  bne @hd
-  inc pc_cnt
-  jmp @hr
-@hd:
-  lda pc_cnt
-  cmp #4
-  bcs @yes
-  lda #1
-  sta pc_cnt
-  ldy pc_fp
-@vu:
-  cpy #8
-  bcc @vd0
-  tya
-  sec
-  sbc #8
-  tay
-  jsr pc_after
-  cmp pc_fc
-  bne @vd0
-  inc pc_cnt
-  jmp @vu
-@vd0:
-  ldy pc_fp
-@vd:
-  cpy #120
-  bcs @end
-  tya
-  clc
-  adc #8
-  tay
-  jsr pc_after
-  cmp pc_fc
-  bne @end
-  inc pc_cnt
-  jmp @vd
-@end:
-  lda pc_cnt
-  cmp #4
-  bcs @yes
 @next:
   lda pc_scan
   cmp pc_right
-  beq @no
+  beq @scan
   inc pc_scan
-  jmp @l
-@yes:
-  lda #5
-  sta pc_type
+  bne @plan
 @no:
   rts
+@scan:
+  ldx #7
+@column:
+  lda pc_dest,x
+  bmi @advance
+  sta pc_fp
+  lda pc_tint,x
+  sta pc_fc
+  stx pc_scan
+  ; Scan two opposite directions per axis. Stop on the third
+  ; matching neighbor, or at the edge before a row can wrap.
+  ldx #3
+@axis:
+  lda #3
+  sta pc_cnt
+@side:
+  stx pc_org
+  ldy pc_fp
+@step:
+  tya
+  and @mask,x
+  cmp @edge,x
+  beq @stop
+  tya
+  clc
+  adc @delta,x
+  tay
+  jsr pc_after
+  ldx pc_org
+  cmp pc_fc
+  bne @stop
+  dec pc_cnt
+  bne @step
+  lda #5
+  sta pc_type
+  rts
+@stop:
+  dex
+  bmi @done
+  txa
+  lsr
+  bcs @axis
+  bcc @side
+@done:
+  ldx pc_scan
+@advance:
+  dex
+  bpl @column
+  rts
+@mask:  .byte 7,7,$78,$78
+@edge:  .byte 0,7,0,120
+@delta: .byte <(-1),1,<(-8),8
 
-; Y = cell -> colour after removing the horizontal run and the falling half.
-; Preserves Y. Z flag reflects A.
+; Y = cell after the row clears. A released half can land in the
+; vacated row itself. Check its destination before blanking the row.
 pc_after:
-  cpy pc_org
+  tya
+  and #7
+  tax
+  tya
+  cmp pc_dest,x
+  bne :+
+  lda pc_tint,x
+  rts
+:
+  cmp pc_from,x
   beq @empty
   cpy pc_left
   bcc @normal

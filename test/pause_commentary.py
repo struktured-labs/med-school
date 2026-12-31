@@ -189,6 +189,49 @@ def chain():
     b.put(13, 3, BLUE)       # loose half drops when the red row clears
     return b
 
+def test_released_halves():
+    from puzzle_mode import steer_and_drop
+
+    def play(b, col, expected, left):
+        r = boot()
+        install(r, 0, b)
+        for key, value in (("cur_id", 0), ("cur_a", RED), ("cur_b", RED)):
+            r.w(r.L["P1::"+key], value)
+        pause(r)
+        wait_done(r)
+        assert text(r)[13] == expected + str(col+1), text(r)[13]
+        assert r.ram(0x400,128) == b.b
+        pause(r)
+        steer_and_drop(r, col, 1)
+        assert r.r("P1::vcount") == left, (col, r.ram(0x400,128))
+
+    chain_hint = "CHAIN: RED INTO COL "
+    single_hint = "RED 3-ROW: DROP IN COL "
+    # Two loose halves fall two rows. Neither can complete the second
+    # line alone. Change just one color and the blue germs must survive.
+    for flip in (False, True):
+        for color in (BLUE, YELLOW):
+            b = Board()
+            for x in (0,1):
+                b.put(15, x, V(YELLOW))
+            for x in (4,5):
+                b.put(15, x, V(BLUE))
+            for x in (1,2,3):
+                b.put(14, x, V(RED))
+            b.put(13, 2, BLUE).put(13, 3, color)
+            if flip:
+                b.b = [b.b[i^7] for i in range(128)]
+            play(b, 3 if flip else 0, chain_hint if color == BLUE else single_hint,
+                 2 if color == BLUE else 4)
+
+    # A release can also land in the cleared row, atop a vertical three.
+    b = Board().put(13, 0, V(YELLOW)).column(2, [V(BLUE)]*3)
+    for x in (1,2,3):
+        b.put(12, x, V(RED))
+    b.put(11, 2, BLUE)
+    play(b, 0, chain_hint, 1)
+
+
 def buried():
     b = Board()
     b.column(6, [V(YELLOW), RED, BLUE, RED, BLUE, RED])
@@ -454,6 +497,7 @@ if __name__ == "__main__":
             failures.append(str(e))
             print("FAIL", e)
     if not selected:
+        test_released_halves()
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
         test_start_edges()
