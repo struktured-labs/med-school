@@ -187,8 +187,7 @@ def puzzle_records():
 def verify_all_puzzles_offline(recs, sols):
     sys.path.insert(0, "tools")
     import gen_puzzles as gp
-    easy_layouts = set()
-    sweep_layouts = set()
+    layouts = set()
     for pid, rec in recs.items():
         board = [0] * 128
         for ci, cv in rec["cells"]:
@@ -296,11 +295,11 @@ def verify_all_puzzles_offline(recs, sols):
             else:
                 assert not hit and gp.count_viruses(post) == gp.count_viruses(board)
                 assert not gp.solve_puzzle(board, rec["queue"], gp.OBJ_CLEAR_ALL, 0, 1)
+        # Compare the decoded silhouettes across all categories and tiers.
+        rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
+        assert rows not in layouts and tuple(row[::-1] for row in rows) not in layouts, pid
+        layouts.add(rows)
         if rec["diff"] == 0:
-            # Compare silhouettes in the decoded board, ignoring color and side.
-            rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
-            assert rows not in easy_layouts and tuple(row[::-1] for row in rows) not in easy_layouts, pid
-            easy_layouts.add(rows)
             if pid in (145,147,149):
                 opening = gp.lock_capsule(board,rec["queue"][0],*sol[0])
                 expected = (1,1,2,3) if pid == 147 else (2,2,2,2)
@@ -407,10 +406,6 @@ def verify_all_puzzles_offline(recs, sols):
                 assert not gp.solve_puzzle(board, rec["queue"], rec["obj"], 3,
                                            rec["par"], straight=True), pid
         if rec["cat"] == 11:
-            if rec["diff"] == 2:
-                rows = tuple(bytes(bool(c) for c in board[i:i+8]) for i in range(0,128,8))
-                assert rows not in sweep_layouts and tuple(row[::-1] for row in rows) not in sweep_layouts, pid
-                sweep_layouts.add(rows)
             assert rec["obj"] == gp.OBJ_EMPTY and not any(current), pid
             assert rec["par"] == (2,3,5)[rec["diff"]], pid
             if rec["diff"] < 2 and pid % 6 >= 4:
@@ -452,7 +447,7 @@ def verify_all_puzzles_offline(recs, sols):
         if rec["par"] >= 2:
             short_goal = gp.OBJ_CLEAR_ALL if rec["cat"] in (4, 7, 8, 12, 13) else rec["obj"]
             assert gp.solve_puzzle(board, rec["queue"], short_goal, rec["obj_param"], rec["par"] - 1) is None, f"puzzle {pid} has a shortcut"
-    assert len(easy_layouts) == 84
+    assert len(layouts) == 252
     print("OK  All 252 puzzle records re-verified offline (solution intact, no shortcut, solvable within par)")
 
 def direct_keys(pill, move):
@@ -583,6 +578,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.nes[0x784D] == expected, (pid, "wrong number of coach moves matched")
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
         assert r.nes[0x783E] == rec["par"], pid
+    if expect_pass and pid in (205,207) and matched is None:
+        assert not any(board) and r.ram(0x781B,2) == [2,3]
     if expect_pass and 211 <= pid <= 215:
         assert not any(board)
         assert r.nes[0x781B] == (1 if pid == 211 else 2), pid
@@ -610,8 +607,8 @@ def check_case_label(r, pid):
 
 
 def replay_buckets(recs, sols):
-    from pause_commentary import nt, NT0
     """Drive the real picker and result advance. No writes to game RAM."""
+    from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
     to_menu(r)
 
@@ -855,6 +852,24 @@ def replay_buckets(recs, sols):
                 assert not r.r("P1::vcount") and b"BEST LINES:   02/03" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
+            if pid in (205,207):
+                # A misplaced cap leaves four cells. Only one of the two
+                # misses still has a germ, but both fail Clean Sweep.
+                miss = ([(2,11,0),(0,9,1),(7,9,1)] if pid == 205 else
+                        [(3,6,0),(5,15,1),(3,9,1)])
+                solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
+                r.step(0,12)
+                assert r.r("P1::vcount") == int(pid == 205)
+                assert b"CELLS LEFT:   04/00" in nt(r,NT0)
+                assert not r.nes[active_slot_base(r)+0xC0+pid]
+                tap(BTN_SEL)
+                if pid == 205:
+                    # Instead of clearing both edges first, park the
+                    # middle pair above the two arms of the crossing.
+                    alt = [(3,11,2),(0,9,1),(7,9,1)]
+                    solve_active(r,pid,recs[pid],{"solution":alt},matched=0)
+                    assert not any(r.ram(0x400,128))
+                    tap(BTN_SEL)
             if pid in (199,201):
                 # A scoring opening can strand a germ even after a second clear.
                 wrong = [(6,9,2),(1,12,2)] if pid == 199 else [(1,9,0),(1,12,0)]

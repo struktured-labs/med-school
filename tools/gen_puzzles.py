@@ -1338,7 +1338,16 @@ def clean_sweep(diff, var):
         cols = ['R','r','','','','Y','','']
         pair = (14,1,'yy')
         queue, moves = ['rr','yy'], [(2,0),(3,0)]
-    if diff == 1 and shape == 2:
+    if diff == 1 and var == 1:
+        # Clear both crosses, or hang the final pair between them first.
+        cols = ['YyyBbb', '...Y', '...Y', 'BbbY', 'YyyR', '...R', '...R', 'RrrYyy']
+        queue, moves = ['by', 'yr', 'by'], [(0, 1), (7, 1), (3, 0)]
+    elif diff == 1 and var == 3:
+        # Split the high pair over unequal supports. The upright floor
+        # clear leaves the last crossing for the third drop.
+        cols = ['Br', 'br', '', 'br', 'YyyRrrbbb', '...Yrrr', '...Y', '...Y']
+        queue, moves = ['br', 'br', 'ry'], [(4, 0), (2, 1), (4, 1)]
+    elif diff == 1 and shape == 2:
         cols = ['R..Y','r..Y','...Y','Yyy','Bbb','Y..B','...B','...B']
         if var == 4:
             # Raise the blue crossing. The yellow half must drop into
@@ -1734,8 +1743,7 @@ def main():
     puzzles = []
     solutions = []
     seen_boards = set()
-    easy_layouts = set()
-    sweep_layouts = set()
+    layouts = {}
     endings = []
     for cat in range(14):
         for diff in range(3):
@@ -1768,11 +1776,6 @@ def main():
                     board, queue, par, obj_type, obj_param, speed = BUILDERS[cat](diff, var)
                     sol = solve_puzzle(board, queue, obj_type, obj_param, par)
                 case = cat, diff, var
-                if diff == 0:
-                    occupied = tuple(i for i, cell in enumerate(board) if cell)
-                    shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
-                    assert shape not in easy_layouts, case
-                    easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
                 if 5 <= cat <= 11 and diff == 0 and var % 2 and case != (11,0,5):
                     assert has_losing_clear(board, queue), case
@@ -1792,11 +1795,6 @@ def main():
                 if cat == 1 and diff == 0 and var in (1,2,3,5):
                     assert has_losing_clear(board, queue), case
                     assert solve_puzzle(board, queue, obj_type, obj_param, par, straight=True), case
-                if cat == 11 and diff == 2:
-                    occupied = tuple(i for i,v in enumerate(board) if v)
-                    shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
-                    assert shape not in sweep_layouts, case
-                    sweep_layouts.add(shape)
                 if obj_type in (OBJ_CHAIN_2X, OBJ_COMBO_2L):
                     assert obj_param >= 2, case
                 staged = diff == 1 and cat in (1,2,3)
@@ -1881,6 +1879,16 @@ def main():
                     if cat == 8 and len(targets) == par:
                         verify_release(current, pill, target, var)
                     current, _, _ = lock_capsule(current, pill, *target)
+                # Compare the final occupied cells, after adding clutter.
+                # Neither palette swaps nor reflections count as new layouts.
+                occupied = tuple(i for i, cell in enumerate(board) if cell)
+                shape = min(occupied, tuple(sorted(i ^ 7 for i in occupied)))
+                assert shape not in layouts, (case, layouts.get(shape))
+                layouts[shape] = case
+                if case in ((11,1,1), (11,1,3)):
+                    assert has_losing_clear(board, queue), case
+                    assert not solve_puzzle(board,queue,OBJ_CLEAR_ALL,0,par-1), case
+                    assert not cheap_win(board,queue,par,obj_type,obj_param,3), case
                 sig = (tuple(board), tuple(queue[:par]), obj_type)
                 assert sig not in seen_boards, f"Duplicate puzzle sig cat={cat} diff={diff} var={var}"
                 seen_boards.add(sig)

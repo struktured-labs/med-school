@@ -228,7 +228,8 @@ offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.
 Older profiles start with no time to beat.
 
-Puzzle has 252 cases in fourteen categories. On the picker, SELECT jumps
+Puzzle has 252 cases in fourteen categories. Each has a distinct starting
+layout, even ignoring color and left-right reflections. On the picker, SELECT jumps
 to the next unsolved case, wrapping around at the end. From Random or
 Daily Dose it searches from the beginning within the selected difficulty.
 MIXED includes all cases. When every case in the search is solved, the
@@ -342,7 +343,9 @@ one order earns credit.
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
 it leaves behind. In case 204, turn under the roof and finish upright
-between the two rows. In case 209, clear the higher crossing first to
+between the two rows. In 206 you can park the middle pair before
+removing the two crosses. In 208, split the first pair across uneven
+supports to avoid leaving loose halves. In case 209, clear the higher crossing first to
 drop the other half into the lower one. Hard starts with 48 to 54
 cells and five drops.
 In cases 212 through 216, open both sides with upright three-line clears.
