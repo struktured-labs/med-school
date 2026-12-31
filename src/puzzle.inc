@@ -1467,12 +1467,8 @@ puz_eval_lock:
   lda exp_obj_type
   cmp #OBJ_EMPTY
   bne @other_goal
-  ldx #127
-@empty:
-  lda board1,x
+  jsr occupied_cells
   bne @debris
-  dex
-  bpl @empty
   jmp @passed
 @debris:
   jmp @failed
@@ -1649,16 +1645,7 @@ puz_hold_done:
 :
   cmp #OBJ_EMPTY
   bne @measure
-  ldx #127
-  ldy #0
-@count_cells:
-  lda board1,x
-  beq @next_cell
-  iny
-@next_cell:
-  dex
-  bpl @count_cells
-  tya
+  jsr occupied_cells
   jmp @progress
 @measure:
   jsr puz_measure

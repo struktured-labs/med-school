@@ -66,6 +66,7 @@ exp_puz_rng     = $7822  ; [2] 16-bit xorshift RNG for puzzle randomizer
 exp_cur_waves   = $7824  ; gravity wave counter within current lock
 exp_cursor      = $7825  ; UI cursor row
 exp_dirty       = $7826  ; UI redraw request
+exp_cells       = exp_dirty  ; settled count during play, picker is inactive
 exp_lock_flag   = $7827  ; 1 = capsule just finished resolving (st_check @none)
 exp_orig_mode   = $7828  ; saved cfg_mode
 exp_stars       = $7829  ; stars earned on current lesson (1..3)

@@ -1767,12 +1767,8 @@ trn_eval_lock:
 @empty:
   cmp #OBJ_EMPTY
   bne @chain
-  ldx #127
-@scan:
-  lda board1,x
+  jsr occupied_cells
   bne @miss
-  dex
-  bpl @scan
   jmp @passed
 @chain:
   cmp #OBJ_CHAIN_2X
@@ -2141,16 +2137,7 @@ trn_feedback:
   lda exp_obj_param
   jmp trn_put_number
 @debris:
-  lda #0
-  ldx #127
-@cell:
-  ldy board1,x
-  beq :+
-  clc
-  adc #1
-:
-  dex
-  bpl @cell
+  jsr occupied_cells
   jmp trn_put_number
 trn_show_name:
   lda trn_name_lo,x

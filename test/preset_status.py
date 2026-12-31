@@ -35,6 +35,30 @@ def main():
         r.step(0, 8)
         assert rows(r) == ("LEFT    3", label+" 0/3"), rows(r)
 
+    for idx, move, first, last in (
+        (16,(1,0),"CELLS  12","CELLS  06"),
+        (80,(0,1),"NO CLEARS","CLEAR NOW"),
+    ):
+        r = start(idx)
+        assert rows(r) == ("LEFT    2",first)
+        steer_and_drop(r,*move)
+        r.step(0,10)
+        assert rows(r) == ("LEFT    1",last), rows(r)
+        assert nt(r,NT0)[22*32+1:22*32+10] == last.encode()
+        r.press(BTN_SEL,hold=2,gap=12)
+        wait_for_play(r)
+        r.step(0,8)
+        assert rows(r) == ("LEFT    2",first)
+
+    # The tall opener locks high and starts popping within 100 frames.
+    # Rescanning on the pop frame used to cost an extra display frame.
+    r = start(79)
+    assert rows(r) == ("LEFT    5","CELLS  42")
+    begin = frames(r)
+    r.step(0,100)
+    assert frames(r) - begin == 100 and r.nes[0x7817] == 1
+    assert rows(r) == ("LEFT    4","CELLS  30")
+
     # The adjacent yellow tower is outside the neck. Clearing both tall
     # stacks empties its three occupied cells while the last germ remains.
     r = start(14)

@@ -167,7 +167,10 @@ attempt if a germ survives the drop. Build from opposite ends, save a
 gap for NEXT and trigger the whole cascade with one lock. Last Word
 combines an upright slide with two rows that have to finish together.
 
-During a drill or case, LEFT includes the current capsule. The bottom row
+During a drill or case, LEFT includes the current capsule. Empty-bottle
+goals show CELLS, counting germs and capsule halves already on the board.
+In Hold Fire, NO CLEARS changes to CLEAR NOW on the final capsule.
+For other goals the bottom row
 tracks the best chain wave by wave, counts qualifying drops or attacks,
 or shows the remaining time to the nearest tenth rounded up. Reaching zero
 capsules can still leave a winning volley in flight.

@@ -416,6 +416,13 @@ def play_route(r, board, target):
         r.step(0)
     else:
         raise AssertionError("capsule never arrived")
+    if r.nes[0x7819] in (gp.OBJ_EMPTY, gp.OBJ_HOLD):
+        from preset_status import rows
+        left = r.nes[0x7818] - r.nes[0x7817]
+        goal = "CLEAR NOW" if left == 1 else "NO CLEARS"
+        if r.nes[0x7819] == gp.OBJ_EMPTY:
+            goal = f"CELLS  {sum(map(bool,board)):02}"
+        assert rows(r) == (f"LEFT    {left}",goal), (r.nes[0x7815],rows(r))
     for _ in range(120):
         if r.r("P1::state") != 1:
             break

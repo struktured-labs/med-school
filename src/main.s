@@ -2019,6 +2019,7 @@ preset_status:
   lda exp_caps_par
   sec
   sbc exp_caps_used
+  tay
   ora #'0'
   sta hudbuf+38
   ldx #7
@@ -2029,22 +2030,60 @@ preset_status:
   bpl @budget
 
   lda exp_obj_type
+  cmp #OBJ_HOLD
+  bne :+
+  ldx #(@hold_text-@labels)
+  cpy #1
+  bne @message
+  ldx #(@now_text-@labels)
+@message:
+  ldy #0
+@copy:
+  lda @labels,x
+  sta hudbuf+42,y
+  inx
+  iny
+  cpy #9
+  bne @copy
+  rts
+:
+  cmp #OBJ_EMPTY
+  bne :+
+  ldx #(@cells_text-@labels)
+  jsr @message
+  ; Count settled cells before each throw, including on retry.
+  ; Avoid scanning during a pop, fall or incoming volley.
+  lda P1::state
+  cmp #ST_SPAWN
+  bne @cached
+  jsr occupied_cells
+  sta exp_cells
+@cached:
+  lda exp_cells
+  jsr two_digits
+  sta hudbuf+50
+  stx hudbuf+49
+  rts
+:
   cmp #OBJ_NECK_CLR
   bne :+
+  ldx #(@neck_text-@labels)
+  jsr @message
   jsr neck_occupied
   ora #'0'
   sta hudbuf+50
-  ldx #7
-@occupied:
-  lda @blocked,x
-  sta hudbuf+42,x
-  dex
-  bpl @occupied
   rts
-@blocked: .byte "BLOCKED "
+@labels:
+@hold_text:  .byte "NO CLEARS"
+@now_text:   .byte "CLEAR NOW"
+@cells_text: .byte "CELLS  00"
+@neck_text:  .byte "BLOCKED 0"
+@clock_text: .byte "TIME 0.0S"
 :
   cmp #OBJ_TIME
-  beq @time
+  bne :+
+  jmp @time
+:
   cmp #OBJ_COMBO_2L
   bne :+
   ldx #36
@@ -2105,12 +2144,8 @@ preset_status:
   rts
 @time:
   ; Remaining tenths, rounded up. A lock at exactly zero still qualifies.
-  ldx #8
-@stamp:
-  lda @clock,x
-  sta hudbuf+42,x
-  dex
-  bpl @stamp
+  ldx #(@clock_text-@labels)
+  jsr @message
   ldx exp_obj_param
   lda gframe+1
   sta tmp0
@@ -2148,8 +2183,22 @@ preset_status:
   rts
 @caps:  .byte "LEFT    "
 @goals: .byte "CHAIN ","DROPS ","SENDS ","RELAY ","1X OK ","2X OK ","LINES "
-@clock: .byte "TIME 0.0S"
 .segment "CODE"
+
+; Count the settled bottle only. Live status and both results use
+; the same count as the empty-bottle win check.
+occupied_cells:
+  ldx #127
+  ldy #0
+@scan:
+  lda board1,x
+  beq :+
+  iny
+:
+  dex
+  bpl @scan
+  tya
+  rts
 
 ; Both preset modes check the same eight cells shown on the live HUD.
 ; The falling capsule is outside board1 until lock.
