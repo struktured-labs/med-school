@@ -377,6 +377,9 @@ Coach text in `src/lessons.txt` uses a generated dictionary of repeated
 character pairs. Repeated endings include the end marker, so a single
 byte can print the last few letters and finish a line. The maps compile during the build with the same
 packing as puzzle boards. Each arrow points to the linked partner.
+Bank 2 holds every lesson record alongside the loader. Consecutive
+low-byte addresses give the record length, including a final sentinel.
+Even lesson indices use the low nibble of each objective byte.
 
 Run `python test/on_call.py` for the multi-volley drills and a 120-star save.
 Run `python test/preset_status.py` to check live counters, timing and retries.

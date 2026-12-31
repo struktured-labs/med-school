@@ -2358,30 +2358,6 @@ draw_tutor b1_draw_tutor, 0
 ; -------------------------------------------------------------
 ;  Phase 2 Residency Lessons 1-85 Data (BANK1_RO)
 ; -------------------------------------------------------------
-; The shared loader in Bank 2 points at a packed lesson in Bank 1.
-; Copy exactly its header, capsule queue and compressed board before
-; returning. The first review snapshot reuses this space after launch.
-trn_stage:
-  ldy #0
-  lda (exp_ui_ptr),y
-  and #7
-  lsr
-  clc
-  adc #3                   ; last byte index before board data
-  ldy #2
-  adc (exp_ui_ptr),y
-  tay
-@copy:
-  lda (exp_ui_ptr),y
-  sta TRN_HISTORY,y
-  dey
-  bpl @copy
-  lda #<TRN_HISTORY
-  sta exp_ui_ptr
-  lda #>TRN_HISTORY
-  sta exp_ui_ptr+1
-  rts
-
 .segment "BANK1_RO"
 
 b1_ui_palette:

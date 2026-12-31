@@ -165,12 +165,13 @@ def assemble(source):
     lines += [f'.assert PATH_COUNT = {len(paths)}, error, "incomplete paths"', "trn_paths:"]
     for stage in zip(*paths):
         lines.append("  .byte " + ", ".join(str(n-1) for n in stage))
+    lines.append('.segment "BANK2_RO"')
     for idx, (title, obj, param, speed, queue, board) in enumerate(lessons(source)):
         cells = [(i,v) for i,v in enumerate(board) if v]
         count, data = pack_cells(cells)
-        assert 3 + len(pack_queue(queue)) + count <= 128, title
+        assert 1 + len(pack_queue(queue)) + count < 256, title
         lines += [f"; {title}",
-                  f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}, {count}",
+                  f"lesson {idx}, {len(queue)-1}, {obj}, {param}, {speed}",
                   "  .byte " + ", ".join(map(str, pack_queue(queue)))]
         for start in range(0, len(data), 12):
             lines.append("  .byte " + ", ".join(f"${v:02X}" for v in data[start:start+12]))

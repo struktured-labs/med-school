@@ -19,6 +19,9 @@ def opening(r):
 
 def main():
     source = Path("src/lessons.txt").read_text()
+    objectives = ["OBJ_CLEAR_ALL", "OBJ_CHAIN_2X", "OBJ_COMBO_2L", "OBJ_NECK_CLR",
+                  "OBJ_EMPTY", "OBJ_SEND", "OBJ_TIME", "OBJ_RELAY", "OBJ_RUN",
+                  "OBJ_PULSE", "OBJ_HOLD"]
     maps = list(lessons(source))
     coach = list(cards(source))
     assert len(maps) == TRN_LESSONS
@@ -29,7 +32,7 @@ def main():
             assert lesson not in paths
             paths[lesson] = path
     assert sorted(paths) == list(range(TRN_LESSONS))
-    for idx, (title, _, param, speed, queue, board) in enumerate(maps):
+    for idx, (title, objective, param, speed, queue, board) in enumerate(maps):
         r = Rom(ROM, LAB)
         enter_picker(r)
         for page in (16, 24, 32, 40, 48, 56, 64, 72, 80):
@@ -75,7 +78,8 @@ def main():
             assert not plan.strip(), (title,plan)
         before = opening(r)
         assert before[:2] == (board, queue), title
-        assert (before[2][2], before[3]) == (param, speed), title
+        assert before[2] == [len(queue)-1, objectives.index(objective), param], title
+        assert before[3] == speed, title
         assert any(before[0]) and before[4] == sum(bool(c & 4) for c in before[0])
         if idx in (0, 18, 39):
             time = frames(r)

@@ -1033,24 +1033,20 @@ apply_preset_b2:
 :
   lda trn_rec_lo,x
   sta exp_ui_ptr
-  ; Count low-byte wraps only within this bank's run of lessons.
-  ldy #0
+  lda trn_rec_lo+1,x
+  sec
+  sbc exp_ui_ptr
+  sta exp_tmp0
   lda #>trn_rec_0
-  cpx #TRN_SPLIT
-  bcc @base
-  ldy #TRN_SPLIT
-  lda #>trn_second_base
-@base:
   sta exp_ui_ptr+1
 @walk:
-  cpy exp_lesson
+  cpx #0
   beq @header
-  lda trn_rec_lo+1,y
-  cmp trn_rec_lo,y
-  bcs :+
+  dex
+  lda trn_rec_lo+1,x
+  cmp trn_rec_lo,x
+  bcs @walk
   inc exp_ui_ptr+1
-:
-  iny
   bne @walk
 @case:
   ldx exp_puz_idx
@@ -1103,22 +1099,23 @@ apply_preset_b2:
   iny
   bne @queue
 @header:
-  cpx #TRN_SPLIT
-  bcs :+
-  jsr call_stage_b1
+  stx exp_tmp4             ; X reached zero, no shared route
+  lda exp_lesson
+  lsr
+  tax
+  lda trn_goals_packed,x
+  bcc :+
+  lsr
+  lsr
+  lsr
+  lsr
 :
+  and #15
+  sta exp_obj_type
   ldy #0
   lda (exp_ui_ptr),y
   jsr puz_unpack_flags
   iny
-  lda (exp_ui_ptr),y
-  sta exp_obj_type
-  iny
-  lda (exp_ui_ptr),y
-  sta exp_tmp0             ; Training records include their board length
-  iny
-  lda #0
-  sta exp_tmp4
 @queue:
   ; Clear board1 & mask1
   ldx #0
@@ -1187,9 +1184,7 @@ apply_preset_b2:
   lda exp_mode
   cmp #EXP_TRAINING
   bne @puzzle
-  tya
-  clc
-  adc exp_tmp0
+  lda exp_tmp0
   bne @cells
 @puzzle:
   ldx #0
