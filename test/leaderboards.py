@@ -168,11 +168,12 @@ def check_full_board():
                      ((1000009,1),(1000007,2),(1000005,3),(1000000,255)))
 
 
-def check_result(r, grade, rank, cleared=False):
+def check_result(r, grade, rank, cleared=False, best=False):
     from pause_commentary import nt, NT0
     saved = r.ram(0x6000,0x1800)
     r.step(0, 8)
     page = nt(r,NT0)
+    assert page[417:425] == (b"NEW BEST" if best else b" SCORE  "), page[417:425]
     assert page[513:522] == (f" GRADE {grade} ".encode() if grade else b" "*9)
     assert page[577:586] == (f" RANK  {rank} ".encode() if grade else b" "*9)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
@@ -196,6 +197,15 @@ def check_result_grades():
     assert r.r("P1::level") == 2
     page = nt(r,NT0)
     assert page[513:522] == page[577:586] == b" "*9
+    # Beat the previous level by one hundred. Check both the label
+    # and the digits after the one-frame HUD transfer, then start fresh.
+    r.w(r.L["P1::score"],101)
+    r.w(r.L["P1::state"],5)
+    wait_for_record(r)
+    check_result(r,"S",1,cleared=True,best=True)
+    assert nt(r,NT0)[449:457] == b"00010100"
+    r.press(BTN_START, gap=36)
+    assert r.r("P1::level") == 3 and nt(r,NT0)[417:425] == b" SCORE  "
     # A zero-point result must not inherit the previous rank.
     r.w(r.L["P1::score"],0)
     before = r.ram(0x6000,0x1800)
@@ -234,7 +244,7 @@ def check_insertions(scores, cases):
         assert bytes(r.ram(base+0x20,48)) == b"".join(expected), score
         assert bytes(r.ram(base+0x50,8)) == b"reserved"
         rank = expected.index(new)+1 if new in expected else "-"
-        check_result(r, "S" if score>=100 else "B" if score>=20 else "C", rank)
+        check_result(r, "S" if score>=100 else "B" if score>=20 else "C", rank, best=score > scores[0])
 
 
 def check_puzzle_counters():

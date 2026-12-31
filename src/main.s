@@ -2485,6 +2485,8 @@ solo_rank:
   cmp #2
   beq @show
 @normal:
+  lda #$C1
+  sta hudbuf+18
   lda #$81
   sta hudbuf+29
   lda #$C1
@@ -2523,15 +2525,39 @@ solo_rank:
   clc
   adc #('1'-SV_1P_BOARD/8)
   sta hudbuf+49
+  cmp #'1'
+  bne @done
+  ; A new first place pushed the previous leader to slot two.
+  ; Leave SCORE alone for the first entry on an empty board.
+  lda sram_slot_ptr
+  sta ptr
+  lda sram_slot_ptr+1
+  sta ptr+1
+  ldy #SV_1P_BOARD+8+7
+  lda (ptr),y
+  beq @done
+  ; The score is already visible. Borrow its transfer for one
+  ; frame to replace the heading without another VBlank upload.
+  lda #$A1
+  sta hudbuf+18
+  ldx #7
+@label:
+  lda @best,x
+  sta hudbuf+19,x
+  dex
+  bpl @label
 @done:
   rts
+@best:  .byte "NEW BEST"
 @grade: .byte " GRADE   "
 @rank:  .byte " RANK  - "
 
 solo_clear_status:
   lda P1::state
   cmp #ST_WIN
-  bcs solo_rank                 ; keep the result and START visible
+  bcc :+
+  jmp solo_rank
+:
   cmp #ST_FALL
   bne @check
   lda P1::throw_t
