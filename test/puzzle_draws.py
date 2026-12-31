@@ -370,7 +370,30 @@ def check_next_unsolved():
     print("PASS next unsolved skips grades, crosses categories, wraps and stops")
 
 
+def check_picker_axes():
+    from puzzle_mode import BTN_UP
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START, BTN_DOWN, BTN_DOWN]:
+        r.press(key, hold=2, gap=15)
+    for a,b in ((BTN_RIGHT,BTN_LEFT),(BTN_LEFT,BTN_RIGHT),(BTN_DOWN,BTN_UP)):
+        r.step(a, 24, b)
+        assert (r.r("pad1"),r.r("pad2")) == (a,b)
+        assert r.ram(0x7813,4) == [0,0,0,0] and r.nes[0x7825] == 2
+        r.step(0,6)
+    # Independent axes still combine. Change row first and edit that field.
+    r.step(BTN_UP, 2, BTN_RIGHT)
+    r.step(0,6)
+    assert r.ram(0x7813,4) == [0,1,6,0] and r.nes[0x7825] == 1
+    # One pad holding Left cannot suppress a fresh Right on the other.
+    r.step(BTN_LEFT, 3)
+    assert r.nes[0x7814] == 0
+    r.step(BTN_LEFT, 3, BTN_RIGHT)
+    assert r.nes[0x7814] == 1
+
+
 def main():
+    check_picker_axes()
     check_next_unsolved()
     # $FC falls outside the complete bucket. $8F maps to case 144.
     random_case = launch(3655, 14)

@@ -687,14 +687,6 @@ puz_split_id:
   rts
 
 puz_picker_tick:
-  ; Random and Daily show a description in place of the CASE control.
-  ldx #3
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcc :+
-  dex
-:
-  stx exp_tmp6
   lda padnew
   and #BTN_SELECT
   beq :+
@@ -703,38 +695,36 @@ puz_picker_tick:
   jsr msr_tick
   lda #0
   sta exp_dirty
+  ; Merge fresh edges per axis. A simultaneous disagreement between
+  ; ports cancels only that axis. Diagonals edit the newly selected row.
   lda padnew
-  and #BTN_DOWN
-  beq @nup
-  inc exp_cursor
-  lda exp_cursor
-  cmp exp_tmp6
-  bcc @cd
-  lda #0
-  sta exp_cursor
-@cd:
-  lda #9
-  jsr audio_sfx
-  lda #1
-  sta exp_dirty
-@nup:
-  lda padnew
-  and #BTN_UP
+  and #(BTN_DOWN|BTN_UP)
   beq @nlr
-  lda exp_cursor
-  bne @cu
-  lda exp_tmp6
-  sta exp_cursor
-@cu:
-  dec exp_cursor
-  lda #9
-  jsr audio_sfx
-  lda #1
-  sta exp_dirty
+  cmp #(BTN_DOWN|BTN_UP)
+  beq @nlr
+  ldy #4
+  ldx exp_puz_cat
+  cpx #PUZ_RANDOM
+  bcc :+
+  iny                      ; Random and Daily have no CASE row
+:
+  cmp #BTN_UP
+  jsr puz_adjust
 @nlr:
   lda padnew
   and #(BTN_LEFT|BTN_RIGHT)
   beq @chk_draw
+  cmp #(BTN_LEFT|BTN_RIGHT)
+  beq @chk_draw
+  ldy exp_cursor
+  cpy #1
+  bne :+
+  ldx exp_puz_cat
+  cpx #PUZ_RANDOM
+  bcc :+
+  ldy #3                   ; draw filter replaces difficulty
+:
+  cmp #BTN_LEFT
   jsr puz_adjust
 @chk_draw:
   lda exp_dirty
@@ -805,21 +795,10 @@ puz_picker_tick:
   sta exp_puz_idx
   jmp puz_launch_play
 
-; Cursor rows select category, difficulty, or case. Draw modes
-; substitute their four-way filter for the ordinary difficulty.
+; Y selects field and modulus. Carry set for Up or Left.
 puz_adjust:
-  ldy exp_cursor
-  cpy #1
-  bne :+
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcc :+
-  ldy #3
-:
   ldx @field,y
-  lda padnew
-  and #BTN_RIGHT
-  beq @left
+  bcs @left
   inc exp_puz_cat,x
   lda exp_puz_cat,x
   cmp @limit,y
@@ -835,13 +814,17 @@ puz_adjust:
 :
   dec exp_puz_cat,x
 @ok:
+  inc exp_dirty
   lda #10
-  jsr msr_sfx
-  lda #1
-  sta exp_dirty
-  rts
-@field: .byte 0, exp_puz_diff-exp_puz_cat, exp_puz_sub-exp_puz_cat, puz_filter-exp_puz_cat
-@limit: .byte PUZ_DAILY+1, 3, PUZ_PER_BUCKET, 4
+  cpy #4
+  bcc :+
+  lda #9
+:
+  jmp msr_sfx
+@field:
+  .byte 0, exp_puz_diff-exp_puz_cat, exp_puz_sub-exp_puz_cat, puz_filter-exp_puz_cat
+  .byte exp_cursor-exp_puz_cat, exp_cursor-exp_puz_cat
+@limit: .byte PUZ_DAILY+1, 3, PUZ_PER_BUCKET, 4, 3, 2
 
 puz_launch_play:
   lda #EXP_PUZZLE
