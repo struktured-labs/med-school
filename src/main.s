@@ -2755,23 +2755,38 @@ upload_tile2_loop:
 upload_hi: .byte $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23, $21, $21, $21, $21, $21, $21, $22, $22, $22, $22, $22, $22, $22, $22, $23, $23
 upload_lo: .byte $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $4C, $6C, $8C, $AC, $CC, $EC, $0C, $2C, $44, $64, $84, $A4, $C4, $E4, $04, $24, $44, $64, $84, $A4, $C4, $E4, $04, $24, $54, $74, $94, $B4, $D4, $F4, $14, $34, $54, $74, $94, $B4, $D4, $F4, $14, $34
 
-; Only the two player drivers call these helpers. Keep the search
-; and its bit-reversal table in the same bank as both drivers.
 .segment "BANK0"
-; A = legal-anchor mask of row X for orientation Y  (preserves X, Y)
-mask_of:
+; Both drivers search the same scratch page, one player at a time.
+; Test x=tmp4, orientation=tmp5 on row pl_yy. Carry marks a candidate
+; in pl_sc. On failure Z distinguishes illegal (kick) from legal (no kick).
+in_sc_legal:
+  ldx pl_yy
   cpx #16
-  bcs @z
+  bcs @illegal
+  ldy tmp5
   tya
   and #1
-  bne @v
+  bne @vertical
   lda PL_LH,x
-  rts
-@v:
+  jmp @test
+@vertical:
   lda PL_LV,x
+@test:
+  ldx tmp4
+  and bit_tab,x
+  beq @illegal
+  lda pl_sc,y
+  and bit_tab,x
+  beq @outside
+  sec
   rts
-@z:
+@outside:
+  lda #1
+  clc
+  rts
+@illegal:
   lda #0
+  clc
   rts
 
 ; Both quarter turns lead to the two orientations of opposite

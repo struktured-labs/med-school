@@ -3123,7 +3123,7 @@ rot_result:
   sta tmp5
   lda px
   sta tmp4
-  jsr in_sc_legal_l
+  jsr in_sc_legal
   bcs @y
   bne @n                   ; legal but not in pl_sc
   lda tmp5
@@ -3135,31 +3135,4 @@ rot_result:
   jmp in_sc_legal
 @y: rts
 @n: clc
-  rts
-
-; (tmp4 = x, tmp5 = o) at row pl_yy: C=1 if legal and in pl_sc
-in_sc_legal:
-  jsr in_sc_legal_l
-  rts
-; same, but on C=0 also returns Z=1 when the state was ILLEGAL (Z=0: legal, not in set)
-in_sc_legal_l:
-  ldx pl_yy
-  ldy tmp5
-  jsr mask_of
-  ldx tmp4
-  and bit_tab,x
-  beq @ill
-  ldy tmp5
-  lda pl_sc,y
-  and bit_tab,x
-  beq @nin
-  sec
-  rts
-@nin:
-  lda #1                   ; Z=0
-  clc
-  rts
-@ill:
-  lda #0                   ; Z=1
-  clc
   rts
