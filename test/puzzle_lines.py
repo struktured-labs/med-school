@@ -30,6 +30,14 @@ def check_cartridge():
     from puzzle_mode import Rom, ROM, LAB
     r = Rom(ROM, LAB)
     r.start_game(3,1,27,37,mode=2,level2=3,nocopro=True)
+    # mode=2 precedes nametable decompression, full uploads and music.
+    # Capture a live game tick so the scan budget excludes screen setup.
+    for _ in range(20):
+        if r.r("gframe"):
+            break
+        r.step()
+    assert r.r("mode") == 2 and r.r("gframe") == 1
+    assert all(r.r(side+"state") == 1 for side in ("P1::","P2::"))
     initial = r.nes.save()
     rng = random.Random(872)
     cases = [[0]*128, [1]*128, [1]*4+[2]*4+[0]*120,
@@ -47,7 +55,7 @@ def check_cartridge():
             for name,v in (("state",2),("lines",0),("from_lock",0),("vcount",gp.count_viruses(board))):
                 r.w(r.L[side+name],v)
         mask,colors = check(board)
-        for _ in range(6):
+        for _ in range(3):
             r.step(0)
             if all(r.r(side+"state")!=2 for side in ("P1::","P2::")):
                 break

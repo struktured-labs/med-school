@@ -117,6 +117,37 @@ def check_par(title, objective, opening, study):
     visit(board, [])
 
 
+def check_turns(study, queue):
+    left, right = divmod(queue[0], 3)
+    assert study[6*32+24:6*32+30] == bytes((0xE5+left,0xE9+right,32,0xED+left,32,0xED+right))
+    assert study[7*32+27:7*32+30] == bytes((0xF1+right,32,0xF1+left))
+    assert study[8*32+27:8*32+30] == b"A B"
+    assert study[0x3CE] & 0xF0 == 0 and study[0x3CF] == 0x8A
+
+
+def check_live_turns(r, study):
+    # Launch the same first drill twice. Check the actual linked halves
+    # before the clear scan, independently of the queue-to-tile rules.
+    state = r.nes.save()
+    for button, col in ((BTN_A, 27), (BTN_B, 29)):
+        r.nes.load(state)
+        for _ in range(80):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        r.press(button, hold=1, gap=1)
+        for _ in range(120):
+            if r.r("P1::state") == 2:
+                break
+            r.step(BTN_DOWN)
+        assert r.r("P1::state") == 2
+        base = 0x400 + r.r("P1::py")*8 + r.r("P1::px")
+        top, bottom = r.nes[base-8], r.nes[base]
+        assert (top >> 4, bottom >> 4) == (2, 1)
+        assert (top & 3, bottom & 3) == (study[6*32+col] & 3, study[7*32+col] & 3)
+    r.nes.load(state)
+
+
 def main():
     source = Path("src/lessons.txt").read_text()
     objectives = ["OBJ_CLEAR_ALL", "OBJ_CHAIN_2X", "OBJ_COMBO_2L", "OBJ_NECK_CLR",
@@ -190,11 +221,12 @@ def main():
         r.press(BTN_RIGHT, gap=12)
         assert r.nes[0x782F] == 2
         study = nt(r,NT0)
+        check_turns(study, queue)
         plan = study[4*32+3:4*32+28]
         if len(queue) > 3:
             icons = [bytes((0xE5+pill//3,0xE9+pill%3)) for pill in queue[:-1]]
             assert plan == (b"PLAN " + b" ".join(icons)).ljust(25), (title, plan)
-            assert study[0x3CA:0x3CF] == bytes((0,0xA0,0xA0,0xA0,0x80))
+            assert study[0x3CA:0x3CF] == bytes((0,0xA0,0xA0,0xA0,0))
         else:
             assert not plan.strip(), (title,plan)
         before = opening(r)
@@ -219,6 +251,8 @@ def main():
         wait_for_play(r)
         assert r.ram(0x7810, 3) == [1, 0, idx] and frames(r) < 15
         assert opening(r) == before, idx
+        if idx == 0:
+            check_live_turns(r, study)
         instructor = (b"GRAD",b"MONITR",b"PILL",b"BANDGE",b"PETRI")[r.r("P1::avatar")]
         assert instructor == coach[idx][2].split()[-1].encode(), title
         assert screen[7*32+4:7*32+10].strip() == instructor, (idx,instructor)

@@ -179,6 +179,10 @@ def check_opposing_edges(r):
 def check_picker_edges():
     r = Rom(ROM, LAB)
     enter_picker(r)
+    from pause_commentary import nt, NT0
+    screen = nt(r, NT0)
+    for row, title in ((11, b"JUNK CAPSULE PARK"), (12, b"2X CHAIN REACTION")):
+        assert screen[row*32+8:row*32+30] == title + b" (-) "
     for one, two, expected in (
         (BTN_UP, BTN_DOWN, 0),
         (BTN_RIGHT, BTN_LEFT | BTN_DOWN, 1),

@@ -238,6 +238,13 @@ trn_emit:
 ; -------------------------------------------------------------
 ;  Residency Lesson Picker (ESCR_TRN_PICK)
 ; -------------------------------------------------------------
+trn_list_number:
+  jsr trn_number
+  lda #'.'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  rts
 trn_number:
   clc
   adc #1
@@ -304,14 +311,8 @@ trn_picker_draw:
   sta exp_tmp7
   sta exp_tmp6
 @lrow:
-  ; row = 6 + lesson within page
   lda exp_tmp6
-  sec
-  sbc exp_tmp7
-  clc
-  adc #6
-  ldx #3
-  jsr ui_set_rc
+  jsr trn_arrow
   lda exp_tmp6
   cmp exp_lesson
   bne @na
@@ -322,23 +323,15 @@ trn_picker_draw:
 @pa:
   sta PPUDATA
   lda exp_tmp6
-  jsr trn_number
-  lda #'.'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr trn_list_number
   ; Lesson name (up to 17 characters)
   ldx exp_tmp6
   jsr trn_show_name
 
-  ; Advanced records are one page above the linear offset.
+  ; Leave a column between even a 17-letter title and its grade.
   lda exp_tmp6
-  sec
-  sbc exp_tmp7
-  clc
-  adc #6
-  ldx #25
-  jsr ui_set_rc
+  ldx #26
+  jsr trn_list_position
   lda #'('
   sta PPUDATA
   ldx exp_tmp6
@@ -499,13 +492,14 @@ trn_write:
 trn_written:
   rts
 trn_arrow:
+  ldx #3
+trn_list_position:
   cmp #TRN_FIRST_PAGE
   bcc :+
   and #7
 :
   clc
   adc #6
-  ldx #3
   jmp ui_set_rc
 
 trn_board_text:
@@ -1273,11 +1267,7 @@ trn_study:
   jmp @boards
 @lesson:
   lda exp_lesson
-  jsr trn_number
-  lda #'.'
-  sta PPUDATA
-  lda #' '
-  sta PPUDATA
+  jsr trn_list_number
   lda trn_mirror
   beq @title
   ldx #17
@@ -1358,7 +1348,7 @@ trn_study:
   sta PPUDATA
   sta PPUDATA
   sta PPUDATA
-  lda #$80
+  lda #0
   sta PPUDATA
   lda #4
   ldx #3
@@ -1389,6 +1379,38 @@ trn_study:
   jsr @text
   ldy pills+1
   jsr @pill
+  ; Show each first turn from spawn. A puts the left half on top,
+  ; B puts the right half on top. Mirror keeps the capsule order.
+  lda #' '
+  sta PPUDATA
+  lda pill_a,y
+  ora #$EC
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda pill_b,y
+  ora #$EC
+  sta PPUDATA
+  lda #7
+  ldx #27
+  jsr ui_set_rc
+  lda pill_b,y
+  ora #$F0
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda pill_a,y
+  ora #$F0
+  sta PPUDATA
+  lda #8
+  ldx #27
+  jsr ui_set_rc
+  lda #'A'
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  lda #'B'
+  sta PPUDATA
   lda #9
   ldx #15
   jsr ui_set_rc
@@ -1826,7 +1848,7 @@ trn_study:
 @plan_label: .byte "PLAN"
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
-  .byte $AA,$0A,$0A,$AA,$AA,$AA,$8A,$AA
+  .byte $AA,$0A,$0A,$AA,$AA,$AA,$0A,$8A
   .byte $AA,$00,$00,$AA,$AA,$AA,$A8,$AA
   .byte $AA,$00,$00,$AA,$55,$55,$55,$AA
   .byte $AA,$00,$00,$AA,$22,$00,$88,$AA

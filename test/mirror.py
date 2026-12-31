@@ -6,7 +6,7 @@ from pause_commentary import nt, NT0
 from puzzle_mode import steer_and_drop
 import chief_rounds, on_call, link_lab, endurance, pulse, overtime, zero_waste, finals
 from pathlib import Path
-from study_board import lessons, incoming
+from study_board import lessons, incoming, check_turns
 from fellowship import old_profile, frames
 from mmc1_sram import verify_slot
 
@@ -80,6 +80,7 @@ def main():
         assert b'MIRROR GRADE -' in nt(r,NT0), title
         assert r.ram(0x400,128) == board, title
         assert r.ram(0x311,len(queue)) == queue
+        check_turns(nt(r,NT0), queue)
         deliveries = incoming(nt(r,NT0))
         if i == 30:
             # Original volley hits columns 1,3,5,7 in zero-based notation.
