@@ -923,6 +923,8 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   SPEED UP appears in solo and VS when a ten-lock step shortens the fall interval.
   Neighboring settings with the same interval stay quiet. The notice timer
   pauses during throws and clears, and the Silent build shows it too.
+  If a VS junk warning interrupts SPEED UP, the remaining time resumes
+  once the junk settles and you regain control.
 
 ## Readability and top-out clarity (Dec 2026)
 - Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.

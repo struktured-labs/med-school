@@ -580,6 +580,7 @@ st_fall:
   lda speed_notice
   beq :+
   lda throw_t
+  ora gq_n+PNUM            ; JUNK has the banner until delivery
   bne :+
   dec speed_notice
 :

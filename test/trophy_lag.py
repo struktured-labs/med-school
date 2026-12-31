@@ -87,6 +87,38 @@ def check_incoming():
     print("PASS VS queued attack counts, pause, result priority and delivery")
 
 
+def check_interrupted_speed_notice():
+    # A tenth lock starts SPEED UP. The other player's double
+    # interrupts it partway through the next controllable capsule.
+    for receiver in (0, 1):
+        game = Rom(ROM, LAB)
+        game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+        game.step(0, 42)
+        setup_combo(game, 2-receiver, 2)
+        player = f"P{receiver+1}::"
+        for i in range(128):
+            game.w(0x400+256*receiver+i, 5 if i == 127 else 0)
+        for key, value in (("py", 15), ("pcnt", 69), ("locked", 9), ("vcount", 1)):
+            game.w(game.L[player+key], value)
+        game.step(4*receiver, 28, 4*(1-receiver))
+        assert banners(game)[receiver] == b"SPEED UP"
+        game.step(0, 100)
+        assert banners(game)[receiver] == b"JUNK   2"
+        game.step(4*(1-receiver), 40, 4*receiver)
+        assert game.r(player+"state") == 4  # junk in flight
+        assert banners(game)[receiver] == b" "*8
+        for _ in range(320):
+            if game.r(player+"state") == 1 and not game.r(player+"throw_t"):
+                break
+            game.step()
+        assert game.r(player+"state") == 1 and not game.r(player+"throw_t")
+        game.step(0, 20)
+        assert banners(game)[receiver] == b"SPEED UP"
+        game.step(0, 15)
+        assert banners(game)[receiver] == b" "*8  # resumed, not restarted
+    print("PASS VS junk warnings suspend and resume speed notices")
+
+
 def check_headers():
     # Independent levels, all speeds, and both kinds of opponent.
     for mode, roles in ((1, (b"1P HUMAN", b"2P   CPU")),
@@ -374,6 +406,7 @@ def check_simultaneous_clear():
     print("PASS simultaneous last clears and staggered zero-germ finishes")
 
 
+check_interrupted_speed_notice()
 check_double_top_out()
 check_simultaneous_clear()
 check_falling_warning()

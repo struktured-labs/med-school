@@ -2961,9 +2961,13 @@ vs_banner:
   bne @attack
   cpy #0
   bne :+
+  lda P1::junk_warning
+  bmi @blank
   lda P1::speed_notice
   jmp @notice
 :
+  lda P2::junk_warning
+  bmi @blank
   lda P2::speed_notice
 @notice:
   beq @blank
