@@ -271,9 +271,9 @@ puz_refresh_staged:
 puz_nmi_refresh:
   lda #0
   sta PPUMASK
-  lda #11
+  ldx #<(11*32+19)
   jsr puz_clear_selector
-  lda #14
+  ldx #<(14*32+19)
   jsr puz_clear_selector
   lda #1
   pha
@@ -299,26 +299,21 @@ puz_show_category:
   adc exp_tmp0             ; *12
   tax
   ldy #12
-@cn:
+puz_write_field:
   lda puz_cat_names,x
   sta PPUDATA
   inx
   dey
-  bne @cn
+  bne puz_write_field
   rts
 
 puz_show_difficulty:
-  asl a
-  asl a                    ; *4
+  asl
+  asl                       ; four letters per tier, carry clear
+  adc #puz_diff_names-puz_cat_names
   tax
   ldy #4
-@dn:
-  lda puz_diff_names,x
-  sta PPUDATA
-  inx
-  dey
-  bne @dn
-  rts
+  jmp puz_write_field
 
 puz_picker_draw:
   jsr puz_count_tiers
@@ -552,24 +547,25 @@ puz_selector_label:
   lda @offset,x
   tax
   ldy #11
-@write:
-  lda @labels,x
-  sta PPUDATA
-  inx
-  dey
-  bne @write
-  rts
+  jmp puz_write_field
 @address: .byte <(8*32+3), <(11*32+3), <(14*32+3)
-@offset: .byte 0,11,22
-@labels: .byte " CATEGORY: "," DIFF:     "," CASE:     "
+@offset:
+  .repeat 3, row
+    .byte puz_fields-puz_cat_names + row*11
+  .endrepeat
 
+; Rows 11 and 14 always replace the selector, label and at least
+; four characters of value. Clear only columns 19..29 in VBlank.
 puz_clear_selector:
-  ldx #3
-  jsr ui_set_rc
+  lda #$21
+  sta PPUADDR
+  stx PPUADDR
+  ldx #11
   lda #' '
-.repeat 27
+:
   sta PPUDATA
-.endrepeat
+  dex
+  bne :-
   rts
 
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
@@ -2157,6 +2153,9 @@ puz_diff_names:
   .byte "EASY"
   .byte "MED "
   .byte "HARD"
+puz_fields:
+  .byte " CATEGORY: "," DIFF:     "," CASE:     "
+  .assert *-puz_cat_names <= 256, error, "selector text exceeds one-byte offsets"
 
 str_puz_all:      .byte "MIXED",0
 str_filtered:     .byte "RANDOM / 84",0

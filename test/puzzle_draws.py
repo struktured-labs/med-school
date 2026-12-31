@@ -176,6 +176,30 @@ def check_repeat_draws():
     print("PASS Random Case skips immediate repeats in all four filters")
 
 
+def check_shorter_rows():
+    from pause_commentary import nt, NT0
+    from puzzle_mode import BTN_UP
+    r = Rom(ROM, LAB)
+    to_menu(r)
+    for key in [BTN_RIGHT]*5 + [BTN_START]:
+        r.press(key, gap=12)
+    # The longest case value ends at column 29. Check every trailing
+    # space after changing category and after shortening a mixed draw.
+    for key, diff, case in (
+        (BTN_LEFT, b"MIXED", b"5-CASE GAUNTLET"),
+        (BTN_LEFT, b"MIXED", b"RANDOM / 252"),
+        (BTN_DOWN, b"MIXED", b"RANDOM / 252"),
+        (BTN_RIGHT, b"EASY", b"RANDOM / 84"),
+        (BTN_UP, b"EASY", b"RANDOM / 84"),
+        (BTN_RIGHT, b"EASY", b"5-CASE GAUNTLET"),
+        (BTN_RIGHT, b"EASY PAR 1", b"1/6 N01 (-)"),
+    ):
+        r.press(key, gap=8)
+        screen = nt(r, NT0)
+        for row, value in ((11, diff), (14, case)):
+            assert screen[row*32+15:row*32+30] == value.ljust(15), (key,row,screen[row*32:row*32+32])
+
+
 def check_tutor_clearance():
     from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
@@ -399,6 +423,7 @@ if __name__ == "__main__":
     check_repeat_actions()
     check_tier_totals()
     check_tutor_clearance()
+    check_shorter_rows()
     check_filtered_search()
     main()
     check_hard_run()
