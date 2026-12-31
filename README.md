@@ -171,7 +171,8 @@ target and how many drops hit it. Finish with two floor slides in Two
 Pockets and a seven-drop sequence in Final Pulse.
 
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.
-Double Dive needs a floor slide on each side. In Late Cut, flip the first
+Double Dive starts with an upright slide two rows above the floor.
+Keep the red pair flat for the lower opening. In Late Cut, flip the first
 pair flat with red on the left. That saves time as you release a
 hanging half and slide under the opposite roof. Last Second combines a
 vertical clear, a floor slide and a chain. The clock includes the time
@@ -204,7 +205,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81 and 83 use $32A–$341 in that order. Earlier times remain in the
+81, 83 and 67 use $32A–$343 in that order. Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.

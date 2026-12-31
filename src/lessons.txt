@@ -838,14 +838,16 @@ r y . . . . b y
 R Y b r y b B Y
 
 67 DOUBLE DIVE
-TUCK BOTH PAIRS.
-DROP DOWN THE CENTER.
-SLIDE AT THE FLOOR.
+TURN YELLOW UPRIGHT.
+SLIDE LEFT TWO ROWS UP.
+TUCK RED RIGHT AT FLOOR.
 CLEAR IN 4 SECONDS
 OBJ_TIME 4 2 yy rr by PILL
-b r . . . . y b
-y b> r< . . b> r< y
-Y y . . . . r R
+. b> r< . . . . .
+. r  .  . . . . b
+y b  .  . . . y r
+y r  Y  . . b> r< y
+y b  y  . . . r R
 
 68 STEP DOWN
 CLEAR RED FIRST.

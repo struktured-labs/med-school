@@ -117,6 +117,10 @@ trn_time_address:
   adc #>SV_TRN_TIME
   sta exp_ui_ptr+1
   lda exp_lesson
+  cmp #66
+  bne :+
+  lda #97                   ; Double Dive used two flat slides
+:
   cmp #80
   bne @gap
   lda #95                   ; Level First once allowed a one-drop finish

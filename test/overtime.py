@@ -9,7 +9,7 @@ from pause_commentary import nt, NT0
 ROUTES = [
     [(1,1),(6,1)],
     [(0,2),(6,0)],
-    [(2,0,3),(4,0,3)],
+    [(2,3,3,13),(4,0,3)],
     [(1,0),(6,1)],
     [(1,1),(4,0,3)],
     [(6,1),(7,1),(2,0,3)],
@@ -63,7 +63,16 @@ def main():
         select_lesson(r,64+i)
         limit = (4,4,4,4,5,6,6,6)[i]*60
         grade = 0x380 + 4*i
-        clock = 0x300 + 2*i
+        clock = 0x342 if i == 2 else 0x300 + 2*i
+        if i == 2:
+            # The former two-slide route and a tempting loose triple
+            # each leave the sheltered yellow germ in place.
+            for opener, left, lines in (((2,0,3), 2, 0), ((0,0), 1, 1)):
+                attempt(r,[opener,(4,0,3)])
+                assert r.nes[0x781E] == 2 and r.r("P1::vcount") == left
+                assert r.nes[0x781C] == lines and frames(r) < limit
+                assert r.nes[0x400+14*8+2] == 6
+                retry_from_result(r)
         # A miss on the last placement and a late but complete clear
         # must both fail without awarding a personal record.
         attempt(r, route[:-1]+[(3,0)])
@@ -103,7 +112,8 @@ def main():
     assert r.ram(base+0x15,2) == [72,216]
     assert bytes(r.ram(base+0x80,0x280)) == profile[0x80:0x300]
     for i,t in enumerate(times):
-        assert int.from_bytes(r.ram(base+0x300+2*i,2),"little") == t
+        clock = 0x342 if i == 2 else 0x300 + 2*i
+        assert int.from_bytes(r.ram(base+clock,2),"little") == t
     r.w(base+0x39F,0)
     r.nes.reset()
     r.step(0,40)

@@ -47,6 +47,10 @@ def check_par(title, objective, opening, study):
     # removed the board must still require every advertised drop.
     if objective in ("OBJ_HOLD", "OBJ_TIME"):
         goal = gp.OBJ_CLEAR_ALL
+    if lesson == 67:
+        # Even without the deadline, neither roof can be bypassed.
+        assert not gp.solve_puzzle(board, queue, goal, target, par, max_tucks=1)
+        assert not gp.cheap_win(board, queue, par, goal, target, 2)
     if not batches:
         short = gp.solve_puzzle(board, queue, goal, target, par-1)
         assert not short, (title,short)
