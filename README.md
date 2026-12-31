@@ -16,7 +16,10 @@ Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304
 To leave a solo or versus game, press START and then B on the pause
 chart. Press A on the same controller to return to setup without recording
 the unfinished stage. B cancels. START resumes play. SELECT cancels the
-prompt and shows the frozen board.
+prompt and shows the frozen board. On that board you can release
+and re-press a direction or rotation button and hold it through START
+to prepare a move for the first playable frame. Keeping a rotation
+button held continuously through pause does not turn the pair again.
 
 ## Residency and Case Files
 
@@ -805,6 +808,8 @@ Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
 with three wins. Records shows VS CPU WINS for matches you won against
 the computer, up to 255. The deciding round saves the win immediately.
 Local two-player games and CPU exhibitions leave the count unchanged.
+In human matches the footer names the side one win away from victory.
+At 2–2 it reads LAST ROUND.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
 advance automatically. Each bottle shows who controls it, the starting level and

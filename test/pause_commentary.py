@@ -436,6 +436,57 @@ def canonical(t):
 def same_screen(a, b):
     return all(canonical(x) == canonical(y) for x, y in zip(a, b))
 
+def test_resume_edges():
+    # Releasing a button during pause must rearm it. A continuous
+    # hold, or a tap released before resuming, must not repeat.
+    for mode, port in ((0, 1), (1, 2), (2, 1), (2, 2)):
+        r = Rom(ROM, LAB)
+        r.start_game(3, 0, 34, 37, mode=mode, level2=3, nocopro=True)
+        r.step(0, 55)
+        initial = r.nes.save()
+        side = "P2::" if mode == 2 and port == 2 else "P1::"
+        def play(keys, count=1):
+            r.step(keys if port == 1 else 0, count, keys if port == 2 else 0)
+        for key, field, first, second in ((128,"po",3,2), (64,"po",1,2),
+                                           (1,"px",4,5), (2,"px",2,1)):
+            for action in ("repress", "hold", "tap"):
+                r.nes.load(initial)
+                play(key)
+                assert r.r(side+field) == first
+                held = key if action == "hold" else 0
+                play(START | held, 4)
+                play(held, 28)
+                play(0x20 | held, 4)  # frozen board allows B
+                play(held, 8)
+                assert r.r("paused") and r.r("pc_view") == 3, (mode, port, key, action, r.r("pc_view"))
+                play(key, 4)
+                end = 0 if action == "tap" else key
+                play(end, 3)
+                assert r.r(side+field) == first
+                play(START | end)
+                play(end, 2)
+                expected = second if action == "repress" else first
+                assert not r.r("paused")
+                assert r.r(side+field) == expected, (mode, port, key, action, r.r(side+field))
+    # START redraws the chart over multiple video frames. Release
+    # for only one frame, including each of the redraw samples.
+    r = Rom(ROM, LAB)
+    r.start_game(3, 0, 34, 37, mode=0)
+    r.step(0, 55)
+    r.step(0x80)
+    initial = r.nes.save()
+    for release in range(8):
+        r.nes.load(initial)
+        for tick in range(9):
+            r.step((0 if tick == release else 0x80) | (START if tick == 0 else 0))
+        r.step(0x80, 12)
+        assert r.r("paused") and r.r("P1::po") == 3
+        r.step(START | 0x80)
+        r.step(0x80, 3)
+        assert not r.r("paused") and r.r("P1::po") == 2, release
+    print("PASS held, tapped and re-pressed controls across pause on each human port")
+
+
 def test_cancel_and_determinism():
     for mode in [0, 1, 2]:
         a, b = boot(mode), boot(mode)
@@ -672,6 +723,7 @@ if __name__ == "__main__":
         test_start_edges()
         test_chart_transition_frames()
         test_chart_entry_edges()
+        test_resume_edges()
         test_quit()
         test_soft_reset()
     if failures:

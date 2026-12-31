@@ -195,6 +195,35 @@ def check_top_out():
     print("PASS VS top-out reason for both spawn cells, direct and junk, round and match")
 
 
+def check_decider():
+    # Play both paths to 2-2. Drive the real round transitions and
+    # verify that advancing, pausing and finishing replace the footer.
+    for leader in (1, 2):
+        game = Rom(ROM, LAB)
+        game.start_game(3, 0, 34, 37, mode=2, level2=3)
+        game.step(0, 32)
+        for i, winner in enumerate((leader, leader, 3-leader, 3-leader, leader)):
+            cue = (b"MED SCHOOL" if i < 2 else
+                   b"LAST ROUND" if i == 4 else f"{leader}P CAN WIN".encode())
+            assert game.r("round_no") == i+1
+            assert nt(game, NT0)[907:917] == cue, (leader, i, nt(game, NT0)[907:917])
+            if i >= 2:
+                pause(game)
+                game.step(0, 32)
+                assert game.r("paused")
+                pause(game)
+                game.step(0, 8)
+                assert nt(game, NT0)[907:917] == cue
+            game.w(game.L[f"P{winner}::state"], 5)
+            game.step(0, 10)
+            assert nt(game, NT0)[907:917] == (b"START:MENU" if i == 4 else b"START:NEXT")
+            game.press(0x10)
+            game.step(0, 45)
+        assert game.r("mode") == 1
+    print("PASS VS match point on either side and tied final round")
+
+
+check_decider()
 check_top_out()
 check_incoming()
 check_headers()

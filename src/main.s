@@ -308,6 +308,7 @@ set_single:
 
 .assert pad2 = pad1+1 .and padprev2 = padprev+1, error, "pad stride"
 paused_controls:
+  jsr pause_releases
   lda exp_mode
   cmp #EXP_PUZZLE
   bne @normal
@@ -385,7 +386,7 @@ pause_poll:
   beq :+
   jmp game_tick
 :
-  rts
+  jmp pause_releases
 
 preset_solo:
   lda #0
@@ -628,6 +629,30 @@ read_stable:
   dec tmp2
   bne @r
 @ok:
+  rts
+
+; Forget released human buttons without ticking movement or DAS.
+; Continuous holds keep their history. A released button held again
+; on the first playable frame must produce a fresh shift or turn.
+pause_releases:
+  lda exp_mode
+  bne @done
+  lda game_mode
+  cmp #2
+  bcc @shared
+  bne @done                 ; CPU exhibition
+  lda pad2
+  and P2::prev
+  sta P2::prev
+  lda pad1
+  jmp @human
+@shared:
+  lda pad1
+  ora pad2
+@human:
+  and P1::prev
+  sta P1::prev
+@done:
   rts
 
 read_pads:
@@ -1397,6 +1422,44 @@ cpu_pick_rand:
 .segment "BANK0"
 ; Rendering is off here. Leave rows 3-5 to the live counters and banners.
 draw_vs_headers:
+  ; During interactive play the result prompt takes over this same
+  ; ten-tile footer. Paint it once while the display is off.
+  lda game_mode
+  cmp #3
+  bcs @roles
+  ldx #0
+  lda P1::wins
+  cmp #WIN_TARGET-1
+  bcc @second
+  ldx #10
+@second:
+  lda P2::wins
+  cmp #WIN_TARGET-1
+  bcs @p2
+  cpx #0
+  beq @roles
+  bne @footer
+@p2:
+  txa
+  clc
+  adc #20
+  tax
+@footer:
+  lda #>($2000+28*32+11)
+  sta PPUADDR
+  lda #<($2000+28*32+11)
+  sta PPUADDR
+  ldy #10
+@tile:
+  lda @points-10,x
+  sta PPUDATA
+  inx
+  dey
+  bne @tile
+  beq @roles
+@points:
+  .byte "1P CAN WIN","2P CAN WIN","LAST ROUND"
+@roles:
   ldx #0
   ldy #$27              ; player 1, row 1 column 7
   jsr @side
@@ -1619,6 +1682,7 @@ game_tick:
   beq @tp
   jmp enter_title
 @tp:
+  jsr pause_releases
   lda paused
   eor #1
   sta paused

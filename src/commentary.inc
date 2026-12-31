@@ -109,6 +109,7 @@ pc_present:
 ; B can abandon a drill, so it needs a fresh tap on the visible chart.
 pc_sample_release:
   jsr read_pads
+  jsr pause_releases
   .assert pad2 = pad1+1 .and padprev2 = padprev+1, error, "pad history layout"
   ldx #1
 @port:
