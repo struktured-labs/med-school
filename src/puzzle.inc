@@ -1229,7 +1229,6 @@ apply_preset_b2:
   jsr puz_unpack_queue
   ; Fill rest of pills[x..127] with last pill ID
 @qfill:
-  lda exp_tmp2
   sta pills,x
   inx
   bpl @qfill
@@ -1465,47 +1464,36 @@ apply_preset_b2:
 ; A = par, Y = first packed pair. Return X after the preview,
 ; Y at the following data, A = last pill. Also used while browsing.
 puz_unpack_queue:
-  ; Fill pills[1..par+1] with puzzle queue (repeat last for remaining slots)
-  clc
-  adc #1
-  sta exp_tmp1             ; qlen = par + 1
+  sta exp_tmp1             ; remaining pills minus one, counting NEXT
   ldx #1
-@ql:
+@pair:
   lda (exp_ui_ptr),y
-  iny
-  sta exp_tmp2
   and #$0F
-  sta pills,x
-  inx
-  dec exp_tmp1
-  beq @last
-  lda exp_tmp2
+  jsr @emit
+  bmi @odd
+  lda (exp_ui_ptr),y
   lsr
   lsr
   lsr
   lsr
-  sta pills,x
-  inx
-  dec exp_tmp1
-  bne @ql
-@last:
-  ; The shared queue advances each color once, including NEXT.
+  iny
+  jsr @emit
+  bpl @pair
+  rts
+@odd:
+  iny                      ; high nibble may hold turns, not a pill
+  rts
+@emit:
   sty exp_tmp3
   ldy exp_tmp4
-  beq @unchanged
-  stx exp_tmp2
-@rotate:
-  dex
-  ldy pills,x
-  lda @color,y
-  sta pills,x
-  cpx #1
-  bne @rotate
-  ldx exp_tmp2
-  lda pills-1,x
-@unchanged:
+  beq :+
+  tay
+  lda @color,y             ; shared route rotates both colors
+:
   ldy exp_tmp3
-  sta exp_tmp2
+  sta pills,x
+  inx
+  dec exp_tmp1             ; return N set after the preview
   rts
 @color: .byte 4,5,3,7,8,6,1,2,0
 

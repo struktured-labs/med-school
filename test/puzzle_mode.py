@@ -642,7 +642,7 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     # Verify the cartridge reconstructed the entire coaching route,
     # including tucked anchors, preview pill and fifth orientation.
     par = rec["par"]
-    assert r.ram(0x311, par+1) == rec["queue"], pid
+    assert r.ram(0x311, 127) == rec["queue"] + [rec["queue"][-1]] * (126-par), pid
     assert r.ram(0x7852, par) == rec["targets"], pid
     assert list(map(bool,r.ram(0x788A,par))) == list(map(bool,rec["approaches"])), pid
     rotation_bits = r.nes[0x784C] | r.nes[0x7848] << 8

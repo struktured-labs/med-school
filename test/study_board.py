@@ -454,6 +454,7 @@ def main():
         r.press(BTN_START,gap=8)
         wait_for_play(r)
         direct = opening(r)
+        assert r.ram(0x311,127) == queue + [queue[-1]] * (127-len(queue)), title
         r.press(BTN_SEL,gap=8)
         wait_for_play(r)
         assert r.nes[0x781D] == 1 and opening(r) == direct, title
