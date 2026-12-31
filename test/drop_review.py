@@ -1,0 +1,78 @@
+"""Reconstruct every reviewed lock from the live playfield and controller route."""
+import sys
+from training_mode import (Rom, ROM, LAB, BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SEL,
+                           enter_picker, select_lesson, on_result, wait_for_play)
+from pause_commentary import nt, NT0
+from puzzle_mode import steer_and_drop
+from pulse import ROUTES
+from endurance import DRILLS
+
+sys.path.insert(0, "tools")
+import gen_puzzles as gp
+
+
+def check_board(screen, x, board):
+    for i, cell in enumerate(board):
+        base = 0xF4 if cell & 4 else (0xE0,0xF0,0xEC,0xE8,0xE4)[cell >> 4]
+        index = (6+i//8)*32 + x + i%8
+        assert screen[index] == base + (cell & 3), (x,i,cell,screen[index])
+
+
+def check_drill(idx, route, result):
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    select_lesson(r,idx)
+    opening = r.ram(0x400,128)
+    history = []
+    for move in route:
+        for _ in range(480):
+            if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
+                break
+            r.step()
+        x,o = move[:2]
+        board = r.ram(0x400,128)
+        y = max(y for cx,y,co in gp.reachable_locks(board) if (cx,co)==(x,o))
+        locked = gp.place_capsule(board, r.r("P1::cur_id"), x,y,o)
+        after,waves,lines = gp.settle_board(list(locked))
+        steer_and_drop(r,*move)
+        assert r.ram(0x400,128) == after
+        history.append((locked,after,waves,lines,x+1,y+1))
+    r.step(0,12)
+    assert on_result(r) and r.nes[0x781E] == result
+    save = r.ram(0x6000,0x1800)
+    def press(button):
+        r.press(button,hold=2,gap=14)
+        return nt(r,NT0)
+    overview = press(BTN_RIGHT)
+    check_board(overview,4,opening)
+    check_board(overview,20,history[-1][1])
+    for direction in (BTN_DOWN,BTN_UP):
+        order = list(enumerate(history,1))
+        if direction == BTN_UP:
+            order.reverse()
+        for turn,(before,after,waves,lines,x,y) in order:
+            screen = press(direction)
+            check_board(screen,4,before)
+            check_board(screen,20,after)
+            assert [j for j in range(6,22) if screen[j*32+2] == 0x82] == [5+y]
+            for i,(label,value) in enumerate(zip(("DROP","WAVE","LINE","COL ","ROW "),(turn,waves,lines,x,y))):
+                start = (6+i*3)*32+13
+                assert screen[start:start+6] == f"{label}{value:2d}".encode(), (turn,label,value,screen[start:start+6])
+        assert press(direction) == overview
+    press(BTN_DOWN)
+    press(BTN_LEFT)
+    assert on_result(r) and r.nes[0x781E] == result and r.ram(0x400,128)==history[-1][1]
+    assert r.ram(0x6000,0x1800) == save
+    press(BTN_RIGHT)
+    press(BTN_UP)
+    press(BTN_SEL)
+    wait_for_play(r)
+    assert r.ram(0x400,128) == opening and r.nes[0x7817] == 0
+    print("OK drop review",idx+1,result)
+
+
+if __name__ == "__main__":
+    check_drill(63, ROUTES[-1], 1)
+    check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2)
+    start,_,tuck = DRILLS[-1]
+    check_drill(55, start+[tuck], 1)

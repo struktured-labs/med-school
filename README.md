@@ -19,8 +19,14 @@ then press RIGHT to study the board without starting the clock. Check the
 first two capsules, speed and par. In junk drills the numbered rows show
 which columns receive each color after that drop. LEFT returns to the tips.
 A or START plays from either page. During a drill, SELECT retries it.
-After a miss, press RIGHT to compare the opening bottle with your final
-board. LEFT returns to the score, SELECT retries and B returns to the list.
+
+After a drill, press RIGHT to compare the opening bottle with your final
+board. DOWN steps from the first drop forward. UP steps back from the
+last drop. LOCKED shows the capsule before any clears. The arrow marks
+the row of its left or bottom half. AFTER shows the board once the
+matches and gravity finish, before any following junk arrives. The middle
+column lists the drop, waves, lines and landing coordinates. LEFT returns
+to the score, SELECT retries and B returns to the list.
 
 Lessons 10–16 cover NEXT, buried germs, clearing mixed junk, sliding under
 overhangs at two speeds, rescuing a blocked neck and staging a three-wave finish.
@@ -133,6 +139,8 @@ starting cell plus one. Gap seven introduces an absolute index. Linked
 halves share one tag. The second player's idle match mask holds the
 expanded bytes while the solo board loads.
 
+`python test/drop_review.py` checks every displayed cell in both directions
+for seven-drop wins, a miss and three incoming junk volleys.
 `python test/pulse.py` checks wave order, both floor slides, 192 stars and
 recovery after corrupting the final clock byte.
 

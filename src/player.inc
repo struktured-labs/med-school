@@ -763,6 +763,33 @@ lock_pill:
   ora #$30
   sta board+1,y
 @after:
+.if PNUM = 0
+  ; Capture the actual link orientation before even the first clear.
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @skip_review
+  ldx exp_caps_used
+  cpx #6
+  bcs @last
+  txa
+  adc #>TRN_HISTORY        ; carry clear from comparison
+  sta exp_ui_ptr+1
+  lda #0
+  beq @save
+@last:
+  lda #>TRN_LAST
+  sta exp_ui_ptr+1
+  lda #<TRN_LAST
+@save:
+  sta exp_ui_ptr
+  ldy #127
+@copy:
+  lda board,y
+  sta (exp_ui_ptr),y
+  dey
+  bpl @copy
+@skip_review:
+.endif
   inc locked
   lda locked
   cmp #10

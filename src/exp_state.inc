@@ -150,3 +150,13 @@ SV_TRN_TIME = $280
 trn_best     = $784E ; [2] time to beat when this attempt started
 trn_race     = $7850 ; voluntary strict time goal
 trn_faster   = $7851 ; 1 new best, $FF missed the race time
+; Solo Training only. The CPU search buffers are idle. Six pages hold
+; pairs of snapshots (lock, resolved). Drop seven uses $7880 and board1.
+trn_step    = $7857      ; zero for overview, otherwise one-based drop
+trn_waves   = $7858      ; [7]
+trn_lines   = $7860      ; [7]
+trn_col     = $7868      ; [7]
+trn_row     = $7870      ; [7]
+TRN_LAST    = $7880
+TRN_HISTORY = $7A00
+.assert TRN_HISTORY + 6*$100 = $8000, error, "review buffer boundary"

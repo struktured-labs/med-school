@@ -1036,6 +1036,10 @@ trn_study:
   ldx #5
   jsr b1_set_rc
   ldx #11
+  lda trn_step
+  beq :+
+  ldx #13
+:
   jsr @text
   ; Mirror the left bottle's attributes onto columns 20..27.
   ldx #9
@@ -1058,6 +1062,11 @@ trn_study:
   tax
   cpx #48
   bcc @mirror
+  lda trn_step
+  beq @overview
+  jsr @show_step
+  jmp @foot
+@overview:
   lda #<mask2
   sta exp_ui_ptr
   lda #>mask2
@@ -1205,6 +1214,91 @@ trn_study:
 :
   jsr @text
   jmp screen_on
+@show_step:
+  ; The six tiles between bottles fit a two-digit counter and label.
+  ldx #0
+  stx exp_tmp4
+@stat:
+  lda exp_tmp4
+  asl
+  clc
+  adc exp_tmp4
+  adc #6
+  ldx #13
+  jsr b1_set_rc
+  lda exp_tmp4
+  asl
+  asl
+  tax
+  ldy #4
+@label:
+  lda @labels,x
+  sta PPUDATA
+  inx
+  dey
+  bne @label
+  lda exp_tmp4
+  asl
+  asl
+  asl
+  clc
+  adc trn_step
+  tax
+  lda trn_step
+  cpx #8
+  bcc :+
+  ; The four per-drop arrays are spaced eight bytes apart.
+  lda trn_waves-9,x
+:
+  cmp #10
+  bcs @double
+  ldx #' '
+  stx PPUDATA
+  ora #'0'
+  sta PPUDATA
+  jmp @more
+@double:
+  jsr trn_put_number
+@more:
+  inc exp_tmp4
+  lda exp_tmp4
+  cmp #5
+  bcc @stat
+  ; Mark the row of the left or bottom half of the capsule.
+  ldx trn_step
+  lda trn_row-1,x
+  clc
+  adc #5
+  ldx #2
+  jsr b1_set_rc
+  lda #UI_ARROW
+  sta PPUDATA
+  ldx trn_step
+  dex
+  cpx #6
+  beq @last_drop
+  txa
+  adc #>TRN_HISTORY
+  sta exp_ui_ptr+1
+  lda #0
+  sta exp_ui_ptr
+  ldx #3
+  jsr @bottle
+  lda #128
+  sta exp_ui_ptr
+  ldx #19
+  jmp @bottle
+@last_drop:
+  lda #<TRN_LAST
+  sta exp_ui_ptr
+  lda #>TRN_LAST
+  sta exp_ui_ptr+1
+  ldx #3
+  jsr @bottle
+  ldx #19
+  jmp @live
+@labels: .byte "DROPWAVELINECOL ROW "
+
 @live:
   lda #<board1
   sta exp_ui_ptr
@@ -1300,8 +1394,8 @@ trn_study:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b1_puts
-@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back
-@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back
+@lo: .byte <@first,<@next,<@par,<@low,<@med,<@hi_sp,<@germs,<@junk,<@link,<@after,<@controls,<@compare,<@back,<@locked
+@hi: .byte >@first,>@next,>@par,>@low,>@med,>@hi_sp,>@germs,>@junk,>@link,>@after,>@controls,>@compare,>@back,>@locked
 @first: .byte "FIRST    ",0
 @next: .byte "NEXT     ",0
 @par: .byte "PAR ",0
@@ -1313,7 +1407,8 @@ trn_study:
 @link: .byte "LINK    ",0
 @after: .byte "AFTER DROP",0
 @compare: .byte "BEFORE          AFTER",0
-@back: .byte "LEFT: SCORE  SELECT: RETRY",0
+@locked: .byte "LOCKED          AFTER",0
+@back: .byte "UP/DOWN: STEP  LEFT: SCORE",0
 @controls: .byte "LEFT: TIPS  A/START: PLAY",0
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
@@ -1356,6 +1451,33 @@ trn_eval_lock:
   bne :+
   jmp @germs
 :
+  ldx exp_caps_used
+  lda exp_cur_waves
+  sta trn_waves,x
+  lda exp_cur_lines
+  sta trn_lines,x
+  lda P1::px
+  clc
+  adc #1
+  sta trn_col,x
+  lda P1::py
+  clc
+  adc #1
+  sta trn_row,x
+  cpx #6
+  bcs @saved
+  txa
+  adc #>TRN_HISTORY
+  sta exp_ui_ptr+1
+  lda #128
+  sta exp_ui_ptr
+  ldy #127
+@copy:
+  lda board1,y
+  sta (exp_ui_ptr),y
+  dey
+  bpl @copy
+@saved:
   ; Count qualifying locks, not lines within a single attack.
   lda exp_obj_type
   cmp #OBJ_PULSE
@@ -1604,9 +1726,6 @@ trn_result_draw:
 @pt:
   jsr b1_puts
 
-  lda exp_result
-  cmp #2
-  bne :+
   lda #5
   ldx #5
   jsr b1_set_rc
@@ -1615,7 +1734,6 @@ trn_result_draw:
   lda #>str_review
   sta exp_ui_ptr+1
   jsr b1_puts
-:
   jsr trn_clock_result
   ; Lesson name (row 7)
   lda #7
@@ -1903,17 +2021,41 @@ trn_result_tick:
 @wait:
   rts
 @armed:
-  lda exp_result
-  cmp #2
-  bne @buttons
   lda exp_arm
   cmp #2
   beq @review
   lda padnew
   and #BTN_RIGHT
   beq @buttons
+  lda #0
+  sta trn_step
   jmp trn_study
 @review:
+  lda padnew
+  and #BTN_DOWN
+  beq @previous
+  lda trn_step
+  cmp exp_caps_used
+  bcc @next
+  lda #0
+  beq @set
+@next:
+  inc trn_step
+  jmp trn_study
+@previous:
+  lda padnew
+  and #BTN_UP
+  beq @leave
+  lda trn_step
+  bne :+
+  lda exp_caps_used
+@set:
+  sta trn_step
+  jmp trn_study
+:
+  dec trn_step
+  jmp trn_study
+@leave:
   lda padnew
   and #BTN_LEFT
   beq @buttons

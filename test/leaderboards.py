@@ -5,6 +5,7 @@ RECORDS screen rendering, AND 6-panel Phase 1 Showcase PNG capture!
 import os, sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
+from mmc1_sram import verify_slot
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -20,6 +21,21 @@ def to_menu(r):
 
 def active_slot_base(r):
     return 0x6C00 if r.nes[0x7801] == 1 else 0x6000
+
+def wait_for_record(r):
+    # A frame can end during the SRAM copy or CRC. Round-over begins
+    # after the commit. Check both the slot switch and its generation.
+    original = active_slot_base(r)
+    generation, _ = verify_slot(r, original)
+    for _ in range(20):
+        r.step(0)
+        if r.r("mstate"):
+            current = active_slot_base(r)
+            assert current != original
+            verify_slot(r, current, generation + 1)
+            return
+    raise AssertionError("score did not commit before round-over timeout")
+
 
 def read_1p_entry(r, slot_idx):
     base = active_slot_base(r) + 0x20 + slot_idx * 8
@@ -77,7 +93,7 @@ def main():
     r.w(r.L["P1::score"], 125)
     r.w(r.L["P1::vcount"], 0)
     r.w(r.L["P1::state"], 5)  # ST_WIN
-    r.step(0, 10)
+    wait_for_record(r)
     e0 = read_1p_entry(r, 0)
     assert e0[5] == 1 and e0[0] == 125 and e0[3] == 5, f"expected 1P #1 (125, Grade S=5), got {e0}"
     print(f"OK  1P High Score #1 saved to SRAM: {e0[0]*100} pts, LV{e0[1]:02d}, Grade S ({e0[3]})")
@@ -87,7 +103,7 @@ def main():
     r.start_game(1, 0, 0x56, 0x78, mode=0)
     r.w(r.L["P1::score"], 35)
     r.w(r.L["P1::state"], 6)  # ST_LOSE
-    r.step(0, 10)
+    wait_for_record(r)
     e0 = read_1p_entry(r, 0)
     e1 = read_1p_entry(r, 1)
     assert e0[0] == 125 and e0[3] == 5, f"top score corrupted: {e0}"
