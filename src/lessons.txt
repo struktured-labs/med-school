@@ -209,15 +209,17 @@ b  b  .  .  R  .  .  .
 Y  y  y  .  B  b  b  .
 
 18 DOUBLE SEND
-TWO LINES IN ONE DROP
-MAKE A VS ATTACK. SEND
-TWO ATTACKS THIS TIME.
+CLEAR TWO LINES PER DROP.
+HANG YELLOW OFF RED. THEN
+LET BLUE FALL INTO PLACE.
 SEND TWO ATTACKS
 OBJ_SEND 2 1 yr by yb PETRI
-.  .  .  r  .  .  .  .
-.  r  y  b  .  b  y  b
-y  r  y  y  b  b  y  y
-b  R  y  b  y  b  Y  r
+.  .  .  .  .  R  y  .
+.  .  .  .  .  r  y  .
+.  .  .  .  .  r  y  .
+.  r  .  .  y  b  r  r
+b  b  r  y  y  b  y  y
+b  y  r  b  Y  B  b  b
 
 19 BEAT THE CLOCK
 ROTATE EARLY AND USE DOWN.

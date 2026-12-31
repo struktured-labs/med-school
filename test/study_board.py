@@ -65,6 +65,20 @@ def check_par(title, objective, opening, study):
                     assert first == (3,11,2) and waves == 2
                     finishes.add((last[0], last[2] % 2, sum(map(bool,end))))
         assert finishes == {(2,0,0),(3,1,3),(7,1,3)}, finishes
+    if lesson == 18:
+        # Either two cascades or two simultaneous clears send twice.
+        # Count actual lines on each turn, not just germs or total lines.
+        wins = set()
+        for first in gp.reachable_locks(board):
+            after, depth, lines = gp.lock_capsule(board, queue[0], *first)
+            if lines < 2:
+                continue
+            for last in gp.reachable_locks(after):
+                end, waves, hits = gp.lock_capsule(after, queue[1], *last)
+                if hits >= 2 and not gp.count_viruses(end):
+                    wins.add((first, last, depth, waves))
+        assert wins == {((4,9,0),(5,9,0),2,2), ((5,9,2),(4,12,2),1,1),
+                        ((5,9,2),(4,12,3),1,2)}, wins
     if lesson == 33:
         attacks = {}
         for pose in gp.reachable_locks(board):

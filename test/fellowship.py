@@ -108,7 +108,7 @@ def main():
     # before the last capsule on a late attempt. Third coordinate = entry shaft.
     drills = [
         ([(3,2),(3,1)], [(3,2),(2,0)], 0),
-        ([(1,3),(6,3)], [(1,2),(5,0)], 0),
+        ([(4,0),(5,1)], [(4,0),(5,0)], 0),
         ([(0,1),(7,1)], [(0,1),(7,1)], 125),
         ([(6,0)], ["kick"], 0),
         ([(3,3,4),(4,0)], [(3,3,4),(4,0,3,14)], 0),
@@ -130,6 +130,9 @@ def main():
             assert [i for i,v in enumerate(board) if v] == [120,121,123]
             assert b"CELLS LEFT: 03" in nt(r,NT0)
             assert b"GERMS CLEARED" in nt(r,NT0)[11*32:12*32]
+        if idx == 17:
+            assert r.ram(0x7860,2) == [2,1] and r.ram(0x7877,2) == [1,255]
+            assert r.nes[0x783E] == 1
         if idx == 20:
             # Clearing both left rows cannot rescue a drop onto the right roof.
             assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [2,0]
@@ -162,6 +165,8 @@ def main():
             assert f"UNDER BY {abs(frames(r)-limit)/60:05.2f}S".encode() in nt(r, NT0)
         if idx == 16:
             assert not any(r.ram(0x400, 128))
+        if idx == 17:
+            assert r.ram(0x7858,2) == r.ram(0x7860,2) == [2,2]
         if idx in (17, 21):
             assert r.nes[0x783E] == 2
         if idx == 23:
