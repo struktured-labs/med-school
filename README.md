@@ -216,7 +216,11 @@ uses a linked pair and case 42 a suspended row. In Neck Escape, 76
 uses a raised shelf and 78 asks you to reach the high row.
 
 Every case needs steering or rotation. In case 3, use the upper half
-to finish the floor row. Easy Neck Escape cases 73, 75 and 77 ask for
+to finish the floor row. Case 4 needs a simultaneous clear across two
+stacks. In case 5, clear the tower that lets the loose half reach the
+floor. Each board has a decoy stack with no germ.
+
+Easy Neck Escape cases 73, 75 and 77 ask for
 two lines in one drop. Look for adjacent stacks or a gap underneath
 the crowded neck. Cases 48 and 80 require aiming both drops. Existing
 grades carry over.

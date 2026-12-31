@@ -235,9 +235,9 @@ def verify_all_puzzles_offline(recs, sols):
                 elif hit:
                     traps.add(move)
             assert wins == {sol[0][:2]} and traps, (pid,wins,traps)
-        if pid in (2,72,74,76):
+        if pid in (2,3,4,72,74,76):
             assert gp.count_viruses(board) == 2 and lines == 2
-            assert waves == (1 if pid == 72 else 2)
+            assert waves == (1 if pid in (3,72) else 2)
         if rec["diff"] and rec["cat"] in (0,4):
             assert len(rec["cells"]) >= (24 if rec["cat"] == 0 else 38)
             assert rec["par"] == (1 if rec["cat"] == 0 else 1 + rec["diff"])
@@ -538,6 +538,8 @@ def replay_buckets(recs, sols):
     initial_attempts = r.ram(r.L["attempts"], 2)
     # These opening clears remove a germ but ruin the finish.
     traps = {
+        3: ([(0,12,0)], 1),
+        4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
         19: ([(0,12,2),(2,12,0)], 1),
         20: ([(2,9,0),(3,12,0)], 1),

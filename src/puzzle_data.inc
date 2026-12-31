@@ -302,14 +302,14 @@ puz_rec_2: ; cat=0 diff=0 par=1 cells=7 (6B)
   .byte $01
   .byte $16
   .byte $63, $E6, $84, $0C
-puz_rec_3: ; cat=0 diff=0 par=1 cells=3 (7B)
-  .byte $01
-  .byte $52
-  .byte $7B, $1E, $40, $07, $07
-puz_rec_4: ; cat=0 diff=0 par=1 cells=4 (6B)
+puz_rec_3: ; cat=0 diff=0 par=1 cells=14 (10B)
+  .byte $02
+  .byte $83
+  .byte $61, $17, $C0, $17, $04, $80, $A5, $17
+puz_rec_4: ; cat=0 diff=0 par=1 cells=12 (9B)
   .byte $00
-  .byte $65
-  .byte $65, $E7, $82, $14
+  .byte $07
+  .byte $65, $9D, $A2, $A7, $17, $A9, $07
 puz_rec_5: ; cat=0 diff=0 par=1 cells=8 (9B)
   .byte $03
   .byte $42

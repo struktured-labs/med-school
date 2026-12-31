@@ -356,21 +356,16 @@ def build_cat0(diff, var):
                 b[idx(y,3)] = single(c1) if y < 15 else germ(c1)
             b[idx(15,5)] = single(c3)
             return b, [PILL_ID[c1,c2], PILL_ID[c2,c3]], 1, OBJ_CLEAR_ALL, 0, 0
-        col = 1 + (var % 6)
-        if var % 2 == 0:
-            b[idx(15, col)] = germ(c1)
-            b[idx(14, col)] = single(c1)
-            b[idx(13, col)] = single(c1)
-            if var >= 2:
-                b[idx(15, (col + 2) % 8)] = single(c2)
-            pid = PILL_ID[(c1, c2)]
-        else:
-            c0 = 1 + (var % 4)
-            b[idx(15, c0)] = germ(c1)
-            b[idx(15, c0 + 1)] = single(c1)
-            b[idx(15, c0 + 2)] = single(c1)
-            pid = PILL_ID[(c1, c3)]
-        return b, [pid, PILL_ID[(c2, c3)]], 1, OBJ_CLEAR_ALL, 0, 0
+        if var == 3:
+            # Reverse across the two marked stacks. The third is a decoy.
+            return easy_columns(var, ['b','Rrr','Yyy','b','','rrr','yy','b'], ['yr','bb'], OBJ_CLEAR_ALL)
+        if var == 4:
+            # Clear the right tower and let its partner fall into the gap.
+            return easy_columns(var, ['rrr','by','y','Y','y','','Rrr','b'], ['yr','bb'], OBJ_CLEAR_ALL)
+        if var == 0:
+            return easy_columns(var, ['','Rrr','','','','','',''], ['ry','yb'], OBJ_CLEAR_ALL)
+        return easy_columns(var, ['','','R','r','r','','',''], ['rb','yb'], OBJ_CLEAR_ALL)
+
 
 def build_cat1(diff, var):
     if diff == 0:
@@ -1622,6 +1617,11 @@ def main():
                     assert shape not in easy_layouts, case
                     easy_layouts.add(shape)
                 assert sol and len(sol) == par and len(queue) == par + 1, case
+                if cat == 0 and diff == 0 and var in (3,4):
+                    wins = [move for move in reachable_locks(board)
+                            if not count_viruses(lock_capsule(board,queue[0],*move)[0])]
+                    assert wins == [sol[0]] and is_straight_drop_reachable(board,*wins[0]), case
+                    assert has_losing_clear(board, queue), case
                 if cat == 1 and diff == 0 and var in (1,2,3,5):
                     assert has_losing_clear(board, queue), case
                     assert solve_puzzle(board, queue, obj_type, obj_param, par, straight=True), case
