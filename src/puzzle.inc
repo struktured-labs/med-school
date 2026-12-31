@@ -626,6 +626,7 @@ puz_next_open:
   jmp puz_refresh_staged
 @complete: .byte "ALL SOLVED","TIER CLEAR"
 @found:
+  jsr puz_choose_case
   lda #2
   sta exp_cursor
   ; A fresh confirmation applies to the case the search found.
@@ -639,7 +640,14 @@ puz_next_open:
   jsr audio_sfx
   jmp puz_picker_refresh
 
-; Search from the picker or a regular win. Carry set on success.
+; Search without changing the selected case. Win cards can preview
+; the same destination as RIGHT. Return X and carry set on success.
+puz_result_open:
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcc puz_find_open
+  clc
+  rts
 puz_find_open:
   lda #0
   sta exp_tmp5
@@ -685,6 +693,9 @@ puz_find_open:
   clc
   rts
 @found:
+  sec
+  rts
+
 puz_choose_case:
   stx exp_puz_idx
   jsr puz_split_case
@@ -1766,17 +1777,6 @@ puz_find_improvement:
   clc
   rts
 
-; Carry clear while a regular result can skip completed cases.
-puz_can_skip:
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcs :+
-  ldy #SV_PUZ_SOLVED
-  jsr b2_profile_byte
-  cmp #PUZ_COUNT
-:
-  rts
-
 puz_hint:
   lda exp_result
   cmp #2
@@ -1790,12 +1790,16 @@ puz_hint:
   pla
   jsr b2_put_count
 :
-  jsr puz_can_skip
-  bcc :+
+  jsr puz_result_open
+  bcs :+
   rts
 :
+  inx
+  txa
+  pha
   b2_text 21, 5, str_next_open
-  rts
+  pla
+  jmp b2_put_count
 puz_miss_hint:
   ui_position 21, 4
   lda exp_arm
@@ -1970,10 +1974,9 @@ puz_result_tick:
   lda exp_arm
   cmp #3
   bcs @buttons
-  jsr puz_can_skip
-  bcs @buttons
-  jsr puz_find_open
+  jsr puz_result_open
   bcc @buttons
+  jsr puz_choose_case
 @launch:
   lda #0
   sta exp_retries

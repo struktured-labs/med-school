@@ -301,8 +301,8 @@ the top four rows of the two center columns must also be clear. With
 The result shows the category and difficulty of the case you played,
 including Random Case and Daily Dose draws. After case 6 in a regular
 set, A or START returns to case 1 of the same category and difficulty.
-On a regular win, RIGHT plays the next unsolved case across tiers and
-categories. It wraps to the beginning and disappears once all 252 are solved.
+On a regular win, the card shows the next unsolved case number.
+RIGHT plays that case across tiers and categories. It wraps to the beginning and disappears once all 252 are solved.
 DOWN plays the next solved case below S, skipping the current case.
 Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.

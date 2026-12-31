@@ -415,6 +415,10 @@ def check_next_unsolved():
         assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x85)
         screen = nt(r,NT0)
         assert (b"RIGHT: NEXT UNSOLVED" in screen) == (count < 252)
+        if count < 252:
+            dest = 21 if pid == 17 else 4
+            assert f"RIGHT: NEXT UNSOLVED #{dest:02}".encode() in screen
+            assert r.nes[0x7815] == pid  # preview must not advance the list
         # Case 18 has the only A. It should not offer itself, but both
         # the wrap from 21 and forward search from 4 should find it.
         assert (b"DOWN: IMPROVE #18" in screen) == (pid != 17), screen[608:640]
@@ -429,6 +433,16 @@ def check_next_unsolved():
     # The last record is in a different SRAM page. Confirm all three
     # digits and both ends of the selected bucket before restoring.
     start = r.nes.save()
+    r.w(active_slot_base(r)+0xC0+251,0)
+    r.w(active_slot_base(r)+0x11,251)
+    solve_active(r,17,cases[17],solutions[17])
+    r.step(0,16)
+    assert nt(r,NT0)[21*32+5:21*32+30] == b"RIGHT: NEXT UNSOLVED #252"
+    assert r.nes[0x7815] == 17
+    r.press(BTN_RIGHT,hold=2,gap=24)
+    assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]
+    assert [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v] == sorted(cases[251]["cells"])
+    r.nes.load(start)
     r.w(active_slot_base(r)+0xC0+251,0x84)
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,16)
