@@ -115,6 +115,7 @@ puz_calc_idx:
 puz_get_solved_byte:
   .assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "puzzle save alignment"
   tay
+puz_grade_at_y:
   lda #SV_PUZ_BASE
   sta exp_ui_ptr
   lda sram_slot_ptr+1
@@ -692,8 +693,7 @@ puz_clear_selector:
   rts
 
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
-; six cases per category and skip the other two tiers. A zero group
-; counter takes 256 decrements, longer than the complete file.
+; six cases per category and skip the other two tiers.
 puz_next_open:
   jsr msr_reset
   jsr puz_find_open
@@ -748,51 +748,70 @@ puz_result_open:
   bcc puz_find_open
   clc
   rts
+puz_find_improvement:
+  lda exp_puz_cat
+  cmp #PUZ_RANDOM
+  bcs puz_search_empty
+  ldy exp_puz_idx
+  ldx #0                   ; solved below S, exclude current case
+  lda #PUZ_COUNT-1
+  bne puz_search
+
 puz_find_open:
-  lda #0
-  sta exp_tmp5
-  ldx exp_puz_idx
+  ldy exp_puz_idx
   lda exp_puz_cat
   cmp #PUZ_RANDOM
   bcc @all
-  ldy puz_filter
-  ldx @start,y
-  cpy #0
+  ldx puz_filter
+  ldy @start,x
+  txa
   beq @all
+  ldx #PUZ_PER_BUCKET
   lda #PUZ_COUNT/3
-  sta exp_tmp4
-  bne @group
+  bne puz_search
 @start: .byte $ff,$ff,5,11
 @all:
+  ldx #$ff                 ; never reaches zero in one pass
   lda #PUZ_COUNT
+
+; Read the active slot pointer once. Y walks its contiguous grade bytes.
+; X counts down a filtered group, or stays zero for improvement searches.
+puz_search:
   sta exp_tmp4
-  bne @find
-@skip:
-  txa
-  clc
-  adc #12
-  tax
-@group:
-  lda #6
-  sta exp_tmp5
+  jsr puz_grade_at_y
 @find:
-  inx
-  cpx #PUZ_COUNT
+  iny
+  cpy #PUZ_COUNT
   bcc :+
-  ldx #0
+  ldy #0
 :
   txa
-  jsr puz_get_solved_byte
-  bpl @found
+  beq @grade
+  lda (exp_ui_ptr),y
+  bpl puz_search_found
+  dex
+  bne @next
+  tya
+  clc
+  adc #12
+  tay
+  ldx #PUZ_PER_BUCKET
+  bne @next
+@grade:
+  lda (exp_ui_ptr),y
+  bpl @next
+  and #7
+  cmp #GR_S
+  bcc puz_search_found
+@next:
   dec exp_tmp4
-  beq @done
-  dec exp_tmp5
-  beq @skip
   bne @find
-@done:
+puz_search_empty:
   clc
   rts
-@found:
+puz_search_found:
+  tya
+  tax
   sec
   rts
 
@@ -1826,33 +1845,6 @@ puz_one_based:
   clc
   adc #'1'
   sta PPUDATA
-  rts
-
-; Carry set with a different solved case below S in X. Never replace
-; the active case while drawing the card or while in a draw mode.
-puz_find_improvement:
-  lda exp_puz_cat
-  cmp #PUZ_RANDOM
-  bcs @none
-  ldx exp_puz_idx
-@next:
-  inx
-  cpx #PUZ_COUNT
-  bcc :+
-  ldx #0
-:
-  cpx exp_puz_idx
-  beq @none
-  txa
-  jsr puz_get_solved_byte
-  bpl @next
-  and #7
-  cmp #GR_S
-  bcs @next
-  sec
-  rts
-@none:
-  clc
   rts
 
 puz_hint:

@@ -361,6 +361,18 @@ def check_filtered_search():
         tap(BTN_LEFT)
         tap(BTN_SEL)
         assert nt(r,NT0)[517:539] == b"ALL SOLVED".ljust(22)
+
+        # Mixed starts before case 1. Search the whole file, then
+        # confirm on the other pad on the very next frame.
+        r.w(base+251,0)
+        before_launch = r.ram(0x6000,0x1800)
+        r.step(BTN_SEL)
+        r.step(0, btn2=BTN_A)
+        r.step(0,24)
+        assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]
+        cells = [(i,v) for i,v in enumerate(r.ram(0x400,128)) if v]
+        assert cells == sorted(cases[251]["cells"])
+        assert r.ram(0x6000,0x1800) == before_launch
     print("PASS filtered SELECT, full tiers and two-row navigation")
 
 
