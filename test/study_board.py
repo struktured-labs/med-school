@@ -245,7 +245,7 @@ def check_par(title, objective, opening, study):
                 if not gp.count_viruses(end):
                     wins.append((first,last,setup,waves,lines))
         assert wins == [((3,12,2),(0,13,1),0,3,4)], wins
-    if lesson in (44,45):
+    if lesson in (44,45,65):
         # Include tucks and both rotation directions. The old Twin
         # Levers board allowed nine routes, including two flat drops.
         wins = []
@@ -255,8 +255,15 @@ def check_par(title, objective, opening, study):
                 end, w2, _ = gp.lock_capsule(after,queue[1],*second)
                 if not gp.count_viruses(end):
                     wins.append((first,second,w1,w2))
-        assert wins == [((3,12,0),(0,13,1),0,3) if lesson == 44 else
-                        ((1,10,1),(6,10,3),2,2)], wins
+        if lesson == 65:
+            # Either turn works for a double. Keep the four original
+            # landings and exclude flat or tucked shortcuts.
+            expected = [((1,13,a),(6,13,b),1,1) for a in (1,3) for b in (1,3)]
+        elif lesson == 44:
+            expected = [((3,12,0),(0,13,1),0,3)]
+        else:
+            expected = [((1,10,1),(6,10,3),2,2)]
+        assert sorted(wins) == expected, (title,wins)
     if lesson == 46:
         wins = []
         for pose in gp.reachable_locks(board):

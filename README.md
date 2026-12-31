@@ -242,7 +242,9 @@ free the hanging yellow half to build the next double. A flat finish
 clears the last germ but strands the red row. Alternate flat and
 upright clears, keep a chain going on seven separate locks, or open
 both floor pockets under a pair of roofs. Final Shift asks for seven
-attacks while three volleys refill the lanes you just cleared.
+attacks while three volleys refill the lanes you just cleared. Play
+columns 5 and 7 three times. Start the last drop in 5 and slide left
+to 4 at the floor. In Mirror, count from the right and slide right.
 
 Pulse Lab (57–64) asks for exactly one wave on odd drops and exactly two
 on even drops. Two lines together count as one wave. Clear a support and
@@ -251,6 +253,8 @@ target and how many drops hit it. Finish with two floor slides in Two
 Pockets and a seven-drop sequence in Final Pulse.
 
 Overtime (65–72) puts a four- to six-second clock on high-speed drills.
+In Quick Turn, placing a color on its tallest stack earns a clear
+but leaves the germ. Stand both doubles over the shorter stacks.
 Double Dive starts with an upright slide two rows above the floor.
 Keep the red pair flat for the lower opening. In Late Cut, flip the first
 pair flat with red on the left. That saves time as you release a

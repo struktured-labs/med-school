@@ -64,6 +64,20 @@ def main():
         limit = (4,4,4,4,5,6,6,6)[i]*60
         grade = 0x380 + 4*i
         clock = 0x342 if i == 2 else 0x300 + 2*i
+        if i == 0:
+            # Either tall stack scores. Both lines can clear within
+            # the limit and still leave a germ on the shorter pair.
+            start = r.nes.save()
+            for first,last,remaining in ((2,6,121),(1,5,126)):
+                attempt(r,[(first,1),(last,1)])
+                assert r.nes[0x781E] == 2 and frames(r) < limit
+                assert r.ram(0x7860,2) == [1,1] and r.r("P1::vcount") == 1
+                assert r.nes[0x400+remaining] & 4
+                assert not r.nes[active_slot_base(r)+grade]
+                r.nes.load(start)
+            attempt(r,[(1,3),(6,3)])
+            assert r.nes[0x781E] == 1 and frames(r) == 186
+            r.nes.load(start)
         if i == 2:
             # The former two-slide route and a tempting loose triple
             # each leave the sheltered yellow germ in place.
