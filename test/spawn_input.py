@@ -56,6 +56,36 @@ def test_throw_input():
           f"after landing rotate ok={ok_a}; move ok={ok_l} (px {r.r('px')}, po {r.r('po')})")
     return ok_r and ok_m and ok_a and ok_l
 
+def test_landing_edges():
+    for mode in (2,3):
+        r = Rom(ROM, LAB)
+        r.start_game(0, 0, 27, 37, mode=mode, level2=0, speed2=0, nocopro=True)
+        for _ in range(80):
+            if r.r("P1::state") == 1 and r.r("P1::throw_t") == 3:
+                break
+            r.step()
+        assert r.r("P1::throw_t") == r.r("P2::throw_t") == 3
+        # A CPU may still have press history from its previous capsule.
+        # Human controls must not touch either planner's timers.
+        for base in (0x170,0x178):
+            for k in range(5):
+                r.w(base+k, 1)
+        for ticks in (2,1,0):
+            r.step(BTN_L | BTN_A, btn2=BTN_R | BTN_B)
+            for port in (1,2):
+                state = [r.r(f"P{port}::{key}") for key in
+                         ("throw_t","px","po","prev","btn","new","dbg_inp","pdas")]
+                assert state == [ticks,3,0,0,0,0,0,0], (mode,port,state)
+                history = r.ram(0x170+8*(port-1),5)
+                assert history == ([1]*5 if mode == 2 else [0,255,255,255,255])
+        if mode == 2:
+            for frame in (1,2):
+                r.step(BTN_L | BTN_A, btn2=BTN_R | BTN_B)
+                for port,x,o,keys in ((1,2,3,BTN_L | BTN_A),(2,4,1,BTN_R | BTN_B)):
+                    assert r.r(f"P{port}::px") == x and r.r(f"P{port}::po") == o
+                    assert r.r(f"P{port}::new") == (keys if frame == 1 else 0)
+    print("PASS both landing frames, held rotations and CPU press ages")
+
 def test_das():
     r = boot()
     # wait until throw ends so we're in the bottle
@@ -200,6 +230,7 @@ def test_gravity_edges():
 
 
 def main():
+    test_landing_edges()
     test_gravity_edges()
     test_bottle_sprites()
     test_arcs()

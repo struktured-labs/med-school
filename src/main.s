@@ -1516,7 +1516,6 @@ game_tick:
   lda P1::cpu
   beq @h1
   jsr P1::drive
-  jsr P1::throw_lock_cpu
   jmp @t1
 @h1:
   lda pad1
@@ -1527,20 +1526,17 @@ game_tick:
 @h1d:
   sta P1::btn
 @t1:
-  jsr P1::throw_lock       ; neck throw: no moves/rotations/drops until the capsule lands
   jsr P1::tick
   lda vs_mode
   beq @end1p
   lda P2::cpu
   beq @h2
   jsr P2::drive
-  jsr P2::throw_lock_cpu
   jmp @t2
 @h2:
   lda pad2
   sta P2::btn
 @t2:
-  jsr P2::throw_lock
   jsr P2::tick
   inc gframe
   bne @g2

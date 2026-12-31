@@ -419,44 +419,6 @@ state_tab:
 st_idle:
   rts
 
-; Carmelo 2026-12-08: controls are locked while the capsule is thrown into the bottle (OG behaviour).
-; Runs for humans and the CPU alike, after the pad / drive wrote btn and before tick derives
-; `new`: the input of a throw frame is dropped and prev is cleared, so a button still held when the
-; capsule lands is a fresh press on the first frame it can act.
-; throw_t is the number of frames left counting this one, so the frame that lands (1 -> 0) is still
-; in flight and locked; the first free frame is the next one.
-throw_lock:
-  lda state
-  cmp #ST_FALL
-  bne @r
-  lda throw_t
-  beq @r
-  lda #0
-  sta btn
-  sta prev
-@r:
-  rts
-
-; after the CPU driver ran (still in flight): a press it wanted was never delivered, so forget it
-; (H_LAST / press-age timers), or the next capsule's first real press looks like a repeat.
-throw_lock_cpu:
-  lda state
-  cmp #ST_FALL
-  bne @r
-  lda throw_t
-  beq @r
-  lda cpu
-  beq @r
-  lda #0
-  sta H_LAST
-  lda #255
-  sta H_ANY
-  sta H_LR
-  sta H_AB
-  sta H_DN
-@r:
-  rts
-
 st_spawn:
   ; pending garbage drops first (versus or scheduled drill)
   ldx #PNUM
@@ -607,10 +569,29 @@ st_fall:
   ; Frame order (spec: MECHANICS_NES.md / tuck_enum): gravity, then lateral,
   ; then rotation. A failed drop locks at once (the lock timer is the gravity
   ; timer), so nothing moves on the lock frame.
-  lda throw_t              ; in flight: no gravity and no input (controls locked, throw_lock)
+  lda throw_t
   beq @thr0
+  ; The landing frame (1 -> 0) is still in flight. Discard this
+  ; input and clear the history so held buttons get a fresh edge.
   dec throw_t
-  jmp fall_input
+  lda #0
+  sta btn
+  sta prev
+  sta new
+  sta dbg_inp
+  sta pdas
+  ldx cpu
+  beq @locked
+  ; CPU intent was not delivered. Reset the four press ages as well.
+  sta H_LAST
+  lda #255
+  ldx #3
+@age:
+  sta H_ANY,x
+  dex
+  bpl @age
+@locked:
+  rts
 @thr0:
   lda gframe
   and #1
@@ -1401,7 +1382,7 @@ draw_capsule:
   sta tmp1
   jmp @pos
 @tv:
-  ; Both VS previews sit directly over the neck. throw_lock keeps
+  ; Both VS previews sit directly over the neck. the throw lock keeps
   ; every capsule centered through the last frame of either arc.
   lda tmp0
   clc
