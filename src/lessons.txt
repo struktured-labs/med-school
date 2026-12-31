@@ -1025,14 +1025,15 @@ OBJ_HOLD 1 0 rr rr yb MONITR
 R R y b y . b y
 
 82 DOUBLE BRIDGE
-SKIP THE YELLOW STACK.
-PUT BLUE BELOW YELLOW.
-JOIN BOTH ROWS AT ONCE.
+STAND BLUE BELOW YELLOW.
+TUCK LEFT UNDER THE LINK.
+JOIN ROWS TO DROP RED.
 NO EARLY CLEARS
 OBJ_HOLD 1 0 yb by yr PETRI
-. . . . . . y .
-. Y . . Y . y .
-. B . . B . y .
+.  .  . . . . y .
+y> b< . r . . y .
+Y  .  . Y . . y .
+B  .  . B R r r .
 
 83 SAVE THE GAP
 BLUE ABOVE EACH STACK.

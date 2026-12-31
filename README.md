@@ -198,7 +198,9 @@ Sweep stacks two crosses above three pairs of columns.
 
 Finals (81–85) teaches Hold Fire. In Level First, raise the short tower
 before finishing both towers and the crossing row with one flat pair. Even a line of loose halves ends the
-attempt if a germ survives the drop. In Save the Gap, build a red bridge
+attempt if a germ survives the drop. In Double Bridge, tuck the upright pair under the
+link before closing the gap. Both rows must clear together to drop
+the red half into the floor match. In Save the Gap, build a red bridge
 from opposite ends with blue halves above both buried stacks. Save a
 gap for NEXT so both blues fall through the bridge together. In Delayed Fall,
 fill the gap with blue above yellow. The final red match releases
@@ -220,7 +222,7 @@ at $260–$27F use the same CRC and dual-slot recovery as the rest of the profil
 Overtime grades use $380–$39F and Zero Waste uses $3A0–$3BF.
 Finals grades use $3C0–$3D3. Personal bests use two bytes per lesson
 at $280–$329 in each slot. Revised drills 2, 3, 4, 9, 6, 13, 14, 15, 5, 7,
-81, 83, 67, 34, 84 and 46 use $32A–$349 in that order. Earlier times remain in the
+81, 83, 67, 34, 84, 46 and 82 use $32A–$34B in that order. Earlier times remain in the
 original slots. Mirror totals, grades and clocks use the same
 offsets plus $400. The two sets share the slot checksum.
 They count active frames and update with the grade in the same save.

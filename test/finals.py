@@ -9,7 +9,7 @@ import zero_waste
 # Winning route, premature clear, remaining germs.
 CASES = [
     ([(0,1),(0,0)], [(0,0)], 1),
-    ([(2,3),(3,1)], [(6,1)], 4),
+    ([(1,3,2),(2,1)], [(6,1)], 5),
     ([(2,1),(3,3),(5,3),(4,1)], [(2,1),(3,3),(4,3)], 2),
     ([(1,1),(0,1)], [(7,1)], 5),
     ([(2,1,3),(4,3),(5,1),(3,3)], [(2,1,3),(3,3)], 2),
@@ -56,6 +56,15 @@ def main():
             assert b"CLEARED TOO SOON" not in nt(r,NT0)
             assert not r.nes[active_slot_base(r)+grade]
             retry_from_result(r)
+        if i == 1:
+            # Filling the easy gap first closes off the pocket. Even a
+            # second upright pair aimed at the pocket lands on the roof.
+            attempt(r,[(2,3),(1,1)])
+            r.step(0,12)
+            assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 5
+            assert not r.nes[0x781B] and not r.nes[0x400+15*8+1]
+            assert not r.nes[active_slot_base(r)+grade]
+            retry_from_result(r)
         if i == 2:
             # Swap the first two columns. The full red bridge still clears
             # on time, but the left blue lands one column off its stack.
@@ -85,6 +94,9 @@ def main():
         if i == 0:
             assert r.ram(0x7860,2) == [0,3]
             assert r.ram(0x7858,2) == [0,1]
+        if i == 1:
+            assert r.ram(0x7860,2) == [0,3]
+            assert r.ram(0x7858,2) == [0,2]
         if i == 2:
             assert r.ram(0x781B,2) == [2,3]  # red bridge then both blue stacks
         if i == 3:
@@ -108,7 +120,7 @@ def main():
     for start,end in ((0x80,0x320),(0x380,0x3C0)):
         assert bytes(r.ram(base+start,end-start)) == profile[start:end]
     for i,t in enumerate(times):
-        assert int.from_bytes(r.ram(base+({0:0x33E,2:0x340,3:0x346}.get(i,0x320+2*i)),2),"little") == t
+        assert int.from_bytes(r.ram(base+({0:0x33E,1:0x34A,2:0x340,3:0x346}.get(i,0x320+2*i)),2),"little") == t
     r.w(base+0x3D3,0)
     r.nes.reset()
     r.step(0,40)

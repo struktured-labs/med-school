@@ -54,8 +54,8 @@ def check_par(title, objective, opening, study):
             if not any(after):
                 wins.append((pose,waves))
         assert wins == [((4,15,2),3)] and not gp.is_straight_drop_reachable(board,4,15,2)
-    if lesson == 84:
-        # Every winning quiet setup must lead to four waves. Check
+    if lesson in (82,84):
+        # Each board has just one winning quiet setup. Check
         # every reachable landing, including overhangs and wall kicks.
         wins = []
         for first in gp.reachable_locks(board):
@@ -66,7 +66,11 @@ def check_par(title, objective, opening, study):
                 final, waves, _ = gp.lock_capsule(after,queue[1],*last)
                 if not gp.count_viruses(final):
                     wins.append((first,last,waves))
-        assert wins == [((1,15,1),(0,12,1),4)], wins
+        if lesson == 82:
+            assert wins == [((1,15,3),(2,15,1),2)], wins
+            assert not gp.is_straight_drop_reachable(board,1,15,3)
+        else:
+            assert wins == [((1,15,1),(0,12,1),4)], wins
     if lesson == 67:
         # Even without the deadline, neither roof can be bypassed.
         assert not gp.solve_puzzle(board, queue, goal, target, par, max_tucks=1)
