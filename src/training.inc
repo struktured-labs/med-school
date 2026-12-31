@@ -330,7 +330,7 @@ trn_picker_draw:
   inc exp_tmp6
   lda exp_tmp6
   cmp #TRN_FIRST_PAGE
-  beq @first_page
+  beq @lrow_done
   bcc @more_rows
   cmp #TRN_LESSONS
   beq @objective
@@ -346,20 +346,6 @@ trn_picker_draw:
   jmp @lrow_done
 @more_rows:
   jmp @lrow
-@first_page:
-  ; The longer first list has no room for the lower details panel.
-  ; Preserve the entry release guard across the staging operation.
-  b1_text 4, 3, str_coach_par
-  lda exp_arm
-  pha
-  lda #$81
-  sta exp_arm
-  jsr trn_stage_par
-  pla
-  sta exp_arm
-  jsr trn_first_par
-  lda #TRN_FIRST_PAGE
-  sta exp_tmp6              ; restore end index for the star total
 @lrow_done:
   b1_text 5, 17, st_page_stars
   lda exp_tmp5
@@ -555,12 +541,23 @@ trn_page_hint:
   pha
   lda #$81
   sta exp_arm
+  ; Reuse hint staging after page totals have consumed the scan index.
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcs :+
+  jsr trn_stage_par
+:
   lda #53
   sta exp_tmp6
   lda #(st_prev_page-st_board_flipped)
   jsr trn_board_text
   pla
   sta exp_arm
+  lda exp_lesson
+  cmp #TRN_FIRST_PAGE
+  bcs trn_restore_hint
+  b1_text 4, 3, str_coach_par
+  jsr trn_first_par
 trn_restore_hint:
   lda #0
   sta mask1+76
@@ -1135,6 +1132,14 @@ trn_coach_tick:
 @ret:
   rts
 
+trn_color:
+  lda trn_hits,y
+  and #$1F
+  lsr
+  lsr
+  lsr
+  rts
+
 trn_column:
   and #7
   pha
@@ -1240,8 +1245,8 @@ trn_study:
   sta trn_step
   inc exp_arm
 :
-  ldx #14
-  jsr @text
+  lda #(st_board_case-st_board_flipped)
+  jsr trn_board_text
   lda exp_puz_idx
   clc
   adc #1
@@ -1262,8 +1267,8 @@ trn_study:
   jsr trn_list_number
   lda trn_mirror
   beq @title
-  ldx #17
-  jsr @text
+  lda #(st_board_flipped-st_board_flipped)
+  jsr trn_board_text
   ldx exp_lesson
   jsr trn_grade
   jsr ui_put_grade
@@ -1277,16 +1282,17 @@ trn_study:
   cmp #ESCR_TRN_COACH
   beq @opening
   ui_position 4, 5
-  ldx #11
+  ldx #(st_board_compare-st_board_flipped)
   lda trn_step
   beq :+
-  ldx #13
+  ldx #(st_board_locked-st_board_flipped)
   lda exp_arm
   cmp #4
   bne :+
-  ldx #16
+  ldx #(st_board_coach-st_board_flipped)
 :
-  jsr @text
+  txa
+  jsr trn_board_text
   ; Mirror the left bottle's attributes onto columns 20..27.
   ldx #9
 @mirror:
@@ -1339,13 +1345,8 @@ trn_study:
   lda #0
   sta PPUDATA
   ui_position 4, 3
-  ldx #0
-@plan:
-  lda @plan_label,x
-  sta PPUDATA
-  inx
-  cpx #4
-  bne @plan
+  ldx #24
+  jsr @four
   ldx #0
 @order:
   lda #' '
@@ -1369,41 +1370,39 @@ trn_study:
   jsr @turns
 :
   ui_position 13, 15
-  ldx #2
-  jsr @text
+  lda #(st_board_par-st_board_flipped)
+  jsr trn_board_text
   lda exp_caps_par
   ora #'0'
   sta PPUDATA
   ldx P1::speed
-  inx
-  inx
-  inx
-  jsr @text
+  lda @speed,x
+  jsr trn_board_text
 
   ldx #1
   jsr trn_volley
   bne @incoming
   ui_position 16, 14
-  ldx #6
-  jsr @text
+  lda #(st_board_germs-st_board_flipped)
+  jsr trn_board_text
   ldx #$F5
   jsr @three
   ui_position 18, 14
-  ldx #7
-  jsr @text
+  lda #(st_board_junk-st_board_flipped)
+  jsr trn_board_text
   ldx #$E1
   jsr @three
   ui_position 20, 14
-  ldx #8
-  jsr @text
+  lda #(st_board_link-st_board_flipped)
+  jsr trn_board_text
   ldy #2
   jsr @pill
   jmp @foot
 
 @incoming:
   ui_position 14, 15
-  ldx #9
-  jsr @text
+  lda #(st_board_after-st_board_flipped)
+  jsr trn_board_text
   ui_position 15, 18
   jsr @numbers
   lda #1
@@ -1439,11 +1438,7 @@ trn_study:
   bmi @check
   bpl @empty
 @hit:
-  lda trn_hits,y
-  and #$1F
-  lsr
-  lsr
-  lsr
+  jsr trn_color
   ora #$E0
   bne @put
 @empty:
@@ -1462,8 +1457,8 @@ trn_study:
   lda exp_screen
   cmp #ESCR_PUZ_RES
   bne @drill
-  ldx #15
-  jsr @text
+  lda #(st_board_caps-st_board_flipped)
+  jsr trn_board_text
   jsr preset_put_caps
   jmp @review_actions
 @drill:
@@ -1477,19 +1472,19 @@ trn_study:
   ora trn_best+1
   beq @controls_row
   ui_position 26, 3
-  ldx #18
-  jsr @text
+  lda #(st_board_race-st_board_flipped)
+  jsr trn_board_text
   jsr trn_print_best
   jmp @controls_row
 @review_actions:
   jsr trn_review_footer
 @controls_row:
   ui_position 27, 3
-  ldx #10
+  ldx #(st_board_controls-st_board_flipped)
   lda exp_screen
   cmp #ESCR_TRN_COACH
   beq :+
-  ldx #12
+  ldx #(st_board_back-st_board_flipped)
   cmp #ESCR_PUZ_RES
   bne :+
   lda exp_result
@@ -1499,9 +1494,10 @@ trn_study:
   iny
   cpy trn_step
   bne :+
-  ldx #21
+  ldx #(st_swap-st_board_flipped)
 :
-  jsr @text
+  txa
+  jsr trn_board_text
   jmp screen_on
 @mark_locks:
   ; Highlight the bottom or left half on the numbered column rail.
@@ -1552,14 +1548,13 @@ trn_study:
   lda trn_credit-1,x
   beq @stats
   asl
-  ldy #19
+  ldy #(st_hit-st_board_flipped)
   bcc :+
-  iny
+  ldy #(st_miss-st_board_flipped)
 :
   ui_position 7, 14
   tya
-  tax
-  jsr @text
+  jsr trn_board_text
 @stats:
   ; The six tiles between bottles fit a two-digit counter and label.
   ldx #0
@@ -1576,13 +1571,7 @@ trn_study:
   asl
   asl
   tax
-  ldy #4
-@label:
-  lda @labels,x
-  sta PPUDATA
-  inx
-  dey
-  bne @label
+  jsr @four
   lda exp_tmp4
   asl
   asl
@@ -1613,13 +1602,8 @@ trn_study:
   ; Show the preview visible when this capsule was played. Preset
   ; queues start at index one and include the preview after the par lock.
   ui_position 21, 14
-  ldx #0
-@preview:
-  lda @next,x
-  sta PPUDATA
-  inx
-  cpx #4
-  bne @preview
+  ldx #20
+  jsr @four
   ui_position 22, 15
   ldx trn_step
   ldy pills+1,x
@@ -1669,7 +1653,16 @@ trn_study:
   jsr @bottle
   ldx #19
   jmp @live
-@labels: .byte "DROPWAVELINECOL ROW "
+@four:
+  ldy #4
+@label:
+  lda @labels,x
+  sta PPUDATA
+  inx
+  dey
+  bne @label
+  rts
+@labels: .byte "DROPWAVELINECOL ROW NEXTPLAN"
 
 @live:
   lda #<board1
@@ -1679,7 +1672,6 @@ trn_study:
 @bottle:
   stx exp_tmp6
   lda #5
-  ldx exp_tmp6
   jsr ui_set_rc
   lda #UI_TL
   sta PPUDATA
@@ -1736,7 +1728,8 @@ trn_study:
   jsr ui_set_rc
   tya
   tax
-  jsr @text
+  lda @turn_label,x
+  jsr trn_board_text
   ldy pills+1,x
   jsr @pill
   ; Show each first turn from spawn. A puts the left half on top,
@@ -1751,10 +1744,7 @@ trn_study:
   lda pill_b,y
   ora #$EC
   sta PPUDATA
-  inc exp_tmp5
-  lda exp_tmp5
-  ldx #27
-  jsr ui_set_rc
+  jsr @turn_row
   lda pill_b,y
   ora #$F0
   sta PPUDATA
@@ -1763,10 +1753,7 @@ trn_study:
   lda pill_a,y
   ora #$F0
   sta PPUDATA
-  inc exp_tmp5
-  lda exp_tmp5
-  ldx #27
-  jsr ui_set_rc
+  jsr @turn_row
   lda #'A'
   sta PPUDATA
   lda #' '
@@ -1775,6 +1762,11 @@ trn_study:
   sta PPUDATA
   rts
 
+@turn_row:
+  inc exp_tmp5
+  lda exp_tmp5
+  ldx #27
+  jmp ui_set_rc
 @pill:
   lda pill_a,y
   ora #$E4
@@ -1806,16 +1798,8 @@ trn_study:
   cpx #'9'
   bne @digit
   rts
-@text:
-  lda @offset,x
-  jmp trn_board_text
-@offset: .byte st_board_first-st_board_flipped,st_board_next-st_board_flipped,st_board_par-st_board_flipped,st_board_low-st_board_flipped
-     .byte st_board_med-st_board_flipped,st_board_hi_sp-st_board_flipped,st_board_germs-st_board_flipped,st_board_junk-st_board_flipped
-     .byte st_board_link-st_board_flipped,st_board_after-st_board_flipped,st_board_controls-st_board_flipped,st_board_compare-st_board_flipped
-     .byte st_board_back-st_board_flipped,st_board_locked-st_board_flipped,st_board_case-st_board_flipped,st_board_caps-st_board_flipped
-     .byte st_board_coach-st_board_flipped,st_board_flipped-st_board_flipped,st_board_race-st_board_flipped,st_hit-st_board_flipped,st_miss-st_board_flipped,st_swap-st_board_flipped
-@next: .byte "NEXT"
-@plan_label: .byte "PLAN"
+@turn_label: .byte st_board_first-st_board_flipped, st_board_next-st_board_flipped
+@speed: .byte st_board_low-st_board_flipped, st_board_med-st_board_flipped, st_board_hi_sp-st_board_flipped
 @attr:
   .byte $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
   .byte $AA,$0A,$0A,$AA,$AA,$AA,$0A,$8A
@@ -2001,11 +1985,7 @@ trn_eval_lock:
   lda trn_hits,y
   jsr trn_column
   sta gq_col,x
-  lda trn_hits,y
-  and #$1F
-  lsr
-  lsr
-  lsr
+  jsr trn_color
   sta gq_clr,x
   iny
   inx
