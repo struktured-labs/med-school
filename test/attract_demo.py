@@ -2,6 +2,7 @@
 from itertools import combinations
 
 from emu import Rom
+from pause_commentary import nt, NT0
 
 PLAYERS = ("P1::", "P2::")
 
@@ -33,6 +34,8 @@ def main():
         r.step(0, 15)
         assert r.r("attract") == 1 and r.r("game_mode") == 3
         assert all(r.r(side+"cpu") == 1 for side in PLAYERS)
+        screen = nt(r, NT0)
+        assert screen[36:44] == b"1P   CPU" and screen[52:60] == b"2P   CPU"
         assert r.r("song_cur") == 3
         pair = tuple(sorted(r.r(side+"avatar") for side in PLAYERS))
         if run < 10:

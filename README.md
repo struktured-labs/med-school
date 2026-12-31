@@ -732,7 +732,8 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Versus
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
-with three wins. Both players can use the built-in CPU. Each side with a
+with three wins. Each bottle shows who controls it, the starting level and
+its speed above the germ and win counts. Both players can use the built-in CPU. Each side with a
 coprocessor window can use its own hardware planner.
 
 After about 17 seconds on the title, two CPUs play a live preview. Each

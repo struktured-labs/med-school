@@ -132,6 +132,11 @@ def check_backdrop(r, name, dynamic):
     assert len(expected) == 1024
     # Skip just the live HUD, blinking prompt, selectors and playfields.
     actual = bytes(r.nes.save())[9186:10210]
+    if name == "vs":
+        for side, start in ((1, 70), (2, 86)):
+            level = r.r(f"P{side}::level")
+            speed = ("LOW", "MED", " HI")[r.r(f"P{side}::speed")]
+            expected[start:start+6] = f"{level:02} {speed}".encode()
     for top, left, height, width in dynamic:
         for y in range(top, top+height):
             start = y*32 + left

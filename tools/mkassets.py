@@ -791,7 +791,8 @@ open(f"{OUT}/nt_menu.bin", "wb").write(lzss_nt(menu.bytes()))
 vs = screen()
 for x0, lab in ((4, "1P"), (20, "2P")):
     vs.region(x0 - 2, 0, x0 + 9, 7, 1); box(vs, x0 - 2, 0, x0 + 9, 6)
-    vs.text(x0, 2, lab); vs.text(x0, 3, "VIRUS"); vs.text(x0, 4, "WINS")
+    vs.text(x0, 1, lab + " HUMAN"); vs.text(x0, 2, "LV")
+    vs.text(x0, 3, "VIRUS"); vs.text(x0, 4, "WINS")
     bottle_regions(vs, x0)
     bottle(vs, x0, 10)
 # trophy shelf between the cards: 3 slots per player (first to 3 wins / best of 5), P1 cols 14-15, P2 cols 16-17

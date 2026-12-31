@@ -1351,6 +1351,59 @@ cpu_pick_rand:
   rts
 
 ; ------------------------------------------------------------- match / round
+.pushseg
+.segment "BANK0"
+; Rendering is off here. Leave rows 3-5 to the live counters and banners.
+draw_vs_headers:
+  ldx #0
+  ldy #$27              ; player 1, row 1 column 7
+  jsr @side
+  ldx #CPU_STRIDE
+  ldy #$37
+@side:
+  lda P1::cpu,x
+  beq @level
+  lda #$20
+  sta PPUADDR
+  sty PPUADDR
+  lda #' '
+  sta PPUDATA
+  sta PPUDATA
+  lda #'C'
+  sta PPUDATA
+  lda #'P'
+  sta PPUDATA
+  lda #'U'
+  sta PPUDATA
+@level:
+  lda #$20
+  sta PPUADDR
+  tya
+  clc
+  adc #31               ; row 2 after LV
+  sta PPUADDR
+  lda P1::speed,x
+  pha
+  lda P1::level,x
+  jsr two_digits
+  stx PPUDATA
+  sta PPUDATA
+  lda #' '
+  sta PPUDATA
+  pla
+  sta tmp0
+  asl a
+  adc tmp0
+  tay
+  lda speed_names,y
+  sta PPUDATA
+  lda speed_names+1,y
+  sta PPUDATA
+  lda speed_names+2,y
+  sta PPUDATA
+  rts
+.popseg
+
 start_match:
   lda #0
   sta P1::wins
@@ -1455,6 +1508,7 @@ start_round:
   lda #>nt_vs
   sta ptr+1
   jsr draw_nt
+  jsr draw_vs_headers
   jsr upload_full_vs
 @hud:
   jsr build_first_frame

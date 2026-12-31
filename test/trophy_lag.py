@@ -9,7 +9,7 @@ shelf pixels show exactly those cups. The frame of the poke is frame 0.
 import sys
 sys.path.insert(0, "test"); sys.path.insert(0, "ref")
 from emu import Rom
-from pause_commentary import nt, NT0
+from pause_commentary import nt, NT0, pause
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 import numpy as np
 def banners(game):
@@ -40,12 +40,43 @@ def check_warning():
     print("PASS mascot shake follows each bottle's own center")
 
 
+def check_headers():
+    # Independent levels, all speeds, and both kinds of opponent.
+    for mode, roles in ((1, (b"1P HUMAN", b"2P   CPU")),
+                        (2, (b"1P HUMAN", b"2P HUMAN")),
+                        (3, (b"1P   CPU", b"2P   CPU"))):
+        game = Rom(ROM, LAB)
+        game.start_game(3, 0, 27, 37, mode=mode, level2=20, speed2=2, nocopro=True)
+        game.step(0, 32)
+        for phase in ("start", "resume", "result", "next"):
+            page = nt(game, NT0)
+            for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
+                assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
+                assert page[64+x:72+x] == setting, (mode, phase, x, page[64+x:72+x])
+            if phase == "start":
+                pause(game)
+                game.step(0, 40)
+                assert game.r("paused")
+                pause(game)
+                game.step(0, 10)
+            elif phase == "resume":
+                game.w(game.L["P1::state"], 5)
+                game.step(0, 16)
+                assert banners(game)[0] == b"  WIN!  "
+            elif phase == "result":
+                game.press(0x10)
+                game.step(0, 230 if mode == 3 else 45)  # CPU exhibition advances automatically
+                assert game.r("mstate") == 0 and game.r("round_no") == 2, (mode,game.r("mstate"),game.r("round_no"))
+    print("PASS VS roles and independent levels and speeds through resume and next round")
+
+
 def check_banners():
     for side in (1, 2):
         for wins in (0, 2):
             game = Rom(ROM, LAB)
             game.start_game(6, 1, 27, 37, mode=2, level2=6, nocopro=True, chars=(3, 4))
             game.step(0, 32)
+            assert nt(game, NT0)[68:76] == b"LV06 MED"
             assert banners(game) == [b" " * 8] * 2
             game.w(game.L[f"P{side}::wins"], wins)
             game.w(game.L[f"P{side}::state"], 5)  # ST_WIN
@@ -67,6 +98,7 @@ def check_banners():
     print("PASS round and match banners for either winner")
 
 
+check_headers()
 check_banners()
 check_warning()
 LIMIT = 2
