@@ -538,7 +538,21 @@ pc_columns:
   rts
 
 ; ---- stage 3: one-piece clears, double clears and cascades
+; Bound neighbor scans per frame, even when a whole wall moves.
+; pc_fill clears the continuation slot on every pause.
+pc_resume = pc_buf+24       ; saved column + 1, or zero for a fresh scan
+pc_budget = pc_buf+25
 pc_combos:
+  lda #8
+  sta pc_budget
+  ldx pc_resume
+  beq :+
+  lda #0
+  sta pc_resume
+  dex
+  lda pc_fp
+  jmp pc_check_landing
+:
   ldx pc_col
   lda pc_h,x
   cmp #16
@@ -627,17 +641,16 @@ pc_combo_color:
   bcc @chain
   lda #4
   sta pc_type
-  jmp @store
+  jmp pc_combo_commit
 @chain:
-  jsr pc_chain
-  jmp @store
+  jmp pc_chain
 @cv:
   lda pc_vert
   cmp #3
-  bcc @store
+  bcc pc_combo_commit
   lda #3
   sta pc_type
-@store:
+pc_combo_commit:
   ldx pc_base
   lda pc_type
   cmp pc_rec+F_COMBO,x
@@ -682,7 +695,7 @@ pc_combo_next:
 ; buffer is idle until composition. Keep both playfields read-only.
 pc_from = pc_buf
 pc_dest = pc_buf+8
-pc_tint = pc_buf+16
+pc_shift = pc_buf+16
 pc_chain:
   ldx #7
   lda #$FF
@@ -706,22 +719,38 @@ pc_chain:
   tya
   and #7
   tax
+  ; Include the consecutive loose halves above this release.
+  ; A germ or a neighboring link stops the column projection.
+@above:
   tya
   sta pc_from,x
+  cmp #8
+  bcc @down
+  sbc #8
+  tay
   lda (ptr),y
-  and #3                     ; the cleared bottom releases its partner
-  sta pc_tint,x
+  beq @down
+  cmp #4
+  bcc @above
+@down:
   lda pc_scan
 @fall:
   sta pc_dest,x
   cmp #120
-  bcs @next
-  adc #8                     ; carry clear
+  bcs @distance
+  adc #8
   tay
   lda (ptr),y
-  bne @next
+  bne @distance
   tya
   jmp @fall
+@distance:
+  ; The lowest moving half started one row above the cut.
+  lda pc_dest,x
+  sec
+  sbc pc_scan
+  adc #7                     ; subtraction always set carry
+  sta pc_shift,x
 @next:
   lda pc_scan
   cmp pc_right
@@ -729,14 +758,28 @@ pc_chain:
   inc pc_scan
   bne @plan
 @no:
-  rts
+  jmp pc_combo_commit
 @scan:
   ldx #7
-@column:
+pc_next_stack:
   lda pc_dest,x
-  bmi @advance
+  bmi pc_advance_stack
+pc_check_landing:
   sta pc_fp
-  lda pc_tint,x
+  sec
+  sbc pc_shift,x
+  bcc pc_advance_stack
+  cmp pc_from,x
+  bcc pc_advance_stack
+  dec pc_budget
+  bpl :+
+  inx
+  stx pc_resume
+  rts
+:
+  tay
+  lda (ptr),y
+  and #3
   sta pc_fc
   stx pc_scan
   ; Scan two opposite directions per axis. Stop on the third
@@ -750,12 +793,12 @@ pc_chain:
   ldy pc_fp
 @step:
   tya
-  and @mask,x
-  cmp @edge,x
+  and pc_axis_mask,x
+  cmp pc_axis_edge,x
   beq @stop
   tya
   clc
-  adc @delta,x
+  adc pc_axis_delta,x
   tay
   jsr pc_after
   ldx pc_org
@@ -765,7 +808,7 @@ pc_chain:
   bne @step
   lda #5
   sta pc_type
-  rts
+  jmp pc_combo_commit
 @stop:
   dex
   bmi @done
@@ -775,28 +818,43 @@ pc_chain:
   bcc @side
 @done:
   ldx pc_scan
-@advance:
+  lda pc_fp
+  sec
+  sbc #8
+  bcs pc_check_landing
+pc_advance_stack:
   dex
-  bpl @column
-  rts
-@mask:  .byte 7,7,$78,$78
-@edge:  .byte 0,7,0,120
-@delta: .byte <(-1),1,<(-8),8
+  bpl pc_next_stack
+  jmp pc_combo_commit
+pc_axis_mask:  .byte 7,7,$78,$78
+pc_axis_edge:  .byte 0,7,0,120
+pc_axis_delta: .byte <(-1),1,<(-8),8
 
-; Y = cell after the row clears. A released half can land in the
-; vacated row itself. Check its destination before blanking the row.
+; Y = projected cell. Read a moving stack at its old coordinates,
+; preserving Y so the next neighbor is still relative to the landing.
 pc_after:
   tya
   and #7
   tax
   tya
-  cmp pc_dest,x
-  bne :+
-  lda pc_tint,x
-  rts
-:
   cmp pc_from,x
-  beq @empty
+  bcc @fixed
+  cmp pc_dest,x
+  beq :+
+  bcs @normal
+:
+  sec
+  sbc pc_shift,x
+  bcc @empty
+  cmp pc_from,x
+  bcc @empty
+  sty pc_t7
+  tay
+  lda (ptr),y
+  ldy pc_t7
+  and #3
+  rts
+@fixed:
   cpy pc_left
   bcc @normal
   cpy pc_right

@@ -243,6 +243,45 @@ def test_released_halves():
             play(b, 7 if flip else 0, chain_hint if top == BLUE else single_hint,
                  1 if top == BLUE else 4)
 
+    # Two loose halves have to move together to complete the stack.
+    # A germ above the falling blue stays fixed and cannot count.
+    for top in (BLUE, YELLOW, V(BLUE)):
+        b = Board().put(13, 0, V(YELLOW))
+        b.column(2, [V(YELLOW), V(BLUE), V(BLUE), V(RED), BLUE, top])
+        b.put(12, 1, V(RED)).put(12, 3, V(RED))
+        play(b, 0, chain_hint if top == BLUE else single_hint,
+             {BLUE:2, YELLOW:4, V(BLUE):5}[top])
+
+
+def test_tall_release_inputs():
+    # A row spanning the central gap releases 84 loose halves. The
+    # repeating two-cell stripes never form a line, so the chart must
+    # search to the end. Every frame still has to poll the controllers.
+    r = boot(2)
+    b = Board()
+    for x in (0,1,2,4,5,6):
+        b.column(x, [V(RED)] + [YELLOW + ((y//2+x//2)%2) for y in range(14)])
+    install(r, 0, b)
+    install(r, 1, clean())
+    pause(r)
+    count = 0
+    for _ in range(100):
+        if r.r("pc_state") == 3:
+            state = r.nes.save()
+            for port in (1,2):
+                r.step(START if port == 1 else 0, 1, btn2=START if port == 2 else 0)
+                r.step(0,5)
+                assert not r.r("paused"), (count,port)
+                r.nes.load(state)
+            count += 1
+        elif count:
+            break
+        r.step(0)
+    assert 0 < count < 100
+    wait_done(r)
+    assert text(r)[13] == "RED 3-ROW: DROP IN COL 4", text(r)
+    assert r.ram(0x400,128) == b.b
+
 
 def buried():
     b = Board()
@@ -553,6 +592,7 @@ if __name__ == "__main__":
             print("FAIL", e)
     if not selected:
         test_released_halves()
+        test_tall_release_inputs()
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
         test_start_edges()

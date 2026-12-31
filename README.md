@@ -31,7 +31,8 @@ In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.
 The chart can spot a chain when a horizontal clear cuts the bottom
-off an upright pair and its top drops into a matching line.
+off an upright pair and its top drops into a matching line. It also
+checks stacks of loose halves that fall together after a row clears.
 
 Training has 85 lessons and 255 stars. The picker shows the selected
 lesson’s best regular time above the list once you have one.
