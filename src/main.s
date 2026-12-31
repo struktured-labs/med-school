@@ -2239,10 +2239,62 @@ hud_1p:
 ; The solo HUD already uploads two nine-tile message rows every frame.
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
+solo_rank:
+  ; Once the result has landed, use one normal HUD transfer to
+  ; fill the two blank rows above it. Keep the VBlank budget fixed.
+  lda mtimer+1
+  bne @normal
+  lda mtimer
+  cmp #2
+  beq @show
+@normal:
+  lda #$81
+  sta hudbuf+29
+  lda #$C1
+  sta hudbuf+41
+  rts
+@show:
+  lda sram_status
+  bpl @done
+  lda P1::score
+  ora P1::score+1
+  ora P1::score+2
+  beq @done
+  lda #$01                    ; row 16, column 1
+  sta hudbuf+29
+  lda #$41                    ; row 18, column 1
+  sta hudbuf+41
+  ldx #8
+@copy:
+  lda @grade,x
+  sta hudbuf+30,x
+  lda @rank,x
+  sta hudbuf+42,x
+  dex
+  bpl @copy
+  ldx exp_grade
+  lda ui_grade_chars,x
+  sta hudbuf+37
+  ; exp_record_1p_score leaves the insertion offset in exp_tmp6,
+  ; including the end offset when the score missed the board.
+  lda exp_tmp6
+  cmp #SV_1P_BOARD+8*SV_1P_SLOTS
+  bcs @done
+  lsr
+  lsr
+  lsr
+  clc
+  adc #('1'-SV_1P_BOARD/8)
+  sta hudbuf+49
+@done:
+  rts
+@grade: .byte " GRADE   "
+@rank:  .byte " RANK  - "
+
 solo_clear_status:
   lda P1::state
   cmp #ST_WIN
-  bcs @done                    ; CLEAR and GAME OVER always take priority
+  bcs solo_rank                 ; keep the result and START visible
   cmp #ST_FALL
   bne @check
   lda P1::throw_t

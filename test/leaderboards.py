@@ -168,6 +168,42 @@ def check_full_board():
                      ((1000009,1),(1000007,2),(1000005,3),(1000000,255)))
 
 
+def check_result(r, grade, rank, cleared=False):
+    from pause_commentary import nt, NT0
+    saved = r.ram(0x6000,0x1800)
+    r.step(0, 8)
+    page = nt(r,NT0)
+    assert page[513:522] == (f" GRADE {grade} ".encode() if grade else b" "*9)
+    assert page[577:586] == (f" RANK  {rank} ".encode() if grade else b" "*9)
+    assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
+    assert page[705:714] == b"  START  "
+    assert r.ram(0x6000,0x1800) == saved
+
+
+def check_result_grades():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,32)
+    state = r.nes.save()
+    for score,grade in ((1,"D"), (5,"C"), (20,"B"), (50,"A"), (100,"S")):
+        r.nes.load(state)
+        r.w(r.L["P1::score"],score)
+        r.w(r.L["P1::state"],5)
+        wait_for_record(r)
+        check_result(r,grade,1,cleared=True)
+    r.press(BTN_START, gap=36)
+    assert r.r("P1::level") == 2
+    page = nt(r,NT0)
+    assert page[513:522] == page[577:586] == b" "*9
+    # A zero-point result must not inherit the previous rank.
+    r.w(r.L["P1::score"],0)
+    before = r.ram(0x6000,0x1800)
+    r.w(r.L["P1::state"],6)
+    check_result(r,None,None)
+    assert r.ram(0x6000,0x1800) == before
+
+
 def check_insertions(scores, cases):
     from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
     entries = [score.to_bytes(3,"little") + bytes((i+5,1,5,i%5,1))
@@ -197,6 +233,8 @@ def check_insertions(scores, cases):
         assert r.nes[base+0x10] == min(games+1,255)
         assert bytes(r.ram(base+0x20,48)) == b"".join(expected), score
         assert bytes(r.ram(base+0x50,8)) == b"reserved"
+        rank = expected.index(new)+1 if new in expected else "-"
+        check_result(r, "S" if score>=100 else "B" if score>=20 else "C", rank)
 
 
 def check_puzzle_counters():
@@ -237,6 +275,7 @@ def check_puzzle_counters():
 
 def main():
     check_puzzle_counters()
+    check_result_grades()
     check_full_board()
     check_grade_pages((999999, 65536, 65535, 256, 1))
     check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536, 65535))

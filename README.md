@@ -758,6 +758,8 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 ## Solo and versus
 
+After a solo clear or loss, the panel under SCORE shows your grade and
+rank for a nonzero score. A dash means the score missed the top six.
 Records shows all six saved solo scores with level, speed and grade.
 At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
