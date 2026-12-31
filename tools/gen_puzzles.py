@@ -616,19 +616,26 @@ def medium_edges(cat, var):
         if shape == 0:
             cols[1:5] = ['Rrr','Y','y','y']
             queue, moves = ['yr'], [(1,3)]
-        elif shape == 1:
-            cols[:7] = ['Y','y','y','','R','r','r']
-            queue, moves = ['ry'], [(3,1)]
-        else:
+        elif var == 2:
+            # Keep red above the yellow cap. A flat cut loses the
+            # upper half beside the buried triple.
+            cols[:4] = ['RrrYyy','bbry','yrr','bbb']
+            queue, moves = ['ry'], [(0,3)]
+        elif var == 3:
+            # The upper half falls into a row after the column clears.
+            cols[:6] = ['bbb','Rrr','Y','y','y','brr']
+            queue, moves = ['ry'], [(1,1)]
+        elif var == 4:
             cols[:3] = ['RY','ry','ry']
             pair = (13,2,'br')
             queue, moves = ['yr'], [(3,3)]
+        else:
+            # Enter from the wall under the link. The opposite end
+            # can complete the upper row alone.
+            cols[2:7] = ['RY','ry','ry','b','by']
+            pair = (13,1,'rb')
+            queue, moves = ['yr'], [(1,3)]
         cols[7] = 'yyy'
-        if var == 2:
-            # The exposed horizontal clear leaves a germ at the wall.
-            # Split the upright pair between two floor triples instead.
-            cols = ['rrr','Y','y','y','','R','r','r']
-            moves = [(4,1)]
         obj = OBJ_CLEAR_ALL
     else:
         # The two high stacks hide the real target. Take both caps off
@@ -1994,6 +2001,8 @@ def main():
                     budget = diff if par == 1 else diff+1
                 else:
                     budget = 0 if par == 1 else 2 if case == (11,0,5) else 1
+                if cat == 0 and diff == 1 and var in (2,3,5):
+                    budget = 3  # read the stack and commit to the outer columns
                 shortcut = cheap_win(board, queue, par, obj_type, obj_param,
                                      budget, spawn_only=intro)
                 assert not shortcut, (case, shortcut)

@@ -369,9 +369,10 @@ two lines in one drop. In 75 the obvious double leaves a buried germ.
 In 77 a hanging half needs another of its color to fall with it. Cases 48 and 80 require aiming both drops. Existing
 grades carry over.
 
-Medium 1-Move Clear has four cascades and two upright slides.
-In case 9 a flat pair can start a chain but leave a germ behind.
-Turn upright over the gap so the upper half can fall beside the other triple. Every board
+Medium 1-Move Clear includes two upright slides. A flat cut in case 9
+leaves the buried triple intact. Stand the capsule over the stack so
+the top half falls through. In case 10 that half must land beside a
+row. In case 12, slip in from the wall under the link. Every board
 has at least 24 filled cells and a tempting partial clear. Medium Neck
 Escape starts with two tall stacks hiding the next targets. Both stacks
 have to open on the same drop. In case 79, stand the second pair

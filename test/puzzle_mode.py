@@ -534,6 +534,8 @@ def verify_all_puzzles_offline(recs, sols):
                                        rec["obj_param"], rec["par"], straight=True)
         if rec["diff"]:
             budget = rec["diff"] + int(rec["par"] > 1)
+            if pid in (8,9,11):
+                budget = 3
             assert not gp.cheap_win(board, rec["queue"], rec["par"], rec["obj"],
                                     rec["obj_param"], budget), pid
         if rec["cat"] == 5:
@@ -686,6 +688,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
         assert r.ram(0x781B,2) == ([2,2] if pid == 64 else [2,4])
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
+    if expect_pass and pid in (8,9,11):
+        assert r.ram(0x781B,2) == [2, 3 if pid == 11 else 2]
     if expect_pass and pid in (8,47,78):
         assert r.ram(0x7858,rec["par"]) == {8:[2],47:[0,2],78:[1,2]}[pid], pid
     if expect_pass and pid in (36,37,38,39):
@@ -742,7 +746,9 @@ def replay_buckets(recs, sols):
         3: ([(0,12,0)], 1),
         4: ([(5,15,1)], 1),
         6: ([(0,12,0)], 1),
-        8: ([(3,14,0)], 1),
+        8: ([(0,9,2)], 2),
+        9: ([(6,12,0)], 1),
+        11: ([(6,15,2)], 2),
         31: ([(2,9,0),(3,12,1)], 2),
         33: ([(5,12,3),(6,9,0)], 1),
         47: ([(4,15,3),(4,13,0)], 1),
