@@ -905,19 +905,6 @@ puz_adjust:
 puz_launch_play:
   lda #EXP_PUZZLE
   sta exp_mode
-  lda #ESCR_NONE
-  sta exp_screen
-  lda #0
-  sta game_mode
-  sta vs_mode
-  sta layout
-  sta attract
-  sta paused
-  sta P1::cpu
-  sta P2::cpu
-  sta P1::score
-  sta P1::score+1
-  sta P1::score+2
   lda cfg_char1
   cmp #NCHARS
   bcc @chok

@@ -74,21 +74,33 @@ k_sdt: .res 1       ; human-style tucks. bit0: soft-drop to just above the tuck 
 ; ------------------------------------------------------------- setup
 ; clear board, place viruses for `level` (shared LFSR), reset play state
 new_round:
+.if PNUM = 0
+  ; Every preset entry, including SELECT during play, starts a fresh
+  ; solo attempt. The preset loader clears the board and supplies tiles.
+  lda exp_mode
+  beq @normal
+  jsr preset_solo
+  jmp @score
+@normal:
+.endif
   ldx #0
   txa
 @cb: sta board,x
   sta mask,x
   inx
   bpl @cb
-.if PNUM = 0
-  ; Presets replace the board and vcount before the first frame. A
-  ; case number used as level can cause thousands of rejected placements.
-  lda exp_mode
-  bne @preset
-.endif
   jsr place_viruses
-@preset:
   lda #0
+.if PNUM = 0
+  ; start_match zeros the solo score once. Carry it across later levels.
+  ldx vs_mode
+  beq @round
+.endif
+@score:
+  sta score
+  sta score+1
+  sta score+2
+@round:
   sta speedups
   sta locked
   sta chain_v
@@ -102,9 +114,6 @@ new_round:
   sta from_lock
   sta ai_have
   sta ai_rel
-  sta score
-  sta score+1
-  sta score+2
   lda #ST_SPAWN
   sta state
   lda #1
@@ -118,6 +127,12 @@ new_round:
   ldx #PNUM
   lda #0
   sta gq_n,x
+.if PNUM = 0
+  lda exp_mode
+  beq :+
+  rts
+:
+.endif
   jmp build_tiles
 
 ; ------------------------------------------------------------- virus placement

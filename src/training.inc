@@ -1629,19 +1629,6 @@ trn_launch_play:
   jsr trn_load_best
   lda #EXP_TRAINING
   sta exp_mode
-  lda #ESCR_NONE
-  sta exp_screen
-  lda #0
-  sta game_mode
-  sta vs_mode
-  sta layout
-  sta attract
-  sta paused
-  sta P1::cpu
-  sta P2::cpu
-  sta P1::score
-  sta P1::score+1
-  sta P1::score+2
   ldx exp_lesson
   lda trn_budgets,x
   and #7

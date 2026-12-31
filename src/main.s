@@ -188,6 +188,18 @@ pl_ry: .res 1
   .include "player.inc"
 .endscope
 
+preset_solo:
+  lda #0
+  sta exp_screen
+  sta game_mode
+  sta vs_mode
+  sta layout
+  sta attract
+  sta paused
+  sta P1::cpu
+  sta P2::cpu
+  rts
+
 .segment "CODE"
 reset:
   sei
@@ -1386,29 +1398,7 @@ start_round:
   sta s1
 @seedok:
   jsr gen_pills
-  ; 1P keeps its running score across levels; new_round zeroes it, so save
-  lda P1::score
-  pha
-  lda P1::score+1
-  pha
-  lda P1::score+2
-  pha
   jsr P1::new_round
-  pla
-  tax
-  pla
-  tay
-  pla
-  pha
-  lda vs_mode
-  bne @noscore            ; versus: scores restart every round
-  pla
-  sta P1::score
-  sty P1::score+1
-  stx P1::score+2
-  pha
-@noscore:
-  pla
   lda exp_mode
   beq @no_preset
   jsr call_exp_apply_preset

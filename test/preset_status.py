@@ -42,11 +42,13 @@ def main():
     assert rows(r) == ("LEFT    2", "BLOCKED 3"), rows(r)
     steer_and_drop(r, 2, 2)
     r.step(0, 8)
+    assert r.r("P1::score") > 0
     assert r.r("P1::vcount") == 1 and rows(r) == ("LEFT    1", "BLOCKED 0"), rows(r)
     r.press(BTN_SEL, hold=2, gap=10)
     wait_for_play(r)
     r.step(0, 8)
     assert rows(r) == ("LEFT    2", "BLOCKED 3")
+    assert r.ram(r.L["P1::score"],3) == [0,0,0]
 
     # The target follows the turn even after a mistimed cascade.
     for x, hits in ((0, 1), (6, 0)):

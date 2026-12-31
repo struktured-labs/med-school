@@ -542,6 +542,16 @@ def replay_buckets(recs, sols):
                 assert r.nes[0x7811] == 5 and r.nes[0x781E] == 2, pid
                 assert not r.nes[active_slot_base(r)+0xC0+pid], pid
                 tap(BTN_SEL)
+            if pid == 18:
+                # SELECT during play used to carry points from the first
+                # tower into the next attempt, unlike retry on a result.
+                opening = r.ram(0x400,128)
+                steer_and_drop(r,0,0)
+                r.step(0,8)
+                assert r.r("P1::vcount") == 1 and r.r("P1::score") > 0
+                tap(BTN_SEL)
+                assert r.ram(r.L["P1::score"],3) == [0,0,0]
+                assert r.ram(0x400,128) == opening and r.r("P1::vcount") == 2
             if pid in traps:
                 from pause_commentary import nt, NT0
                 if pid == 26:
