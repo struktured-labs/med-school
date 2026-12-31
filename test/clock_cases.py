@@ -36,4 +36,5 @@ REVISED = {
     18: (b"BEAT THE CLOCK", [(0,1),(7,1)], 0x360),
     26: (b"AFTERSHOCKS", [(0,0),(2,0),(6,0)], 0x362),
     9: (b"READ THE NEXT", [(1,0),(3,0)], 0x364),
+    11: (b"VOLLEY CLEANUP", [(2,2),(2,0)], 0x366),
 }

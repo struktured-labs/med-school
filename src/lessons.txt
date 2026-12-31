@@ -132,17 +132,16 @@ b  y  r  y  r  y  r  r
 r  b  b  b  y  b  R  b
 
 12 VOLLEY CLEANUP
-TAP A TWICE FOR RED LEFT.
-CLEAR BOTH JUNK STACKS.
-LAND BLUE FLAT BELOW.
+FIND THE HANGING BLUES.
+CUT BOTH SUPPORTS AT ONCE.
+BRIDGE THE GAP WITH NEXT.
 CLEAR ALL GERMS
 OBJ_CLEAR_ALL 0 1 yr bb yb MONITR
-.  .  r  y  .  .  .  .
-.  .  r  y  .  .  .  .
-y  .  r  y  .  b  .  .
-b  .  b  b  .  r  .  y
-r  y  b  b  y  y  r  r
-y  r  B  B  r  b  y  b
+.  .  r  y> b< .  y  r
+.  b> r< y  .  .  y  r
+B  .  r  y  .  B  y  r
+r  y  b  r  y  r  b  y
+y  b  y  b  b  y  y  b
 
 13 UNDER THE LIP
 DROP FLAT RIGHT OF THE LIP

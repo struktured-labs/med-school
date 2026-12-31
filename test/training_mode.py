@@ -401,7 +401,7 @@ def main():
     drills = [
         ([(2,2),(3,0)], [(1,0),(3,0)]),  # clear two but separate the reds
         ([(6,1),(2,1)], [(6,1),(6,1)]),  # close only the exposed row
-        ([(2,0),(2,0)], [(2,2),(2,0)]),  # reverse the cleanup pair
+        ([(6,0),(2,0)], [(2,2),(2,0)]),  # the wall double releases nothing
         ([(3,0,4)], [(3,0,4,13)]),       # a floor slide misses the raised gap
         ([(3,0,2)], [(4,3,3)]),          # flat slide clears only yellow
         ([(3,2)], [(2,2),(7,1)]),        # plug the spawn row
@@ -425,6 +425,9 @@ def main():
             assert r.ram(0x7860,2) == [1,1]
             assert r.r("P1::vcount") == 1 and r.nes[0x47E] == 5
             assert b"GERMS LEFT: 01" in nt(r,NT0)
+        if idx == 11:
+            assert r.ram(0x7860,2) == [2,0] and r.r("P1::vcount") == 2
+            assert r.nes[0x400+12*8+1] == 0x43 and r.nes[0x400+11*8+4] == 0x33
         if idx == 13:
             assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 1
         assert r.nes[0x7817] == len(mistake), idx
@@ -444,8 +447,12 @@ def main():
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
         if idx in (9,10,11):
-            expected_lines = {9:[2,2], 10:[1,2], 11:[2,2]}
+            expected_lines = {9:[2,2], 10:[1,2], 11:[2,1]}
             assert r.ram(0x7860,2) == expected_lines[idx], idx
+        if idx == 11:
+            # The first resolved snapshot now has a two-wide gap.
+            assert r.ram(0x7A80+13*8,6) == [7,3,0,0,3,7]
+            assert r.ram(0x400+13*8,6) == [0]*6
         if idx == 9:
             assert r.ram(0x7870,2) == [9,9]
             # The first clear leaves the two-wide shaft open. Drop
