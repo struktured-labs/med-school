@@ -722,6 +722,11 @@ def medium_setup(cat, var):
         if k == 0:
             cols[:2] = ['RY','ry']
             queue, moves = ['yr','ry'], [(2,3),(3,1)]
+        elif var == 5:
+            # Span the low shelf. Clearing the vertical blue stack
+            # detaches the red end one row above its target.
+            cols[2:7] = ['Bb','y','bR','yr','br']
+            queue, moves = ['br','yb'], [(2,0),(2,3)]
         elif k == 1:
             cols[1:5] = ['Rr','','Y','y']
             cols[5] = 'y'
@@ -1867,6 +1872,14 @@ def main():
                         after, waves, _ = lock_capsule(board, queue[0], *sol[0])
                         if cat in (1,2) and (waves or solve_puzzle(board, queue, OBJ_CLEAR_ALL, 0, 1)):
                             continue
+                        if case == (1,1,5):
+                            # Keep the lesson on releasing the bridge. The side row
+                            # starts a third wave, with no tuck needed on either drop.
+                            if not all(is_straight_drop_reachable(b,*m)
+                                       for b,m in zip((board,after),sol)):
+                                continue
+                            if lock_capsule(after,queue[1],*sol[1])[1:] != (3,4):
+                                continue
                         if cat == 3 and (not waves or is_straight_drop_reachable(after, *sol[1])):
                             continue
                     if diff == 2 and sum(bool(v) for v in board) < 48:

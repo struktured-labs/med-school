@@ -145,10 +145,10 @@ puz_rec_28: ; cat=1 diff=1 par=2 cells=24 (20B)
   .byte $75, $D3
   .byte $FB, $7C, $24, $6F, $55, $0F, $54, $6D, $65, $AA, $3C, $0E, $50, $28, $0F, $64
   .byte $9F, $08
-puz_rec_29: ; cat=1 diff=1 par=2 cells=24 (20B)
-  .byte $26, $D7
-  .byte $7C, $7B, $9C, $73, $09, $2F, $88, $2E, $50, $00, $3A, $55, $58, $5D, $3A, $62
-  .byte $60, $6B
+puz_rec_29: ; cat=1 diff=1 par=2 cells=25 (20B)
+  .byte $15, $E7
+  .byte $6C, $65, $9C, $31, $9B, $4C, $10, $07, $28, $09, $0F, $28, $68, $07, $96, $07
+  .byte $70, $CF
 puz_rec_30: ; cat=1 diff=2 par=2 cells=52 (33B)
   .byte $12, $22
   .byte $49, $61, $E9, $01, $74, $09, $E8, $97, $BB, $00, $90, $6B, $01, $34, $00, $64

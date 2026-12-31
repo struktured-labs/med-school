@@ -305,6 +305,7 @@ In case 84, send the upper half through the stack to complete the side
 row. Earlier grades carry over.
 
 Medium 2-Move Combo, Chain Setup and Tuck & Slide cases all take two drops.
+In case 30, hang blue above its row and clear the support on your second drop.
 In case 48, turn the first pair twice to build a bridge above the gap.
 Every one of these 18 boards offers an opening clear that leaves no way to
 finish in par. Try leaving the first capsule intact for a combo or chain.
