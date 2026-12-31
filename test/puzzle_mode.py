@@ -765,6 +765,11 @@ def replay_buckets(recs, sols):
                 solve_active(r, pid, recs[pid], miss, expect_pass=False)
                 assert not r.r("P1::vcount") and r.nes[0x781B] == 2
                 assert not r.nes[0x783E] and not r.nes[active_slot_base(r)+0xC0+pid]
+                # A missed beat must not write Training's one-based miss
+                # counter over Puzzle's zero-based first divergent move.
+                assert r.nes[0x784D] == 0
+                tap(BTN_RIGHT)
+                assert b"MOVE 1 COL " in nt(r, NT0), pid
                 tap(BTN_SEL)
             if pid == 166:
                 # Park above the roof, then tuck underneath to clear all

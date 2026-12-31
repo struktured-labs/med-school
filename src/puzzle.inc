@@ -1349,43 +1349,8 @@ apply_preset_b2:
 ;  Live Objective Evaluator (called from game_tick when lock finishes)
 ; -------------------------------------------------------------
 puz_eval_lock:
-  ; Update max_chain & max_lines from this lock
-  lda exp_cur_waves
-  cmp exp_max_chain
-  bcc @nc
-  sta exp_max_chain
-@nc:
-  lda exp_obj_type
-  cmp #OBJ_PULSE
-  bne :+
-  lda exp_caps_used
-  and #1
-  clc
-  adc #1
-  cmp exp_cur_waves
-  beq @hit
-  bne @nohit
-:
-  cmp #OBJ_RELAY
-  bne @lines
-  lda exp_cur_waves
-  jmp @credit
-@lines:
-  lda exp_cur_lines
-@credit:
-  cmp #2
-  bcc @nohit
-@hit:
-  inc exp_successes
-@nohit:
-  lda exp_cur_lines
-  cmp exp_max_lines
-  bcc @nl
-  sta exp_max_lines
-@nl:
+  ; record_drop in Bank 1 has counted this lock and saved its stats.
   lda #0
-  sta exp_cur_waves
-  sta exp_cur_lines
   sta exp_lock_flag
   lda P1::state
   cmp #ST_LOSE

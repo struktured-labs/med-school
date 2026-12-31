@@ -1715,18 +1715,8 @@ record_drop:
   dey
   bpl @copy
 @saved:
-  rts
-
-; Training and Puzzle never share an attempt. Both reset this byte
-; when installing the opening. Zero means no missed drop.
-trn_first_miss = hint_turn
-
-trn_eval_lock:
-  ; An incoming volley can finish the board without another capsule.
-  lda exp_lock_flag
-  bne :+
-  jmp @germs
-:
+  ; Both modes are still in Bank 1 here. Collect the stats once,
+  ; before the evaluator advances exp_caps_used or checks the goal.
   ; Count qualifying locks, not lines within a single attack.
   lda exp_obj_type
   cmp #OBJ_PULSE
@@ -1760,6 +1750,10 @@ trn_eval_lock:
   inc exp_successes
   jmp @track
 @missed:
+  ; Puzzle uses the same byte to follow its recommended route.
+  lda exp_mode
+  cmp #EXP_TRAINING
+  bne @track
   lda trn_first_miss
   bne @track
   ldx exp_caps_used
@@ -1779,6 +1773,16 @@ trn_eval_lock:
   lda #0
   sta exp_cur_waves
   sta exp_cur_lines
+  rts
+
+; Both modes reset this byte when installing the opening.
+trn_first_miss = hint_turn
+
+trn_eval_lock:
+  ; A volley or blocked spawn can end play without a new lock.
+  lda exp_lock_flag
+  beq @germs
+  lda #0
   sta exp_lock_flag
   inc exp_caps_used
 
