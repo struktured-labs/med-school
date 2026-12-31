@@ -86,7 +86,40 @@ def preview_tiles(r, slot):
     base = 0x200 + 64 + slot
     return [r.nes[base + 4 * i + 1] for i in range(4)]
 
+def check_difficulty_profiles():
+    # Pair unlike opponents so an offset error or using P1's difficulty for
+    # both players cannot pass. Each side sees all 15 profiles.
+    medium = (
+        (2, 6,  4, 24, 4,  0, 2, 6, 1, 1,  4, 0,  0),
+        (3, 5,  3, 24, 6,  0, 0, 2, 1, 1,  4, 0,  0),
+        (1, 6, 10, 28, 3,  1, 0, 0, 1, 1,  8, 1,  0),
+        (2, 6,  4, 24, 4, 15, 1, 4, 2, 1, 10, 0, 40),
+        (0, 8,  2, 12, 2,  1, 0, 0, 1, 1,  6, 1,  0),
+    )
+    hard_weights = {0: (1, 7, 3, 16, 3), 1: (2, 6, 4, 24, 6)}
+    for c in range(5):
+        for d in range(3):
+            chars = (c, (c + 1) % 5)
+            diff = (d, (d + 1) % 3)
+            r = Rom(ROM, LAB)
+            r.start_game(6, 1, 0x12, 0x34, mode=3, level2=6,
+                         nocopro=True, chars=chars, diff=diff)
+            r.step(0, 10)
+            for side, avatar, level in zip(("P1", "P2"), chars, diff):
+                assert r.r(side + "::avatar") == avatar
+                expected = medium[avatar]
+                nz, pace, react, soft, _, _, live, alt = expected[5:]
+                if level == 0:
+                    expected = expected[:5] + (nz | 7, pace + 6, react + 30, 0, 0, 64, 0, alt)
+                elif level == 2:
+                    expected = hard_weights.get(avatar, expected[:5]) + (
+                        nz // 2, 0, 0, soft, 1, 0, live, alt // 2)
+                assert knobs(r, side) == expected, (side, avatar, level, knobs(r, side))
+                assert r.r(side + "::k_sdt") == (0 if level == 0 else 5)
+    print("PASS independent difficulty and personality settings on both sides")
+
 def main():
+    check_difficulty_profiles()
     # 1. cold boot defaults
     r = menu()
     assert r.nes[DIFF1] == 1 and r.nes[DIFF2] == 1, ("difficulty default MED", r.nes[DIFF1], r.nes[DIFF2])

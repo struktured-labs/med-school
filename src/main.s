@@ -188,6 +188,102 @@ pl_row: .res 1
   .include "player.inc"
 .endscope
 
+; Setup runs before the first round. A is the difficulty and X is
+; the zero-page offset of this player relative to P1.
+CPU_STRIDE = P2::state - P1::state
+.assert P2::k_sdt-P1::k_sdt = CPU_STRIDE, error, "player block stride"
+.assert P1::k_alt-P1::k_wr+1 = 13, error, "personality block size"
+setup_players:
+  lda cfg_diff1
+  ldx #0
+  jsr setup_cpu
+  lda cfg_diff2
+  ldx #CPU_STRIDE
+setup_cpu:
+  pha
+  stx tmp0
+  ldy P1::avatar,x
+  lda @rows,y
+  tay
+  lda #13
+  jsr @copy
+  lda #5                   ; soft drop to tuck row, latency-aware
+  sta P1::k_sdt,x
+  pla
+  beq @easy
+  cmp #2
+  bne @seed
+  lda #0
+  sta P1::k_mist,x
+  sta P1::k_pace,x
+  sta P1::k_react,x
+  lda #1
+  sta P1::k_tuck,x
+  lsr P1::k_nz,x
+  lsr P1::k_alt,x
+  ; Only Grad and Monitr override their five evaluation weights.
+  ldy P1::avatar,x
+  cpy #2
+  bcs @seed
+  lda @hard,y
+  tay
+  lda #5
+  jsr @copy
+  jmp @seed
+@easy:
+  lda #64                  ; EASY: 1 in 4 capsules is a deliberate mistake
+  sta P1::k_mist,x
+  lda P1::k_react,x
+  clc
+  adc #30
+  sta P1::k_react,x
+  lda P1::k_pace,x
+  clc
+  adc #6
+  sta P1::k_pace,x
+  lda #0
+  sta P1::k_tuck,x
+  sta P1::k_soft,x
+  sta P1::k_live,x
+  sta P1::k_sdt,x
+  lda P1::k_nz,x
+  ora #7
+  sta P1::k_nz,x
+@seed:
+  lda s0
+  eor s1
+  eor #$A5
+  cpx #0
+  beq :+
+  eor #$FF                 ; P2 salt is $5A
+:
+  cmp #0
+  bne :+
+  lda #1
+:
+  sta P1::crng,x
+  lda #0
+  sta P1::mist_n,x
+  sta P1::mist_n+1,x
+  rts
+@copy:
+  sta tmp1
+:
+  lda pers_tab,y
+  sta P1::k_wr,x
+  inx
+  iny
+  dec tmp1
+  bne :-
+  ldx tmp0
+  rts
+@rows:
+  .repeat NCHARS, i
+    .byte 13*i
+  .endrepeat
+@hard:
+  .byte hard_eval-pers_tab, hard_eval-pers_tab+5
+
 ; pl_sa = {state A}  (state = x | o<<3)
 set_single:
   ldx #0
@@ -1244,8 +1340,7 @@ start_match:
   lda #1
   sta P2::cpu
 @nc:
-  jsr P1::setup_cpu
-  jsr P2::setup_cpu
+  jsr setup_players
   ; fall through
 start_round:
   jsr msr_reset
@@ -3224,6 +3319,8 @@ style_names:  .byte "METHODDEFENDGREEDYCHAOS AGGRO RANDOM"   ; RANDOM character:
 diff_names:   .byte "EASY  MED   HARD  "   ; short, so "CPU  METHOD MED" stays inside the frame
 pose_tile:    .byte $00, $04, $08, $0C, $10, $14, $18, $1C, $A8, $AC  ; win/lose per avatar
 cpu_lbl:      .byte "CPU      "
+.pushseg
+.segment "BANK0_RO"
 ; CPU personality per avatar: wr wm wg wc tp nz pace react soft tuck mist live alt
 pers_tab:
   .byte 2, 6, 4, 24, 4, 0,  2, 6, 1, 1,  4, 0, 0   ; GRAD   METHODICAL
@@ -3231,6 +3328,11 @@ pers_tab:
   .byte 1, 6,10, 28, 3, 1,  0, 0, 1, 1,  8, 1, 0   ; PILL   GREEDY
   .byte 2, 6, 4, 24, 4,15,  1, 4, 2, 1, 10, 0,40   ; BANDGE CHAOTIC
   .byte 0, 8, 2, 12, 2, 1,  0, 0, 1, 1,  6, 1, 0   ; PETRI  AGGRESSIVE
+hard_eval:
+  .assert hard_eval-pers_tab = 13*NCHARS, error, "personality table length"
+  .byte 1, 7, 3, 16, 3     ; GRAD
+  .byte 2, 6, 4, 24, 6     ; MONITR
+.popseg
 messages:
   .byte "         ", "         "
   .byte "  CLEAR! ", "  START  "
