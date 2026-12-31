@@ -387,11 +387,6 @@ music_menu_change:
   rts
 
 music_round_song:
-  lda attract
-  beq @play
-  lda #3                   ; attract / demo keeps the title theme
-  rts
-@play:
   ldx cfg_music
   cpx #MUSIC_RANDOM
   bne @fixed

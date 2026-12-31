@@ -4,6 +4,30 @@ from mmc1_sram import (Rom, ROM, LAB, SLOT_A, SLOT_B, SLOT_SIZE,
                        write_sram, slot_crc_python, verify_slot)
 
 
+def check_title_continuity():
+    # Requesting the current song restarts the sequencer. The title
+    # clock can pause for blanking or wrap, but must not jump to zero.
+    for early_exit in (False, True):
+        r = Rom(ROM, LAB)
+        r.step(0, 90)
+        r.w(r.L["title_idle"], 250)
+        r.w(r.L["title_idle"]+1, 3)
+        for frame in range(270):
+            if frame == 45:
+                assert r.r("attract") and r.r("mode") == 2
+                if not early_exit:
+                    r.w(r.L["P2::state"], 5)
+            previous = r.r("bar_timer")
+            r.step(0x10 if early_exit and frame == 45 else 0)
+            elapsed = (r.r("bar_timer") - previous) & 255
+            assert r.r("song_cur") == 3 and elapsed <= 1, (
+                early_exit, frame, previous, r.r("bar_timer"), r.r("song_cur"))
+            if frame == 75 and not early_exit:
+                assert r.r("mstate") == 1
+        assert r.r("mode") == 0 and not r.r("attract")
+    print("PASS title sequencer through demo entry, START exit and early win")
+
+
 def exhibition(generation):
     r = Rom(ROM, LAB)
     profile = bytearray(SLOT_SIZE)
@@ -35,6 +59,7 @@ def exhibition(generation):
 
 
 if __name__ == "__main__":
+    check_title_continuity()
     first, deal = exhibition(254)
     second, other = exhibition(255)
     assert first != second and deal != other

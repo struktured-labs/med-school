@@ -980,12 +980,15 @@ enter_title:
   jsr draw_nt
   lda #0
   sta mode
+  ldx attract
   sta attract
   sta paused
   sta title_idle
   sta title_idle+1
-  lda #3                   ; Title Theme (own looping tune; shares nothing with the in-game songs)
+  bne :+                   ; X was nonzero on return from a live preview
+  lda #3                   ; start the title theme only on boot
   jsr audio_song
+:
   jsr wait_present
   jsr load_palette         ; undo any stage backdrop colours
   jmp present_frame
@@ -1617,8 +1620,11 @@ start_round:
   jsr upload_full_vs
 @hud:
   jsr build_first_frame
+  lda attract
+  bne :+                   ; preserve the title sequencer through previews
   jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
+:
   jsr wait_present
   jsr restore_play_palette
   jmp present_frame
@@ -1797,6 +1803,10 @@ game_tick:
   ldx #VS_WIN_VECTOR
   jsr bank_call
 @so:
+  lda attract
+  beq :+
+  jmp build_frame          ; an early demo win keeps the title theme
+:
   lda #4
   ldx game_mode
   cpx #1
