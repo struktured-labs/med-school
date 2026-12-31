@@ -65,13 +65,12 @@ msr_tick:
   lda msr_timer
   beq msr_done             ; cancelled by a row/screen change; wait for a fresh press
 
-  lda nmi_count
+  ldx nmi_count           ; carry the same sample across a possible NMI
+  txa
   sec
   sbc msr_last
+  stx msr_last
   tax
-  lda nmi_count
-  sta msr_last
-  txa
   bne @loop
   inx
 @loop:

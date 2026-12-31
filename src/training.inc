@@ -635,6 +635,16 @@ trn_picker_tick:
   ; Sample real edges before repeat. Allow eight input polls for
   ; the other button, including when the first press changed pages.
   ldx #0
+  ; Opposing fresh edges cancel only their own axis. Ignore conflicting
+  ; UP before it can turn SELECT into a backwards page turn.
+  lda padnew
+  and #(BTN_UP|BTN_DOWN)
+  cmp #(BTN_UP|BTN_DOWN)
+  bne :+
+  eor padnew
+  sta padnew
+  jmp @set
+:
   lda pad1
   ora pad2
   and #(BTN_SELECT|BTN_UP)
@@ -662,6 +672,8 @@ trn_picker_tick:
   bne @forward
   lda padnew
   and #(BTN_LEFT|BTN_RIGHT)
+  beq @vertical
+  cmp #(BTN_LEFT|BTN_RIGHT)
   beq @vertical
   jmp trn_find
 @both:
@@ -695,38 +707,33 @@ trn_picker_tick:
   clc
   adc #8
   cmp #TRN_LESSONS
-  bcc :+
+  bcc @page
   lda #0
-  beq :+
+  beq @page
 @fellow:
   lda #TRN_FIRST_PAGE
-:
 @page:
-  sta exp_lesson
-  jmp @rd
+  tax
+@select:
+  stx exp_lesson
+  jmp trn_picker_move
 @vertical:
   lda padnew
-  and #BTN_DOWN
-  beq @nup
-  inc exp_lesson
-  lda exp_lesson
-  cmp #TRN_LESSONS
-  bcc @rd
-  lda #0
-  sta exp_lesson
-@rd:
-  jmp trn_picker_move
-@nup:
-  lda padnew
-  and #BTN_UP
+  and #(BTN_DOWN|BTN_UP)
   beq @nb
-  lda exp_lesson
-  bne @du
-  lda #TRN_LESSONS
-  sta exp_lesson
-@du:
-  dec exp_lesson
-  jmp trn_picker_move
+  ldx exp_lesson
+  cmp #BTN_UP
+  beq @up
+  inx
+  cpx #TRN_LESSONS
+  bcc @select
+  ldx #0
+  beq @select
+@up:
+  dex
+  bpl @select
+  ldx #(TRN_LESSONS-1)
+  bne @select
 @nb:
   lda padnew
   and #BTN_B

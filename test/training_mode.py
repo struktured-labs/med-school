@@ -165,7 +165,23 @@ def reject_center_drop(r):
     r.nes.load(start)
 
 
+def check_picker_edges():
+    r = Rom(ROM, LAB)
+    enter_picker(r)
+    for one, two, expected in (
+        (BTN_UP, BTN_DOWN, 0),
+        (BTN_RIGHT, BTN_LEFT | BTN_DOWN, 1),
+        (BTN_UP | BTN_SEL, BTN_DOWN, 16),
+        (BTN_DOWN | BTN_A, BTN_UP, 16),
+    ):
+        r.step(one, 3, two)
+        r.step(0, 10)
+        assert r.nes[0x7812] == expected, (one, two, r.nes[0x7812])
+    assert r.nes[0x7811] == 2  # A still opens the selected coach card
+
+
 def main():
+    check_picker_edges()
     r = Rom(ROM, LAB)
     enter_picker(r)
     # Cursor wraps through all 85 lessons
