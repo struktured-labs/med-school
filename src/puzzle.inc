@@ -1751,6 +1751,44 @@ puz_track_route:
 @ret:
   rts
 
+; The Tuck & Slide tier has 1, 2 or 3 capsules per case. Only
+; obstructed locks have an entry cue, including in random and daily.
+puz_tuck_cue:
+  lda exp_puz_idx
+  sec
+  sbc #54
+  cmp #18
+  bcc :+
+  rts
+:
+  tax
+  lda puz_entry_starts,x
+  adc hint_turn
+  tax
+  lda puz_entries,x
+  pha
+  b2_text 20, 4, str_entry
+  pla
+  pha
+  lsr
+  lsr
+  lsr
+  lsr
+  clc
+  adc #'1'
+  sta PPUDATA
+  pla
+  and #15
+  asl
+  tax
+  lda puz_ends,x
+  sta exp_ui_ptr
+  lda puz_ends+1,x
+  sta exp_ui_ptr+1
+  jmp b2_puts
+puz_entry_starts: .byte 0,1,2,3,4,5,6,8,10,12,14,16,18,21,24,27,30,33
+str_entry: .byte "FROM ",0
+
 puz_hint:
   lda exp_result
   cmp #2
@@ -1797,6 +1835,7 @@ puz_hint:
   bpl :+
   ldx #4
   jsr @word
+  jsr puz_tuck_cue
 :
   lda #22
   ldx #4

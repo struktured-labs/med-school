@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB
 
     make            # build/medschool.nes (music on)
     make variants   # + medschool_pastel / medschool_copro (COPRO=1 mailbox stubs) / medschool_silent
-    .venv/bin/python tools/check_release.py    # 36 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # 37 headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -261,6 +261,14 @@ winning route earns the same grade. Press RIGHT again to put your lock
 beside the coach’s suggestion on the board as it stood just before
 that move. UP and DOWN resume the usual drop review. LEFT returns to
 the score. The center statistics describe your own lock. Viewing a hint leaves your save alone.
+
+In Tuck & Slide, the TUCK hint also shows how to enter the gap.
+For `FROM 5 FLAT TAP LEFT`, line up in column 5 in the starting
+orientation. Release DOWN as you reach the indicated row and tap LEFT.
+For `FROM 3 A TAP RIGHT A`, rotate once with A on the way down,
+reach the row in column 3, then tap RIGHT and A in order. Press each
+button separately. Run `python test/tuck_cues.py` to replay these
+instructions against the capsule positions in the emulator.
 
 Run `python tools/gen_puzzles.py` to regenerate the case records and solutions.
 The generator checks settled starts, rules out shorter solutions, excludes

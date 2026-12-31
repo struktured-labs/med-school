@@ -6,6 +6,20 @@ PUZ_PER_BUCKET = 6
 
 .segment "BANK2_RO"
 
+puz_entries:
+  .byte 64, 33, 64, 33, 64, 33, 82, 67, 36, 37, 0, 51, 52, 70, 0, 48, 0, 55, 0, 64, 64, 0, 17, 17, 88, 89, 64, 0, 54, 33, 67, 67, 64, 35, 38, 38
+puz_ends:
+  .word puz_end_0, puz_end_1, puz_end_2, puz_end_3, puz_end_4, puz_end_5, puz_end_6, puz_end_7, puz_end_8, puz_end_9
+puz_end_0: .byte " FLAT TAP LEFT",0
+puz_end_1: .byte " FLAT TAP RIGHT",0
+puz_end_2: .byte " FLAT TAP LEFT B",0
+puz_end_3: .byte " A TAP B",0
+puz_end_4: .byte " B TAP RIGHT",0
+puz_end_5: .byte " A TAP RIGHT A",0
+puz_end_6: .byte " A TAP A",0
+puz_end_7: .byte " FLAT TAP RIGHT A A",0
+puz_end_8: .byte " FLAT TAP LEFT A A",0
+puz_end_9: .byte " A TAP A LEFT",0
 puz_flags:
   .byte 1, 9, 17, 2, 74, 82, 65, 74, 115, 1, 10, 19, 1, 10, 19, 2, 0, 0, 98, 139, 180, 66, 107, 148, 66, 75, 84, 66, 107, 181, 66, 107, 181, 2, 11, 21, 98, 107, 116, 34, 43, 52, 11, 11, 75, 75, 11, 11, 20, 20, 116, 116, 84, 84
 puz_goals:

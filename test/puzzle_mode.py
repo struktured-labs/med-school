@@ -311,6 +311,7 @@ def verify_all_puzzles_offline(recs, sols):
 def play_route(r, board, target):
     import gen_puzzles as gp
     taps = list(gp.controller_route(board, target))
+    landing = []
     buttons = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
     for _ in range(240):
         if r.r("P1::state") == 1 and not r.r("P1::throw_t"):
@@ -325,6 +326,8 @@ def play_route(r, board, target):
         if taps and pos[1] >= taps[0][0]:
             y, key = taps.pop(0)
             assert pos[1] == y, (target, pos, key)
+            if y == target[1]:
+                landing.append((pos, key))
             r.press(buttons[key], hold=1, gap=1)
         else:
             r.step(BTN_DOWN)
@@ -333,7 +336,7 @@ def play_route(r, board, target):
     assert not taps and pos == target, (target, pos, taps)
     for _ in range(1200):
         if r.r("mode") == 3 or r.r("P1::state") == 0:
-            return
+            return landing
         r.step(0)
     raise AssertionError("lock never resolved")
 
