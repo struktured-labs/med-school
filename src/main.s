@@ -1457,7 +1457,7 @@ start_round:
   jsr draw_nt
   jsr upload_full_vs
 @hud:
-  jsr build_frame
+  jsr build_first_frame
   jsr music_round_song     ; calm track per MUSIC row; RANDOM picks anew each round
   jsr audio_song
   jsr wait_present
@@ -1911,6 +1911,52 @@ round_over_tick:
   ; Bank 2 (lv20_advance) to keep Bank 0 small.
   jmp lv20_round_gate      ; fixed-bank trampoline: maps Bank 2, then lv20_advance
 
+; Only the menu and pause chart borrow the live HUD queue. Install
+; the six fixed length/address triples on round entry and after pause.
+; The first build_frame fills every gap and appends trophies or tutor.
+build_first_frame:
+  ldx #0
+  ldy #0
+  lda layout
+  beq @header
+  ldy #18
+@header:
+  .repeat 3, i
+    lda @fields+i,y
+    sta hudbuf+i,x
+  .endrepeat
+  txa
+  clc
+  adc @fields,y
+  adc #3
+  tax
+  iny
+  iny
+  iny
+  cpx #40                 ; VS ends at 40, solo at 51
+  bcc @header
+  beq @ready
+  lda P1::level
+@hundreds:
+  cmp #100
+  bcc :+
+  sbc #100                 ; static hundreds digit in b1_preset_labels
+  bcs @hundreds
+:
+  jsr two_digits
+  sta hudbuf+4
+  stx hudbuf+3
+  lda P1::speed
+  ldx #8
+  jsr hud_speed
+@ready:
+  jmp build_frame
+@fields:
+  .byte 2,$20,$A3, 3,$21,$03, 2,$21,$63
+  .byte 8,$21,$C1, 9,$22,$81, 9,$22,$C1
+  .byte 2,$20,$6A, 2,$20,$7A, 1,$20,$8B
+  .byte 1,$20,$9B, 8,$20,$A4, 8,$20,$B4
+
 ; ------------------------------------------------------------- display build
 .segment "CODE"
 build_frame:
@@ -2024,47 +2070,10 @@ next_sprite:
   rts
 
 hud_1p:
-  lda #2
-  sta hudbuf
-  lda #$20
-  sta hudbuf+1
-  lda #$A3
-  sta hudbuf+2
-  lda P1::level
-@hundreds:
-  cmp #100
-  bcc :+
-  sbc #100                 ; static hundreds digit in b1_preset_labels
-  bcs @hundreds
-:
-  jsr two_digits
-  sta hudbuf+4
-  stx hudbuf+3
-  lda #3
-  sta hudbuf+5
-  lda #$21
-  sta hudbuf+6
-  lda #$03
-  sta hudbuf+7
-  lda P1::speed
-  ldx #8
-  jsr hud_speed
-  lda #2
-  sta hudbuf+11
-  lda #$21
-  sta hudbuf+12
-  lda #$63
-  sta hudbuf+13
   lda P1::vcount
   jsr two_digits
   sta hudbuf+15
   stx hudbuf+14
-  lda #8
-  sta hudbuf+16
-  lda #$21
-  sta hudbuf+17
-  lda #$C1
-  sta hudbuf+18
   jsr score_digits
   ldx #0
 @sd: lda digits,x
@@ -2072,16 +2081,6 @@ hud_1p:
   inx
   cpx #8
   bne @sd
-  lda #9
-  sta hudbuf+27
-  sta hudbuf+39
-  lda #$22
-  sta hudbuf+28
-  sta hudbuf+40
-  lda #$81
-  sta hudbuf+29
-  lda #$C1
-  sta hudbuf+41
   ldy #0
   lda P1::state
   cmp #ST_WIN
@@ -2517,16 +2516,6 @@ vs_banner:
   .byte 0,0, 8,16, 24,16
 
 hud_vs:
-  lda #2
-  sta hudbuf
-  sta hudbuf+5
-  lda #$20
-  sta hudbuf+1
-  sta hudbuf+6
-  lda #$6A
-  sta hudbuf+2
-  lda #$7A
-  sta hudbuf+7
   lda P1::vcount
   jsr two_digits
   sta hudbuf+4
@@ -2535,33 +2524,12 @@ hud_vs:
   jsr two_digits
   sta hudbuf+9
   stx hudbuf+8
-  lda #1
-  sta hudbuf+10
-  sta hudbuf+14
-  lda #$20
-  sta hudbuf+11
-  sta hudbuf+15
-  lda #$8B
-  sta hudbuf+12
-  lda #$9B
-  sta hudbuf+16
   lda P1::wins
   ora #'0'
   sta hudbuf+13
   lda P2::wins
   ora #'0'
   sta hudbuf+17
-  ; messages: 8 chars each at row 6, cols 4 and 20
-  lda #8
-  sta hudbuf+18
-  sta hudbuf+29
-  lda #$20
-  sta hudbuf+19
-  sta hudbuf+30
-  lda #$A4
-  sta hudbuf+20
-  lda #$B4
-  sta hudbuf+31
   ; P1 uses the winner bit directly, P2 the opposite. Ignore
   ; the previous round's winner while a new round is in progress.
   lda mstate

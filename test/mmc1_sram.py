@@ -285,7 +285,7 @@ exp_record_1p_score:
 @bad:
   rts
 .segment "CODE"
-build_frame:
+build_first_frame:
   rts
 .include "mmc1.inc"
 

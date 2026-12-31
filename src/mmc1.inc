@@ -77,7 +77,7 @@ mmc1_set_bank:
 call_pc_stop:
   ldx #0
   jsr bank_call
-  jmp build_frame          ; Bank 0 restored before build_frame runs
+  jmp build_first_frame    ; restore queue headers borrowed by the chart
 call_pc_start:
   ldx #2
   bne bank_call

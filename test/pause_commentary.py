@@ -445,6 +445,11 @@ def test_cancel_and_determinism():
             a.step(0, 1)
             b.step(0, 1)
             assert a.r("pc_view") == 0
+            # The chart borrows the upload queue. Compare all six
+            # commands with uninterrupted play, including addresses.
+            # Rotating trophy rows have their own refresh schedule.
+            size = 40 if mode else 52
+            assert a.ram(0x06A8,size) == b.ram(0x06A8,size), (mode,delay)
             # The restored image must be the playfield, not the commentary overlay.
             # Allow only small differences from virus/avatar animation.
             fr = np.array(a.frame)
