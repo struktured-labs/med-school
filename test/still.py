@@ -165,8 +165,9 @@ def check_landing(r):
             if turn:
                 r.press(turn)
             r.step(0, 8+delay)
-            # An upright at column 2 starts with the top clipped by the
-            # shoulder. Both halves must become visible on the way down.
+            # Both halves stay visible at column 2, even above the rim.
+            if turn:
+                assert r.ram(0x204, 1) == [71]
             x, y, rotation = pose(r)
             assert (x, y) == (2, 0)
             board = r.ram(0x400, 128)

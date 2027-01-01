@@ -237,7 +237,7 @@ def test_bottle_sprites():
                     if rot >= 2:
                         left, right = right, left
                     if rot % 2:
-                        top = sy-8 if y or x in (3, 4) else 255
+                        top = sy-8
                         expected += [sy, 0x90+left, 0, sx, top, 0x8C+right, 0, sx]
                     else:
                         expected += [sy, 0x84+left, 0, sx, sy, 0x88+right, 0, sx+8]

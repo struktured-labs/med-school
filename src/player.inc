@@ -1724,30 +1724,22 @@ draw_capsule:
   sta oam+5,y
   lda tmp2
   sta oam+7,y
-  ; Draw the whole arc. Clip the upper half in row zero outside
-  ; the two neck columns so it cannot poke through either shoulder.
-  lda throw_t,x
-  ora py,x
-  bne @top
-  lda px,x
-  cmp #3
-  beq @top
-  cmp #4
-  beq @top
-  lda #$FF
-  bne @write
-@top:
+  ; An upright pair can travel across row zero. Keep its upper half
+  ; in front of the rim until a ceiling lock discards that half.
   lda tmp1
   sec
   sbc #8
-@write:
   sta oam+4,y
   ; A vertical pair at spawn covers just one warning. Do not
   ; let the red mark flash through the capsule's transparent rim.
   cmp #NECK_Y
   bne @done
   lda px,x
-  cmp #4
+  sec
+  sbc #3
+  cmp #2
+  bcs @done
+  cmp #1
   lda #$FF
   bcs @right
   sta oam+32,y

@@ -1,21 +1,10 @@
 #!/usr/bin/env python3
-"""Spawn / neck-entry regression (Dec 2026, "weird pill displacement when it leaves the bottle").
+"""Check the throw, row-zero movement and ceiling locks.
 
-Spec: owner's MECHANICS_NES.md + dr-mario-te experiments/tuck_enum.py (a vertical pill at y=0 has
-its top half off the field and is legal at every column; the half is clipped away if it locks;
-one left kick; no right/up/floor kick).
-
-Checks (1P, VS P1, VS P2 layouts for the display ones; CPU-vs-CPU for the AI one):
-  A. Handoff: while the capsule is thrown into the neck (24 frames) the player may already move and
-     rotate it. The sprite must follow without a teleport: on the frame the throw ends the sprite
-     moves no more than the arc's own last step, and it lands exactly on the logical cell.
-     Per-frame sprite motion stays within the arc step plus one column per tap.
-  B. Rule: at row 0 a horizontal capsule rotates to vertical in EVERY column (top half clipped),
-     and a vertical capsule at row 0 moves across all columns; the top half sprite is hidden
-     outside the neck so it never pokes through the shoulder; locking there leaves a single cell.
-  C. Tight spawns: stack under the neck (row 1 full except the neck / full all the way), pressing
-     LEFT/RIGHT/A/B on the very first throw frames: no teleport, pose always legal.
-  D. CPU vs CPU: over many spawns the handoff jump never exceeds the arc step.
+The throw consumes 24 frames before controls take effect. An upright
+can travel across the full rim, with the upper half outside the board.
+Only the bottom half remains if it locks there. Horizontal rotations
+can kick left once. Check both player layouts and CPU controls.
 
   .venv/bin/python test/spawn_tight.py [rom labels] [--strips DIR]
 """
@@ -145,13 +134,13 @@ check("row 0: vertical capsule slides across all 8 columns", seen[-1] == 7 and r
 # kick rule intact: vertical in col 7 rotates back to horizontal with ONE left kick
 step(r, "P1::", BTN_A); step(r, "P1::", 0)
 check("row 0: vertical at col 7 -> horizontal uses the one left kick (px 6)", r.r("px") == 6 and r.r("po") & 1 == 0, f"px={r.r('px')} po={r.r('po')}")
-# the clipped top half is not drawn outside the neck; inside the neck it is
+# A live pair stays visible at every column until it locks.
 vis = {}
 for px in (0, 2, 3, 4, 5, 7):
     plant(r, "P1::", base, px, 3); step(r, "P1::", 0); step(r, "P1::", 0)
     o = spr(r, 0); vis[px] = (o[0] != 0xFF and o[4] != 0xFF, o[0], o[4])
-ok = all(vis[p][0] for p in (3, 4)) and not any(vis[p][0] and vis[p][2] < 79 - 8 + 1 and vis[p][2] != 0xFF for p in (0, 2, 5, 7))
-check("row 0: top half sprite hidden outside the neck, shown inside it", ok, f"{vis}")
+ok = all(v == (True, 79, 71) for v in vis.values())
+check("row 0: both halves visible across the entire rim", ok, f"{vis}")
 # lock at row 0: single cell, never a 2-cell capsule with an out-of-board half
 r = boot_play()
 plant(r, "P1::", base, 1, 3, occ=[(1, 1, 1)])      # something right under: first gravity tick locks it
