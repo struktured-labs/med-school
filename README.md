@@ -99,8 +99,8 @@ are possible. You still need to move before the pair locks.
 When both halves have the
 same color, the chart can also suggest stacking them on two matching
 pieces or laying them across two columns to finish a row.
-For a flat pair on level ground, DOUBLE gives both columns and
-the color to put on the left. Look for two stacks of three, a gap
+For a flat pair, DOUBLE gives both columns and the color to put on
+the left. One half can hang over a gap if the other has support. Look for two stacks of three, a gap
 between two runs of three, or a row beside a stack. When an upright pair finishes two rows
 together, DOUBLE names the
 color to put on the bottom. CHAIN uses the same cue when the top half

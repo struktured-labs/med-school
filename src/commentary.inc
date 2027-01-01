@@ -664,6 +664,7 @@ pc_paths:
   ldx #15
 :
   sta pc_buf,x
+  sta pc_access,x
   dex
   bpl :-
   ldx #3
@@ -685,6 +686,21 @@ pc_paths:
 :
   dex
   bpl @tops
+  ; Index the first support under either half, including ledges.
+  ; Each row is reused for upright access once the scan reaches it.
+  ldx #6
+@ledges:
+  jsr pc_pair_height
+  cmp #16
+  bcs :+
+  eor #15
+  tay
+  lda pc_access,y
+  ora pc_path_bit,x
+  sta pc_access,y
+:
+  dex
+  bpl @ledges
   ldy pc_depth
   lda P1::px,y
   tax
@@ -770,15 +786,11 @@ pc_paths:
   and pc_buf,x
   ora pc_low_b
   sta pc_low_b
-  ; Both halves must fit over their own supports on the same row.
-  lda pc_buf,x
-  lsr
-  and pc_buf,x
-  sta pc_bits
+  lda pc_access,x
   and pc_pose
   ora pc_flat_a
   sta pc_flat_a
-  lda pc_bits
+  lda pc_access,x
   and pc_pose+2
   ora pc_flat_b
   sta pc_flat_b
@@ -911,7 +923,15 @@ pc_pair_x = pc_t2
 pc_pair_base = pc_t3
 pc_pair_run = pc_t4
 
-; Two adjacent stacks can clear together only in a reachable
+pc_pair_height:
+  lda pc_h,x
+  cmp pc_h+1,x
+  bcs :+
+  lda pc_h+1,x
+:
+  rts
+
+; Adjacent halves can clear together only in a reachable
 ; flat order. Prefer them to either of the individual stack cues.
 pc_parallel:
   lda pc_flat_a
@@ -947,9 +967,8 @@ pc_parallel:
 @done:
   rts
 @match:
-  ; The two exposed supports have equal height. Each half can
-  ; finish a stack below it or a run extending away from the pair.
-  lda pc_h,x
+  ; Both halves land on the row above the higher support.
+  jsr pc_pair_height
   eor #15
   asl
   asl
@@ -1013,9 +1032,8 @@ pc_parallel:
 
 @stack:
   sta pc_t5
-  lda pc_h,x
-  cmp #3
-  bcc @short
+  cpy #13*8
+  bcs @short
   .repeat 3
     tya
     clc

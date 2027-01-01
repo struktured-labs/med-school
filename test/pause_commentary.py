@@ -508,35 +508,44 @@ def test_flat_row_doubles():
         left, right = (BLUE,YELLOW) if not turn else (YELLOW,BLUE)
         for height in ((0,2) if x == 3 else (3,)):
             y = 15-height
-            for short in (False,True):
-                r.nes.load(initial)
-                board = Board().put(6,0 if x == 6 else 7,V(RED))
-                for col in (x,x+1):
-                    for row in range(y+1,16):
-                        board.put(row,col,V(RED))
-                for i in range(3):
-                    if x == 0:
-                        board.put(y+i+1,x,V(left))
+            supports = [(x,x+1)]
+            if height and x != 6:
+                supports.append((x,))
+            if height and x != 0:
+                supports.append((x+1,))
+            if height and x == 3:
+                supports.append(())  # Both runs are too high to reach on landing.
+            for columns in supports:
+                for short in (False,True):
+                    r.nes.load(initial)
+                    board = Board().put(6,0 if x == 6 else 7,V(RED))
+                    for col in columns:
+                        for row in range(y+1,16):
+                            board.put(row,col,V(RED))
+                    for i in range(3):
+                        if x == 0:
+                            board.put(y+i+1,x,V(left))
+                        else:
+                            board.put(y,x-1-i,V(left))
+                        if short and i == 2:
+                            continue
+                        if x == 6:
+                            board.put(y+i+1,x+1,V(right))
+                        else:
+                            board.put(y,x+2+i,V(right))
+                    install(r,0,board)
+                    pause(r)
+                    wait_done(r)
+                    cue = text(r)[13]
+                    name = 'BLUE' if left == BLUE else 'YELLOW'
+                    if short or not columns:
+                        assert 'DOUBLE' not in cue, cue
                     else:
-                        board.put(y,x-1-i,V(left))
-                    if short and i == 2:
-                        continue
-                    if x == 6:
-                        board.put(y+i+1,x+1,V(right))
-                    else:
-                        board.put(y,x+2+i,V(right))
-                install(r,0,board)
-                pause(r)
-                wait_done(r)
-                cue = text(r)[13]
-                name = 'BLUE' if left == BLUE else 'YELLOW'
-                if short:
-                    assert 'DOUBLE' not in cue, cue
-                else:
-                    assert cue == f'DOUBLE: {name} LEFT IN {x+1}-{x+2}', cue
-                pause(r)
-                steer_and_drop(r,x,turn)
-                assert r.r('P1::lines') == 2-short, (x,turn,height,short)
+                        assert cue == f'DOUBLE: {name} LEFT IN {x+1}-{x+2}', cue
+                    pause(r)
+                    steer_and_drop(r,x,turn)
+                    expected = 2-short if columns else 0
+                    assert r.r('P1::lines') == expected, (x,turn,height,columns,short)
     r = boot(seed_hi=9)
     initial = r.nes.save()
     for x in (0,3,6):
@@ -558,7 +567,7 @@ def test_flat_row_doubles():
         pause(r)
         steer_and_drop(r,x,0)
         assert r.r('P1::lines') == 1+(x != 3)
-    print("PASS flat double on floor, raised rows, mixed axes and short runs")
+    print("PASS flat double on floor, ledges, raised rows, mixed axes and short runs")
 
 
 def test_adjacent_stacks():
