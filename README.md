@@ -96,7 +96,10 @@ checks which end can reach the opening, even in a shaft too narrow
 to turn. You still need to make the moves before the pair locks. When both halves have the
 same color, the chart can also suggest stacking them on two matching
 pieces or laying them across two columns to finish a row.
-The chart can spot a chain when a horizontal clear cuts the bottom
+When an upright pair finishes two rows together, DOUBLE names the
+color to put on the bottom. CHAIN uses the same cue when the top half
+drops onto three matching pieces after the lower row clears.
+The chart can also spot a chain when a horizontal clear cuts the bottom
 off an upright pair and its top drops into a matching line. It also
 checks intact uprights and loose halves falling together. When a horizontal
 pair rests on the cleared row, both ends must be free to drop. The chart

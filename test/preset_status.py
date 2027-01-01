@@ -277,7 +277,16 @@ def check_chart_goals():
         steer_and_drop(r, *move)
         r.step(0, 10)
         if len(move) == 3:
-            chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW", b"YELLOW 3-STACK: COL " + col)
+            chart(r, b"1/2", b"RX: CLEAR ALL GERMS NOW", b"DOUBLE: BLUE LOW IN COL 3")
+            # The isolated yellow triple in column seven leaves five germs.
+            # Follow the chart after resume and verify the falling red clear.
+            before = r.nes.save()
+            for x, orientation, germs, result in ((6, 3, 5, 2), (2, 1, 0, 1)):
+                r.nes.load(before)
+                steer_and_drop(r, x, orientation)
+                r.step(0, 50)
+                assert on_result(r) and r.nes[0x781E] == result
+                assert r.r("P1::vcount") == germs
 
     solo = Rom(ROM, LAB)
     solo.start_game(3, 1, 31, 57)

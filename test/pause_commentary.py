@@ -410,6 +410,45 @@ def test_same_color_clears():
     print("PASS live matching pairs, outer columns, one-sided support and near misses")
 
 
+def test_upright_forecast():
+    from puzzle_mode import steer_and_drop
+    r = boot()
+    initial = r.nes.save()
+    for col,lower,upper,turn in ((0,YELLOW,BLUE,3),(7,BLUE,YELLOW,1)):
+        for double,stack in ((False,True),(True,True),(True,False),(False,False)):
+            r.nes.load(initial)
+            b = Board().put(15,7-col,V(RED))
+            if stack:
+                b.column(col,[V(upper)]*3)
+            else:
+                b.put(13,col,V(RED))
+            for dx in (1,2,3):
+                x = col ^ dx
+                b.put(12,x,V(lower))
+                if double:
+                    b.put(11,x,V(upper))
+            install(r,0,b)
+            before = gameplay(r)
+            pause(r)
+            wait_done(r)
+            rows = text(r)
+            color = "YELLOW" if lower == YELLOW else "BLUE"
+            if double or stack:
+                label = "DOUBLE" if double else "CHAIN"
+                assert rows[13] == f"{label}: {color} LOW IN COL {col+1}", rows
+            else:
+                assert rows[13] == f"{color} 3-ROW: GAP IN COL {col+1}", rows
+            chain = stack and not double
+            assert rows[22] == ("RX: P1 CHAIN SETUP" if chain else "RX: P1 CLEAR SETUP"), rows
+            pause(r)
+            assert gameplay(r) == before
+            steer_and_drop(r,col,turn)
+            assert r.r("P1::lines") == 1+int(double or stack)
+            assert r.nes[0x7824] == 1+int(chain)  # exp_cur_waves
+            assert r.r("P1::vcount") == (4 if double and stack else 1 if stack else 2)
+    print("PASS upright hints distinguish simultaneous clears, delayed chains and singles")
+
+
 def test_released_halves():
     from puzzle_mode import steer_and_drop
 
@@ -1106,6 +1145,7 @@ if __name__ == "__main__":
         test_live_paths()
         test_trapped_colors()
         test_same_color_clears()
+        test_upright_forecast()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()

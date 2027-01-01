@@ -156,7 +156,7 @@ def coach_text(source):
         strings.append(text.encode("ascii"))
     # Commentary indexes these adjacent runs by the analysis result.
     for run in (["BURIED", "CHOKED", "NECKD", "NECKB"],
-                ["NOCOMBO", "PAIR", "HOR", "VER", "CROSS", "CHAIN"]):
+                ["NOCOMBO", "PAIR", "HOR", "VER", "CROSS", "CHAIN", "TWIN", "SPLIT"]):
         start = chart.index(run[0])
         assert chart[start:start+len(run)] == run
     # Substitutions in the first eleven slots are their own byte codes.

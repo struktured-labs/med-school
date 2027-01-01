@@ -56,7 +56,7 @@ F_WSCORE = 6
 F_WTYPE  = 7                ; 0 stable, 1 buried, 2 choked, 3 neck danger, 4 neck blocked
 F_WDEPTH = 8
 F_COMBO  = 9                ; 0 none, 1 pair, 2 row, 3 stack, 4 cross, 5 chain
-                          ; $80/$81 flat/upright pair clear, $82..85 live pattern
+                          ; $80/$81 flat/upright pair clear, $82..85 live pattern, $86/$87 upright double/chain
 F_CC     = 10
 F_CCOL   = 11
 F_NECK   = 12
@@ -71,7 +71,9 @@ pc_motion = PC+106          ; [2] status label, zero for stable bottles
 pc_access = PC+108          ; [16] reachable upright anchors by row
 pc_live_a = PC+124          ; exposed columns reachable with the first color
 pc_live_b = PC+125          ; likewise for the second color
-PC_USED  = 126
+pc_low_a = PC+126           ; first color can land at the bottom of an upright
+pc_low_b = PC+127           ; likewise for the second color
+PC_USED  = 128
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -648,6 +650,8 @@ pc_paths:
   lda #0
   sta pc_live_a
   sta pc_live_b
+  sta pc_low_a
+  sta pc_low_b
   ldx #15
 :
   sta pc_buf,x
@@ -745,6 +749,14 @@ pc_paths:
   and pc_buf,x
   ora pc_live_b
   sta pc_live_b
+  lda pc_pose+1
+  and pc_buf,x
+  ora pc_low_a
+  sta pc_low_a
+  lda pc_pose+3
+  and pc_buf,x
+  ora pc_low_b
+  sta pc_low_b
   lda pc_pose
   ora pc_pose+2
   sta pc_buf,x
@@ -1018,6 +1030,8 @@ pc_combo_color:
   sta pc_type
   jmp pc_combo_commit
 @chain:
+  jsr pc_split_chain
+  bcs pc_combo_commit
   jmp pc_chain
 @cv:
   lda pc_vert
@@ -1093,6 +1107,100 @@ pc_next_bottle:
 @verdict:
   lda #4
   sta pc_state
+  rts
+
+; The bottom of an upright capsule completes the current row. The
+; top may complete a second row immediately, or fall onto a stack
+; of three after the first clear. Check that this order is reachable.
+pc_split_chain:
+  lda pc_row
+  beq @no                    ; upper half would be clipped
+  ldx pc_pl
+  ldy pc_player,x
+  lda P1::state,y
+  cmp #ST_FALL
+  bne @no
+  ldx pc_col
+  lda pc_bit,x
+  and pc_low_a
+  beq @second
+  lda P1::cur_a,y
+  cmp pc_c
+  bne @second
+  lda P1::cur_b,y
+  jmp @top
+@second:
+  lda pc_bit,x
+  and pc_low_b
+  beq @no
+  lda P1::cur_b,y
+  cmp pc_c
+  bne @no
+  lda P1::cur_a,y
+@top:
+  sta pc_t0
+  ; Count adjacent matches on both sides of the upper half.
+  lda pc_idx
+  sec
+  sbc #8
+  tay
+  ldx #3
+@left:
+  tya
+  and #7
+  beq @right
+  dey
+  lda (ptr),y
+  and #3
+  cmp pc_t0
+  bne @right
+  dex
+  bne @left
+@double:
+  lda #6
+  bne @found
+@no:
+  clc
+  rts
+@right:
+  lda pc_idx
+  sec
+  sbc #8
+  tay
+@next:
+  tya
+  and #7
+  cmp #7
+  beq @below
+  iny
+  lda (ptr),y
+  and #3
+  cmp pc_t0
+  bne @below
+  dex
+  bne @next
+  beq @double
+@below:
+  lda pc_row
+  cmp #13
+  bcs @no                    ; need three rows below the cut
+  ldy pc_idx
+  ldx #3
+@stack:
+  tya
+  clc
+  adc #8
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_t0
+  bne @no
+  dex
+  bne @stack
+  lda #7
+@found:
+  sta pc_type
+  sec
   rts
 
 ; A row can release loose halves and intact or split upright pairs. Plan
@@ -1864,6 +1972,8 @@ pc_advice:
   ldx #F_COMBO
   jsr pc_stronger
   cmp #$85
+  beq @chain
+  cmp #$87
   beq @chain
   cmp #$80
   bcs @clear
