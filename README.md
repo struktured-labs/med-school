@@ -1011,10 +1011,11 @@ At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
 
 In 1P, clearing germs in one line shows the germ count and the points
-added to SCORE. A line made entirely of capsule halves earns no points
-and leaves the panel blank. Simultaneous lines show COMBO! instead.
-If falling pieces clear again, it shows the chain depth and total lines
-through the next throw.
+added to SCORE. A single line made entirely of capsule halves earns no
+points and leaves the panel blank. Simultaneous lines show COMBO!
+with the germ and line totals for that drop. If falling pieces clear
+again, the panel shows the chain depth and updates both totals.
+They stay visible through the next throw.
 
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
 with three wins. Records shows VS CPU WINS for matches you won against

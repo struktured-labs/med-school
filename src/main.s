@@ -2596,6 +2596,14 @@ solo_rank_card:
   lda P1::state
   cmp #ST_LOSE
   bne @normal
+  ; Retire the combo count before the persistent TOP OUT! label
+  ; takes over row 18. Row 19 is the blank spacer below it.
+  lda hudbuf
+  cmp #8
+  bne :+
+  lda #$61
+  sta hudbuf+2
+:
   lda #$41                    ; row 18, column 1
   sta hudbuf+29
   lda #' '
@@ -2668,6 +2676,18 @@ solo_rank_card:
 .popseg
 
 solo_clear_status:
+  ; A combo reuses the two static fields as a single 8-tile row.
+  ; Erase it when the next pair is live or a result takes over.
+  lda hudbuf
+  cmp #8
+  bne :+
+  ldx #7
+  lda #' '
+@erase:
+  sta hudbuf+3,x
+  dex
+  bpl @erase
+:
   lda P1::state
   cmp #ST_WIN
   bcc :+
@@ -2689,11 +2709,19 @@ solo_clear_status:
 @check:
   lda P1::lines
   beq @done
-  cmp #2
-  bcs :+
   ldx #SOLO_LINE_VECTOR
   jmp bank_call
-:
+@done:
+  rts
+
+.pushseg
+.segment "BANK2"
+solo_line:
+  lda P1::lines
+  cmp #2
+  bcs solo_combo
+  jmp solo_single
+solo_combo:
   ldy #0
   lda exp_cur_waves
   cmp #2
@@ -2723,19 +2751,40 @@ solo_clear_status:
   jsr two_digits
   sta hudbuf+43
   cpx #'0'
-  beq @done
+  beq :+
   stx hudbuf+42
+:
+  ; LEVEL and SPEED are on screen before any clear. Replace their
+  ; 5 + 6 byte commands with one 11 byte command, leaving all other
+  ; offsets intact. The initial frame and pause restore rebuild them.
+  ldx #10
+@row:
+  lda @count,x
+  sta hudbuf,x
+  dex
+  bpl @row
+  lda P1::chain_v
+  jsr two_digits
+  sta hudbuf+4
+  cpx #'0'
+  beq :+
+  stx hudbuf+3
+:
+  lda P1::chain_v
+  cmp #1
+  bne @done
+  lda #' '
+  sta hudbuf+10
 @done:
   rts
+@count: .byte 8,$22,$41,"   GERMS"
 @combo: .byte "  COMBO! "
 @chain: .byte "  X CHAIN"
 @lines: .byte "   LINES "
 
 ; A single line can take several germs. Show the actual point gain,
 ; including partial credit at the score cap, through the next throw.
-.pushseg
-.segment "BANK2"
-solo_line:
+solo_single:
   lda P1::chain_v
   beq @done
   jsr two_digits

@@ -586,6 +586,10 @@ def check_solo_clears():
             tops.add(y)
             page = nt(r, NT0)
             label = page[641:650], page[705:714]
+            expected_count = {b" 2 LINES ":b" 6 GERMS", b" 3 LINES ":b" 9 GERMS",
+                              b" 4 LINES ":b"12 GERMS"}.get(label[1], b" "*8)
+            assert page[577:585] == expected_count, (tick,label,page[577:585])
+            assert page[163:165] == b"03" and page[259:262] == b"LOW"
             if not changes or changes[-1] != label:
                 changes.append(label)
                 if label[0] == b" 2X CHAIN" and not finish:
@@ -595,6 +599,7 @@ def check_solo_clears():
                     pause(r)
                     r.step(0, 3)
                     assert nt(r, NT0)[641:650] == label[0]
+                    assert nt(r, NT0)[577:585] == expected_count
             if r.r("P1::pidx") == 3 and r.r("P1::throw_t") == 8:
                 assert label != empty
         expected = [empty, (b"  COMBO! ", b" 3 LINES " if chain else b" 2 LINES ")]
@@ -608,7 +613,45 @@ def check_solo_clears():
     print("PASS solo double, crossing, chain, pause, expiry and victory bounce")
 
 
+def check_combo_expiry():
+    from emu import setup_combo
+    for variant in ("", "_pastel"):
+        for count in (0,1,6):
+            game = "build/medschool"+variant
+            r = Rom(game+".nes",game+".labels")
+            r.start_game(3,0,27,37)
+            r.step(0,36)
+            setup_combo(r,1,2)
+            # Keep both runs, replacing selected germs with loose halves.
+            for j in range(count,6):
+                cell = 0x400 + 107 + 8*(j//2) + j%2
+                r.w(cell,r.nes[cell]&3)
+            r.w(r.L["P1::vcount"],count+1)
+            for _ in range(60):
+                r.step(BTN_DOWN)
+                if r.r("P1::state")==3:
+                    break
+            r.step(0,4)
+            page = nt(r,NT0)
+            assert page[577:585] == (b" 1 GERM " if count==1 else f" {count} GERMS".encode())
+            assert page[705:714] == b" 2 LINES "
+            # Force a blocked spawn after the combo. The count must
+            # give up the shared row and never overwrite the reason.
+            r.w(0x403,7)
+            for _ in range(120):
+                r.step()
+                if r.r("P1::state")==6:
+                    break
+            assert r.r("P1::state")==6
+            r.step(0,6)
+            for _ in range(15):
+                r.step()
+                assert nt(r,NT0)[577:586] == b" TOP OUT!"
+    print("PASS combo germ counts, singular, empty clears and persistent top-out")
+
+
 def main():
+    check_combo_expiry()
     check_resume_input()
     check_solo_points()
     check_solo_clears()
