@@ -247,7 +247,7 @@ pc_stop:
   rts                      ; trampoline restores Bank 0 and jumps to build_frame
 
 ; ------------------------------------------------------------- state machine
-; 1 colors, 2 columns (one/frame), 3 combos (one/frame),
+; 1 colors, 2 columns and paths, 3 combos (one/frame),
 ; 4 verdict, 5 compose line, 6 typewrite, 7 done
 pc_toggle:
   jsr pc_blank
@@ -438,8 +438,15 @@ pc_colors:
   rts
 
 ; ---- stage 2: column heights, neck and buried viruses
+; Two columns per frame leave four frames for the reachability
+; scan without delaying the chart. Keep polling the pads in between.
 pc_columns:
   ldy pc_col
+  cpy #8
+  bcc @top
+  ldx #PC_PATHS_VECTOR
+  ldy #3
+  jmp bank_call_y
 @top:
   lda (ptr),y
   bne @found
@@ -568,6 +575,10 @@ pc_columns:
   lda pc_col
   cmp #8
   beq @finish
+  and #1
+  beq :+
+  jmp pc_columns
+:
   rts
 @finish:
   ldx pc_base
@@ -604,12 +615,6 @@ pc_columns:
   clc
   adc pc_t0
   sta pc_rec+F_DANGER,x
-  ldx #PC_PATHS_VECTOR
-  ldy #3
-  jsr bank_call_y
-  lda #0
-  sta pc_col
-  inc pc_state
   rts
 
 .pushseg
@@ -687,7 +692,116 @@ pc_step_poses:
 .delmacro pc_shift
 .delmacro pc_keep
 
+; In two ticks one pad cannot tap the same direction or turn twice.
+; A shift and a turn can share either tick. Group the paths by their
+; first shift and keep turns separate until the second shift is known.
+pc_start_pose = pc_buf+16       ; [4] saved input, outside the landing masks
+pc_kick = pc_buf+20
+pc_shifted = pc_buf+21
+pc_two_ticks:
+  ldx #3
+@copy:
+  lda pc_pose,x
+  sta pc_start_pose,x
+  dex
+  bpl @copy
+  ldx #3
+@next:
+  lda pc_start_pose,x
+  beq @skip
+  txa
+  and #1
+  tay
+  ; No turn: the second shift can only return to the start.
+  lda pc_start_pose,x
+  lsr
+  and pc_flat,y
+  sta pc_shifted
+  lda pc_start_pose,x
+  asl
+  and pc_flat,y
+  sta pc_bits
+  ora pc_shifted
+  ora pc_pose,x
+  sta pc_pose,x
+
+  ; Turn first, then shift. After RIGHT only LEFT is available
+  ; on tick two. A neutral first direction permits both.
+  tya
+  eor #1
+  tay
+  lda pc_start_pose,x
+  jsr @turn
+  sta pc_turns
+  lda pc_bits
+  jsr @turn
+  ora pc_turns
+  sta pc_bits
+  lsr
+  and pc_flat,y
+  ora pc_bits
+  sta pc_bits
+  ; Same construction for LEFT followed by RIGHT.
+  lda pc_shifted
+  jsr @turn
+  ora pc_turns
+  sta pc_turns
+  asl
+  and pc_flat,y
+  ora pc_turns
+  ora pc_bits
+  sta pc_turns
+  ; Either perpendicular orientation can be reached with one turn.
+  ora pc_pose,y
+  sta pc_pose,y
+  lda pc_turns
+  ora pc_pose+2,y
+  sta pc_pose+2,y
+  ; A second turn uses the other button. It restores the original
+  ; orientation, but may leave the anchor displaced by a kick.
+  tya
+  eor #1
+  tay
+  lda pc_turns
+  jsr @turn
+  ora pc_pose,x
+  sta pc_pose,x
+@skip:
+  dex
+  bmi @check
+  jmp @next
+@check:
+  ldx #3
+@changed:
+  lda pc_pose,x
+  eor pc_start_pose,x
+  bne @done
+  dex
+  bpl @changed
+  lda #0
+@done:
+  rts
+@turn:
+  cpy #0
+  bne @legal
+  sta pc_kick
+  lda pc_flat
+  eor #$FF
+  and pc_kick
+  lsr
+  ora pc_kick
+@legal:
+  and pc_flat,y
+  rts
+
 pc_paths:
+  lda pc_col
+  cmp #8
+  beq @start
+  ldy pc_scan
+  lda pc_open
+  jmp pc_paths_row
+@start:
   lda pc_pl
   beq :+
   lda #CPU_STRIDE
@@ -696,7 +810,7 @@ pc_paths:
   lda P1::state,y
   cmp #ST_FALL
   beq :+
-  rts
+  jmp pc_paths_finish
 :
   ; Index exposed landings by row. Once a row is processed, reuse
   ; its byte for flat anchors in the matching-pair check.
@@ -776,13 +890,13 @@ pc_paths:
   tay
   lda #$FF                 ; upper half may be above row zero
   cpy #0
-  beq @row
+  beq pc_paths_row
   tya
   sec
   sbc #8
   tay
   jsr pc_empty_row
-@row:
+pc_paths_row:
   sta pc_above
   jsr pc_empty_row
   sta pc_open
@@ -799,14 +913,64 @@ pc_paths:
     and pc_flat+(i & 1)
     sta pc_pose+i
   .endrepeat
+  sty pc_scan              ; preserve the next board row across two-tick scans
   lda pc_window
   beq @save
-@spread:
+  ; A neutral tick between inputs makes any sequence of N moves
+  ; legal in 2*N-1 ticks. If those moves already reach a fixed point,
+  ; the exact two-tick search cannot discover another pose.
+  cmp #3
+  bcc @spread
+  ldx #3
+@snapshot:
+  lda pc_pose,x
+  sta pc_start_pose,x
+  dex
+  bpl @snapshot
+  lda pc_window
+  lsr
+  tax
+  inx                       ; final iteration only checks for changes
+@quick:
   jsr pc_step_poses
+  beq @save
+  dex
+  bne @quick
+  ; Not settled. Restore the actual starting poses before accounting
+  ; for adjacent inputs that do not need a neutral tick.
+  ldx #3
+@restore:
+  lda pc_start_pose,x
+  sta pc_pose,x
+  dex
+  bpl @restore
+@spread:
+  ; In an open row the previous descent often reaches every
+  ; legal pose already. Don't spend another two ticks proving it.
+  lda pc_pose
+  and pc_pose+2
+  cmp pc_flat
+  bne @expand
+  lda pc_pose+1
+  and pc_pose+3
+  cmp pc_up
+  beq @save
+@expand:
+  lda pc_window
+  cmp #1
+  bne :+
+  jsr pc_step_poses
+  jmp @save
+:
+  jsr pc_two_ticks
   beq @save                  ; no new reachable poses
-  dec pc_window
+  lda pc_window
+  sec
+  sbc #2
+  sta pc_window
   bne @spread
 @save:
+  ldy pc_scan
   lda pc_period
   sta pc_window
   ; In poses 0 and 1 the anchor holds A. In 2 and 3 it holds B.
@@ -851,12 +1015,25 @@ pc_paths:
   ora pc_pose+3
   sta pc_access,x
   inc pc_depth
-  lda pc_open
   cpy #128
-  bcs :+
-  jmp @row
+  bcs @pairs
+  ; Resume at the next group of four rows. pc_scan holds its
+  ; board offset and pc_open is the upper half's clearance mask.
+  lda pc_depth
+  and #3
+  bne :+
+  inc pc_col
+  rts
 :
-  jmp pc_pairs
+  lda pc_open
+  jmp pc_paths_row
+@pairs:
+  jsr pc_pairs
+pc_paths_finish:
+  lda #0
+  sta pc_col
+  inc pc_state
+  rts
 pc_path_bit: .byte 1,2,4,8,16,32,64,128
 
 ; A roof can hide a stack below the first occupied cell. Check the

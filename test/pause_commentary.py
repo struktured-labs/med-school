@@ -664,19 +664,28 @@ def test_chart_travel():
             assert r.r(p+"py") == 13 and not r.r(p+"pcnt")
             state = r.nes.save()
             limit = GRAVITY_TABLE[SPEED_BASE[r.r(p+"speed")]]
-            for ticks in (2*(x-3)-1, x-4):
+            for ticks in sorted({2*(x-3)-1, x-4, 2}, reverse=True):
                 r.nes.load(state)
                 r.step(0, limit-ticks)
                 pause(r, p2=bool(side))
                 wait_done(r)
                 rows = text(r)
                 pause(r)
+                if not mode and x == 5 and ticks == 2:
+                    # The hint assumes one pad. Solo still accepts a
+                    # second RIGHT edge on the other controller.
+                    ready = r.nes.save()
+                    tap(0x81)
+                    r.step(0, btn2=1)
+                    r.step(0, 4)
+                    assert r.r(p+"lines") == 1 and r.r(p+"vcount") == 2
+                    r.nes.load(ready)
                 tap(0x81)
                 for _ in range(x-4):
                     tap(0)
                     tap(1)
                 r.step(0, 5)
-                hit = ticks >= x-3
+                hit = ticks >= 2*(x-3)-1
                 assert r.r(p+"lines") == int(hit)
                 assert r.r(p+"vcount") == x-3 + (0 if hit else 2)
                 assert (rows[13+6*side] == f"STACK RED PAIR IN COL {x+1}") == hit, rows
@@ -1343,6 +1352,40 @@ def test_oam_clean_and_board_toggle():
         assert np.array_equal(resumed_fr[0, 0], play_frame[0, 0]), f"mode {mode}: resumed backdrop mismatch"
     print("== OAM clean + SELECT board-view toggle OK")
 
+def test_chart_poll():
+    # Open channels above staggered supports keep the path search busy.
+    # Tap on every frame through both forecasts, independent of how the
+    # analysis is divided up. A held START would hide a missed poll.
+    supports = (
+        [(6, 0), (7, 2), (7, 7), (9, 3), (9, 7), (12, 2), (15, 0), (15, 7)],
+        [(3, 3), (4, 3), (4, 7), (5, 0), (5, 2), (6, 1), (6, 6), (6, 7),
+         (7, 2), (9, 3), (9, 6), (11, 1), (13, 0), (14, 1), (14, 7), (15, 5), (15, 6)],
+    )
+    for mode, frames in ((0, 12), (2, 32)):
+        r = boot(mode, 9)
+        for side in range(2 if mode else 1):
+            prefix = f"P{side + 1}::"
+            r.w(r.L[prefix + "speed"], side)
+            r.w(r.L[prefix + "speedups"], 4 * side)
+            r.w(r.L[prefix + "pcnt"], (24, 7)[side])
+            board = Board()
+            for row, col in supports[side]:
+                board.put(row, col, V(1 + (col + 2 * row) % 3))
+            install(r, side, board)
+        original = gameplay(r)
+        pause(r)
+        for frame in range(frames):
+            r.step()
+            assert r.r("paused") and gameplay(r) == original
+            saved = r.nes.save()
+            for port in (0, 1):
+                r.step(START if port == 0 else 0, btn2=START if port else 0)
+                r.step(0, 6)
+                assert not r.r("paused"), (mode, frame, port)
+                r.nes.load(saved)
+    print("== single-frame START during path search on both ports OK")
+
+
 def test_start_edges():
     # Either pad can pause the match. Holding through the chart redraw
     # must not unpause, and a new one-frame tap must work on release.
@@ -1604,6 +1647,7 @@ if __name__ == "__main__":
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()
         test_cancel_and_determinism()
+        test_chart_poll()
         test_start_edges()
         test_chart_transition_frames()
         test_chart_entry_edges()

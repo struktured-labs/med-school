@@ -1,4 +1,4 @@
-"""Compare one tick of assembled chart movement with fresh pad presses in medsim."""
+"""Compare one and two ticks of assembled chart movement with fresh pad presses in medsim."""
 from pathlib import Path
 import random
 import sys
@@ -39,7 +39,14 @@ pose_loop:
   sta pc_pose,x
   dex
   bpl @load
+  lda $7807
+  cmp #2
+  beq @double
   jsr pc_step_poses
+  jmp @read
+@double:
+  jsr pc_two_ticks
+@read:
   ldx #3
 @save:
   lda pc_pose,x
@@ -49,15 +56,22 @@ pose_loop:
   jmp pose_loop
 """
 
+TAPS = [d | t for d in (0, sim.LEFT, sim.RIGHT) for t in (0, sim.A, sim.B)]
+
+
 def reference(game, x, orientation):
-    positions = [0] * 4
-    for direction in (0, sim.LEFT, sim.RIGHT):
-        for turn in (0, sim.A, sim.B):
-            game.x, game.y, game.o = x, 13, orientation
-            game.cnt = game.das = game.prev = 0
-            game.frame(direction | turn)
-            positions[game.o] |= 1 << game.x
-    return positions
+    first, second = [0] * 4, [0] * 4
+    for a in TAPS:
+        game.x, game.y, game.o = x, 13, orientation
+        game.cnt = game.das = game.prev = 0
+        game.frame(a)
+        first[game.o] |= 1 << game.x
+        after = game.x, game.o, game.cnt, game.das, game.prev
+        for b in TAPS:
+            game.x, game.o, game.cnt, game.das, game.prev = after
+            game.frame(b)
+            second[game.o] |= 1 << game.x
+    return first, second
 
 
 def check(r):
@@ -79,14 +93,14 @@ def check(r):
                 for x in range(8):
                     if not game.legal(13, x, orientation):
                         continue
-                    for i in range(4):
-                        r.w(0x7802+i, 1 << x if i == orientation else 0)
-                    command(r, 1)
-                    actual = r.ram(0x7802, 4)
-                    expected = reference(game, x, orientation)
-                    assert actual == expected, (row, top, orientation, x, actual, expected)
+                    for ticks, expected in enumerate(reference(game, x, orientation), 1):
+                        for i in range(4):
+                            r.w(0x7802+i, 1 << x if i == orientation else 0)
+                        command(r, ticks)
+                        actual = r.ram(0x7802, 4)
+                        assert actual == expected, (ticks, row, top, orientation, x, actual, expected)
                     count += 1
-    print("PASS", count, "one-tick forecasts against", count*9, "controller inputs")
+    print("PASS", count, "positions against", count*(9+81), "one and two tick inputs")
 
 
 if __name__ == "__main__":
