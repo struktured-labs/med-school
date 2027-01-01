@@ -444,6 +444,26 @@ def check_exhibition_exit():
             assert game.ram(0x6000, 0x1800) == battery
         game.nes.load(result)
         assert nt(game, NT0)[907:917] == KEY_START + b":MENU"
+        # A tap on the last visible START:MENU must beat the automatic
+        # rematch. Check the rendered text, since the tilemap also survives
+        # into forced blank while the next board is being built.
+        game.step()
+        footer = game.frame[224:232, 88:168].copy()
+        assert np.any(footer != footer[0, 0])
+        game.w(game.L["mtimer"], 196)
+        for tick in range(4):
+            game.step()
+            assert np.array_equal(footer, game.frame[224:232, 88:168]), tick
+            late = game.nes.save()
+            for port in (1, 2):
+                game.nes.load(late)
+                game.step(0x10 if port == 1 else 0, 1, 0x10 if port == 2 else 0)
+                game.step(0, 40)
+                assert game.r("mode") == 1, (prior, port, tick)
+                assert game.nes[0x305] == 3
+                assert game.ram(0x6000, 0x1800) == battery
+            game.nes.load(late)
+        game.nes.load(result)
         game.step(0, 160)
         assert game.r("mstate") == (2 if prior else 1)
         game.step(0, 65)

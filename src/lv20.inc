@@ -75,6 +75,27 @@ lv20_advance:
 @menu:
   jmp lv20_menu_gate       ; fixed-bank trampoline maps Bank 0 first
 @vs:
+  ; The automatic timeout starts a blocking redraw while START:MENU
+  ; is still on screen. Sample both pads when that last frame ends.
+  lda game_mode
+  cmp #3
+  bne :+
+  ; NMI is still enabled in live play. Polling PPUSTATUS here can
+  ; suppress a VBlank and lose an entire frame of input.
+  lda #NMI_BLANK
+  sta nmi_ready
+@wait:
+  cmp nmi_ready
+  beq @wait
+  lda #0
+  sta PPUMASK
+  sta PPUCTRL
+  sta nmi_ready
+  jsr read_pads
+  lda padnew
+  and #BTN_START
+  bne @menu
+:
   lda mstate
   cmp #2
   beq @match
