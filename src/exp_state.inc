@@ -78,6 +78,7 @@ exp_arm         = $782F  ; 1 after release. Bit 7 stages picker text. Other scre
 exp_tmp0        = $7830
 exp_tmp1        = $7831
 exp_tmp2        = $7832
+solo_before     = exp_tmp0  ; [3] score before this solo lock
 exp_tmp3        = $7833
 exp_tmp4        = $7834
 exp_tmp5        = $7835

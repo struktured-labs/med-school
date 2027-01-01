@@ -892,7 +892,17 @@ lock_pill:
   stx exp_cur_waves            ; P1 starts a fresh chain at lock
   ; Capture the actual link orientation before even the first clear.
   ldy exp_mode
-  beq @skip_review
+  bne @preset
+  ldy vs_mode
+  bne @skip_review
+  ldy #2
+@before:
+  lda score,y
+  sta solo_before,y
+  dey
+  bpl @before
+  bmi @skip_review
+@preset:
   ; The last half written is linked unless clipped at the ceiling.
   cmp #$10
   lda exp_cells

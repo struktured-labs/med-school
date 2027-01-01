@@ -17,6 +17,9 @@ VS_WIN_VECTOR = * - bank_targets
 PLAN_VECTOR = * - bank_targets
   .word puz_pause_plan-1
 
+SOLO_RANK_VECTOR = * - bank_targets
+  .word solo_rank_card-1
+
 exp_init_ram:
   lda #0
   ldx #$3F

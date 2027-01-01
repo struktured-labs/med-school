@@ -2568,17 +2568,30 @@ hud_1p:
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
 solo_rank:
+  ; Restore the normal HUD addresses every tick. Switch banks only
+  ; for the two one-shot transfers after a solo result.
   lda #$81
   sta hudbuf+29
-  ; Once the result has landed, use one normal HUD transfer to
-  ; explain a blocked spawn, then two for the grade and rank.
+  lda #$C1
+  sta hudbuf+18
+  sta hudbuf+41
   lda mtimer+1
   bne @normal
   lda mtimer
+  beq @normal
+  cmp #3
+  bcs @normal
+  ldx #SOLO_RANK_VECTOR
+  jmp bank_call
+@normal:
+  rts
+
+.pushseg
+.segment "BANK2"
+solo_rank_card:
+  lda mtimer
   cmp #2
   beq @show
-  cmp #1
-  bne @normal
   lda P1::state
   cmp #ST_LOSE
   bne @normal
@@ -2593,10 +2606,6 @@ solo_rank:
   dex
   bpl @reason
 @normal:
-  lda #$C1
-  sta hudbuf+18
-  lda #$C1
-  sta hudbuf+41
   rts
 @show:
   lda sram_status
@@ -2655,6 +2664,8 @@ solo_rank:
 @grade: .byte " GRADE   "
 @rank:  .byte " RANK  - "
 
+.popseg
+
 solo_clear_status:
   lda P1::state
   cmp #ST_WIN
@@ -2676,8 +2687,9 @@ solo_clear_status:
   rts
 @check:
   lda P1::lines
+  beq @done
   cmp #2
-  bcc @done
+  bcc solo_line
   ldy #0
   lda exp_cur_waves
   cmp #2
@@ -2714,6 +2726,61 @@ solo_clear_status:
 @combo: .byte "  COMBO! "
 @chain: .byte "  X CHAIN"
 @lines: .byte "   LINES "
+
+; A single line can take several germs. Show the actual point gain,
+; including partial credit at the score cap, through the next throw.
+solo_line:
+  lda P1::chain_v
+  beq @done
+  jsr two_digits
+  sta hudbuf+31
+  cpx #'0'
+  beq :+
+  stx hudbuf+30
+:
+  ldx #5
+@labels:
+  lda @germs,x
+  sta hudbuf+32,x
+  dex
+  bpl @labels
+  lda P1::chain_v
+  cmp #1
+  bne :+
+  lda #' '
+  sta hudbuf+37
+:
+  sec
+  .repeat 3, i
+    lda P1::score+i
+    sbc solo_before+i
+    sta tmp0+i
+  .endrepeat
+  jsr format_score
+  ldx #0
+@skip:
+  lda digits+3,x
+  cmp #'0'
+  bne @copy
+  inx
+  cpx #4
+  bcc @skip
+@copy:
+  lda digits+3,x
+  sta hudbuf+42,x
+  inx
+  cpx #5
+  bcc @copy
+  ldx #2
+@unit:
+  lda @pts,x
+  sta hudbuf+48,x
+  dex
+  bpl @unit
+@done:
+  rts
+@germs: .byte " GERMS"
+@pts:   .byte "PTS"
 
 preset_status:
   lda exp_caps_par

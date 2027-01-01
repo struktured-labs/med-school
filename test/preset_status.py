@@ -519,6 +519,54 @@ def check_retry_preview():
     assert r.ram(0x210, 8) == second
 
 
+def check_solo_points():
+    from pause_commentary import pause
+    # Complete a single vertical line with a mixture of germs and
+    # loose halves. Keep one germ elsewhere so the next pair spawns.
+    for count, speed, before, gain in ((0, 0, 14, 0), (1, 0, 255, 1),
+                                       (2, 1, 65535, 6), (3, 2, 99, 21),
+                                       (3, 2, 0xfffffd, 2), (1, 0, 0xffffff, 0)):
+        r = Rom(ROM, LAB)
+        r.start_game(0, speed, 27, 37)
+        r.step(0, 36)
+        for i in range(128):
+            r.w(0x400+i, 7 if i == 127 else 0)
+        for i in range(3):
+            r.w(0x400+107+8*i, r.r("P1::cur_a") + (4 if i < count else 0))
+            r.w(r.L["P1::score"]+i, (before >> (8*i)) & 255)
+        r.w(r.L["P1::vcount"], count+1)
+        for _ in range(60):
+            r.step(BTN_DOWN)
+            if r.r("P1::state") == 3:
+                break
+        assert r.r("P1::state") == 3 and r.r("P1::vcount") == 1
+        assert int.from_bytes(r.ram(r.L["P1::score"], 3), "little") == before + gain
+        expected = (b" "*9, b" "*9)
+        if count:
+            noun = "GERM" if count == 1 else "GERMS"
+            expected = (f" {count} {noun}".ljust(9).encode(), f"{gain*100:5} PTS".encode())
+        r.step(0, 4)
+        for phase in ("clear", "resume", "throw"):
+            if phase == "resume":
+                pause(r)
+                wait_done(r)
+                pause(r)
+                r.step(0, 3)
+            if phase == "throw":
+                for _ in range(140):
+                    r.step()
+                    if r.r("P1::throw_t") == 10:
+                        break
+                assert r.r("P1::throw_t") == 10
+            page = nt(r, NT0)
+            actual = page[641:650], page[705:714]
+            assert actual == expected, (phase, count, before, actual, expected)
+        r.step(0, 14)
+        page = nt(r, NT0)
+        assert page[641:650] == page[705:714] == b" "*9
+    print("PASS solo germ awards, carry, saturation, pause and next throw")
+
+
 def check_solo_clears():
     from emu import setup_combo
     from pause_commentary import pause
@@ -562,6 +610,7 @@ def check_solo_clears():
 
 def main():
     check_resume_input()
+    check_solo_points()
     check_solo_clears()
     check_retry_preview()
     check_long_plan()

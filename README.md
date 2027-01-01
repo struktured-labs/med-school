@@ -985,7 +985,9 @@ run listed first. Existing records keep their places until beaten.
 At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
 
-In 1P, the panel below SCORE shows COMBO! for simultaneous lines.
+In 1P, clearing germs in one line shows the germ count and the points
+added to SCORE. A line made entirely of capsule halves earns no points
+and leaves the panel blank. Simultaneous lines show COMBO! instead.
 If falling pieces clear again, it shows the chain depth and total lines
 through the next throw.
 
@@ -1123,6 +1125,7 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   SPEED UP appears in solo and VS when a ten-lock step shortens the fall interval.
   Neighboring settings with the same interval stay quiet. The notice timer
   pauses during throws and clears, and the Silent build shows it too.
+  A VS cascade shows its line total before SPEED UP.
   If a VS junk warning interrupts SPEED UP, the remaining time resumes
   once the junk settles and you regain control.
 
@@ -1130,7 +1133,7 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 - Capsule halves have an outline, a shine streak and a seam groove, so same-coloured neighbours read as separate pieces. The font has no drop shadow.
 - Top-out rule (unchanged): a player loses when the next capsule spawns while row 0, column 3 or 4 is occupied.
   The loss is decided at spawn, before the throw, so the next capsule never leaves the preview. One column reaching the
-  top is enough, even if the rest of the bottle is empty. In versus, garbage that lands on a column filled to row 1
+  top is enough, even if the rest of the bottle is empty. Solo results show TOP OUT! above GAME OVER. In versus, garbage that lands on a column filled to row 1
   can be the piece that blocks the spawn. The losing bottle shows TOP OUT! for a blocked spawn and LOSE when the other player clears first.
 - New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
   occupied. While incoming junk falls, the neck warning and mascot keep reflecting the existing stack.
