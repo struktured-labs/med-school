@@ -43,6 +43,9 @@ def replay(search, cases, times, mode, start=0):
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
+            elif i>=300:
+                slot = active_slot_base(r)
+                assert (r.nes[slot+0x58+i-300] >> (4*mode)) & 15 == grade+8
             elif i>=198:
                 ext = 0x7900+512*r.nes[0x7801]
                 assert (r.nes[ext+i-198] >> (4*mode)) & 15 == grade+8
@@ -55,7 +58,7 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 540 and wrap SELECT within the completed file.
+    # Cold boot on case 558 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
     assert r.ram(0x7813,4) == [17,2,len(cases)-55,5]
     screen = nt(r,NT0)

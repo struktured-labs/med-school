@@ -17,7 +17,11 @@ CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
 .assert PLUS_FIRST = EXT_START, error, "new page index bias"
-.assert FIELD_COUNT+PLUS_COUNT <= EXT_START+EXT_CAPACITY, error, "extended clock capacity"
+END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
+.assert PLUS_END = END_FIRST+END_CASES, error, "last clock outside profile"
+.assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
+.assert SV_END_CLOCKS+4*END_CASES = SV_END_TAG, error, "clock overlap"
+.assert SV_END_TAG+2 <= SV_TRN_BASE, error, "tag overlaps Training"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -45,6 +49,15 @@ packed_read_grade:
 ext_active:
   lda sram_active
 ext_grade_ptr:
+  jsr tail_slot
+  bcc @extension
+  jsr tail_tag
+  bne blank_grades
+  dec exp_ui_ptr+1
+  lda #<(SV_END_GRADES-END_FIRST)
+  sta exp_ui_ptr
+  rts
+@extension:
   asl
   clc
   adc #>SRAM_EXT_A-1
@@ -65,6 +78,7 @@ packed_active:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
   beq ext_active
+blank_grades:
   lda #<(ext_blank-EXT_START)
   sta exp_ui_ptr
   lda #>(ext_blank-EXT_START)
@@ -747,7 +761,79 @@ ext_high:
   jsr ext_clock
   lda (exp_ui_ptr),y
   rts
+; A identifies the active or target physical slot. Keep X and Y
+; for scans. The last six IDs on the old page still use the v2 table.
+tail_slot:
+  cpy #END_FIRST
+  bcc @done
+  pha
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  pla
+  bcc @done
+  cmp #0
+  beq :+
+  lda #>SRAM_SLOT_B
+  bne @base
+:
+  lda #>SRAM_SLOT_A
+@base:
+  sta exp_ui_ptr+1
+  lda #0
+  sta exp_ui_ptr
+  sec
+@done:
+  rts
+
+; Zero means the tail belongs to this file. A save from an earlier
+; release can contain unrelated bytes in the reserved region.
+tail_tag:
+  tya
+  pha
+  ldy #SV_END_TAG
+  lda (exp_ui_ptr),y
+  cmp #'T'
+  bne @missing
+  iny
+  lda (exp_ui_ptr),y
+  cmp #'6'
+  bne @missing
+  pla
+  tay
+  lda #0
+  rts
+@missing:
+  pla
+  tay
+  lda #1
+  rts
+
 ext_clock:
+  jsr tail_slot
+  bcc @extension
+  jsr tail_tag
+  beq @time
+  lda #<ext_blank
+  sta exp_ui_ptr
+  lda #>ext_blank
+  sta exp_ui_ptr+1
+  ldy #0
+  rts
+@time:
+  lda puz_page
+  beq :+
+  lda #2*END_CASES
+:
+  clc
+  adc #SV_END_CLOCKS
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #END_FIRST
+  asl
+  tay
+  rts
+@extension:
   asl
   clc
   adc #>SRAM_EXT_A
@@ -776,7 +862,27 @@ ext_attempt:
   ldy #4
   ldx #EXTEND_VECTOR
   jsr bank_call_y
+  ; Only touch the inactive slot, after copying the entire profile.
   ldy exp_puz_idx
+  lda sram_target
+  jsr tail_slot
+  bcc @write
+  jsr tail_tag
+  beq @write
+  ldy #SV_END_GRADES
+  lda #0
+@zero:
+  sta (exp_ui_ptr),y
+  iny
+  cpy #SV_END_TAG
+  bcc @zero
+  lda #'T'
+  sta (exp_ui_ptr),y
+  iny
+  lda #'6'
+  sta (exp_ui_ptr),y
+  ldy exp_puz_idx
+@write:
   lda sram_target
   jsr ext_clock
   lda (exp_ui_ptr),y

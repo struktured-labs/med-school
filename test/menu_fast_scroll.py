@@ -452,7 +452,11 @@ local function main()
     local start=rd(0x7801)==1 and 0x7b00 or 0x7900
     old[0x7805]=rd(0x7805)
     wr(0x7805,2)
-    for j=0,89 do old[start+j]=rd(start+j); wr(start+j,13) end
+    for _,j in ipairs({0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x76,0x77}) do
+      old[base+j]=rd(base+j)
+      wr(base+j,j==0x76 and 84 or j==0x77 and 54 or 13)
+    end
+    for j=0,101 do old[start+j]=rd(start+j); wr(start+j,13) end
     local before=redraws
     tap("select"); idle(4)
     check(rowtext(16):find("ALL SOLVED",1,true),rowtext(16))
@@ -460,7 +464,7 @@ local function main()
     check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
     check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
     for addr,v in pairs(old) do wr(addr,v) end
-    log("OK 288 expansion grades searched on both shortcuts")
+    log("OK 306 expansion grades searched on both shortcuts")
   end
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="WIDE OPEN   ",rowtext(8))
@@ -472,6 +476,8 @@ local function main()
   check(rowtext(8):sub(13,24)=="NEW ANGLES  ",rowtext(8))
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="FALSE LEADS ",rowtext(8))
+  tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="TWO FINISHES",rowtext(8))
   tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
@@ -493,6 +499,8 @@ local function main()
     check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
+  tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="TWO FINISHES",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="FALSE LEADS ",rowtext(8))
   tap("left"); idle(4)
@@ -594,7 +602,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/540 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/558 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")

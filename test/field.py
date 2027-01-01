@@ -71,6 +71,11 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 300:
+                assert r.ram(base+0x76,2) == list(b'T6')
+                j = i-300
+                assert r.nes[base+0x58+j] == 14 << (4*mode)
+                assert r.ram(base+0x5e+12*mode+2*j,2) == [(total>>8)+2,total%256]
             elif i >= 198:
                 ext = 0x7900+512*r.nes[0x7801]
                 j = i-198

@@ -125,9 +125,13 @@ SV_STREAK_CASE  = $18    ; 1B last clear in current streak, one-based or zero
 ;     +3: level, +4: speed, +5: grade (1..5), +6: avatar, +7: flags (bit0=valid)
 SV_1P_BOARD     = $20
 SV_1P_SLOTS     = 6
-;   +$50..+$7F : VS CPU Best Records (6 entries x 8 bytes = 48 bytes)
-SV_VS_BOARD     = $50
-SV_VS_SLOTS     = 6
+; +$50..+$7F was reserved. VS CPU records use the win count at $17.
+; Keep $50..$57 intact. Six more clocks per fall setting and six
+; two-mode grade bytes fit before Training. The tag is set on first use.
+SV_END_GRADES = $58
+SV_END_CLOCKS = $5E
+SV_END_TAG = $76
+END_CASES = 6
 ;   +$80..+$BF : Training Residency Lessons (16 lessons x 4 bytes = 64 bytes)
 ;     +0: completed (0/1), +1: best_grade (1..5), +2: best_caps, +3: best_stars (1..3)
 SV_TRN_BASE     = $80
@@ -208,7 +212,7 @@ FIELD_COUNT = 252
 ; The file selector distinguishes the pages. Old IDs never change.
 PUZ_PLUS = PUZ_FIELD+1
 PLUS_FIRST = 198
-PLUS_COUNT = 2*FIELD_SET
+PLUS_COUNT = 3*FIELD_SET
 PLUS_END = PLUS_FIRST+PLUS_COUNT
 PLUS_BIAS = FIELD_COUNT-PLUS_FIRST
 PLUS_MARK = FIELD_COUNT+1

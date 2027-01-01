@@ -153,6 +153,10 @@ puz_count_total:
   inx
 :
   iny
+  cpy #END_FIRST
+  bne :+
+  jsr packed_active
+:
   cpy #PLUS_END
   bcc @loop
   stx exp_tmp0
@@ -1083,7 +1087,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/540 STREAK: XXX
+  ; Row 24: SOLVED: XXX/558 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 

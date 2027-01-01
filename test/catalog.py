@@ -87,6 +87,11 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 552:
+                j = i-552
+                write_sram(r,base+0x76,b'T6')
+                r.w(base+0x58+j,r.nes[base+0x58+j] | ((8+mark) << (4*mode)))
+                write_sram(r,base+0x5e+12*mode+2*j,bytes((hi,lo)))
             elif i >= 450:
                 start = 0x7900 + 512*r.nes[0x7801]
                 j = i-450

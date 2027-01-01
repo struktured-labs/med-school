@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (540 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (558 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -646,8 +646,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -661,6 +661,7 @@ puz_label:
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
+@finish: .byte "TWO FINISHES",0
 @decoy: .byte "FALSE LEADS ",0
 @angles: .byte "NEW ANGLES  ",0
 @tempo: .byte "CHANGE PACE ",0
@@ -1243,6 +1244,16 @@ puz_search_pages:
   lda #FIELD_COUNT
   rts
 
+; The caller bounds each run to the current page. Only the
+; grade block boundary needs a fresh pointer within that page.
+.macro next_ext loop
+  dec exp_tmp4
+  beq @empty
+  iny
+  cpy #END_FIRST
+  bne loop
+  jmp @extension
+.endmacro
 puz_search_run:
   sta exp_tmp4
 @segment:
@@ -1268,26 +1279,34 @@ puz_search_run:
   lda @end,x
   sta exp_tmp0
   ldx exp_tmp5
+  bne @read
+@open:
+  lda (exp_ui_ptr),y
+  and #$40
+  beq @direct
+  dec exp_tmp4
+  beq @none
+  iny
+  cpy exp_tmp0
+  bcc @open
+  bcs @segment
 @read:
   lda (exp_ui_ptr),y
   and #$78
-  cpx #0
-  bne @improve
-  cmp #$40
-  bcc @direct
-  bcs @skip
-@improve:
   cmp #$48
   bcc @skip
   cmp #$40+GR_S*8
   bcc @direct
 @skip:
   dec exp_tmp4
-  beq @empty
+  beq @none
   iny
   cpy exp_tmp0
   bcc @read
   bcs @segment
+@none:
+  clc
+  rts
 @direct:
   jmp puz_search_found
 @plain:
@@ -1299,9 +1318,22 @@ puz_search_run:
   ldx #PACK_START
 :
   stx exp_tmp0
+  ldx exp_tmp5
+  bne @plainRead
+@openPlain:
+  lda (exp_ui_ptr),y
+  bmi :+
+  jmp puz_search_found
+:
+  dec exp_tmp4
+  beq @empty
+  iny
+  cpy exp_tmp0
+  bcc @openPlain
+  jmp @segment
 @plainRead:
   lda (exp_ui_ptr),y
-  jmp @check
+  jmp @lower
 @cross:
   cpy #EXT_START
   bcs @extension
@@ -1339,33 +1371,44 @@ puz_search_run:
 ; saves. A full wrap with a long best time must leave the next tap live.
 @extension:
   jsr packed_active
-@scan:
-  lda (exp_ui_ptr),y
-  ldx puz_page
-  beq @normal
-  lsr
-  lsr
-  lsr
-  lsr
-@normal:
-  and #15
+  ; Pick the comparison once per block. The high nibble can be
+  ; compared in place. A full search must not eat the next START.
   ldx exp_tmp5
-  bne @better
+  lda puz_page
+  bne @high
+  cpx #0
+  bne @lowBetter
+@lowNew:
+  lda (exp_ui_ptr),y
+  and #15
   cmp #8
   bcc @found
-  bcs @advance
-@better:
+  next_ext @lowNew
+@lowBetter:
+  lda (exp_ui_ptr),y
+  and #15
   cmp #9
-  bcc @advance
+  bcc :+
   cmp #8+GR_S
   bcc @found
-@advance:
-  dec exp_tmp4
-  beq @empty
-  iny
-  cpy #FIELD_COUNT
-  bcc @scan
-  jmp @segment
+:
+  next_ext @lowBetter
+@high:
+  cpx #0
+  bne @highBetter
+@highNew:
+  lda (exp_ui_ptr),y
+  bpl @found
+  next_ext @highNew
+@highBetter:
+  lda (exp_ui_ptr),y
+  cmp #$90
+  bcc :+
+  cmp #(8+GR_S)*16
+  bcc @found
+:
+  next_ext @highBetter
+.delmacro next_ext
 @end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 
 puz_choose_case:

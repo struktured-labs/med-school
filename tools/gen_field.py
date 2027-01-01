@@ -49,7 +49,8 @@ def verify():
     cases += json.loads(Path("test/tempo_cases.json").read_text())
     cases += json.loads(Path("test/angles_cases.json").read_text())
     cases += json.loads(Path("test/decoy_cases.json").read_text())
-    assert len(cases) == 288
+    cases += json.loads(Path("test/finish_cases.json").read_text())
+    assert len(cases) == 306
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -129,7 +130,22 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 270:
+        if i >= 288:
+            # The final pair can finish entirely on either side of the
+            # bottle. Each finish has a different winning opener.
+            def side(pose):
+                x, _, orientation = pose
+                if x >= 4:
+                    return 1
+                if x + (orientation % 2 == 0) <= 3:
+                    return -1
+                return 0
+            coach = case['route']
+            assert sum(map(bool,b)) >= 42
+            assert any(r[0][0] != coach[0][0]
+                       and abs(r[-1][0] - coach[-1][0]) >= 3
+                       and side(r[-1])*side(coach[-1]) == -1 for r in wins), i
+        elif i >= 270:
             # A big first clear is tempting, but the coach can win
             # with fewer germs removed on the first drop.
             def removed(pose):
