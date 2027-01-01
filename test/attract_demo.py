@@ -1,6 +1,8 @@
 """Drive consecutive title previews on a stock cart with both built-in CPUs."""
 from itertools import combinations
 
+import numpy as np
+
 from emu import Rom
 from pause_commentary import nt, NT0
 
@@ -41,11 +43,36 @@ def check_parade(r):
     return frames
 
 
+def check_final_start(r):
+    # No input must still launch the preview on schedule after restore.
+    boot = r.nes.save()
+    pair = r.r("show_pair")
+    r.w(r.L["title_idle"], 253)
+    r.w(r.L["title_idle"] + 1, 3)
+    r.step()
+    prompt = r.frame[152:160, 80:168].copy()
+    assert np.any(prompt != prompt[0, 0])
+    for tick in range(2):
+        r.step()
+        assert np.array_equal(prompt, r.frame[152:160, 80:168])
+        visible = r.nes.save()
+        for port in (1, 2):
+            r.nes.load(visible)
+            r.step(16 if port == 1 else 0, 1, 16 if port == 2 else 0)
+            r.step(0, 40)
+            assert r.r("mode") == 1, (tick, port)
+            assert not r.r("attract") and r.r("show_pair") == pair
+        r.nes.load(visible)
+    r.nes.load(boot)
+    print("PASS final title START before preview on both ports")
+
+
 def main():
     r = Rom("build/medschool.nes", "build/medschool.labels")
     r.step(0, 40)
     assert r.r("mode") == 0
     r.w(r.L["copro_ok"], 0)
+    check_final_start(r)
     settings = r.ram(0x300, 16) + r.ram(0x3E0, 3)
     saves = r.ram(0x6000, 0x1800)
     pairs, layouts, queues = set(), set(), set()

@@ -787,10 +787,7 @@ screen_off:
   sta PPUCTRL
   lda #0
   sta nmi_ready
-  bit PPUSTATUS
-@w: bit PPUSTATUS
-  bpl @w
-  lda #0
+  jsr wait_present         ; preserves A = 0 for the blanking write
   sta PPUMASK
   rts
 
@@ -893,6 +890,9 @@ LZ_RING = oam
 :
 .endmacro
 draw_nt:
+  ; Compressed stream address in A (low) and X (high).
+  sta ptr
+  stx ptr+1
   ; The compressed nametables live in bank 1 (bank 0 tail is reserved for music).
   ; Screen is off at every call site; restore the caller's bank before returning.
   lda mmc1_bank
@@ -1074,9 +1074,7 @@ gen_fair:
 enter_title:
   jsr screen_off
   lda #<nt_title
-  sta ptr
-  lda #>nt_title
-  sta ptr+1
+  ldx #>nt_title
   jsr draw_nt
   lda #0
   sta mode
@@ -1114,6 +1112,7 @@ title_tick:
   lda padnew
   and #BTN_START
   beq @idle
+@start:
   jmp enter_menu
 @idle:
   inc title_idle
@@ -1122,6 +1121,8 @@ title_tick:
   lda title_idle+1
   cmp #4                 ; ~17 s idle -> CPU vs CPU attract
   bcc @r
+  jsr timeout_start
+  bne @start
   lda #1
   sta attract
   sta boards               ; independent boards at equal level
@@ -1179,9 +1180,7 @@ enter_menu_k:
   jsr msr_reset
   jsr screen_off
   lda #<nt_menu
-  sta ptr
-  lda #>nt_menu
-  sta ptr+1
+  ldx #>nt_menu
   jsr draw_nt
   lda #1
   sta mode
@@ -1616,6 +1615,17 @@ draw_vs_headers:
   rts
 .popseg
 
+; The title and exhibition timeouts start a blocking redraw while
+; START is still visible. Sample both pads as that last frame ends.
+timeout_start:
+  jsr preset_wait_blank
+  sta PPUMASK
+  sta nmi_ready
+  jsr read_pads
+  lda padnew
+  and #BTN_START
+  rts
+
 ; As on the pause chart, use the NMI signal instead of polling
 ; PPUSTATUS at the edge of VBlank. No audio, OAM or scroll work
 ; can interrupt this handoff. Disable NMI again before bulk writes.
@@ -1746,9 +1756,7 @@ start_round:
   lda layout
   bne @vsnt
   lda #<nt_game
-  sta ptr
-  lda #>nt_game
-  sta ptr+1
+  ldx #>nt_game
   jsr draw_nt
   jsr upload_full_1p
   ldx #SOLO_TARGET_VECTOR
@@ -1756,9 +1764,7 @@ start_round:
   jmp @hud
 @vsnt:
   lda #<nt_vs
-  sta ptr
-  lda #>nt_vs
-  sta ptr+1
+  ldx #>nt_vs
   jsr draw_nt
   jsr draw_vs_headers
   jsr upload_full_vs
