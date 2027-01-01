@@ -34,8 +34,17 @@ field_threshold:
   ora #2
 :
   tax
-  ; Bit 6 of the ID left the second ASL in carry. Mode selection
-  ; above only changes bit 1, so both tables can cross a page.
+  ; Four bytes per case. BIT tests page 2 via the original bit 7
+  ; and keeps the second ASL carry (bit 6) for the first two pages.
+  .assert FIELD_COUNT <= 192, error, "field timing table exceeds three pages"
+  bit exp_puz_idx
+  bpl @first_two
+  lda field_times+$200,x
+  sta trn_best
+  lda field_times+$201,x
+  sta trn_best+1
+  rts
+@first_two:
   bcc :+
   lda field_times+$100,x
   sta trn_best

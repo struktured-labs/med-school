@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 108 and search.returncode == 0
+    assert len(out) == 144 and search.returncode == 0
     return out
 
 
@@ -32,7 +32,7 @@ def replay(cases, results):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(8):
+        for _ in range(10):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):
@@ -74,7 +74,7 @@ def replay(cases, results):
                 j = i-72
                 value = r.nes[base+mode*0x900+0xc0+180+j]
                 assert value == 14<<3, (i,value)
-                addr = base+mode*0x400+0x80+j*4+(256 if j>=16 else 0)
+                addr = base+mode*0x400+0x80+j*4+256*((j>=16)+(j>=64))
                 a,b,c,d = r.ram(addr,4)
                 assert (a+(b>>4),c+(d>>4)) == (2+(total>>8),total&255), (i,total,a,b,c,d)
                 assert (a|b|c|d)&15 == 0

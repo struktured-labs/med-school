@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (360 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (396 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,7 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12,15
+@base: .byte 0,3,6,9,12,15,18,21
 field_category:
   ldx #0
 @next:
@@ -606,7 +606,9 @@ puz_pause_plan:
 
 puz_label:
   cpx #PUZ_FIELD
-  bne @classic
+  beq :+
+  jmp @classic
+:
   lda exp_puz_idx
   jsr field_category
   lda @lo,x
@@ -614,14 +616,16 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
 @fork:  .byte "FORKED PATH ",0
 @split: .byte "SPLIT SHIFT ",0
 @high:  .byte "HIGH WIRE   ",0
+@door:  .byte "SIDE DOOR   ",0
+@echo:  .byte "DOUBLE ECHO ",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1364,9 +1368,9 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,21,14,13,16,17,18,19,20
-@start:   .byte 0,18,36,54,72,90
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,23,14,13,16,17,18,19,20,21,22
+@start:   .byte 0,18,36,54,72,90,108,126
 @normal:
   plp
   ldx @field,y

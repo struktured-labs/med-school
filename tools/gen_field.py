@@ -13,7 +13,9 @@ def verify():
     cases += json.loads(Path("test/fork_cases.json").read_text())
     cases += json.loads(Path("test/split_cases.json").read_text())
     cases += json.loads(Path("test/high_cases.json").read_text())
-    assert len(cases) == 108
+    cases += json.loads(Path("test/door_cases.json").read_text())
+    cases += json.loads(Path("test/echo_cases.json").read_text())
+    assert len(cases) == 144
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -28,6 +30,7 @@ def verify():
         b, q = case['board'], case['queue']
         legal = set(gp.reachable_locks(b))
         wins = []
+        approaches = set()
         for line in lines:
             number, *codes = map(int, line.split())
             assert number == i
@@ -36,13 +39,14 @@ def verify():
             route = [(k//4%8, k//32, k%4) for k in codes]
             assert len(route) == len(q), (i, "shortcut", route)
             c = b
-            peak = clearing_drops = 0
+            peak = clearing_drops = cascades = 0
             tucked = False
             for p, pose in zip(q, route):
                 assert pose in gp.reachable_locks(c)
                 tucked |= not gp.is_straight_drop_reachable(c, *pose)
                 c, waves, _ = gp.lock_capsule(c, p, *pose)
                 clearing_drops += bool(waves)
+                cascades += waves >= 2
                 peak = max(peak, waves)
             assert not gp.count_viruses(c)
             if i < 36:
@@ -51,17 +55,23 @@ def verify():
                 assert tucked
             elif 72 <= i < 90:
                 assert clearing_drops >= 2
-            elif i >= 90:
+            elif 90 <= i < 108:
                 # The board forces a rescue. The evaluator still just counts germs.
                 assert b[27] or b[28]
                 assert not (c[27] or c[28])
+            elif 108 <= i < 126:
+                approaches.add(tucked)
+            elif i >= 126:
+                assert cascades >= 2
             if 18 <= i < 36:
                 # A setup is a property of the board, never an added goal.
                 assert gp.lock_capsule(b,q[0],*route[0])[1] == 0
             wins.append(route)
         assert len({r[0][0] for r in wins}) >= 2
         assert len(legal - {r[0] for r in wins}) >= 3
-        if i >= 54:
+        if 108 <= i < 126:
+            assert approaches == {True, False}
+        if 54 <= i < 108:
             # These sets include plausible clears that cannot finish in par.
             openings = {r[0] for r in wins}
             def clears(pose):
