@@ -55,7 +55,8 @@ F_WCOL   = 5
 F_WSCORE = 6
 F_WTYPE  = 7                ; 0 stable, 1 buried, 2 choked, 3 neck danger, 4 neck blocked
 F_WDEPTH = 8
-F_COMBO  = 9                ; 0 none, 1 pair, 2 horizontal, 3 vertical, 4 cross, 5 chain
+F_COMBO  = 9                ; 0 none, 1 pair, 2 row, 3 stack, 4 cross, 5 chain
+                          ; $80/$81 flat/upright pair clear, $82..85 live pattern
 F_CC     = 10
 F_CCOL   = 11
 F_NECK   = 12
@@ -587,12 +588,16 @@ pc_columns:
   clc
   adc pc_t0
   sta pc_rec+F_DANGER,x
-  jsr pc_paths
+  ldx #PC_PATHS_VECTOR
+  ldy #3
+  jsr bank_call_y
   lda #0
   sta pc_col
   inc pc_state
   rts
 
+.pushseg
+.segment "BANK3"
 ; Track anchor columns as bits, with separate masks for flat and
 ; upright pairs. A color match alone cannot cross a wall. This is
 ; a geometry check, independent of timing and which end leads.
@@ -605,8 +610,11 @@ pc_reach_v = pc_t5
 pc_bits = pc_t6
 pc_depth = pc_t7
 pc_paths:
-  ldx pc_pl
-  ldy pc_player,x
+  lda pc_pl
+  beq :+
+  lda #CPU_STRIDE
+:
+  tay
   lda P1::state,y
   cmp #ST_FALL
   beq :+
@@ -619,7 +627,7 @@ pc_paths:
   sta pc_reach_v                 ; reachable upright anchors
   lda P1::po,y
   lsr
-  lda pc_bit,x
+  lda pc_path_bit,x
   bcs @upright
   sta pc_reach_h
   bcc @start
@@ -687,10 +695,9 @@ pc_paths:
   jmp @spread
 @save:
   txa
-  asl
-  ora pc_reach_h
-  ora pc_reach_v
   ldx pc_depth
+  sta pc_buf,x
+  lda pc_reach_v
   sta pc_access,x
   inc pc_depth
   lda pc_open
@@ -698,7 +705,19 @@ pc_paths:
   bcs :+
   jmp @row
 :
+  jsr pc_pairs
+  ; A one-cell setup may use either end of a flat pair.
+  ldx #15
+@merge:
+  lda pc_buf,x
+  asl
+  ora pc_buf,x
+  ora pc_access,x
+  sta pc_access,x
+  dex
+  bpl @merge
   rts
+pc_path_bit: .byte 1,2,4,8,16,32,64,128
 
 ; Y advances to the next row. After eight shifts bit 0 is column 0.
 pc_empty_row:
@@ -714,6 +733,139 @@ pc_empty_row:
   eor #$FF
   rts
 
+; The chart buffer is idle until chain analysis. During this scan
+; pc_buf holds flat anchors and pc_access holds upright anchors.
+; Keep a clear that needs both halves ahead of future patterns but
+; below live triples, crosses and chains.
+pc_pair_color = pc_t0
+pc_pair_min = pc_t1
+pc_pair_x = pc_t2
+pc_pair_base = pc_t3
+pc_pair_run = pc_t4
+
+pc_pairs:
+  lda pc_pl
+  beq :+
+  lda #CPU_STRIDE
+:
+  tay
+  lda P1::py,y
+  sta pc_pair_min
+  lda P1::cur_a,y
+  cmp P1::cur_b,y
+  beq :+
+  rts
+:
+  sta pc_pair_color
+  ldx #0
+@column:
+  ; Upright: the anchor needs room above and two matches below.
+  lda #15
+  sec
+  sbc pc_h,x
+  beq @flat                  ; the clipped half cannot contribute
+  cmp #14
+  bcs @flat
+  cmp pc_pair_min
+  bcc @flat
+  tay
+  lda pc_access,y
+  and pc_path_bit,x
+  beq @flat
+  jsr @index
+  tya
+  clc
+  adc #8
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @flat
+  tya
+  adc #7                     ; equal compare set carry
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @flat
+  lda #$81
+  bne @found
+@flat:
+  cpx #7
+  beq @done
+  ; The taller of the two columns stops a flat pair.
+  lda pc_h,x
+  cmp pc_h+1,x
+  bcs :+
+  lda pc_h+1,x
+:
+  cmp #16
+  bcs @next
+  eor #15
+  cmp pc_pair_min
+  bcc @next
+  tay
+  lda pc_buf,y
+  and pc_path_bit,x
+  beq @next
+  jsr @index
+  sty pc_pair_base
+  lda #0
+  sta pc_pair_run
+@left:
+  tya
+  and #7
+  beq @right
+  dey
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @right
+  inc pc_pair_run
+  bne @left
+@right:
+  ldy pc_pair_base
+  iny
+@extend:
+  tya
+  and #7
+  cmp #7
+  beq @test
+  iny
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @test
+  inc pc_pair_run
+  bne @extend
+@test:
+  lda pc_pair_run
+  cmp #2
+  bcc @next
+  lda #$80
+@found:
+  ldy pc_base
+  sta pc_rec+F_COMBO,y
+  txa
+  sta pc_rec+F_CCOL,y
+  lda pc_pair_color
+  sta pc_rec+F_CC,y
+@done:
+  rts
+@next:
+  inx
+  jmp @column
+@index:
+  stx pc_pair_x
+  tya
+  asl
+  asl
+  asl
+  ora pc_pair_x
+  tay
+  rts
+
+.popseg
 pc_bit: .byte 1,2,4,8,16,32,64,128
 
 pc_player: .byte 0,CPU_STRIDE
@@ -1435,6 +1587,19 @@ pc_combo_text:
   bne pc_emit_done
 @normal:
   lda pc_rec+F_COMBO,x
+  cmp #$80
+  bne :+
+  ldy pc_a
+  iny
+  sty pc_b
+  lda #S_FLAT_PAIR
+  jmp pc_emit_done
+:
+  cmp #$81
+  bne :+
+  lda #S_UP_PAIR
+  jmp pc_emit_done
+:
   and #$7F
   clc
   adc #S_NOCOMBO
@@ -1657,7 +1822,7 @@ pc_advice:
   jsr pc_stronger
   cmp #$85
   beq @chain
-  cmp #$82
+  cmp #$80
   bcs @clear
   cmp #2
   bcc :+

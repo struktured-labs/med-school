@@ -325,6 +325,46 @@ def test_live_paths():
     print("PASS chart distinguishes an open slide from a sealed wall on both ports")
 
 
+def test_same_color_clears():
+    from puzzle_mode import steer_and_drop
+    r = boot(seed_hi=9)
+    assert (r.r("P1::cur_a"),r.r("P1::cur_b")) == (RED,RED)
+    initial = r.nes.save()
+
+    def play(b, x, turn, hint):
+        r.nes.load(initial)
+        install(r,0,b)
+        before = gameplay(r)
+        pause(r)
+        wait_done(r)
+        rows = text(r)
+        assert rows[13] == hint and rows[22] == "RX: P1 CLEAR SETUP", rows
+        pause(r)
+        assert gameplay(r) == before
+        steer_and_drop(r,x,turn)
+        assert r.r("P1::vcount")==1 and r.r("P1::lines")==1
+
+    play(Board().column(7,[V(RED)]*2).put(15,0,V(BLUE)),7,3,"STACK RED PAIR IN COL 8")
+    for x, start, stop in ((0,2,4),(6,4,3)):
+        b = Board().put(15,start,V(RED)).put(15,start+1,V(RED)).put(15,stop,V(BLUE))
+        play(b,x,0,f"RED PAIR: COLS {x+1}-{x+2}")
+
+    # The gap is two cells wide. Either end alone can support the pair.
+    for support in (3,4):
+        b = Board().put(14,2,V(RED)).put(14,5,V(RED)).put(15,support,V(BLUE))
+        play(b,3,0,"RED PAIR: COLS 4-5")
+
+    # A mixed pair can't complete a two-germ stack. Matching halves
+    # can't bridge a gap that is wider than the capsule, either.
+    for game,b in ((boot(),Board().column(7,[V(YELLOW)]*2)),
+                   (boot(seed_hi=9),Board().put(15,2,V(RED)).put(15,6,V(RED)))):
+        install(game,0,b)
+        pause(game)
+        wait_done(game)
+        assert text(game)[22] == "RX: GROUP MATCHING COLORS", text(game)
+    print("PASS live matching pairs, outer columns, one-sided support and near misses")
+
+
 def test_released_halves():
     from puzzle_mode import steer_and_drop
 
@@ -1019,6 +1059,7 @@ if __name__ == "__main__":
         test_competing_warnings()
         test_live_pair()
         test_live_paths()
+        test_same_color_clears()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()

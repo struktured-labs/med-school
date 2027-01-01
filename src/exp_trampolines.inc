@@ -39,6 +39,9 @@ FIELD_FETCH_VECTOR = * - bank_targets
 EXTEND_VECTOR = * - bank_targets
   .word sram_extend_target-1
 
+PC_PATHS_VECTOR = * - bank_targets
+  .word pc_paths-1
+
 exp_init_ram:
   lda #0
   ldx #$3F
