@@ -981,6 +981,10 @@ st_check:
   lda clear_count
   beq @none
 .if PNUM = 0
+  ldx exp_mode
+  bne :+
+  sta solo_removed          ; still the unique mask count, before apply_clear
+:
   inc exp_cur_waves
   lda lines
   cmp exp_cur_lines

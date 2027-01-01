@@ -1075,8 +1075,8 @@ At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
 
 In 1P, clearing germs in one line shows the germ count and the points
-added to SCORE. A single line made entirely of capsule halves earns no
-points and leaves the panel blank. Simultaneous lines show COMBO!
+added to SCORE. For a single line of capsule halves, the panel shows
+how many halves cleared and 0 PTS. Simultaneous lines show COMBO!
 with the germ and line totals for that drop. If falling pieces clear
 again, the panel shows the chain depth and updates both totals.
 They stay visible through the next throw.

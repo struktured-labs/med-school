@@ -528,6 +528,34 @@ def check_retry_preview():
     assert r.ram(0x210, 8) == second
 
 
+def check_solo_space():
+    # Join two runs with the bottom of an upright pair. Vary the
+    # number of loose halves at the right, including a near miss.
+    for variant in ("", "_pastel"):
+        game = "build/medschool"+variant
+        r = Rom(game+".nes", game+".labels")
+        r.start_game(0,0,27,37)
+        r.step(0,36)
+        initial = r.nes.save()
+        for length in (3,5,6,7):
+            r.nes.load(initial)
+            for i in range(128):
+                r.w(0x400+i,7 if i == 127 else 0)
+            r.w(r.L["P1::vcount"],1)
+            color = r.r("P1::cur_a")
+            for x in range(max(0,4-length),max(4,length)):
+                if x != 3:
+                    r.w(0x400+120+x,color)
+            steer_and_drop(r,3,1)
+            r.step(0,4)
+            assert r.r("P1::lines") == (length >= 4)
+            assert r.r("P1::vcount")==1 and r.ram(r.L["P1::score"],3)==[0,0,0]
+            page = nt(r,NT0)
+            expect = (f" {length} HALVES".encode(),b"    0 PTS") if length >= 4 else (b" "*9,)*2
+            assert (page[641:650],page[705:714]) == expect, (variant,length,page[641:650])
+    print("PASS solo space cleared on both palettes, short runs and zero points")
+
+
 def check_solo_points():
     from pause_commentary import pause
     # Complete a single vertical line with a mixture of germs and
@@ -550,7 +578,7 @@ def check_solo_points():
                 break
         assert r.r("P1::state") == 3 and r.r("P1::vcount") == 1
         assert int.from_bytes(r.ram(r.L["P1::score"], 3), "little") == before + gain
-        expected = (b" "*9, b" "*9)
+        expected = (b" 4 HALVES", b"    0 PTS")
         if count:
             noun = "GERM" if count == 1 else "GERMS"
             expected = (f" {count} {noun}".ljust(9).encode(), f"{gain*100:5} PTS".encode())
@@ -663,6 +691,7 @@ def main():
     check_combo_expiry()
     check_resume_input()
     check_solo_points()
+    check_solo_space()
     check_solo_clears()
     check_retry_preview()
     check_long_plan()

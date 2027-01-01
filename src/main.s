@@ -2825,7 +2825,25 @@ solo_combo:
 ; including partial credit at the score cap, through the next throw.
 solo_single:
   lda P1::chain_v
-  beq @done
+  bne @scored
+  ; Only capsule halves disappeared. Show the actual space
+  ; recovered and keep zero points distinct from the score cap.
+  lda solo_removed
+  jsr two_digits
+  sta hudbuf+31
+  cpx #'0'
+  beq :+
+  stx hudbuf+30
+:
+  ldx #6
+@halves:
+  lda @pieces,x
+  sta hudbuf+32,x
+  dex
+  bpl @halves
+  jmp @gain
+@pieces: .byte " HALVES"
+@scored:
   jsr two_digits
   sta hudbuf+31
   cpx #'0'
@@ -2844,6 +2862,7 @@ solo_single:
   lda #' '
   sta hudbuf+37
 :
+@gain:
   sec
   .repeat 3, i
     lda P1::score+i
