@@ -6,7 +6,8 @@
 ;    $7800-$78FF: Volatile driver, mode state and last lock
 ;    $7900-$7AFF: Slot A extension (v2+)
 ;    $7B00-$7CFF: Slot B extension (v2+)
-;    $7D00-$7D9F and $7E00-$7E9F: Volatile review or CPU scratch
+;    $7D00-$7D3F and $7E00-$7E3F: First lock and settled board
+;    $7D40-$7D9F and $7E40-$7E9F: Reserved, outside both CRCs
 ;    $7DA0-$7DFF and $7EA0-$7EFF: Slot A/B Long Reach records (v6+)
 ;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 and later)
 ;

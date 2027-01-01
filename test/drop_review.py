@@ -144,9 +144,9 @@ def check_drill(idx, route, result, missed=None):
     guard = [(i*31+9)&255 for i in range(256)]
     for i,value in enumerate(guard):
         r.w(0x7f00+i,value)
-        if i<96:
-            r.w(0x7da0+i,value)
-            r.w(0x7ea0+i,value^255)
+        if i<192:
+            r.w(0x7d40+i,value)
+            r.w(0x7e40+i,value^255)
     select_lesson(r,idx)
     opening = r.ram(0x400,128)
     history = []
@@ -239,8 +239,8 @@ def check_drill(idx, route, result, missed=None):
     wait_for_play(r)
     assert r.ram(0x400,128) == opening and r.nes[0x7817] == 0
     assert r.ram(0x7f00,256) == guard
-    assert r.ram(0x7da0,96) == guard[:96]
-    assert r.ram(0x7ea0,96) == [v^255 for v in guard[:96]]
+    assert r.ram(0x7d40,192) == guard[:192]
+    assert r.ram(0x7e40,192) == [v^255 for v in guard[:192]]
     print("OK drop review",idx+1,result)
 
 

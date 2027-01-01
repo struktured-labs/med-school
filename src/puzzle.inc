@@ -3060,18 +3060,9 @@ puz_hint_colors:
 ; Replay only the coach lock at the first deviation. Puzzle drops
 ; have no incoming junk, so the previous resolved snapshot is exact.
 puz_compare:
-  lda hint_turn
-  beq @opening
   ldy #4
   ldx #REVIEW_READ_COMPARE_VECTOR
   jsr bank_call_y
-  jmp @source
-@opening:
-  lda #<mask2
-  sta exp_ui_ptr
-  lda #>mask2
-  sta exp_ui_ptr+1
-@source:
   ldy #127
 @copy:
   lda (exp_ui_ptr),y

@@ -809,6 +809,10 @@ local function main()
   check(panel(18,8)=="4S LIMIT",panel(18,8))
   check(panel(20,9,1)=="LEFT    2",panel(20,9,1))
   check(panel(22,9,1):find("TIME 3.",1,true),panel(22,9,1))
+  -- Capture the live preset before either capsule lands. The review
+  -- must reconstruct these tiles even after the second lock.
+  local opening={}
+  for i=0,127 do opening[i]=rd(0x400+i) end
   -- Let the first capsule lock at natural speed, over the four-second budget.
   for _=1,500 do
     if rd(0x7811)==3 then break end
@@ -834,7 +838,7 @@ local function main()
   tap("right"); idle(12)
   check(rowtext(4):find("BEFORE",1,true) and rowtext(4):find("AFTER",1,true),rowtext(4))
   for i=0,127 do
-    local start=rd(0x580+i)
+    local start=opening[i]
     local finish=rd(0x400+i)
     if start~=finish then changed=changed+1 end
     tile(4+i%8,6+math.floor(i/8),review_tile(start))

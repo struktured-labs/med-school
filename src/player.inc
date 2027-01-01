@@ -832,11 +832,21 @@ lock_pill:
   sta tmp0
   ldy cpu,x
   beq :+
-  ldy #$bf
+  ; Clear the two halves together before the lock check.
+  ldy #43
+  cpx #0
+  bne @otherMask
 @retire:
-  sta (tmp0),y
+  sta mask1,y
+  sta mask1+44,y
   dey
-  bmi @retire
+  bpl @retire
+  bmi :+
+@otherMask:
+  sta mask2,y
+  sta mask2+44,y
+  dey
+  bpl @otherMask
 :
   lda py,x
   asl a
@@ -2216,28 +2226,22 @@ plan_back:
 ; =====================================================================
 ;  Built-in CPU clear bonus (VS CPU on a machine without the coprocessor).
 ;  The original neighbour score is kept. On top of it, each of the 32
-;  straight drops is placed on a scratch copy of the board and the runs
+;  straight drops is tried on the board and the runs
 ;  through its two halves are measured:
 ;    + 48 per virus in a run of 4 or more, + 12 per run of 4 or more,
 ;    + 6 for a 3-run (16 if it contains a virus),
 ;    + 2 for a 2-run (6 if it contains a virus).
-;  Copy once per think. Each legal drop writes only empty cells, so
-;  resetting the visible halves to zero restores the original board.
-;  Each planner uses 152 bytes at $7D00 or $7E00.
+;  A candidate fits only on empty cells. Score both halves in place
+;  and remove them before returning. NMI reads the tile buffers, and
+;  neither gravity nor the other player runs inside a candidate.
 ; =====================================================================
 bi_q  = pl_chg
-AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
-.assert <AI_SCR = 0, error, "AI scratch page alignment"
-
-; The two CPUs evaluate over eight ticks, so each keeps its own
-; reachable poses in its idle clear mask. An open spawn row
-; admits every straight descent. Only run the search for obstructions
-; or an overhang after a late start.
-; During a CPU fall this bottle has no flashing cells. Keep its
-; 64 landing masks there until lock. The board copy and deadlines
-; stay below the two new battery-backed tails.
+.assert <board = 0, error, "board page alignment"
+; Each falling CPU owns an idle 128-byte clear mask. The first 64
+; bytes hold reachable poses across eight ticks. The following 24
+; hold crossing deadlines and column heights. Retire both at lock.
 BI_ROUTES = mask
-BI_LIMIT = AI_SCR+128
+BI_LIMIT = mask+64
 .assert <BI_ROUTES = $80, error, "route mask offset"
 BI_FIRST = BI_LIMIT+8     ; earliest anchor row for zero to five presses
 .if PNUM = 0
@@ -2296,7 +2300,7 @@ landing_turns:  .byte 0,1,2,1
 landing_span: .byte $1F,$1E,$1C,$18,$38,$78,$F8,$F8
 .popseg
 ; Check intervening columns from the far edge back toward spawn.
-; The board copy and the earliest tap rows share the page in ptr.
+; The board and the earliest tap rows share the page in ptr.
 ; Moving left, a turn can free the trailing column just like a shift.
 can_cross:
   lda lx
@@ -2503,22 +2507,11 @@ finish_rows:
 .popseg
 .endif
 
-ev_copy:
-  ; Both planners can start on the same tick.
-  ldx #31
-@l:
-  .repeat 4, i
-    lda board+32*i,x
-    sta AI_SCR+32*i,x
-  .endrepeat
-  dex
-  bpl @l
-  ldx #>AI_SCR
+ev_columns:
+  ldx #>board
   jmp ::P1::column_tops
 
-; A board copy survives between frames. Run counters are only live
-; during one candidate, after bi_cell has finished with bi_k (pl_k).
-; The players evaluate sequentially and NMI does not run a planner.
+; Run counters are live only during one candidate.
 ev_clrv  = tmp0            ; germ hits through both halves
 ev_clr   = tmp1            ; runs of at least four
 ev_set2  = tmp2            ; setup bonus
@@ -2668,7 +2661,7 @@ ev_vrun:
 
 .endif
 
-; bi_cell has placed the visible halves. bi_q holds the last visible
+; The candidate now occupies the visible cells. bi_q holds the last visible
 ; index, equal to the anchor for a clipped vertical at the neck.
 ev_clear_bonus:
   lda #0
@@ -2722,9 +2715,9 @@ ev_clear_bonus:
   ; legal checked both cells on this board before scoring the drop.
   lda #0
   ldy bi_p
-  sta AI_SCR,y
+  sta board,y
   ldy bi_q
-  sta AI_SCR,y
+  sta board,y
   rts
 
 ; ------------------------------------------------------------- built-in CPU (no copro)
@@ -2777,26 +2770,26 @@ bi_think:
   sta ai_have
   rts
 @eval:
-  ; Snapshot even when the first candidate cannot fit at the left wall.
+  ; Scan columns even when the first candidate cannot fit at the left wall.
   cmp #0
   bne :+
   lda H_VT
   ldx #PLAYER_OFFSET
-  ldy #>AI_SCR
+  ldy #>board
   jsr ::P1::landing_deadlines
   lda bi_n
-  bne @copied
-  jsr ev_copy
-@copied:
+  bne @prepared
+  jsr ev_columns
+@prepared:
   lda BI_LIMIT
   asl                       ; recheck open lanes or an interrupted half-search
   bne :+
   jsr bi_routes
 :
-  ; Four candidates share the same scratch page on this tick.
-  lda #<AI_SCR
+  ; Use the current bottle and its adjacent idle mask.
+  lda #<board
   sta ptr
-  lda #>AI_SCR
+  lda #>board
   sta ptr+1
   ; Equal colors make the swapped poses redundant unless this
   ; style adds independent noise to each score. Keep one column
@@ -2953,6 +2946,7 @@ bi_cand:
   ldx cur_a
 :
   stx bi_c2
+  pha                       ; score neighbours on the unmodified bottle
   ldy bi_p
   jsr bi_cell
   ldy bi_p
@@ -2971,7 +2965,14 @@ bi_cand:
   lda bi_c2
   jsr bi_cell
 @tot:
-  ; bonus: real clears found by placing the candidate on a scratch copy
+  ; Only the run scans see the pair. A clipped pair has q = p,
+  ; so the visible anchor must be written last.
+  ldy bi_q
+  lda bi_c2
+  sta board,y
+  pla
+  ldy bi_p
+  sta board,y
   jsr ev_clear_bonus
   lda k_nz
   beq @tp
@@ -3011,7 +3012,6 @@ bi_cand:
   rts
 
 bi_cell:                   ; A = colour, Y = cell index; neighbours -> bi_s
-  sta AI_SCR,y              ; colour alone suffices for both run scans
   sta bi_k
   sty bi_q
   ; column run below: +6 per same-colour cell (germ +4 more), 3 below = a clear (+24)
@@ -3388,10 +3388,10 @@ drive_core:
   and #(1 << PNUM)
   bne @wait
 @prepare:
-  ; Snapshot on the staggered reaction tick. The bottle stays frozen
+  ; Scan columns on the staggered reaction tick. The bottle stays frozen
   ; until this capsule locks. bi_n is idle until scoring starts.
-  jsr ev_copy
-  stx bi_n                    ; $FF marks a completed copy
+  jsr ev_columns
+  stx bi_n                    ; $FF marks prepared columns
   jmp bi_routes
 @wait:
   rts

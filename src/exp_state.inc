@@ -181,7 +181,7 @@ SV_TRN_TIME = $280
 trn_best     = $784E ; [2] time to beat when this attempt started
 trn_race     = $7850 ; voluntary strict time goal
 trn_faster   = $7851 ; 1 new best, $FF missed the race time
-; Only the first 128 bytes of each planner page hold drop snapshots.
+; Only the first 64 bytes of each review page hold drop snapshots.
 ; See review_address for the remaining locations.
 trn_step    = $7857      ; zero for overview, otherwise one-based drop
 trn_waves   = $7858      ; [7]
@@ -195,7 +195,7 @@ puz_pauses  = $787F     ; current attempt only, outside both save slots
 TRN_LAST    = $7880
 TRN_HISTORY = $7D00
 .assert TRN_LAST + 128 = $7900, error, "review overlaps save reserve"
-.assert TRN_HISTORY + $180 <= SRAM_SPAN_B, error, "review buffer boundary"
+.assert TRN_HISTORY + $140 + 96 <= SRAM_SPAN_B, error, "review buffer boundary"
 
 ; Mirror drills use a second copy of the Training fields in the
 ; reserved zero-filled part of each version 1 CRC slot.

@@ -348,7 +348,7 @@ def review(r):
     write_sram(r,EXT[0],protected[:1024])
     write_sram(r,0x7f00,protected[-256:])
     for k in (0,1):
-        write_sram(r,0x7da0+256*k,protected[:96])
+        write_sram(r,0x7d40+256*k,protected[:192])
     boards = {}
     for i in range(13):
         cells = []
@@ -395,7 +395,7 @@ def review(r):
     assert read_sram(r,EXT[0],1024) == protected[:1024]
     assert read_sram(r,0x7f00,256) == protected[-256:]
     for k in (0,1):
-        assert read_sram(r,0x7da0+256*k,96) == protected[:96]
+        assert read_sram(r,0x7d40+256*k,192) == protected[:192]
     print("PASS 13 review boards, all colors and links, protected extensions")
 
 

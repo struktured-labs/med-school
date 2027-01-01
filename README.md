@@ -704,6 +704,11 @@ All previous records keep their addresses. Back up before downgrading.
 Older versions use the new storage as temporary memory and cannot read
 version 6. The built-in CPUs now keep landing masks in their own idle
 clear buffers and retire them at lock.
+They score neighbors before temporarily placing a candidate on the
+bottle, then remove both halves before the next candidate. The review
+uses the idle second mask for the second pair of snapshots. After that
+lock it can show the opening by removing the actual first capsule from
+the first lock. This leaves $7D40–$7D9F and $7E40–$7E9F unused.
 Run `python test/planner_saves.py` to verify both slots during a CPU
 match on the standard, pastel and silent builds.
 

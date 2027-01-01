@@ -1668,10 +1668,9 @@ trn_study:
   jsr @mark_locks
   jmp @foot
 @overview:
-  lda #<mask2
-  sta exp_ui_ptr
-  lda #>mask2
-  sta exp_ui_ptr+1
+  ldy #4
+  ldx #REVIEW_READ_LOCK_VECTOR
+  jsr bank_call_y
   ldx #3
   jsr @bottle
   ldx #19

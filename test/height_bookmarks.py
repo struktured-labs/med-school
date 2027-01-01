@@ -45,13 +45,13 @@ def cpu_scratch():
         assert r.r(f'P{i+1}::pidx') >= 3
         page = 0x7d00+i*256
         assert read_sram(r,page+160,96) == image[page-0x6000+160:page-0x6000+256]
-        assert read_sram(r,page,128) != image[page-0x6000:page-0x6000+128]
+        assert read_sram(r,page,160) == image[page-0x6000:page-0x6000+160]
     assert read_sram(r,0x7f00,256) == image[0x1f00:]
     cold = picker(profile(r))
     assert active_slot_base(cold)==base
     verify_slot(cold,base,version=6)
     assert b"630/630" in nt(cold,NT0)
-    print('PASS both CPU planner pages and v3 cold reload')
+    print('PASS both review pages untouched by CPU and v6 cold reload')
 
 
 if __name__ == '__main__':

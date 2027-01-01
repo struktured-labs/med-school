@@ -478,7 +478,9 @@ def check_blocked_candidate():
         assert r.r(p+"ai_have") == 2
         col = r.r(p+"ai_fin")
         assert col == targets[i] and r.r(p+"ai_o") & 1, (p,col)
-        assert r.ram(0x7D00+256*i,128) == r.ram(0x400+256*i,128)
+        assert r.ram(0x400+256*i,128) == [
+            5 if j == 0 else 6 if j%8 == col and j//8 >= 13 else 0 for j in range(128)]
+        assert r.ram(0x7D00+256*i,128) == [6 if j in (98,106,114) else 0 for j in range(128)]
     for _ in range(240):
         r.step(0)
         if all(r.r(p+"vcount") == 1 for p in sides):
@@ -509,13 +511,15 @@ def check_edge_scores():
             for j in range(128):
                 r.w(0x400+256*i+(j^(7*i)),6 if j in cells else 0)
             # A stray step past row 15 or above 0 would count another
-            # germ in the unused half of the CPU scratch page.
-            for j in (*range(128,136), *range(248,256)):
-                r.w(0x7D00+256*i+j,6)
+            # germ outside the bottle. Seed the idle mask after spawn.
+
         for _ in range(80):
             r.step(0)
             if all(r.r(p+"state") == 1 for p in sides):
                 break
+        for i in range(2):
+            for j in (*range(128,136), *range(248,256)):
+                r.w(0x400+256*i+j,6)
         for p in sides:
             for key in ("k_wr","k_wm","k_wg","k_wc","k_tp","k_nz"):
                 r.w(r.L[p+key],0)

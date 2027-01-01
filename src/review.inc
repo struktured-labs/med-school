@@ -54,8 +54,9 @@ review_encode:
 ; X = zero-based drop, bit 7 selects AFTER.
 review_address:
   ; The first three drops need both boards because Training can
-  ; deliver junk between locks. Keep the first two in the planner
-  ; board copies and the third in the unused second tile buffer.
+  ; deliver junk between locks. The first uses the two volatile
+  ; prefixes. Drop two replaces the uncompressed opening in mask2,
+  ; and drop three uses the unused second tile buffer.
   ; A preset never consumes more than eight entries of the queue.
   ; Later locks replace the preceding AFTER. Only Training goes
   ; past five and therefore needs PL_RCH beyond the final solve.
@@ -69,7 +70,7 @@ review_address:
   sta exp_ui_ptr
   rts
   .macro review_table
-    review_emit TRN_HISTORY,TRN_HISTORY+64,TRN_HISTORY+$100,TRN_HISTORY+$140
+    review_emit TRN_HISTORY,TRN_HISTORY+$100,mask2,mask2+64
     review_emit tile2,tile2+64,pills+64,TRN_LAST+64,TRN_LAST+64,PL_RCH
     review_emit PL_RCH,TRN_LAST,TRN_LAST
   .endmacro
@@ -85,11 +86,28 @@ review_address:
 
 review_read_lock:
   ldx trn_step
+  beq review_opening
   dex
   jmp review_decode
 review_read_compare:
   lda hint_turn
-  jmp review_resolved
+  bne review_resolved
+review_opening:
+  ; Until the second lock the raw preset is still present. No
+  ; volley precedes lock one, so removing its pair recovers BEFORE.
+  lda exp_caps_used
+  cmp #2
+  bcs :+
+  lda #<mask2
+  sta exp_ui_ptr
+  lda #>mask2
+  sta exp_ui_ptr+1
+  rts
+:
+  ldx #0
+  jsr review_decode
+  ldy #0
+  beq review_remove
 review_read_after:
   lda trn_step
 review_resolved:
@@ -103,6 +121,7 @@ review_resolved:
   jsr review_previous
   pla
   tay
+review_remove:
   lda trn_row,y
   asl
   asl

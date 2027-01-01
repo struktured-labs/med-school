@@ -145,7 +145,9 @@ def main():
         for button, page in ((BTN_RIGHT,2), (BTN_LEFT,1), (BTN_RIGHT,2)):
             r.press(button, gap=10)
             assert r.nes[0x7811] == 3 and r.nes[0x782F] == page
-            assert r.ram(0x580,128) == opening
+            if page == 2:
+                source = 0x500 if r.nes[0x7817] >= 2 else 0x580
+                assert r.ram(source,128) == opening, (i,source)
             assert r.ram(0x400,128) == final
             assert r.ram(0x7817,9) == stats
             assert r.ram(0x6000,0x1800) == saved
