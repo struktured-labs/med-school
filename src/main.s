@@ -96,7 +96,7 @@ pc_view = $FF              ; pause overlay: 0 play, 1 chart, 2 restore pending, 
 .include "exp_state.inc"
 
 .segment "HEADER"
-  .byte "NES", $1A, 4, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
+  .byte "NES", $1A, 16, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
 
 .segment "ZEROPAGE"
 tmp0: .res 1

@@ -1,5 +1,5 @@
 .segment "CODE"
-; ------------------------------------------------------------- Phase 1 Expansion Trampolines (Bank 3)
+; ------------------------------------------------------------- Phase 1 Expansion Trampolines (Bank 15)
 ; Continue the MMC1 call table so UI dispatch can use the same RTS stub.
 ; Screen ticks come first, followed by entry points in menu order.
 UI_VECTOR_BASE = * - bank_targets

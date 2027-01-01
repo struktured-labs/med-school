@@ -13,28 +13,30 @@ def free_bytes(path, cart):
              for name,start,end in re.findall(
                  r"^(\w+)\s+([\dA-Fa-f]{6})\s+([\dA-Fa-f]{6})\s", table, re.M)}
     # Audio streams append to BANKn_RO. The interrupt vectors stay fixed.
-    limits = [0xC000] * 3 + [spans["VECTORS"][0]]
-    ends = [spans[f"BANK{i}_RO"][1] for i in range(3)] + [spans["RODATA"][1]]
+    limits = [0xC000] * 15 + [spans["VECTORS"][0]]
+    ends = [max(spans.get(f"BANK{i}{suffix}", (0, 0x8000))[1]
+                for suffix in ("", "_RO")) for i in range(15)]
+    ends.append(spans["RODATA"][1])
     gaps = [limit-end for limit,end in zip(limits,ends)]
     if min(gaps) < 0 or spans["VECTORS"] != (0xFFFA,0x10000):
         raise ValueError(f"{path.name} has an invalid PRG layout")
     for bank, (end, limit) in enumerate(zip(ends, limits)):
-        offset = 16 + bank*0x4000 - (0xC000 if bank == 3 else 0x8000)
+        offset = 16 + bank*0x4000 - (0xC000 if bank == 15 else 0x8000)
         if any(cart[offset+end:offset+limit]):
             raise ValueError(f"{path.name} reports occupied bytes as free in bank {bank}")
     return gaps
 
 
 def check():
-    print("Free PRG bytes          bank 0  bank 1  bank 2   fixed")
+    print("Free PRG bytes        "+"".join(f"{i:6}" for i in range(15))+" fixed")
     for variant in ("", "_pastel", "_silent", "_copro"):
         name = "medschool" + variant
         cart = (BUILD / (name+".nes")).read_bytes()
-        # NES 2.0, four 16 KiB PRG banks, one CHR bank, battery and 8 KiB
+        # NES 2.0, sixteen 16 KiB PRG banks, one CHR bank, battery and 8 KiB
         # nonvolatile PRG RAM. Only the copro mapper identifier differs.
         mapper = b"\x43\x68" if variant == "_copro" else b"\x13\x08"
-        header = b"NES\x1a\x04\x01" + mapper + b"\x00\x00\x70" + bytes(5)
-        if cart[:16] != header or len(cart) != 16 + 65536 + 8192:
+        header = b"NES\x1a\x10\x01" + mapper + b"\x00\x00\x70" + bytes(5)
+        if cart[:16] != header or len(cart) != 16 + 16*16384 + 8192:
             raise ValueError(f"{name} has an unexpected cartridge header or size")
         if not variant:
             stock = cart
@@ -45,7 +47,7 @@ def check():
         else:
             name_map = name
         gaps = free_bytes(BUILD / (name_map+".map"), cart)
-        print(f"{name:<22}" + "".join(f"{gap:8d}" for gap in gaps))
+        print(f"{name:<22}" + "".join(f"{gap:6d}" for gap in gaps))
 
 
 if __name__ == "__main__":

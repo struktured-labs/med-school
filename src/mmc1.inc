@@ -1,11 +1,11 @@
 ; =====================================================================
-;  MMC1 (64 KB PRG = 4 x 16 KB, 8 KB CHR, 8 KB PRG-RAM $6000-$7FFF)
-;  PRG mode 3: $8000-$BFFF switchable (Banks 0..2), $C000-$FFFF fixed (Bank 3)
+;  MMC1 (256 KB PRG = 16 x 16 KB, 8 KB CHR, 8 KB PRG-RAM $6000-$7FFF)
+;  PRG mode 3: $8000-$BFFF switchable (Banks 0..14), $C000-$FFFF fixed (Bank 15)
 ;  NMI-safe atomic 5-write shift-register guard + cross-bank trampolines.
 ; =====================================================================
 
 ; Internal RAM state ($03FA-$03FC and $03FE are unallocated by game/menu/audio)
-mmc1_bank      = $03FA     ; currently mapped switchable bank (0..2)
+mmc1_bank      = $03FA     ; currently mapped switchable bank (0..14)
 mmc1_busy      = $03FB     ; 1 while main thread is mid-5-write sequence
 mmc1_nmi_hit   = $03FC     ; set by NMI if it interrupted an MMC1 write
 mmc1_nmi_retries = $03FE   ; diagnostic counter: NMI-interrupted MMC1 retries
@@ -49,7 +49,7 @@ mmc1_shift_prg:
   sta $E000
   rts
 
-; Switch $8000-$BFFF to bank in A (0..2). Preserves X and Y.
+; Switch $8000-$BFFF to bank in A (0..14). Preserves X and Y.
 ; NMI-safe: if NMI fires during the 5 serial writes, NMI resets $8000 bit 7
 ; and sets mmc1_nmi_hit=1; we reset $8000 bit 7 again and retry cleanly.
 mmc1_set_bank:
@@ -71,6 +71,14 @@ mmc1_set_bank:
   jmp @retry
 @done:
   rts
+
+; New vectors may select any switchable bank in Y. The callee returns
+; through the fixed bank so even a nested call restores its caller.
+bank_call_y:
+  lda mmc1_bank
+  pha
+  tya
+  jmp bank_enter
 
 ; These entries take no register arguments. Save the caller's bank
 ; on the stack so a Training study can call the preset decoder in turn.
@@ -104,6 +112,7 @@ bank_call:
   cpx #8
   lda #1
   adc #0
+bank_enter:
   jsr mmc1_set_bank
   jsr bank_invoke
   pla

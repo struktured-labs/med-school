@@ -119,7 +119,7 @@ def main():
     check_grade_pages()
     check_palette_changes()
     stock = Path("build/medschool.nes").read_bytes()
-    assert len(stock) == 16 + 65536 + 8192
+    assert len(stock) == 16 + 16*16384 + 8192
     # The headless driver lacks mapper 100. Check its board identifier,
     # battery flag, SRAM size and the entire shared game payload instead.
     copro = Path("build/medschool_copro.nes").read_bytes()

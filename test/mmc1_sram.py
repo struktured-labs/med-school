@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify 64 KB MMC1 banking (NMI-safe stress) and 8 KB battery-backed SRAM driver."""
+"""Verify 256 KB MMC1 banking (NMI-safe stress) and 8 KB battery-backed SRAM driver."""
 import os, sys, struct
 sys.path[:0] = ["test", "ref"]
 from emu import Rom
@@ -60,10 +60,10 @@ def test_headers():
     for path, want_mapper in VARIANTS:
         assert os.path.exists(path), f"missing {path}"
         data = open(path, "rb").read()
-        assert len(data) == 16 + 65536 + 8192, f"{path}: bad size {len(data)}"
+        assert len(data) == 16 + 16*16384 + 8192, f"{path}: bad size {len(data)}"
         h = data[:16]
         assert h[0:4] == b"NES\x1a", f"{path}: bad magic"
-        assert h[4] == 4, f"{path}: PRG banks={h[4]} expected 4 (64KB)"
+        assert h[4] == 16, f"{path}: PRG banks={h[4]} expected 16 (256KB)"
         assert h[5] == 1, f"{path}: CHR banks={h[5]} expected 1 (8KB)"
         assert (h[6] & 0x01) == 0x01, f"{path}: vertical mirroring not set"
         assert (h[6] & 0x02) == 0x02, f"{path}: battery bit not set"
@@ -73,7 +73,7 @@ def test_headers():
         nvram_shift = (h[10] >> 4) & 0x0F
         assert nvram_shift == 7, f"{path}: PRG-NVRAM shift={nvram_shift} expected 7 (8KB)"
         assert (64 << nvram_shift) == 8192
-    print("OK  NES 2.0 headers (all 4 variants: 64KB PRG, 8KB CHR, 8KB battery PRG-RAM, M1/M100)")
+    print("OK  NES 2.0 headers (all 4 variants: 256KB PRG, 8KB CHR, 8KB battery PRG-RAM, M1/M100)")
 
 def test_slot_header_boundaries():
     """A correct checksum cannot make a malformed save header valid."""
@@ -206,7 +206,7 @@ PPUCTRL   = $2000
 PPUMASK   = $2001
 PPUSTATUS = $2002
 .segment "HEADER"
-  .byte "NES", $1A, 4, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
+  .byte "NES", $1A, 16, 1, $13, $08, $00, $00, $70, $00, $00, $00, $00, $00
 .segment "ZEROPAGE"
 tmp0: .res 1
 tmp1: .res 1
@@ -288,6 +288,15 @@ exp_record_1p_score:
 build_first_frame:
   rts
 .include "mmc1.inc"
+HIGH_VECTOR = * - bank_targets
+  .word $8000-1
+.repeat 12, i
+.segment .sprintf("BANK%d", i+3)
+  lda #i+3
+  sta tmp3
+  rts
+.endrepeat
+.segment "CODE"
 
 ; Register signatures for the standalone switching stress test.
 call_bank1_stub:
@@ -410,6 +419,20 @@ reset:
   bne @err2
   cpy #'Z'
   bne @err2
+  ; Every added bank executes at the same address. A decoder using
+  ; just the old two bank bits would return a different signature.
+  lda switches_lo
+  and #15
+  cmp #3
+  bcc @low
+  cmp #15
+  beq @low
+  tay
+  ldx #HIGH_VECTOR
+  jsr bank_call_y
+  cpy tmp3
+  bne @err3
+@low:
   ; Periodically exercise the actual nested trampoline path under NMI.
   ; Each resumed caller contributes one to the decoder signature.
   lda switches_lo
@@ -489,7 +512,7 @@ irq:
         subprocess.check_call(["ca65", "-g", "-I", "src", s_path, "-o", o_path])
         subprocess.check_call(["ld65", "-C", "src/mmc1.cfg", o_path, "-o", nes_path, "-Ln", lab_path])
         r = Rom(nes_path, lab_path)
-        r.step(0, 120)
+        r.step(0, 190)
         err = r.r("err_code")
         assert err == 0, f"NMI bank-switch stress error code {err}!"
         nmi_c = r.r("nmi_count")

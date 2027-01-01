@@ -1,0 +1,120 @@
+"""Boot a Med School cartridge, solve a case, and reload its battery image in a local libretro core."""
+from pathlib import Path
+import ctypes as c
+import os
+import sys
+import tempfile
+import binascii
+
+
+class Game(c.Structure):
+    _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
+
+
+def check(core_path, old, new, folder):
+    core = c.CDLL(core_path)
+    folder = os.fsencode(folder)
+    button = -1
+    callbacks = []
+
+    def hook(name, result, args, fn):
+        callback = c.CFUNCTYPE(result, *args)(fn)
+        callbacks.append(callback)
+        getattr(core, 'retro_set_'+name)(callback)
+
+    log = c.CFUNCTYPE(None, c.c_int, c.c_char_p)(lambda *_: None)
+    def environment(cmd, arg):
+        if cmd == 27:
+            c.cast(arg, c.POINTER(c.c_void_p))[0] = c.cast(log, c.c_void_p).value
+            return True
+        if cmd in (9, 31):
+            c.cast(arg, c.POINTER(c.c_char_p))[0] = folder
+            return True
+        if cmd == 3:
+            c.cast(arg, c.POINTER(c.c_bool))[0] = True
+            return True
+        return cmd == 10
+
+    u, ptr, size = c.c_uint, c.c_void_p, c.c_size_t
+    hook('environment', c.c_bool, [u,ptr], environment)
+    core.retro_init()
+    hook('video_refresh', None, [ptr,u,u,size], lambda *args: None)
+    hook('audio_sample_batch', size, [ptr,size], lambda data,n: n)
+    hook('audio_sample', None, [c.c_int16,c.c_int16], lambda *args: None)
+    hook('input_poll', None, [], lambda: None)
+    hook('input_state', c.c_int16, [u,u,u,u], lambda port,dev,idx,key: int(not port and key == button))
+    core.retro_get_memory_data.restype = ptr
+    core.retro_get_memory_size.restype = size
+    core.retro_load_game.restype = c.c_bool
+
+    def run(n=1, key=-1):
+        nonlocal button
+        button = key
+        for _ in range(n):
+            core.retro_run()
+
+    def tap(key):
+        run(2, key)
+        run(18)
+
+    def boot(path, image):
+        rom = Path(path).read_bytes()
+        buf = c.create_string_buffer(rom)
+        info = Game(os.fsencode(path), c.addressof(buf), len(rom), None)
+        assert core.retro_load_game(c.byref(info))
+        assert core.retro_get_memory_size(0) == len(image) == 8192
+        data = core.retro_get_memory_data(0)
+        assert data
+        c.memmove(data, image, len(image))
+        run(60)
+        tap(3)
+        run(18)
+        for key in [7]*5+[3]:
+            tap(key)
+        return data, buf
+
+    def snapshot(data):
+        ram = c.string_at(data,8192)
+        i = ram[0x1801]
+        assert i in (0,1)
+        slot = ram[3072*i:3072*(i+1)]
+        assert slot[:4] == b"MSAV" and slot[12:16] == b"OK!\0"
+        assert binascii.crc_hqx(slot[:10]+slot[16:],65535) == int.from_bytes(slot[10:12],"little")
+        return ram, slot
+
+    try:
+        data, buf = boot(old, bytes(8192))
+        tap(3)  # STILL
+        tap(8)
+        run(42)
+        tap(6)
+        tap(6)
+        tap(2)
+        run(160)
+        ram, slot = snapshot(data)
+        assert slot[0x9c0] in (133,134)
+        core.retro_unload_game()
+        data, buf = boot(new, ram)
+        assert snapshot(data)[1] == slot
+        tap(3)  # NORMAL
+        tap(8)
+        run(35)
+        for _ in range(2):
+            run(1,6)
+            run(1)
+        run(48,5)
+        run(160)
+        final, both = snapshot(data)
+        assert both[0x9c0] == slot[0x9c0] and both[0xc0] in (133,134)
+        core.retro_unload_game()
+        data, buf = boot(new, final)
+        assert snapshot(data)[1] == both
+        core.retro_unload_game()
+        print("PASS boot, two controller solves and both save reloads")
+    finally:
+        core.retro_deinit()
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(dir="build") as tmp:
+        check(*sys.argv[1:], Path(tmp).resolve())

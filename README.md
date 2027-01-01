@@ -1,6 +1,6 @@
 # Med School (NES)
 
-A clean-room falling-capsule puzzle for real NES hardware (MMC1, 64 KB PRG, 8 KB battery SRAM). See CLEANROOM.md for provenance.
+A clean-room falling-capsule puzzle for real NES hardware (MMC1, 256 KB PRG, 8 KB battery SRAM). See CLEANROOM.md for provenance.
 
     make            # build/medschool.nes (music on)
     make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
@@ -921,9 +921,11 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
   It is weaker than the copro.
-- **Copro build** `build/medschool_copro.nes` (`make copro`) has the same PRG/CHR with iNES
-  mapper 100. MMC1 init at reset gives the NROM layout. The core's Dr. Mario copro window
-  is enabled only for mapper 100. Detection is per window: bit0 = $5000, bit1 = $5200.
+- **Copro build** `build/medschool_copro.nes` (`make copro`) uses the same
+  PRG and CHR payload with mapper 100. The custom core must decode
+  all four PRG bank bits, fix bank 15 at $C000 and support 8 KB of
+  battery SRAM. A core that masks the bank number to two bits needs
+  updating before use. The two copro ports are $5000 and $5200.
   On the DRDANGER/winner core only $5200 exists, so P2 (the VS CPU opponent) gets the full
   copro brain and P1 in CPU VS CPU uses the built-in CPU.
 - **Copro latency (DRDANGER):** the real firmware answers about 50 frames after GO (p90 60, max 72, measured on the copro RTL).
@@ -1007,3 +1009,20 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   They update when the junk settles. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
   Sprites 8-11 (OAM $20-$2F) are used for this.
 - The title plays its own looping Title Theme (song 3). The attract demo keeps it. In-game songs are unchanged.
+
+## Cartridge layout
+
+The NES 2.0 header declares 16 banks of 16 KiB PRG ROM, 8 KiB CHR ROM
+and 8 KiB battery SRAM. MMC1 mode 3 maps banks 0 through 14 at $8000
+and fixes bank 15 at $C000. Banks 0–2 keep their original roles. To
+call code in an additional bank, put the bank number in Y and a byte
+offset into `bank_targets` in X and call `bank_call_y`. It restores the
+previous mapping before returning. The NMI stress cartridge checks a
+distinct signature at the same address in each added bank.
+
+The existing dual-slot format and offsets are unchanged. Use the same
+ROM basename to keep the frontend's save association. To check a local
+Mesen libretro core with the last 64 KiB release and the new cartridge,
+run `python test/libretro_saves.py CORE OLD_ROM NEW_ROM`. The test uses
+temporary data, solves a STILL case on the older cartridge and a NORMAL
+case on the new one, then reloads and checks both results and the CRC.
