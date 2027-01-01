@@ -1889,6 +1889,13 @@ game_tick:
   ldx game_mode            ; one human (1P, VS CPU): either port drives P1, so a pad
   cpx #2                   ; that the core put on port 2 (e.g. MiSTer SNAC swap) works
   bcs @h1d
+  ; A second controller can tap a button still held on the first.
+  ; Preserve the throw and pause release gates in the tick routine.
+  lda padnew
+  eor #$FF
+  and P1::prev
+  sta P1::prev
+  lda pad1
   ora pad2
 @h1d:
   sta P1::btn

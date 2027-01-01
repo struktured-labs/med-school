@@ -507,7 +507,37 @@ def test_lock_warnings():
     print("PASS no false neck flash on instant clears, warnings on surviving halves")
 
 
+def test_shared_taps():
+    # Overlapping taps from independent controllers should each move
+    # the shared pair once. On a local match only the owner's taps count.
+    for mode in (0,1,2):
+        r = Rom(ROM,LAB)
+        r.start_game(0,0,27,37,mode=mode,level2=0,speed2=0,nocopro=True)
+        r.step(0,38)
+        start = r.nes.save()
+        for port in (0,1):
+            for button,dx,turn in ((BTN_A,0,-1),(BTN_B,0,1),(BTN_L,-1,0),(BTN_R,1,0)):
+                r.nes.load(start)
+                # Tap on the other port while held, swap which port
+                # holds, release both, then press on both together.
+                sequence = ((1,0),(1,0),(1,1),(1,1),(0,1),(1,1),(0,0),(1,1))
+                shared = (1,1,2,2,2,3,3,4)
+                owner = ((1,1,1,1,1,2,2,3),(0,0,1,1,1,1,1,2))
+                for tick,(a,b) in enumerate(sequence):
+                    if port:
+                        a,b = b,a
+                    r.step(a*button,btn2=b*button)
+                    for i in range(2 if mode==2 else 1):
+                        presses = owner[port^i][tick] if mode==2 else shared[tick]
+                        side = f"P{i+1}::"
+                        pose = r.r(side+"px"),r.r(side+"po")
+                        expected = min(6,max(0,3+presses*dx)), (presses*turn)%4
+                        assert pose == expected, (mode,port,button,tick,side,pose,expected)
+    print("PASS alternating shared taps, simultaneous presses and independent 2P controls")
+
+
 def main():
+    test_shared_taps()
     test_lock_warnings()
     test_speed_notice()
     test_landing_edges()
