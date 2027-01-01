@@ -166,10 +166,13 @@ def check_interrupted_speed_notice():
                 break
             game.step()
         assert game.r(player+"state") == 1 and not game.r(player+"throw_t")
-        game.step(0, 20)
+        # The first throw ended on frame 26, the attack arrived on
+        # frame 58. Exactly 32 of 60 controllable ticks were spent
+        # with SPEED UP visible, whichever side sent the attack.
+        game.step(0, 28)
         assert banners(game)[receiver] == b"SPEED UP"
-        game.step(0, 15)
-        assert banners(game)[receiver] == b" "*8  # resumed, not restarted
+        game.step()
+        assert banners(game)[receiver] == b" "*8, receiver
     print("PASS VS junk warnings suspend and resume speed notices")
 
 

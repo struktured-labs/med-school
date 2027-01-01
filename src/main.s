@@ -1892,6 +1892,7 @@ game_tick:
 @h1d:
   sta P1::btn
 @t1:
+  jsr tick_speed_notices
   jsr P1::tick
   lda vs_mode
   beq @end1p
@@ -2497,6 +2498,30 @@ next_sprite:
   lda pill_b,y
   ora #$88
   sta oam+5,x
+  rts
+
+; Charge the controllable tick just spent under SPEED UP. Read both
+; queues before either bottle can finish a combo and interrupt the other.
+.macro charge_notice player, side
+  .local done
+  lda player::speed_notice
+  beq done
+  lda player::state
+  cmp #ST_FALL
+  bne done
+  lda player::throw_t
+  ora gq_n+side
+  bne done
+  dec player::speed_notice
+done:
+.endmacro
+
+tick_speed_notices:
+  charge_notice P1, 0
+  lda vs_mode
+  beq :+
+  charge_notice P2, 1
+:
   rts
 
 hud_1p:

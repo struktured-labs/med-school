@@ -600,15 +600,6 @@ fall_threshold:
 .endif
 
 st_fall:
-  ; Measure the notice in controllable ticks. Pause, clears and
-  ; throw animations must not consume the player's reading time.
-  lda speed_notice
-  beq :+
-  lda throw_t
-  ora gq_n+PNUM            ; JUNK has the banner until delivery
-  bne :+
-  dec speed_notice
-:
   ldx #PLAYER_OFFSET
 .if PNUM = 1
   jmp ::P1::fall_tick
