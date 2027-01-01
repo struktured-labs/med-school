@@ -420,6 +420,25 @@ local function main()
   check(rowtext(8):sub(13,24)=="SPLIT SHIFT ",rowtext(8))
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="HIGH WIRE   ",rowtext(8))
+  do
+    local base=(rd(0x7801)==1 and 0x6C00 or 0x6000)
+    local old={}
+    for _,start in ipairs({0x3d4,0xabc,0xc0,0xc0+90,0xc0+180,0xc0+198}) do
+      for j=0,17 do
+        local addr=base+start+j
+        old[addr]=rd(addr)
+        wr(addr, start>=0x3d4 and 0x85 or 0x68)
+      end
+    end
+    local before=redraws
+    tap("select"); idle(4)
+    check(rowtext(16):find("ALL SOLVED",1,true),rowtext(16))
+    tap("down+select"); idle(4)
+    check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
+    check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
+    for addr,v in pairs(old) do wr(addr,v) end
+    log("OK 108 expansion grades searched on both shortcuts")
+  end
   tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
@@ -494,6 +513,8 @@ local function main()
   check(rd(TIMER)==0,"leaving puzzle picker did not reset timer")
   check(redraws >= prior + 252, "missing puzzle refreshes")
   check(not late, "puzzle redraw outside VBlank at line "..tostring(late))
+  -- Keep two scanlines in reserve for the final scroll and mask writes.
+  check(latest < 259*341, "puzzle picker ran out of redraw margin at dot "..latest)
   log("OK "..redraws.." puzzle updates, latest line "..math.floor(latest/341).." dot "..latest%341)
   log("OK puzzle display updates and leaving the picker resets repeat")
 
@@ -830,7 +851,7 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>5000 + 252*5 + 85*13 + 200 + catalogFrames then  -- puzzle taps and one full lesson sweep
+  elseif f>5000 + 252*5 + 85*13 + 200 + catalogFrames + 18 then  -- puzzle taps and one full lesson sweep
     finish(false,"test timed out at frame "..f)
   end
 end,emu.eventType.endFrame)

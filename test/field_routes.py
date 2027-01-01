@@ -67,9 +67,18 @@ def replay(search, cases, times, mode):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fall', choices=['normal', 'still', 'both'], default='both')
-    fall = parser.parse_args().fall
+    parser.add_argument('--half', choices=['even','odd'],
+                        help="run both halves separately to divide a long controller audit")
+    args = parser.parse_args()
+    fall = args.fall
     modes = {'normal': (0,), 'still': (1,), 'both': (0,1)}[fall]
     cases = gen_field.verify()
+    if args.half:
+        # The solver requires two distinct winning opening columns. Both
+        # workers therefore play every case and check their own cold reload.
+        for case in cases:
+            case["wins"] = case["wins"][int(args.half == "odd")::2]
+            assert case["wins"]
     times = [tuple(map(int,l.split())) for l in Path('src/field_frames.txt').read_text().splitlines()]
     with tempfile.TemporaryDirectory(dir='build') as tmp:
         binary = Path(tmp)/'robot'
@@ -78,4 +87,4 @@ if __name__ == '__main__':
             for mode in modes:
                 replay(search,cases,times,mode)
             search.stdin.close()
-    print('PASS',sum(len(r['wins']) for r in cases),'routes', fall)
+    print('PASS',sum(len(r['wins']) for r in cases),'routes', fall, args.half or 'all')

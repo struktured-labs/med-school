@@ -654,22 +654,15 @@ puz_chart_line:
   bne @tier
   rts
 
-; Four tiles per iteration. For 4n+2 tiles, enter halfway through.
-puz_upload_four:
-  .repeat 2
-    lda mask1,x
+; The four staged rows always have fixed source addresses and lengths.
+; Absolute reads keep the end of a selector redraw clear of the next
+; scanline even with a three-digit case number and a full goal suffix.
+.macro puz_upload_row source, length
+  .repeat length, i
+    lda source+i
     sta PPUDATA
-    inx
   .endrepeat
-puz_upload_tail:
-  .repeat 2
-    lda mask1,x
-    sta PPUDATA
-    inx
-  .endrepeat
-  dey
-  bne puz_upload_four
-  rts
+.endmacro
 
 puz_picker_draw:
   jsr puz_count_tiers
@@ -719,9 +712,7 @@ puz_picker_selectors:
   ldx #0
   jsr puz_selector_label
   ; Category name (12 chars each)
-  ldx #PUZ_CATEGORY_POS
-  ldy #3
-  jsr puz_upload_four
+  puz_upload_row mask1+PUZ_CATEGORY_POS, 12
 
   ; Row 11: separate difficulty filter for Random and Daily
   ldx #1
@@ -848,19 +839,11 @@ puz_picker_selectors:
   ; Rows 6 and 16 are always fully replaced. Index by the actual
   ; objective, since a change of case alone can change the rule.
   ui_position 6, 9
-  ldx #PUZ_RULE_POS
-  ldy #5
-  jsr puz_upload_tail
+  puz_upload_row mask1+PUZ_RULE_POS, 18
   ui_position 16, 5
-  ldx #0
-  ldy #6
-  jsr puz_upload_tail
+  puz_upload_row mask1, 22
   ui_position 23, 5
-  ldx #puz_plan-mask1
-  ldy #5
-  jsr puz_upload_tail
-  lda puz_plan+18
-  sta PPUDATA
+  puz_upload_row puz_plan, 19
   pla
   beq @full_info
   bit PPUSTATUS
