@@ -107,7 +107,7 @@ def check_row_masks():
     print("PASS all row masks and grounded landings on both boards")
 
 
-def plan_pair(r, a, b, germs, *, neutral=False):
+def plan_pair(r, a, b, germs, *, neutral=False, reaction=0):
     sides = ("P1::","P2::")
     for _ in range(80):
         r.step(0)
@@ -117,7 +117,7 @@ def plan_pair(r, a, b, germs, *, neutral=False):
         if neutral:
             for key in ("k_wr","k_wm","k_wg","k_wc","k_tp","k_nz"):
                 r.w(r.L[p+key],0)
-        for key, value in (("vcount",germs),("cur_a",a),("cur_b",b),("pflags",3),("react_t",0)):
+        for key, value in (("vcount",germs),("cur_a",a),("cur_b",b),("pflags",3),("react_t",reaction)):
             r.w(r.L[p+key],value)
     for _ in range(80):
         r.step(0)
@@ -181,6 +181,35 @@ def check_double_scores():
                 assert r.nes[0x3AD+10*i] == expected, (vertical,cross,i)
                 assert r.nes[0x3B0+10*i] == 2
     print("PASS shared double runs, both partner crossings and six-germ attacks")
+
+
+def check_sealed_targets():
+    # Six tempting germs behind a full-height wall, three on the
+    # spawn side. Open a passage under the roof for just one CPU.
+    # Swap sides to expose any reuse of the opponent's route masks.
+    for open_side in (0,1):
+        r = Rom(ROM,LAB)
+        r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+        for side in (0,1):
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 6 if y >= 13 and x in (0,1,5) else 0
+                if x == 2 and (side != open_side or not 1 <= y <= 5):
+                    cell = 1+2*(y%2)
+                r.w(0x400+side*256+(j^(7*side)),cell)
+        plan_pair(r,2,2,9,reaction=2)
+        players = ("P1::","P2::")
+        for side,p in enumerate(players):
+            assert r.r(p+"ai_ok"), (side,open_side,r.r(p+"ai_fin"))
+        r.step(0,210)
+        for side,p in enumerate(players):
+            # Require the visible clear as well as a valid plan.
+            remaining = {5} if side == open_side else {0,1}
+            assert r.r(p+"vcount") == 3*len(remaining)
+            for y in range(13,16):
+                for col in (0,1,5):
+                    cell = r.nes[0x400+side*256+8*y+(col^(7*side))]
+                    assert bool(cell & 4) == (col in remaining), (side,col,y)
 
 
 def check_flat_pair():
@@ -340,6 +369,7 @@ def check_trigger_rows():
 
 check_trigger_rows()
 check_flat_pair()
+check_sealed_targets()
 check_double_choice()
 check_double_scores()
 check_edge_scores()

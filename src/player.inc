@@ -509,6 +509,8 @@ st_spawn:
   sta H_VPY
   lda cpu
   beq @h
+  lda #0
+  sta BI_LIMIT
   jsr copro_publish
 @h:
   lda #ST_FALL
@@ -1888,14 +1890,7 @@ landing_row:
   dex
   rts
 
-plan_rows:
-  lda #0
-  sta ai_ok
-  lda ai_ty
-  cmp py
-  bcs @ok0
-  rts
-@ok0:
+reachable_rows:
   jsr build_masks
   ; seed: {(px,po)} at row py
   lda #0
@@ -1911,7 +1906,17 @@ plan_rows:
   sta pl_y
   lda ai_ty
   sta pl_row
-  jsr ::P1::plan_forward
+  jmp ::P1::plan_forward
+
+plan_rows:
+  lda #0
+  sta ai_ok
+  lda ai_ty
+  cmp py
+  bcs @ok0
+  rts
+@ok0:
+  jsr reachable_rows
 @fwd_done:
   ; target reachable?
   lda ai_ty
@@ -2114,6 +2119,32 @@ plan_back:
 bi_q  = pl_chg
 AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 .assert <AI_SCR = 0, error, "AI scratch page alignment"
+
+; The two CPUs evaluate over eight ticks, so each keeps its own
+; reachable poses beside its volatile board copy. An open spawn row
+; admits every straight descent. Only run the search for obstructions
+; or a late start below the neck.
+BI_ROUTES = AI_SCR+128
+BI_LIMIT = BI_ROUTES+64
+bi_routes:
+  lda py
+  ora board+1
+  ora board+2
+  ora board+5
+  ora board+6
+  sta BI_LIMIT
+  beq @done
+  lda #15
+  sta ai_ty
+  jsr reachable_rows
+  ldx #63
+@copy:
+  lda PL_RCH,x
+  sta BI_ROUTES,x
+  dex
+  bpl @copy
+@done:
+  rts
 
 ev_copy:
   ; Both planners can start on the same tick.
@@ -2392,6 +2423,9 @@ bi_think:
   cmp #0
   bne :+
   jsr ev_copy
+  lda BI_LIMIT
+  bne :+
+  jsr bi_routes
 :
   ; Four candidates share the same scratch page on this tick.
   lda #<AI_SCR
@@ -2423,6 +2457,19 @@ bi_cand:
 :
   jsr landing_row
   stx bi_y
+  lda BI_LIMIT
+  beq @score
+  txa
+  asl
+  asl
+  ora lo_
+  tay
+  lda BI_ROUTES,y
+  ldy lx
+  and bit_tab,y
+  bne @score
+  rts                     ; legal at rest, unreachable from the neck
+@score:
   txa
   asl
   asl
@@ -2863,6 +2910,20 @@ drive_core:
   lda react_t              ; reaction delay from the spawn (the throw counts): no input yet
   beq @f2
   dec react_t
+  ; Stagger the roof searches across the first two throw ticks.
+  ; Neither consumes input time or competes with drop evaluation.
+  lda throw_t
+  cmp #(THROW_F-PNUM)
+  bne @wait
+  lda pflags
+  and #2
+  bne @prepare
+  lda copro_ok
+  and #(1 << PNUM)
+  bne @wait
+@prepare:
+  jmp bi_routes
+@wait:
   rts
 @f2:
   lda ai_have
