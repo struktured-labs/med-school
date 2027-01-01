@@ -250,6 +250,54 @@ def check_roof_timing():
     print("PASS 96 obstructed CPU landings with no missed planning ticks")
 
 
+def check_planned_locks(r,expected,case):
+    players = ("P1::","P2::")
+    targets = {p:tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o")) for p in players}
+    locks = {}
+    for _ in range(150):
+        r.step()
+        for p in players:
+            if p not in locks and r.r(p+"state") == 2:
+                locks[p] = tuple(r.r(p+k) for k in ("px","py","po"))
+        if len(locks) == 2:
+            break
+    assert locks == targets, (case,locks,targets)
+    for _ in range(8):
+        r.step()
+    counts = [r.r(p+"vcount") for p in players]
+    assert counts == expected, (case,locks,counts)
+
+
+def check_shaft_entry():
+    # A flat approach to column 6 would catch on 7. Turn a tap
+    # sooner and descend beside the lip, with either color on top.
+    # The outside shafts instead require crossing a full-height
+    # divider. The right wall takes five taps, the left takes four.
+    for outside,gear,expected in ((False,10,[3,3]),(True,2,[3,3]),
+                                  (True,3,[6,3]),(True,7,[6,6])):
+        r = Rom(ROM,LAB)
+        r.start_game(0,1,27,37,mode=3,boards=0,nocopro=True,speed2=1)
+        for side,p in enumerate(("P1::","P2::")):
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 0
+                if outside:
+                    if x == 6 and y:
+                        cell = 1+2*(y%2)
+                    if x == 2 and y >= 13:
+                        cell = 7
+                elif (x == 5 and y >= 2) or (x == 7 and y):
+                    cell = 1+2*((x+y)%2)
+                if x == (7 if outside else 6) and y >= 4:
+                    cell = 5+side if y <= 6 else 1+2*(y%2)
+                r.w(0x400+side*256+(j^(7 if outside and side else 0)),cell)
+            r.w(r.L[p+"speedups"],gear)
+            r.w(r.L[p+"k_pace"],0)
+        plan_pair(r,1,2,6,reaction=12)
+        check_planned_locks(r,expected,(outside,gear))
+    print("PASS upright shaft entries and both wall deadlines")
+
+
 def check_ceiling_timing():
     # Mirrored six-germ clears need three shifts and two turns on row
     # zero. At MED+2 the fifth press on tick 17 just fits. MED+3 gives
@@ -269,20 +317,7 @@ def check_ceiling_timing():
             r.w(r.L[p+"speedups"],gear)
             r.w(r.L[p+"k_pace"],pace)
         plan_pair(r,1,2,9,reaction=reaction)
-        targets = {p:tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o")) for p in players}
-        locks = {}
-        for _ in range(150):
-            r.step()
-            for p in players:
-                if p not in locks and r.r(p+"state") == 2:
-                    locks[p] = tuple(r.r(p+k) for k in ("px","py","po"))
-            if len(locks) == 2:
-                break
-        assert locks == targets, (gear,reaction,pace,locks,targets)
-        for _ in range(8):
-            r.step()
-        counts = [r.r(p+"vcount") for p in players]
-        assert counts == [left,left], (gear,reaction,pace,locks,counts)
+        check_planned_locks(r,[left,left],(gear,reaction,pace))
     print("PASS both CPUs finish ceiling clears within the available taps")
 
 
@@ -442,6 +477,7 @@ def check_trigger_rows():
 
 
 check_trigger_rows()
+check_shaft_entry()
 check_ceiling_timing()
 check_flat_pair()
 check_sealed_targets()

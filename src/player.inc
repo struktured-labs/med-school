@@ -2157,6 +2157,11 @@ ceiling_taps:
   rts
 ceiling_shifts: .byte 3,2,1,0,1,2,3,4
 ceiling_turns:  .byte 0,1,2,1
+; To enter a shaft past a shoulder on row one, clear the shoulder
+; before gravity. A leftward approach must turn to free the trailing
+; half. At the right wall only an upright pair can reach column 7.
+shaft_taps:     .byte 4,3,2,1,1,2,3,5
+shaft_lip:      .byte 9,10,11,12,11,12,13,14
 .endif
 bi_routes:
   lda py
@@ -2523,7 +2528,24 @@ bi_cand:
   jsr landing_row
   stx bi_y
   cpx #0
+  beq @ceiling
+  lda BI_TAPS
+  cmp #5
+  bcs @geometry
+  ldy lx
+  cmp ::P1::shaft_taps,y
+  bcs @geometry
+  lda lo_
+  lsr
+  bcc @geometry
+  lda py
   bne @geometry
+  lda ::P1::shaft_lip,y
+  tay
+  lda board,y
+  beq @geometry
+  rts
+@ceiling:
   ldy lx
   lda ::P1::ceiling_shifts,y
   ldy lo_
@@ -3210,6 +3232,28 @@ drive_core:
   bne @bl
   jmp @greedy
 @found:
+  ; A flat shift onto a lip can lock before the turn into the
+  ; adjacent shaft. At the ceiling a vertical turn is always free.
+  ; Prefer it when one more right tap would put the tip on the lip.
+  lda pl_yy
+  ora po
+  bne @shift_first
+  lda pl_want
+  and #8
+  beq @shift_first
+  lda ai_ty
+  beq @shift_first
+  ldy px
+  cpy #6
+  bcs @shift_first
+  lda board+8,y
+  bne @shift_first
+  iny
+  cpy ai_fin
+  bne @shift_first
+  lda board+9,y
+  bne @ta
+@shift_first:
   ; pick a move from cur landing in pl_sc (distance one less)
   lda px
   beq @tr
