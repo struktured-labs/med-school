@@ -20,12 +20,31 @@
 puz_read_threshold:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne classic_threshold
+  bcc classic_threshold
   ldy #3
   ldx #FIELD_TIME_VECTOR
   jmp bank_call_y
 .segment "BANK3"
 field_threshold:
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @old
+  lda exp_puz_idx
+  sec
+  sbc #PLUS_FIRST
+  asl
+  asl
+  ldx puz_page
+  beq :+
+  ora #2
+:
+  tax
+  lda field_times+4*FIELD_COUNT,x
+  sta trn_best
+  lda field_times+4*FIELD_COUNT+1,x
+  sta trn_best+1
+  rts
+@old:
   lda exp_puz_idx
   asl
   asl
@@ -162,7 +181,7 @@ b1_preset_labels:
   bne :+
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  beq @wide
+  bcs @wide
   bne @level
 :
   ; STILL has no speed. Draw the number once, freeing both small
@@ -181,7 +200,7 @@ b1_preset_labels:
 @number:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  beq @wide
+  bcs @wide
   lda exp_puz_idx
   cmp #99
   bcc :+

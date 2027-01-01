@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (504 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (522 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -79,14 +79,14 @@ puz_pick_random:
 puz_kind:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne :+
+  bcc :+
   lda #0
 :
   rts
 puz_bucket:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
   lda exp_puz_idx
   jsr field_category
   lda @base,x
@@ -120,7 +120,7 @@ field_category:
 puz_rules:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
 @tier:
   cmp #3
   bcc @rule
@@ -166,7 +166,7 @@ puz_get_solved_byte:
 puz_grade_at_y:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne puz_classic_grade
+  bcc puz_classic_grade
   cpy #PACK_START
   bcc :+
   jmp packed_grade
@@ -363,6 +363,20 @@ puz_last:
   tax
   dex
   cpx #FIELD_COUNT
+  bne @ordinary
+  ldy #SV_LAST_PUZZLE
+  jsr b2_profile_byte
+  tax
+  dex
+  cpx #PLUS_FIRST
+  bcc @invalid
+  cpx #PLUS_END
+  ldy #PUZ_PLUS
+  rts
+@invalid:
+  sec
+  rts
+@ordinary:
   bcs :+
   ldy #PUZ_FIELD
   rts
@@ -378,7 +392,7 @@ puz_last:
 puz_attempt_page:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne puz_classic_attempt
+  bcc puz_classic_attempt
   cpy #FIELD_SET
   bcc @first
   tya
@@ -608,20 +622,32 @@ puz_pause_plan:
   .byte 8,$20,$AC,"        ",0
   .assert *-@rows = 56, error, "pause plan HUD size"
 
+field_label_index:
+  jsr field_category
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc :+
+  txa
+  clc
+  adc #PLUS_BIAS/FIELD_SET
+  tax
+:
+  rts
+
 puz_label:
   cpx #PUZ_FIELD
-  beq :+
+  bcs :+
   jmp @classic
 :
   lda exp_puz_idx
-  jsr field_category
+  jsr field_label_index
   lda @lo,x
   sta exp_ui_ptr
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -635,6 +661,7 @@ puz_label:
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
+@angles: .byte "NEW ANGLES  ",0
 @tempo: .byte "CHANGE PACE ",0
 @classic:
   lda puz_text_offsets,x
@@ -1112,7 +1139,9 @@ puz_search:
   ; Keep the 251-entry scan in one frame even on the last match.
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  beq puz_field_search
+  bcc @classic
+  jmp puz_search_pages
+@classic:
   jsr puz_classic_grade
 @find:
   iny
@@ -1123,7 +1152,7 @@ puz_search:
   lda exp_tmp5
   bne @grade
   lda (exp_ui_ptr),y
-  bpl puz_search_found
+  bpl @direct
   bmi @skip
 @grade:
   lda (exp_ui_ptr),y
@@ -1131,7 +1160,7 @@ puz_search:
   and #7
   beq @skip
   cmp #GR_S
-  bcc puz_search_found
+  bcc @direct
 @skip:
   dex
   bne @next
@@ -1143,6 +1172,9 @@ puz_search:
 @next:
   dec exp_tmp4
   bne @find
+  beq puz_search_empty
+@direct:
+  jmp puz_search_found
 puz_search_empty:
   clc
   rts
@@ -1153,12 +1185,65 @@ puz_search_found:
   sec
   rts
 
-puz_field_search:
-  lda exp_tmp4
-  sec
-  sbc #PUZ_COUNT-FIELD_COUNT
-  sta exp_tmp4
+; Search the rest of this page, then the other page, then the
+; prefix of this one. Return the destination in Y without changing
+; the active case (the result card also uses this to preview jumps).
+puz_search_pages:
+  pha
   iny
+  lda #FIELD_COUNT
+  ldx exp_puz_cat
+  cpx #PUZ_PLUS
+  bcc :+
+  lda #PLUS_END
+:
+  sec
+  sbc exp_puz_idx
+  sec
+  sbc #1
+  beq @other
+  jsr puz_search_run
+  bcs @restore
+@other:
+  lda exp_puz_cat
+  eor #1
+  sta exp_puz_cat
+  jsr @range
+  jsr puz_search_run
+  bcs @restore
+  pla
+  sta exp_puz_cat
+  jsr @range
+  tya
+  eor #$ff
+  sec
+  adc exp_puz_idx
+  ldx exp_tmp5               ; $ff excludes the current case
+  bne :+
+  clc
+  adc #1
+:
+  cmp #0
+  bne puz_search_run
+  clc
+  rts
+@restore:
+  pla
+  sta exp_puz_cat
+  rts
+@range:
+  cmp #PUZ_PLUS
+  bcc :+
+  ldy #PLUS_FIRST
+  lda #PLUS_COUNT
+  rts
+:
+  ldy #0
+  lda #FIELD_COUNT
+  rts
+
+puz_search_run:
+  sta exp_tmp4
 @segment:
   cpy #FIELD_COUNT
   bcc :+
@@ -1188,20 +1273,22 @@ puz_field_search:
   cpx #0
   bne @improve
   cmp #$40
-  bcc puz_search_found
+  bcc @direct
   bcs @skip
 @improve:
   cmp #$48
   bcc @skip
   cmp #$40+GR_S*8
-  bcc puz_search_found
+  bcc @direct
 @skip:
   dec exp_tmp4
-  beq puz_search_empty
+  beq @empty
   iny
   cpy exp_tmp0
   bcc @read
   bcs @segment
+@direct:
+  jmp puz_search_found
 @plain:
   lda sram_slot_ptr+1
   jsr field_grade_ptr
@@ -1295,10 +1382,10 @@ puz_choose_case:
 puz_split_case:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
   lda exp_puz_idx
   jsr field_category
-  ldx #PUZ_FIELD
+  ldx exp_puz_cat
   jmp puz_split_tier
 :
   lda exp_puz_idx
@@ -1358,7 +1445,7 @@ puz_picker_tick:
   ldy #4
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  beq :+
+  bcs :+
   cpx #PUZ_RANDOM
   bcc :+
   iny                      ; Random and Daily have no CASE row
@@ -1374,7 +1461,7 @@ puz_picker_tick:
   bne :+
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  beq :+
+  bcs :+
   cpx #PUZ_RANDOM
   bcc :+
   ldy #3                   ; draw filter replaces difficulty
@@ -1449,14 +1536,17 @@ puz_adjust:
   ; FIRE and RANDOM so the existing left shortcut still opens DAILY.
   php
   cpy #0
-  bne @normal
+  beq :+
+  jmp @normal
+:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
   lda exp_puz_idx
-  jsr field_category
+  jsr field_label_index
   txa
-  ora #PUZ_FIELD
+  clc
+  adc #PUZ_FIELD
   tax
 :
   plp
@@ -1470,27 +1560,31 @@ puz_adjust:
   bcc @original
   tax
   lda @start-PUZ_FIELD,x
-  tax
-  stx exp_puz_idx
+  sta exp_puz_idx
+  cpx #PUZ_FIELD+FIELD_COUNT/FIELD_SET
   lda #PUZ_FIELD
+  adc #0
 @original:
   sta exp_puz_cat
   jmp @ok
   ; Keep the two draw IDs stable as the expansion grows.
 @forward:
   .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0
-  .repeat FIELD_COUNT/FIELD_SET-1,i
+  .repeat (FIELD_COUNT+PLUS_COUNT)/FIELD_SET-1,i
     .byte 17+i
   .endrepeat
   .byte 14
 @back:
-  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+FIELD_COUNT/FIELD_SET,14,13
-  .repeat FIELD_COUNT/FIELD_SET-1,i
+  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+(FIELD_COUNT+PLUS_COUNT)/FIELD_SET,14,13
+  .repeat (FIELD_COUNT+PLUS_COUNT)/FIELD_SET-1,i
     .byte 16+i
   .endrepeat
 @start:
   .repeat FIELD_COUNT/FIELD_SET,i
     .byte i*FIELD_SET
+  .endrepeat
+  .repeat PLUS_COUNT/FIELD_SET,i
+    .byte PLUS_FIRST+i*FIELD_SET
   .endrepeat
 @normal:
   plp
@@ -1527,13 +1621,15 @@ puz_adjust:
 ; Replaying the same case needs no new slot generation.
 puz_bookmark:
   lda sram_status
-  bpl @done
+  bmi :+
+  rts
+:
   jsr puz_last
   cpy #PUZ_FIELD
-  beq @field
+  bcs @field
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  beq @save
+  bcs @save
   bne @compare
 @field:
   cpy exp_puz_cat
@@ -1550,8 +1646,15 @@ puz_bookmark:
   lda #0
   sta (exp_ui_ptr),y
   lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @oldPage
+  lda #PLUS_MARK
+  sta (exp_ui_ptr),y
+  bne @last
+@oldPage:
   cmp #PUZ_FIELD
-  beq :+
+  bcs :+
+@last:
   ldy #SV_LAST_PUZZLE
 :
   lda exp_puz_idx
@@ -1604,18 +1707,14 @@ puz_launch_play:
 ; -------------------------------------------------------------
 ;  Preset Board & Queue Loader (called from start_round via trampoline)
 ; -------------------------------------------------------------
-; Index pairs of cases by combined length. The first length is
-; floor(span/2) plus a signed adjustment stored with a bias of eight.
-; Return the record end in exp_tmp0 and the shared header skip in
-; exp_tmp4. Only this untimed loader walks the preceding spans.
-.segment "BANK5"
-field_fetch:
-  ldx exp_puz_idx
-  lda field_lo,x
+; Stage one expansion record while its pointer table is mapped.
+; Each page has a fixed-bank vector, with X local to that page.
+.macro stage_record lo_table, hi_table, sizes
+  lda lo_table,x
   sta exp_ui_ptr
-  lda field_hi,x
+  lda hi_table,x
   sta exp_ui_ptr+1
-  lda field_size,x
+  lda sizes,x
   sta exp_tmp0
   lda #0
   sta exp_tmp4
@@ -1627,7 +1726,26 @@ field_fetch:
   cpy #0
   bne @copy
   rts
+.endmacro
 
+.segment "BANK6"
+plus_fetch:
+  lda exp_puz_idx
+  sec
+  sbc #PLUS_FIRST
+  tax
+  stage_record plus_lo, plus_hi, plus_size
+
+.segment "BANK5"
+field_fetch:
+  ldx exp_puz_idx
+  stage_record field_lo, field_hi, field_size
+.delmacro stage_record
+
+; Index pairs of cases by combined length. The first length is
+; floor(span/2) plus a signed adjustment stored with a bias of eight.
+; Return the record end in exp_tmp0 and the shared header skip in
+; exp_tmp4. Only this untimed loader walks the preceding spans.
 .segment "BANK3"
 puz_fetch:
   lda #<puz_rec_0
@@ -1709,7 +1827,12 @@ puz_pointer:
   ldx #CASE_DATA_VECTOR
   lda exp_puz_cat
   cmp #PUZ_FIELD
+  bcc :+
+  beq @field
+  ldy #6
+  ldx #PLUS_FETCH_VECTOR
   bne :+
+@field:
   ldy #5
   ldx #FIELD_FETCH_VECTOR
 :
@@ -2090,7 +2213,11 @@ apply_preset_b2:
   lda exp_puz_idx
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne @number
+  bcc @number
+  beq :+
+  sbc #PLUS_FIRST-4
+  jmp @number
+:
   ; The live NORMAL HUD streams only the last two digits.
   ; The preset screen writes the hundreds digit once.
   cmp #147                 ; case 400 and later need a new hundreds base
@@ -2655,6 +2782,7 @@ puz_hint:
   beq puz_miss_hint
   jsr puz_find_improvement
   bcc :+
+  jsr puz_hint_page
   txa
   pha
   jsr ui_strip
@@ -2662,18 +2790,29 @@ puz_hint:
   b2_text 19, 5, str_improve_case
   pla
   jsr ui_numbered_case
+  jsr puz_hint_restore
 :
   jsr puz_result_open
   bcs :+
   rts
 :
+  jsr puz_hint_page
   txa
   pha
   jsr ui_strip
   .byte $E8, $22,$05,$01,$00,$00,$00,$00,$88
   b2_text 21, 5, str_next_open
   pla
-  jmp ui_numbered_case
+  jsr ui_numbered_case
+puz_hint_restore:
+  lda exp_tmp7
+  sta exp_puz_cat
+  rts
+puz_hint_page:
+  lda exp_puz_cat
+  sta exp_tmp7
+  sty exp_puz_cat
+  rts
 puz_miss_hint:
   lda exp_arm
   cmp #2

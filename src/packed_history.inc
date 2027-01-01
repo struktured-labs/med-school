@@ -16,13 +16,14 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert FIELD_COUNT <= EXT_START+EXT_CAPACITY, error, "extended clock capacity"
+.assert PLUS_FIRST = EXT_START, error, "new page index bias"
+.assert FIELD_COUNT+PLUS_COUNT <= EXT_START+EXT_CAPACITY, error, "extended clock capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne @original
+  bcc @original
   cpy #PACK_START
   rts
 @original:
@@ -48,7 +49,14 @@ ext_grade_ptr:
   clc
   adc #>SRAM_EXT_A-1
   sta exp_ui_ptr+1
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc :+
+  lda #<(PLUS_BIAS-EXT_START)
+  bne @base
+:
   lda #<-EXT_START
+@base:
   sta exp_ui_ptr
   rts
 packed_active:
@@ -753,7 +761,12 @@ ext_clock:
   lda #EXT_CAPACITY
 @index:
   sta exp_ui_ptr
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
   tya
+  bcc :+
+  adc #PLUS_BIAS-1
+:
   sec
   sbc #EXT_START
   asl

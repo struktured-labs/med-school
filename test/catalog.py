@@ -61,7 +61,7 @@ def fixture(total=TOTAL):
         page = base+mode*0x900
         side = base+mode*0x400
         r.w(page+0x11,252)
-        r.w(page+0x1d,total-252)
+        r.w(page+0x1d,min(252,total-252))
         for i in range(total):
             mark = grade(i,mode)
             clock = frames(i,mode)
@@ -141,7 +141,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == i%252, (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-306), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

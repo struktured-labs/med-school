@@ -36,6 +36,8 @@ REVIEW_READ_COMPARE_VECTOR = * - bank_targets
 
 FIELD_FETCH_VECTOR = * - bank_targets
   .word field_fetch-1
+PLUS_FETCH_VECTOR = * - bank_targets
+  .word plus_fetch-1
 EXTEND_VECTOR = * - bank_targets
   .word sram_extend_target-1
 

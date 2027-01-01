@@ -47,7 +47,8 @@ def verify():
     cases += json.loads(Path("test/flank_cases.json").read_text())
     cases += json.loads(Path("test/order_cases.json").read_text())
     cases += json.loads(Path("test/tempo_cases.json").read_text())
-    assert len(cases) == 252
+    cases += json.loads(Path("test/angles_cases.json").read_text())
+    assert len(cases) == 270
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -127,7 +128,13 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 234:
+        if i >= 252:
+            # A standing opener and a flat one win from different columns.
+            first = case["route"][0]
+            assert any(r[0][0] != first[0] and r[0][2]%2 != first[2]%2 for r in wins)
+            assert any(chain for chain,x in approaches)
+            assert any(gp.lock_capsule(b,q[0],*pose)[1] for pose in legal-{r[0] for r in wins})
+        elif i >= 234:
             # Link a cascade or use individual clears from another
             # opening column. Neither style changes the win condition.
             assert any(chain and not plain and x != y for chain,x in approaches
@@ -198,11 +205,19 @@ def generate(cases, times):
     assert len(times) == len(cases)
     for normal, still in times:
         out.append(f'  .word {normal*10//9}, {still*10//9}')
+    # Keep the original pointer table in bank 5. The next page has
+    # a separate bank so its indices never wrap into old records.
     out += ['.segment "BANK5_RO"']
     for name, prefix in [('lo','<'), ('hi','>')]:
-        out.append(f'field_{name}: .byte ' + ','.join(f'{prefix}field_{i}' for i in range(len(cases))))
+        out.append(f'field_{name}: .byte ' + ','.join(f'{prefix}field_{i}' for i in range(252)))
     sizes = []
     for i, case in enumerate(cases):
+        if i == 252:
+            out.append('field_size: .byte '+','.join(map(str,sizes)))
+            sizes.clear()
+            out.append('.segment "BANK6_RO"')
+            for name, prefix in [('lo','<'), ('hi','>')]:
+                out.append(f'plus_{name}: .byte ' + ','.join(f'{prefix}field_{j}' for j in range(252,len(cases))))
         q, path = case['queue'], case['route']
         turns = sum(o << (2*k) for k, (_, _, o) in enumerate(path))
         pills = gp.pack_queue(q+[q[0]])
@@ -228,7 +243,7 @@ def generate(cases, times):
         assert len(data) <= 128 and raw <= 128
         sizes.append(len(data))
         out.append(f'field_{i}: .byte ' + ','.join(map(str,data)))
-    out.append('field_size: .byte '+','.join(map(str,sizes)))
+    out.append('plus_size: .byte '+','.join(map(str,sizes)))
     return '\n'.join(out)+'\n'
 
 

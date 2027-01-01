@@ -25,7 +25,7 @@ def miss(r, case, index, still):
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
-        assert r.ram(0x400,128) == board and r.nes[0x7815] == index
+        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-54)
         goal = tuple(placement)
         if turn+1 == len(case["queue"]):
             goal = near_miss(board, pill)

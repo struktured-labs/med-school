@@ -202,7 +202,13 @@ ui_case_number:
 ui_numbered_case:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne ui_one_based
+  bcc ui_one_based
+  beq :+
+  sec
+  sbc #PLUS_FIRST-5
+  ldx #'5'
+  jmp ui_hundreds
+:
   ldx #'2'
   clc
   adc #53

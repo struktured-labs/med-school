@@ -204,7 +204,18 @@ PACK_START = 36
 FORK_START = 54
 SPLIT_START = 72
 FIELD_COUNT = 252
-PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT
+; A second expansion page reuses local indices starting at case 451.
+; The file selector distinguishes the pages. Old IDs never change.
+PUZ_PLUS = PUZ_FIELD+1
+PLUS_FIRST = 198
+PLUS_COUNT = FIELD_SET
+PLUS_END = PLUS_FIRST+PLUS_COUNT
+PLUS_BIAS = FIELD_COUNT-PLUS_FIRST
+PLUS_MARK = FIELD_COUNT+1
+.assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
+.assert PLUS_END <= 255, error, "local case ID overflow"
+.assert PLUS_FIRST .mod FIELD_SET = 0, error, "tier alignment"
+PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT + PLUS_COUNT
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the
 ; tail after lesson 85, plus 14 bytes following the revised clocks.

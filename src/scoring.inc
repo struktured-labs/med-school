@@ -100,18 +100,31 @@ b2_emit:
   rts
 
 ; The picker and Records place these counters on different rows.
+; The old expansion uses $FF, the next page uses $FE. Classic
+; streak IDs stop at 252. Retain the local one-based number separately.
+streak_page:
+  ldy #SV_STREAK_CASE
+  lda #$FF
+  cpx #PUZ_PLUS
+  bcc :+
+  lda #$FE
+:
+  cmp (exp_ui_ptr),y
+  rts
+
 b2_solved_streak:
   ldy #SV_PUZ_SOLVED
   jsr b2_puzzle_byte
   ldy #SV_FIELD_SOLVED
   clc
   adc (exp_ui_ptr),y
+  ldx #$80
   jsr puz_count_total
   lda #'/'
   sta PPUDATA
-  lda #<PUZ_TOTAL
-  sec
-  jsr puz_count_total
+  lda #PUZ_TOTAL-500
+  ldx #'5'
+  jsr ui_hundreds
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
@@ -119,18 +132,56 @@ b2_put_streak:
   jsr b2_puzzle_byte
   jmp ui_put_count
 
-; A plus carry * 256. An overflow is always in 256..504.
+; Add the new page to A + carry*256. X is the minimum grade
+; ($80 for all solves or clocks, $86 for S+). Normalize before
+; adding so totals crossing 512 keep their hundreds digit.
 puz_count_total:
+  php
+  pha
+  stx exp_tmp1
+  lda exp_puz_cat
+  pha
+  lda #PUZ_PLUS
+  sta exp_puz_cat
+  ldy #PLUS_FIRST
+  jsr packed_active
+  ldx #0
+@loop:
+  jsr packed_read_grade
+  cmp exp_tmp1
   bcc :+
+  inx
+:
+  iny
+  cpy #PLUS_END
+  bcc @loop
+  stx exp_tmp0
+  pla
+  sta exp_puz_cat
+  pla
+  plp
+  bcs @wide
+  adc exp_tmp0
+  bcs @carry
+  jmp ui_put_count
+@carry:
   ldx #'2'
   adc #55
-  bcc @print
+  jmp ui_hundreds
+@wide:
+  ldx #'2'
+  adc #55
+  bcc :+
   ldx #'4'
   adc #55
-@print:
-  jmp ui_hundreds
 :
-  jmp ui_put_count
+  clc
+  adc exp_tmp0
+  bcc :+
+  ldx #'4'
+  adc #55
+:
+  jmp ui_hundreds
 
 b2_best_daily:
   ldy #SV_PUZ_BEST_STR
@@ -460,7 +511,7 @@ trn_put_low:
 puz_time_low:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne @original
+  bcc @original
   ldy exp_puz_idx
   cpy #FIELD_SET
   bcc @first
@@ -521,7 +572,7 @@ puz_read_best:
   ; puz_high left Y on the second nibble of the split clock.
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne @other
+  bcc @other
   lda exp_puz_idx
   cmp #SPLIT_START
   bcc @other
@@ -663,7 +714,12 @@ exp_save_puzzle_b2:
   jsr b2_puzzle_byte
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
+  jsr streak_page
+  beq @samePage
+  lda #0
+  beq :+
+@samePage:
   ldy #SV_FIELD_STREAK
   lda (exp_ui_ptr),y
 :
@@ -757,14 +813,18 @@ exp_save_puzzle_b2:
   ldy #SV_FIELD_STREAK
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  beq @field
+  bcs @field
   lda #0
   sta (exp_ui_ptr),y
   beq @classic
 @field:
-  ldy #SV_STREAK_CASE
-  lda #$FF
+  jsr streak_page
+  beq @sameFile
   sta (exp_ui_ptr),y
+  ldy #SV_FIELD_STREAK
+  lda #0
+  sta (exp_ui_ptr),y
+@sameFile:
   ldy #SV_FIELD_STREAK
   bne @record
 @classic:
@@ -803,7 +863,7 @@ exp_save_puzzle_b2:
 @nodaily:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
   ldy exp_puz_idx
   cpy #PACK_START
   bcc @earlyField
@@ -849,8 +909,10 @@ exp_save_puzzle_b2:
   sta exp_ui_ptr
   ldy #SV_PUZ_SOLVED
   ldx exp_puz_cat
+  cpx #PUZ_PLUS
+  bcs @commit              ; count new grades directly
   cpx #PUZ_FIELD
-  bne :+
+  bcc :+
   lda sram_target_ptr+1
   clc
   adc puz_page
@@ -1021,7 +1083,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/504 STREAK: XXX
+  ; Row 24: SOLVED: XXX/522 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 
@@ -1084,6 +1146,10 @@ records_totals:
 ; X counts the corresponding classic table. FIELD_SET grades
 ; start at $D4, immediately followed by the attempted/time bytes.
 field_count:
+  lda exp_puz_cat
+  pha
+  lda #PUZ_FIELD
+  sta exp_puz_cat
   txa
   pha
   lda sram_slot_ptr+1
@@ -1127,7 +1193,8 @@ field_count:
   iny
   cpy #FIELD_COUNT
   bcc @newGrade
-  bcs @sum
+  ldy #$86
+  bne @sum
 @clocks:
   lda #FIELD_HIGH
   sta exp_ui_ptr
@@ -1174,9 +1241,16 @@ field_count:
   iny
   cpy #FIELD_COUNT
   bcc @newTime
+  ldy #$80
 @sum:
   stx exp_tmp0
   pla
+  sta exp_tmp1
+  pla
+  sta exp_puz_cat
+  tya
+  tax
+  lda exp_tmp1
   clc
   adc exp_tmp0
   jmp puz_count_total
