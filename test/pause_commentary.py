@@ -581,6 +581,39 @@ def canonical(t):
 def same_screen(a, b):
     return all(canonical(x) == canonical(y) for x, y in zip(a, b))
 
+def test_shared_resume():
+    # A held button changes hands during pause. A continuous hold
+    # on either original pad must still suppress a duplicate tap.
+    for mode in (0,1):
+        r = Rom(ROM, LAB)
+        r.start_game(0,0,27,37,mode=mode,level2=0,speed2=0,nocopro=True)
+        r.step(0,36)
+        initial = r.nes.save()
+        for port in (0,1):
+            def play(a,b,n=1):
+                r.step(b if port else a,n,btn2=a if port else b)
+            for key,field,held,fresh in ((1,"px",4,5),(2,"px",2,1),
+                                         (128,"po",3,2),(64,"po",1,2)):
+                for original in ("first","both"):
+                    r.nes.load(initial)
+                    other = key if original=="both" else 0
+                    play(key,other)
+                    assert r.r("P1::"+field)==held
+                    play(START|key,other)
+                    play(key,other,12)
+                    play(0x20|key,other,4)
+                    play(key,other,5)
+                    assert r.r("paused") and r.r("pc_view")==3
+                    play(key,key,3)
+                    play(0,key,4)
+                    play(0,key|START)
+                    play(0,key,3)
+                    assert not r.r("paused")
+                    expected = held if original=="both" else fresh
+                    assert r.r("P1::"+field)==expected, (mode,port,key,original)
+    print("PASS pause handoff with overlapping taps and uninterrupted holds")
+
+
 def test_resume_edges():
     # Releasing a button during pause must rearm it. A continuous
     # hold, or a tap released before resuming, must not repeat.
@@ -945,6 +978,7 @@ if __name__ == "__main__":
         test_chart_transition_frames()
         test_chart_entry_edges()
         test_resume_edges()
+        test_shared_resume()
         test_quit()
         test_settling()
         test_soft_reset()

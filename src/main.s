@@ -155,6 +155,7 @@ rng_mode: .res 1         ; 0 CLASSIC 1 FAIR (latched from cfg_rng at match start
 boards: .res 1
 paused: .res 1
 pause_last: .res 1
+pause_hold: .res 2        ; buttons continuously held per port across pause
 pause_nmi: .res 1         ; nmi_count saved on pause so unpause can restore it
 show_pair: .res 1   ; index into the ten title matchups
 sr_hold: .res 2     ; per port: low 5 bits held ticks, upper 3 gap ticks
@@ -673,8 +674,15 @@ pause_releases:
   lda pad1
   jmp @human
 @shared:
+  ; Only a continuous hold on the same port suppresses a new tap
+  ; after resume. Discard releases separately before combining.
   lda pad1
-  ora pad2
+  and pause_hold
+  sta pause_hold
+  lda pad2
+  and pause_hold+1
+  sta pause_hold+1
+  ora pause_hold
 @human:
   and P1::prev
   sta P1::prev
@@ -1838,6 +1846,13 @@ game_tick:
   cmp #ST_FALL
   beq @np
 @pause:
+  lda paused
+  bne :+
+  lda padprev
+  sta pause_hold
+  lda padprev2
+  sta pause_hold+1
+:
   jsr pause_releases
   lda paused
   eor #1
@@ -2524,6 +2539,8 @@ next_sprite:
 done:
 .endmacro
 
+.pushseg
+.segment "BANK0"
 tick_speed_notices:
   charge_notice P1, 0
   lda vs_mode
@@ -2532,6 +2549,7 @@ tick_speed_notices:
 :
   rts
 
+.popseg
 hud_1p:
   lda P1::vcount
   jsr two_digits
