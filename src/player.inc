@@ -114,6 +114,7 @@ new_round:
   ; A retry or the other player winning can interrupt a throw or fall.
   sta throw_t
   sta HOLDN
+  sta fall_full+PNUM
   sta speedups
   sta speed_notice
   sta locked
@@ -1342,8 +1343,20 @@ gravity_pass:
   lda #0
   sta board-8,x
   tya
+  sta board,x
+  ; A vertical pair can straddle the split before or after moving.
+  cpx #72
+  bcc @boundary
+  bcs @moved
 @store:
   sta board,x
+  cpx #64
+  bcs @moved
+@boundary:
+  cpx #56
+  bcc @moved
+  inc fall_full+PNUM        ; upload the two halves together once
+@moved:
   inc moved
 @n:
   txa

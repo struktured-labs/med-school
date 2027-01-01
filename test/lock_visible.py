@@ -237,6 +237,101 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
             if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
     check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
 
+def check_falling_rows():
+    from pause_commentary import nt, NT0, pause
+    # A moving piece must be drawn once, including when it crosses
+    # rows 7/8. Cover staggered drops in both bottles, including
+    # an uninterrupted staircase from row 7 to the floor.
+    for mode,columns in ((0,(12,)), (2,(4,20))):
+        r = start(mode,"P1::")
+        initial = r.nes.save()
+        for case in range(10):
+            for delay in range(2*len(columns)):
+                r.nes.load(initial)
+                groups = []
+                for side,bx in enumerate(columns):
+                    base = 0x400+256*side
+                    player = f"P{side+1}::"
+                    board = [0]*128
+                    board[0] = 5
+                    if case <= 8:
+                        pieces = [[(7+x,x,1+x%3)] for x in range(8)
+                                  if case == 8 or x != (case+3*side)%8]
+                    else:
+                        pieces = [[(7,0,0x41),(7,1,0x32)], [(7,2,2)],
+                                  [(7,4,0x22),(8,4,0x13)],
+                                  [(6,6,0x21),(7,6,0x12)]]
+                    for piece in pieces:
+                        before = {}
+                        for y,x,cell in piece:
+                            board[y*8+x] = cell
+                            addr = (10+y)*32+bx+x
+                            tile = (0x80,0x90,0x8C,0x88,0x84)[cell>>4] + (cell&3)
+                            before[addr] = tile
+                        after = {addr+32:tile for addr,tile in before.items()}
+                        groups.append((before,after))
+                    for j,cell in enumerate(board):
+                        r.w(base+j,cell)
+                    for field,value in (("state",4),("timer",0),("vcount",1)):
+                        r.w(r.L[player+field],value)
+                r.step(0,6+delay)
+                for side in range(len(columns)):
+                    r.w(r.L[f"P{side+1}::timer"],15)
+                for tick in range(7):
+                    if case == 9 and tick == 1:
+                        pause(r)
+                        r.step(0,24)
+                        pause(r)
+                    r.step()
+                    page = nt(r,NT0)
+                    for before,after in groups:
+                        visible = {a:page[a] for a in before.keys()|after.keys() if page[a] != 0x80}
+                        allowed = (before,) if tick == 0 else (after,) if tick == 6 else (before,after)
+                        assert visible in allowed, (mode,case,delay,tick,allowed,visible)
+    print("PASS falling halves and linked pairs across the middle of each bottle")
+
+
+def check_fall_at_result():
+    from pause_commentary import nt, NT0
+    from emu import KEY_START
+    # A one-shot trophy update and a footer two ticks later can
+    # both coincide with this side's pending gravity upload.
+    r = start(2,"P1::")
+    snap = r.nes.save()
+    for side in range(2):
+        player, winner = f"P{1+side}::", f"P{2-side}::"
+        addr = 17*32+7+16*side
+        for prior in (0,2):
+            cup = (prior*2+1)*32+14+2*(1-side)
+            footer = KEY_START + (b":MENU" if prior else b":NEXT")
+            for delay in range(4):
+                r.nes.load(snap)
+                for i in range(128):
+                    r.w(0x400+256*side+i,3 if i == 59 else 5 if i == 127 else 0)
+                r.w(r.L[player+"state"],4)
+                r.w(r.L[player+"timer"],0)
+                r.w(r.L[winner+"wins"],prior)
+                r.step(0,8+delay)
+                r.w(r.L[player+"timer"],15)
+                r.w(r.L[winner+"state"],5)
+                for tick in range(9):
+                    r.step()
+                    page = nt(r,NT0)
+                    pair = (page[addr],page[addr+32])
+                    assert pair in ((0x83,0x80),(0x80,0x83)), (side,prior,delay,tick,pair)
+                    if tick >= 2:
+                        assert page[cup] == 0xB4
+                    if tick >= 3:
+                        assert page[28*32+11:28*32+21] == footer
+                    if tick >= 5:
+                        assert pair == (0x80,0x83)
+    print("PASS trophies, advancing prompts and a simultaneous falling half")
+
+
+check_fall_at_result()
+
+check_falling_rows()
+
 # Exercise every address in both tile buffers, including the four
 # animation phases, all link directions, and the three flash colors.
 def check_tile_conversion():

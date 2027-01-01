@@ -82,6 +82,9 @@ mask1   = $0480
 board2  = $0500
 mask2   = $0580
 hudbuf  = $06A8           ; [88] $06A8-$06FF (free after BSS end $06A7; VS trophies queue 6 rows = up to +82)
+; Full trophy refreshes end with a terminator at hudbuf+82.
+fall_full = hudbuf+83       ; two flags, one per bottle
+upload_stop = hudbuf+85     ; row loop limit, used only during upload
 PL_EM   = $0100        ; [16] CPU planner scratch (bottom of the stack page)
 PL_LH   = $0110        ; [16]
 PL_LV   = $0120        ; [16]
@@ -3570,6 +3573,10 @@ nmi:
   beq nmi_hud
   lda layout
   bne @vs
+  ldx #0
+  ldy #0
+  lda fall_full
+  bne @whole
   lda nmi_count
   and #1
   ora #4
@@ -3578,11 +3585,33 @@ nmi:
   jmp nmi_hud
 @vs:
   lda nmi_count
+  and #1
+  tax
+  lda fall_full,x
+  beq @half
+  ; Do not displace a one-shot trophy or result transfer. Keep
+  ; the crossing queued for this bottle's next turn instead.
+  lda hudbuf+47
+  bne @shelf
+  ldy upload_row,x
+@whole:
+  ; A gravity step crossed rows 7/8. Borrow the regular HUD slot
+  ; for eight more rows. The live HUD refreshes on the next tick.
+  lda #0
+  sta fall_full,x
+  tya
+  clc
+  adc #16
+  jsr upload_span
+  jmp nmi_finish
+@half:
+  lda nmi_count
   and #3
   tax
   jsr upload_half
   lda hudbuf+47
   beq nmi_hud
+@shelf:
   ; Full shelf and result footer updates each get a dedicated frame.
   ldx #40
   bne nmi_hud_x
@@ -3596,7 +3625,7 @@ nmi_hud:
 nmi_hud_x:
 @he:
   ldy hudbuf,x
-  beq @hdone
+  beq nmi_finish
   lda hudbuf+1,x
   sta PPUADDR
   lda hudbuf+2,x
@@ -3611,7 +3640,7 @@ nmi_hud_x:
   dey
   bne @hb
   jmp @he
-@hdone:
+nmi_finish:
   lda #0
   sta nmi_ready
 nmi_skip:
@@ -3670,28 +3699,37 @@ result_action:
 ; Both 128-byte tile buffers fit on one page, even at the final unrolled load.
 .assert tile2 = tile1+128 .and <tile1 = 0, error, "board tile page"
 upload_row:  .byte 16,32,24,40,0,8
-upload_src:  .byte 0,128,64,192,0,64
+upload_src:
+  .repeat 3, region
+    .repeat 16, row
+      .byte (region = 2)*128 + row*8
+    .endrepeat
+  .endrepeat
 upload_half:
   ldy upload_row,x
-  lda upload_src,x
-  tax
-upload_tile1_loop:
-  lda upload_hi,y
-  sta PPUADDR
-  lda upload_lo,y
-  sta PPUADDR
-  .repeat 8, i
-    lda tile1+i,x
-    sta PPUDATA
-  .endrepeat
-  txa
+  tya
   clc
   adc #8
-  tax
-  iny
-  tya
-  and #7
-  bne upload_tile1_loop
+upload_span:
+  sta upload_stop
+upload_tile1_loop:
+  ; Two rows per iteration to keep a full bottle inside VBlank.
+  .repeat 2
+    ldx upload_src,y
+    lda upload_hi,y
+    sta PPUADDR
+    lda upload_lo,y
+    sta PPUADDR
+    .repeat 8, i
+      lda tile1+i,x
+      sta PPUDATA
+    .endrepeat
+    iny
+  .endrepeat
+  cpy upload_stop
+  beq :+
+  jmp upload_tile1_loop
+:
   rts
 .macro board_addresses part
   .repeat 16, row
