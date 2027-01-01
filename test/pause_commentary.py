@@ -325,6 +325,96 @@ def test_live_paths():
     print("PASS chart distinguishes an open slide from a sealed wall on both ports")
 
 
+def test_tunnel_stack():
+    # The roof hides a blue stack. Past the entrance the capsule
+    # cannot turn over, so only blue on the outer end can clear it.
+    for mode, side in ((0, 0), (2, 0), (2, 1)):
+        r = boot(mode)
+        initial = r.nes.save()
+        p = f"P{side+1}::"
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        for direction, target in ((1, 7), (2, 0)):
+            def column(x):
+                return x if target else 7-x
+            for pose, blocked in ((0, False), (2, False), (0, True)):
+                r.nes.load(initial)
+                b = Board().column(target, [V(BLUE)]*3)
+                for x in range(4, 8):
+                    b.put(11, column(x), V(1+x%2))
+                    b.put(13, column(x-1), V(1+x%2))
+                if blocked:
+                    b.put(12, column(6), V(YELLOW))
+                install(r, side, b)
+                if mode:
+                    install(r, 1-side, clean())
+                tap(3-direction)
+                if pose:
+                    for key in (0x80, 0, 0x80):
+                        tap(key)
+                for _ in range(32):
+                    if r.r(p+"py") == 12:
+                        break
+                    tap(4)
+                for key in (direction, 0, direction):
+                    tap(key)
+                assert r.r(p+"py") == 12 and r.r(p+"px") == (4 if target else 2)
+                assert r.r(p+"po") == pose
+                outer = "cur_a" if bool(target) == bool(pose) else "cur_b"
+                clear = r.r(p+outer) == BLUE
+                before = gameplay(r)
+                pause(r, p2=bool(side))
+                wait_done(r)
+                rows = text(r)
+                cue = f"TUCK: BLUE INTO COL {target+1}" if not blocked else "NO CLEAR SETUP - BUILD PAIRS"
+                assert rows[13+6*side] == cue, rows
+                pause(r, p2=bool(side))
+                assert gameplay(r) == before
+                inside = r.nes.save()
+                for key in (0x80, direction, 0, direction):
+                    tap(key)
+                assert r.r(p+"po") == pose
+                stop = 2 if blocked else 0
+                assert r.r(p+"px") == (6-stop if target else stop)
+                for _ in range(3):
+                    tap(4)
+                if blocked:
+                    assert not r.r(p+"lines") and r.r(p+"vcount") == 12
+                    continue
+                assert r.r(p+"lines") == int(clear)
+                assert r.r(p+"vcount") == (8 if clear else 11)
+                if not clear:
+                    # Back out to the entrance, reverse and re-enter.
+                    r.nes.load(inside)
+                    for key in (0, 3-direction, 0, 3-direction, 0x80, 0, 0x80):
+                        tap(key)
+                    for _ in range(4):
+                        tap(direction)
+                        tap(0)
+                    tap(4)
+                    tap(4)
+                    tap(4)
+                    assert r.r(p+"lines") == 1 and r.r(p+"vcount") == 8
+        if mode:
+            # The shared recommendation favors the other player's
+            # chain over this single tucked clear, on either port.
+            r.nes.load(initial)
+            b = Board().column(7, [V(BLUE)]*3).put(11, 7, V(RED))
+            install(r, side, b)
+            b = Board().column(0, [V(BLUE)]*3).put(15, 7, V(RED))
+            for x in (1, 2, 3):
+                b.put(12, x, V(YELLOW))
+            install(r, 1-side, b)
+            pause(r, p2=bool(side))
+            wait_done(r)
+            rows = text(r)
+            assert rows[13+6*side] == "TUCK: BLUE INTO COL 8", rows
+            assert rows[19-6*side] == "CHAIN: YELLOW LOW IN COL 1", rows
+            assert rows[22] == f"RX: P{2-side} CHAIN SETUP", rows
+    print("PASS tucked stack, reversed approach and blocked tunnel on both ports")
+
+
 def test_trapped_colors():
     # The shaft admits either upright pose but is too narrow to
     # reverse the two colors once the capsule is below the rim.
@@ -1144,6 +1234,7 @@ if __name__ == "__main__":
         test_live_pair()
         test_live_paths()
         test_trapped_colors()
+        test_tunnel_stack()
         test_same_color_clears()
         test_upright_forecast()
         test_released_halves()

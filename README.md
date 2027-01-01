@@ -93,7 +93,10 @@ The chart favors openings that match either color and that the current
 pair can reach by sliding, turning and dropping. PLAN FOR LATER marks
 a setup above the pair, behind a wall or missing a color. The chart
 checks which end can reach the opening, even in a shaft too narrow
-to turn. You still need to make the moves before the pair locks. When both halves have the
+to turn. TUCK marks a stack of three you can finish by sliding a
+matching half under a roof. The chart favors open clears when both
+are possible. You still need to move before the pair locks.
+When both halves have the
 same color, the chart can also suggest stacking them on two matching
 pieces or laying them across two columns to finish a row.
 When an upright pair finishes two rows together, DOUBLE names the

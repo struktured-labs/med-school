@@ -56,7 +56,8 @@ F_WSCORE = 6
 F_WTYPE  = 7                ; 0 stable, 1 buried, 2 choked, 3 neck danger, 4 neck blocked
 F_WDEPTH = 8
 F_COMBO  = 9                ; 0 none, 1 pair, 2 row, 3 stack, 4 cross, 5 chain
-                          ; $80/$81 flat/upright pair clear, $82..85 live pattern, $86/$87 upright double/chain
+                          ; $80/$81 flat/upright pair clear, $82..85 live pattern, $86/$87 upright double/chain, $7F tuck
+PC_TUCK = $7F              ; reachable but below every open clear
 F_CC     = 10
 F_CCOL   = 11
 F_NECK   = 12
@@ -73,7 +74,9 @@ pc_live_a = PC+124          ; exposed columns reachable with the first color
 pc_live_b = PC+125          ; likewise for the second color
 pc_low_a = PC+126           ; first color can land at the bottom of an upright
 pc_low_b = PC+127           ; likewise for the second color
-PC_USED  = 128
+pc_prev_a = PC+128          ; reachable colors in the previous row
+pc_prev_b = PC+129
+PC_USED  = 130
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -652,6 +655,8 @@ pc_paths:
   sta pc_live_b
   sta pc_low_a
   sta pc_low_b
+  sta pc_prev_a
+  sta pc_prev_b
   ldx #15
 :
   sta pc_buf,x
@@ -700,6 +705,8 @@ pc_paths:
   sta pc_above
   jsr pc_empty_row
   sta pc_open
+  jsr pc_tuck_stack
+  lda pc_open
   and pc_above
   sta pc_up
   lda pc_open
@@ -739,6 +746,7 @@ pc_paths:
   asl
   ora pc_pose
   ora pc_pose+1
+  sta pc_prev_a
   and pc_buf,x
   ora pc_live_a
   sta pc_live_a
@@ -746,6 +754,7 @@ pc_paths:
   asl
   ora pc_pose+2
   ora pc_pose+3
+  sta pc_prev_b
   and pc_buf,x
   ora pc_live_b
   sta pc_live_b
@@ -772,6 +781,95 @@ pc_paths:
   jmp pc_pairs
 .delmacro pc_expand
 pc_path_bit: .byte 1,2,4,8,16,32,64,128
+
+; A roof can hide a stack below the first occupied cell. Check the
+; previous row against this row's supports, before filtering out the
+; poses that have landed. Leave ordinary open stacks to pc_combos.
+pc_tuck_stack:
+  lda pc_depth
+  cmp #14
+  bcs @done
+  ldx pc_base
+  lda pc_rec+F_COMBO,x
+  bne @done
+  lda pc_open
+  eor #$FF
+  sta pc_bits
+  lda pc_prev_a
+  ora pc_prev_b
+  and pc_bits
+  bne :+
+@done:
+  rts
+:
+  sta pc_bits
+  sty pc_scan
+  ldx #0
+@col:
+  lsr pc_bits
+  bcc @next
+  lda pc_h,x
+  clc
+  adc pc_depth
+  cmp #17                   ; 16 means the support is exposed
+  bcc @next
+  txa
+  clc
+  adc pc_scan
+  sec
+  sbc #8                     ; scan points one row past the support
+  tay
+  lda (ptr),y
+  and #3
+  sta pc_up
+  tya
+  clc
+  adc #8
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_up
+  bne @next
+  tya
+  adc #7                    ; carry set
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_up
+  bne @next
+  lda pc_pl
+  beq :+
+  lda #CPU_STRIDE
+:
+  tay
+  lda pc_path_bit,x
+  and pc_prev_a
+  beq @second
+  lda P1::cur_a,y
+  cmp pc_up
+  beq @record
+@second:
+  lda pc_path_bit,x
+  and pc_prev_b
+  beq @next
+  lda P1::cur_b,y
+  cmp pc_up
+  bne @next
+@record:
+  ldy pc_base
+  sta pc_rec+F_CC,y
+  txa
+  sta pc_rec+F_CCOL,y
+  lda #PC_TUCK
+  sta pc_rec+F_COMBO,y
+  bne @restore
+@next:
+  inx
+  lda pc_bits
+  bne @col
+@restore:
+  ldy pc_scan
+  rts
 
 ; Y advances to the next row. After eight shifts bit 0 is column 0.
 pc_empty_row:
@@ -1738,6 +1836,11 @@ pc_combo_text:
   bne pc_emit_done
 @normal:
   lda pc_rec+F_COMBO,x
+  cmp #PC_TUCK
+  bne :+
+  lda #S_TUCK
+  jmp pc_emit_done
+:
   cmp #$80
   bne :+
   ldy pc_a
@@ -1975,7 +2078,7 @@ pc_advice:
   beq @chain
   cmp #$87
   beq @chain
-  cmp #$80
+  cmp #PC_TUCK
   bcs @clear
   cmp #2
   bcc :+
