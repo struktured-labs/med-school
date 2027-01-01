@@ -191,6 +191,15 @@ def fixture(total=TOTAL):
                 for k in range(size):
                     val=(n>>(15-k))&1 if k<16 else 0
                     r.w(start+k,(r.nes[start+k]&~(1<<bit)) | val<<bit)
+    if total>612:
+        r.w(base+4,6)
+        r.w(base+8,0xd0)
+        span = 0x7da0+256*r.nes[0x7801]
+        write_sram(r,span,bytes(96))
+        for k in range(total-612):
+            for m in (0,1):
+                r.w(span+k,r.nes[span+k] | grade(k+612,m) << (4*m))
+                write_sram(r,span+18+36*m+2*k,(frames(612+k,m)+512).to_bytes(2,"big"))
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return read_sram(r,0x6000,0x2000)
 
@@ -217,7 +226,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-360), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-378), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

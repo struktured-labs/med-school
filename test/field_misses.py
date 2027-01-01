@@ -39,9 +39,9 @@ def miss(r, case, index, still, decoy=False):
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
-        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-108)
+        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-126)
         goal = tuple(placement)
-        if decoy and index >=342:
+        if decoy and 342 <= index < 360:
             if turn:
                 goal = near_miss(board, pill)
             else:
@@ -91,7 +91,7 @@ def check(cases, still, offset=0):
         if index % 6 == 0:
             tap(BTN_DOWN)
         start = r.nes.save()
-        if 270 <= index < 288 or index >=342:
+        if 270 <= index < 288 or 342 <= index < 360:
             miss(r,case,index,still,decoy=True)
             r.nes.load(start)
         singles += miss(r,case,index,still) == 1

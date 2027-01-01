@@ -103,7 +103,8 @@ b2_emit:
 ; The old expansion uses $FF, the next page uses $FE. Classic
 ; streak IDs stop at 252. Retain the local one-based number separately.
 ; Local indices shift down as the catalog grows. Preserve the
-; one-based 199..252 IDs of cases 505..558. Then 181..198 and 163..180.
+; one-based 199..252 IDs of cases 505..558. Later batches use
+; successive blocks of 18 IDs counting down from 198.
 saved_case:
   lda exp_puz_idx
   clc
@@ -112,21 +113,23 @@ saved_case:
   cpx #PUZ_PLUS
   bcc @done
   cmp #MORE_FIRST+1
-  bcs @new
-  adc #3*FIELD_SET
-  rts
-@new:
-  cmp #THREE_FIRST+1
   bcs :+
-  sbc #FIELD_SET-1
+  adc #4*FIELD_SET
   rts
 :
+  cmp #THREE_FIRST+1
+  bcc @done
   cmp #FLIP_FIRST+1
   bcs :+
-  sbc #3*FIELD_SET-1
+  sbc #2*FIELD_SET-1
   rts
 :
-  sbc #5*FIELD_SET
+  cmp #SPAN_FIRST+1
+  bcs :+
+  sbc #4*FIELD_SET-1
+  rts
+:
+  sbc #6*FIELD_SET
 @done:
   rts
 
@@ -136,21 +139,23 @@ plus_decode:
   cmp #199
   bcs @old
   cmp #181
-  bcc :+
-  adc #FIELD_SET-1
-  rts
-:
+  bcs @done
   cmp #163
   bcc :+
-  adc #3*FIELD_SET-1
+  adc #2*FIELD_SET-1
   rts
 :
   cmp #145
+  bcc :+
+  adc #4*FIELD_SET-1
+  rts
+:
+  cmp #127
   bcc @done
-  adc #5*FIELD_SET-1
+  adc #6*FIELD_SET-1
   rts
 @old:
-  sbc #3*FIELD_SET
+  sbc #4*FIELD_SET
 @done:
   rts
 
@@ -233,6 +238,7 @@ skip:
   count_marks MORE_FIRST
   count_marks THREE_FIRST
   count_marks FLIP_FIRST
+  count_marks SPAN_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0

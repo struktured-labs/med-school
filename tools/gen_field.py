@@ -53,7 +53,8 @@ def verify():
     cases += json.loads(Path("test/height_cases.json").read_text())
     cases += json.loads(Path("test/three_cases.json").read_text())
     cases += json.loads(Path("test/flip_cases.json").read_text())
-    assert len(cases) == 360
+    cases += json.loads(Path("test/span_cases.json").read_text())
+    assert len(cases) == 378
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -133,7 +134,16 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 342:
+        if i >= 360:
+            # Long or short transitions between successive locks. Neither
+            # is a requirement in play. The two starts use different columns.
+            def span(route):
+                return max(abs(a[0]-b[0]) for a,b in zip(route,route[1:]))
+            coach = case["route"]
+            assert span(coach) >= 4 and sum(map(bool,b)) >= 42
+            assert any(span(r) <= (3 if len(q)==4 else 2)
+                       and r[0][0] != coach[0][0] for r in wins), i
+        elif i >= 342:
             assert gp.PILL_A[q[0]] != gp.PILL_B[q[0]]
             losses = legal - {r[0] for r in wins}
             assert len({x for (x,y,o),*_ in wins if y and (x,y,o^2) in losses}) >= 2

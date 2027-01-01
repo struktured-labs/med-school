@@ -665,8 +665,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -681,6 +681,7 @@ puz_label:
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
 @flip: .byte "COLOR FLIP  ",0
+@span: .byte "LONG REACH  ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1268,12 +1269,21 @@ puz_search_pages:
 
 ; The caller bounds each run to the current page. Only the
 ; grade block boundary needs a fresh pointer within that page.
+; Clip each contiguous grade block to the requested end once. Avoid a
+; second compare on every case so even a full wrap fits one input frame.
+.macro clip_block
+  cpx exp_tmp4
+  bcc :+
+  ldx exp_tmp4
+:
+  stx exp_tmp0
+.endmacro
 .macro next_ext loop
   iny
-  cpy exp_tmp4
-  beq @shortExit
   cpy exp_tmp0
   bne loop
+  cpy exp_tmp4
+  beq @shortExit
   jmp @extension
 .endmacro
 puz_search_run:
@@ -1309,7 +1319,8 @@ puz_search_run:
   bne @boundary
 :
   lda @end,x
-  sta exp_tmp0
+  tax
+  clip_block
   ldx exp_tmp5
   bne @read
 @open:
@@ -1317,11 +1328,11 @@ puz_search_run:
   and #$38
   beq @direct
   iny
-  cpy exp_tmp4
-  beq @none
   cpy exp_tmp0
   bcc @open
-  bcs @segment
+  cpy exp_tmp4
+  beq @none
+  jmp @segment
 @read:
   lda (exp_ui_ptr),y
   and #$38
@@ -1330,11 +1341,11 @@ puz_search_run:
   bcc @direct
 @skip:
   iny
-  cpy exp_tmp4
-  beq @none
   cpy exp_tmp0
   bcc @read
-  bcs @segment
+  cpy exp_tmp4
+  beq @none
+  jmp @segment
 @none:
   clc
   rts
@@ -1348,7 +1359,7 @@ puz_search_run:
   bcc :+
   ldx #PACK_START
 :
-  stx exp_tmp0
+  clip_block
   ldx exp_tmp5
   bne @plainRead
   lda #$80
@@ -1363,10 +1374,10 @@ puz_search_run:
   and exp_tmp1
   beq @direct
   iny
-  cpy exp_tmp4
-  beq @none
   cpy exp_tmp0
   bcc @openPlain
+  cpy exp_tmp4
+  beq @none
   jmp @segment
 @plainRead:
   lda (exp_ui_ptr),y
@@ -1376,10 +1387,10 @@ puz_search_run:
   bcc @direct
 @next:
   iny
-  cpy exp_tmp4
-  beq @empty
   cpy exp_tmp0
   bcc @plainRead
+  cpy exp_tmp4
+  beq @empty
   jmp @segment
 @cross:
   jsr is_extension
@@ -1443,6 +1454,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #SPAN_FIRST
+  bcs @boundarySet
+  ldx #SPAN_FIRST
   cpy #FLIP_FIRST
   bcs @boundarySet
   ldx #FLIP_FIRST
@@ -1456,7 +1470,7 @@ puz_search_run:
   bcs @boundarySet
   ldx #END_FIRST
 @boundarySet:
-  stx exp_tmp0
+  clip_block
   ; Pick the comparison once per block. The high nibble can be
   ; compared in place. A full search must not eat the next START.
   ldx exp_tmp5
@@ -1493,6 +1507,7 @@ puz_search_run:
   bcc @lastMatch
 :
   next_ext @highBetter
+.delmacro clip_block
 .delmacro next_ext
 @shortExit:
   clc

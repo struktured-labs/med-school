@@ -281,7 +281,7 @@ def check_roof_timing():
             assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ok")
             goal = tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o"))
             assert goal in reachable_locks(board), (delay,p,goal)
-            check_landings(r,board,p,0x7D80+256*side)
+            check_landings(r,board,p,0x480+256*side)
     print("PASS overlapping CPU throws and both private route tables")
 
 

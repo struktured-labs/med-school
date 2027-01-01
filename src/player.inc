@@ -830,6 +830,14 @@ lock_pill:
 :
   lda #0
   sta tmp0
+  ldy cpu,x
+  beq :+
+  ldy #$bf
+@retire:
+  sta (tmp0),y
+  dey
+  bmi @retire
+:
   lda py,x
   asl a
   asl a
@@ -2215,18 +2223,22 @@ plan_back:
 ;    + 2 for a 2-run (6 if it contains a virus).
 ;  Copy once per think. Each legal drop writes only empty cells, so
 ;  resetting the visible halves to zero restores the original board.
-;  Each planner uses one page of volatile SRAM ($7D00-$7EFF).
+;  Each planner uses 152 bytes at $7D00 or $7E00.
 ; =====================================================================
 bi_q  = pl_chg
 AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 .assert <AI_SCR = 0, error, "AI scratch page alignment"
 
 ; The two CPUs evaluate over eight ticks, so each keeps its own
-; reachable poses beside its volatile board copy. An open spawn row
+; reachable poses in its idle clear mask. An open spawn row
 ; admits every straight descent. Only run the search for obstructions
 ; or an overhang after a late start.
-BI_ROUTES = AI_SCR+128
-BI_LIMIT = BI_ROUTES+64
+; During a CPU fall this bottle has no flashing cells. Keep its
+; 64 landing masks there until lock. The board copy and deadlines
+; stay below the two new battery-backed tails.
+BI_ROUTES = mask
+BI_LIMIT = AI_SCR+128
+.assert <BI_ROUTES = $80, error, "route mask offset"
 BI_FIRST = BI_LIMIT+8     ; earliest anchor row for zero to five presses
 .if PNUM = 0
 ; The eight scoring ticks and handoff can run inside the throw.

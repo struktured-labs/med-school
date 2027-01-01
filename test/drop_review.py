@@ -144,6 +144,9 @@ def check_drill(idx, route, result, missed=None):
     guard = [(i*31+9)&255 for i in range(256)]
     for i,value in enumerate(guard):
         r.w(0x7f00+i,value)
+        if i<96:
+            r.w(0x7da0+i,value)
+            r.w(0x7ea0+i,value^255)
     select_lesson(r,idx)
     opening = r.ram(0x400,128)
     history = []
@@ -236,6 +239,8 @@ def check_drill(idx, route, result, missed=None):
     wait_for_play(r)
     assert r.ram(0x400,128) == opening and r.nes[0x7817] == 0
     assert r.ram(0x7f00,256) == guard
+    assert r.ram(0x7da0,96) == guard[:96]
+    assert r.ram(0x7ea0,96) == [v^255 for v in guard[:96]]
     print("OK drop review",idx+1,result)
 
 
@@ -248,7 +253,7 @@ def check_case(pid, miss, late=False):
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(36-pid//18):
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(37-pid//18):
         tap(btn)
     if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
@@ -332,7 +337,7 @@ def check_blocked_spawn():
             select_lesson(r,14)
         else:
             to_menu(r)
-            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*25+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*26+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
                 r.press(key,hold=2,gap=16)
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)

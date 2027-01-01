@@ -53,47 +53,62 @@ review_encode:
 
 ; X = zero-based drop, bit 7 selects AFTER.
 review_address:
-  ; Drops 1-4 use the same two volatile pages as the CPU planner.
-  ; Presets have no second player. Reuse that tile buffer for drop
-  ; five. Only Training reaches six, so route hints are idle then.
+  ; The first three drops need both boards because Training can
+  ; deliver junk between locks. Keep the first two in the planner
+  ; board copies and the third in the unused second tile buffer.
+  ; A preset never consumes more than eight entries of the queue.
+  ; Later locks replace the preceding AFTER. Only Training goes
+  ; past five and therefore needs PL_RCH beyond the final solve.
   txa
-  and #7
+  asl
+  adc #0
   tay
-  lda @page,y
+  lda @pages,y
   sta exp_ui_ptr+1
-  txa
-  bpl :+
-  lda @after,y
-  bne @store
-:
-  lda @lock,y
-@store:
+  lda @offsets,y
   sta exp_ui_ptr
   rts
-@page:  .hibytes TRN_HISTORY,TRN_HISTORY,TRN_HISTORY+$100,TRN_HISTORY+$100,tile2,TRN_LAST,TRN_LAST
-@lock:  .byte $00,$80,$00,$80,<tile2,<TRN_LAST,<(TRN_LAST+64)
-@after: .byte $40,$C0,$40,$C0,<(tile2+64),<(TRN_LAST+64)
+  .macro review_table
+    review_emit TRN_HISTORY,TRN_HISTORY+64,TRN_HISTORY+$100,TRN_HISTORY+$140
+    review_emit tile2,tile2+64,pills+64,TRN_LAST+64,TRN_LAST+64,PL_RCH
+    review_emit PL_RCH,TRN_LAST,TRN_LAST
+  .endmacro
+@pages:
+  .define review_emit .hibytes
+  review_table
+  .undefine review_emit
+@offsets:
+  .define review_emit .lobytes
+  review_table
+  .undefine review_emit
+  .delmacro review_table
 
 review_read_lock:
   ldx trn_step
   dex
   jmp review_decode
+review_read_compare:
+  lda hint_turn
+  jmp review_resolved
 review_read_after:
   lda trn_step
-  cmp #6
-  bne review_previous
+review_resolved:
+  cmp #4
+  bcc review_previous
+  cmp exp_caps_used
+  bcs review_previous
+  ; After volley three the next lock adds just the new pair.
+  ; Recover the preceding snapshot by removing that actual link.
+  pha
   jsr review_previous
-  lda exp_caps_used
-  cmp #7
-  bne @done
-  ; LOCKED 7 replaces AFTER 6. There are no Training volleys
-  ; after drop three. Remove the actual last pair before display.
-  lda trn_row+6
+  pla
+  tay
+  lda trn_row,y
   asl
   asl
   asl
   clc
-  adc trn_col+6
+  adc trn_col,y
   sec
   sbc #9
   tax
@@ -118,8 +133,6 @@ review_read_after:
   sta board2,x
 @done:
   rts
-review_read_compare:
-  lda hint_turn
 review_previous:
   sec
   sbc #1

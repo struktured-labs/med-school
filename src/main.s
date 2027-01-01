@@ -2624,22 +2624,18 @@ hud_1p:
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
 solo_rank:
-  ; Result ticks 1 and 2 borrow HUD rows. Tick 3 restores their
-  ; normal addresses, then the panel needs no further bank calls.
+  ldx #SOLO_RANK_VECTOR
+  jmp bank_call
+
+.pushseg
+.segment "BANK2"
+solo_rank_card:
   lda mtimer+1
   bne @normal
   lda mtimer
   beq @normal
   cmp #4
   bcs @normal
-  ldx #SOLO_RANK_VECTOR
-  jmp bank_call
-@normal:
-  rts
-
-.pushseg
-.segment "BANK2"
-solo_rank_card:
   lda #$81
   sta hudbuf+29
   lda #$C1

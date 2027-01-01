@@ -29,6 +29,11 @@ extension_loop:
 @wait:
   lda $7807
   beq @wait
+  cmp #10
+  bne :+
+  jsr review_read_after
+  jmp extension_loop
+:
   cmp #4
   beq @store
   cmp #5
@@ -37,6 +42,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #9
+  bne :+
+  jsr sram_span_target
+  jmp extension_loop
+:
   cmp #8
   bne :+
   jsr sram_flip_target
@@ -286,6 +296,50 @@ def flip_migration(r, a, total):
     print('PASS interrupted upgrade to v5 and CRC fallback',a,version)
 
 
+def span_migration(r, a, total):
+    """Interrupt promotion from every earlier layout on each physical side."""
+    from catalog import fixture
+    b = 1-a
+    profile = fixture(total)
+    side = profile[0x1801]
+    slot = profile[3072*side:3072*(side+1)]
+    version = slot[4]
+    ext = profile[0x1900+512*side:0x1b00+512*side] if version >= 2 else b""
+    more = profile[0x1f00+128*side:0x1f80+128*side] if version >= 3 else b""
+    old = image(65535, slot[16:], ext+more, version)
+    write_sram(r,SLOTS[a],old)
+    write_sram(r,EXT[a],ext)
+    write_sram(r,0x7f00+128*a,more)
+    for i in (0,1):
+        write_sram(r,0x7da0+256*i,b"\xa5"*96)
+    for _ in range(2):
+        boot(r,a,0x80|(1<<a))
+        command(r,9)
+        assert read_sram(r,SLOTS[a],3072) == old
+        assert read_sram(r,SLOTS[b]+12,4) == bytes(4)
+        assert read_sram(r,0x7da0+256*a,96) == b"\xa5"*96
+        assert read_sram(r,0x7da0+256*b,96) == bytes(96)
+    new = bytes(range(96))
+    write_sram(r,0x7da0+256*b,new)
+    command(r,3)
+    boot(r,b,0x83)
+    assert r.nes[SLOTS[b]+4] == 6
+    if version == 5:
+        assert read_sram(r,SLOTS[b],3072) == image(0,slot[16:],ext+more+new,6)
+        assert read_sram(r,EXT[b],512) == ext
+        assert read_sram(r,0x7f00+128*b,128) == more
+    for k in (0,17,18,53,54,89,95):
+        r.w(0x7da0+256*b+k,k^1)
+        boot(r,a,0x80|(1<<a))
+        r.w(0x7da0+256*b+k,k)
+    boot(r,b,0x83)
+    command(r,1)
+    assert read_sram(r,0x7da0+256*a,96) == new
+    command(r,3)
+    boot(r,a,0x83)
+    print("PASS v6 interruption, fallback and clone",a,version)
+
+
 def review(r):
     # Every color of every link type, including partners at both page
     # edges, adjacent to other links and across packed byte boundaries.
@@ -293,8 +347,10 @@ def review(r):
     protected = bytes((i*37+i//256)&255 for i in range(1536))
     write_sram(r,EXT[0],protected[:1024])
     write_sram(r,0x7f00,protected[-256:])
+    for k in (0,1):
+        write_sram(r,0x7da0+256*k,protected[:96])
     boards = {}
-    for i in range(12):
+    for i in range(13):
         cells = []
         for row in range(8):
             a,b,c = (1+(row+i+j)%3 for j in range(3))
@@ -303,19 +359,44 @@ def review(r):
         cells[3] = i//4
         cells[13] = i%4
         slot = i//2 | ((i%2)<<7)
+        if not i%2 and i >= 8:
+            # Locks five to seven replace the preceding AFTER image.
+            # Recover horizontal, vertical and clipped placements.
+            offset = (8,14,3)[i//2-4]
+            # Start with no unrelated links at the overwritten cells.
+            cells = [0]*128
+            cells[123] = 1+i//2%3
+            boards[0x80+i//2-1] = bytes(cells)
+            r.w(0x7868+i//2,1+offset%8)
+            r.w(0x7870+i//2,1+offset//8)
+            if i == 8:
+                cells[8:10] = [65,51]
+            elif i == 10:
+                cells[6],cells[14] = 34,19
+            else:
+                cells[3] = 2
         boards[slot] = bytes(cells)
         write_sram(r,0x400,boards[slot])
         r.w(0x7806,slot)
         command(r,4)
+        command(r,5)
+        assert read_sram(r,0x500,128) == boards[slot]
+    r.w(0x7817,7)
     write_sram(r,0x400,bytes(128))
     for slot, expected in boards.items():
         write_sram(r,0x500,b'\xff'*128)
         r.w(0x7806,slot)
-        command(r,5)
+        if slot >= 128:
+            r.w(0x7857,slot-127)
+            command(r,10)
+        else:
+            command(r,5)
         assert read_sram(r,0x500,128) == expected, slot
     assert read_sram(r,EXT[0],1024) == protected[:1024]
     assert read_sram(r,0x7f00,256) == protected[-256:]
-    print("PASS 12 independent snapshots, all colors and links, both extensions untouched")
+    for k in (0,1):
+        assert read_sram(r,0x7da0+256*k,96) == protected[:96]
+    print("PASS 13 review boards, all colors and links, protected extensions")
 
 
 if __name__ == "__main__":
@@ -323,6 +404,8 @@ if __name__ == "__main__":
         review(driver(Path(folder)))
         for side in range(2):
             exercise(driver(Path(folder)),side)
+            for total in (450,552,576,594,612):
+                span_migration(driver(Path(folder)),side,total)
             for total in (450,552,576,594):
                 flip_migration(driver(Path(folder)),side,total)
             for version in (1,2,3):

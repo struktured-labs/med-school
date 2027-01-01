@@ -4,21 +4,22 @@
 ;    $6000-$6BFF (3,072 B): Persistent save slot A
 ;    $6C00-$77FF (3,072 B): Persistent save slot B
 ;    $7800-$78FF: Volatile driver, mode state and last lock
-;    $7900-$7AFF: Slot A extension (v2 only)
-;    $7B00-$7CFF: Slot B extension (v2 only)
-;    $7D00-$7EFF: Volatile review or CPU scratch
+;    $7900-$7AFF: Slot A extension (v2+)
+;    $7B00-$7CFF: Slot B extension (v2+)
+;    $7D00-$7D9F and $7E00-$7E9F: Volatile review or CPU scratch
+;    $7DA0-$7DFF and $7EA0-$7EFF: Slot A/B Long Reach records (v6+)
 ;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 and later)
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–5)
+;    +$04:       Format version (1–6)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
-;                and in v3 by that slot's extra 128 bytes
+;                then in v3+ by 128 bytes and in v6+ by 96 more bytes
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -33,6 +34,10 @@ SRAM_EXT_VERSION = 2
 SRAM_MORE_VERSION = 3
 SRAM_COMPACT = 4
 SRAM_FLIP = 5
+SRAM_SPAN = 6
+SRAM_SPAN_A = $7DA0
+SRAM_SPAN_B = $7EA0
+SRAM_SPAN_SIZE = 96
 SRAM_MORE_A = $7F00
 SRAM_MORE_B = $7F80
 SRAM_MORE_SIZE = 128
@@ -150,6 +155,22 @@ sram_hash:
   sta ptr
   pla
   sta ptr+1
+  ldy #4
+  lda (ptr),y
+  cmp #SRAM_SPAN
+  bcc @done
+  lda ptr+1
+  pha
+  cmp #>SRAM_SLOT_B
+  lda #>SRAM_SPAN_A
+  adc #0
+  sta ptr+1
+  lda #1
+  sta tmp2
+  ldy #<SRAM_SPAN_A
+  jsr @pages
+  pla
+  sta ptr+1
 @done:
   ldy #$0A
   rts
@@ -182,8 +203,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -198,7 +219,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_FLIP+1
+  cpx #SRAM_SPAN+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -281,6 +302,23 @@ sram_clone:
   bcc @done
   cmp #SRAM_MORE_VERSION
   bcc @ext
+  cmp #SRAM_SPAN
+  bcc @more
+  ldy #SRAM_SPAN_SIZE-1
+  cpx #0
+  bne @right
+@left:
+  lda SRAM_SPAN_A,y
+  sta SRAM_SPAN_B,y
+  dey
+  bpl @left
+  bmi @more
+@right:
+  lda SRAM_SPAN_B,y
+  sta SRAM_SPAN_A,y
+  dey
+  bpl @right
+@more:
   ldy #127
   cpx #0
   bne @from_b
@@ -599,11 +637,39 @@ sram_flip_target:
     .endrepeat
   .endrepeat
 
+sram_span_target:
+  jsr sram_flip_target
+  lda sram_target_version
+  cmp #SRAM_SPAN
+  bcs @done
+  lda #SRAM_SPAN
+  sta sram_target_version
+  ldx sram_target
+  lda #0
+  ldy #SRAM_SPAN_SIZE-1
+  cpx #0
+  bne @right
+@left:
+  sta SRAM_SPAN_A,y
+  dey
+  bpl @left
+  rts
+@right:
+  sta SRAM_SPAN_B,y
+  dey
+  bpl @right
+@done:
+  rts
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #SPAN_FIRST
+  bcc :+
+  jmp sram_span_target
+:
   cmp #FLIP_FIRST
   bcc :+
   jmp sram_flip_target

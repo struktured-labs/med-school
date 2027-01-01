@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False):
+def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False, span=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -92,11 +92,54 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         ext=ram[0x1900+i*512:0x1b00+i*512]
         tail=ram[0x1f00+i*128:0x1f80+i*128]
         assert slot[4]==version and slot[12:16]==b"OK!\0",slot[:16]
+        if version==6:
+            tail += ram[0x1da0+i*256:0x1e00+i*256]
         assert binascii.crc_hqx(slot[:10]+slot[16:]+ext+tail,65535)==int.from_bytes(slot[10:12],"little")
         return ram,slot,tail
 
     def shared_ticks(slot,start):
         return sum((v>>7)<<(15-k) for k,v in enumerate(slot[start:start+16]))-512
+
+    if span:
+        try:
+            data,buf=boot(old,bytes(8192))
+            for key in (3,6,6,6,8):
+                tap(key)
+            run(70)
+            tap(2)
+            run(210)
+            for key in (0,7,7,7,2):
+                tap(key)
+            run(310)
+            old_ram,prior,more=flip_slot(data,5)
+            ticks=shared_ticks(prior,0x7d4)
+            assert 0<ticks==elapsed() and more[108]==0x50
+            core.retro_unload_game()
+            data,buf=boot(new,old_ram)
+            assert flip_slot(data,5)[1:]==(prior,more)
+            tap(7)
+            tap(8)
+            run(70)
+            _,pending,extra=flip_slot(data,6)
+            assert pending[0x19]==127 and extra[128+54]==1
+            for key in (7,7,7,2):
+                tap(key)
+            run(220)
+            for key in (6,8,2):
+                tap(key)
+            run(330)
+            saved,slot,extra=flip_slot(data,6)
+            second=int.from_bytes(extra[182:184],"big")-512
+            assert 0<second==elapsed() and extra[128]==0x50,(second,elapsed(),extra)
+            assert shared_ticks(slot,0x7d4)==ticks and extra[:128]==more
+            core.retro_unload_game()
+            data,buf=boot(new,saved)
+            assert flip_slot(data,6)[1:]==(slot,extra)
+            core.retro_unload_game()
+            print("PASS case 595 to case 613 controller upgrade and reload",ticks,second)
+        finally:
+            core.retro_deinit()
+        return
 
     if flip:
         # An actual Three Ways save from the previous cartridge. Upgrade
@@ -208,7 +251,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             assert extended and not (wide or packed)
             # Enter 559 from a v2 file with both first-case times.
             tap(3)
-            for key in [6,6,6,6,6,8]:
+            for key in [6,6,6,6,6,6,8]:
                 tap(key)
             run(50)
             extra = bytearray(128)
@@ -236,7 +279,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         if wide:
             # Case 451, normal save upgraded by the actual STILL bookmark.
             tap(3)
-            for key in [6]*11+[8]:
+            for key in [6]*12+[8]:
                 tap(key)
             run(50)
             expected = bytearray(512)
@@ -269,7 +312,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*19+[8]:
+            for key in [6]*20+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:
@@ -322,4 +365,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:],
               extended="--extended" in sys.argv[4:], wide="--wide" in sys.argv[4:],
-              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:])
+              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:], span="--span" in sys.argv[4:])

@@ -48,7 +48,7 @@ def check(bot, mode):
         assert f"#{number} (D)".encode() in nt(r,NT0), (number, nt(r,NT0)[448:480])
         ticks,grade = solve(r,bot,mode,j//6,case["queue"],case["route"])
         r = picker(profile(r))
-        verify_slot(r,active_slot_base(r),version=5)
+        verify_slot(r,active_slot_base(r),version=6)
         card = nt(r,NT0)
         assert grade in (5,6)
         assert f"#{number} (".encode()+bytes([0xff if grade==6 else 0xf4])+b")" in card, (number,card[448:480])
