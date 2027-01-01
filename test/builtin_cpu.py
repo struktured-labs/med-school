@@ -250,6 +250,42 @@ def check_roof_timing():
     print("PASS 96 obstructed CPU landings with no missed planning ticks")
 
 
+def check_ceiling_timing():
+    # Mirrored six-germ clears need three shifts and two turns on row
+    # zero. At MED+2 the fifth press on tick 17 just fits. MED+3 gives
+    # only 16 ticks. Late reactions and slower hands also cost the clear.
+    players = ("P1::","P2::")
+    for gear,reaction,pace,left in ((2,12,0,3),(3,12,0,6),(0,19,0,6),
+                                    (0,12,1,6),(12,12,0,6)):
+        r = Rom(ROM,LAB)
+        r.start_game(0,1,27,37,mode=3,boards=0,nocopro=True,speed2=1)
+        for side,p in enumerate(players):
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 7 if x == 5 and y >= 13 else 0
+                if x < 2 and y:
+                    cell = 6-(x^side) if y <= 3 else 1+2*(y%2 == 0)
+                r.w(0x400+side*256+(j^(7*side)),cell)
+            r.w(r.L[p+"speedups"],gear)
+            r.w(r.L[p+"k_pace"],pace)
+        plan_pair(r,1,2,9,reaction=reaction)
+        targets = {p:tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o")) for p in players}
+        locks = {}
+        for _ in range(150):
+            r.step()
+            for p in players:
+                if p not in locks and r.r(p+"state") == 2:
+                    locks[p] = tuple(r.r(p+k) for k in ("px","py","po"))
+            if len(locks) == 2:
+                break
+        assert locks == targets, (gear,reaction,pace,locks,targets)
+        for _ in range(8):
+            r.step()
+        counts = [r.r(p+"vcount") for p in players]
+        assert counts == [left,left], (gear,reaction,pace,locks,counts)
+    print("PASS both CPUs finish ceiling clears within the available taps")
+
+
 def check_flat_pair():
     # The same pair must face opposite ways to clear both stacks.
     # An upright drop can only clear one, even in the right column.
@@ -406,6 +442,7 @@ def check_trigger_rows():
 
 
 check_trigger_rows()
+check_ceiling_timing()
 check_flat_pair()
 check_sealed_targets()
 check_roof_timing()

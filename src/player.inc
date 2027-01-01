@@ -2126,6 +2126,38 @@ AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 ; or a late start below the neck.
 BI_ROUTES = AI_SCR+128
 BI_LIMIT = BI_ROUTES+64
+BI_TAPS = BI_LIMIT+1
+.if PNUM = 0
+; A ceiling lock allows no extra row for steering. The first eight
+; scoring ticks and the handoff consume nine ticks, partly or wholly
+; inside the throw. Count taps before the first gravity step, which
+; runs before input. A is the visible timer and X the player offset.
+ceiling_taps:
+  clc
+  adc #9
+  sec
+  sbc throw_t,x
+  bcs :+
+  lda #0
+:
+  sta tmp0
+  jsr hum_pp
+  sta tmp1
+  jsr fall_threshold
+  ldy #0
+  sec
+  sbc tmp0
+@tap:
+  beq @done
+  bcc @done
+  iny
+  sbc tmp1
+  bcs @tap
+@done:
+  rts
+ceiling_shifts: .byte 3,2,1,0,1,2,3,4
+ceiling_turns:  .byte 0,1,2,1
+.endif
 bi_routes:
   lda py
   ora board+1
@@ -2422,6 +2454,10 @@ bi_think:
   ; Snapshot even when the first candidate cannot fit at the left wall.
   cmp #0
   bne :+
+  lda H_VT
+  ldx #PLAYER_OFFSET
+  jsr ::P1::ceiling_taps
+  sty BI_TAPS
   jsr ev_copy
   lda BI_LIMIT
   bne :+
@@ -2486,6 +2522,18 @@ bi_cand:
 :
   jsr landing_row
   stx bi_y
+  cpx #0
+  bne @geometry
+  ldy lx
+  lda ::P1::ceiling_shifts,y
+  ldy lo_
+  clc
+  adc ::P1::ceiling_turns,y
+  cmp BI_TAPS
+  bcc @geometry
+  beq @geometry
+  rts
+@geometry:
   lda BI_LIMIT
   beq @score
   txa
