@@ -2212,11 +2212,58 @@ ceiling_taps:
   rts
 ceiling_shifts: .byte 3,2,1,0,1,2,3,4
 ceiling_turns:  .byte 0,1,2,1
-; To enter a shaft past a shoulder on row one, clear the shoulder
-; before gravity. A leftward approach must turn to free the trailing
-; half. At the right wall only an upright pair can reach column 7.
-shaft_taps:     .byte 4,3,2,1,1,2,3,5
-shaft_lip:      .byte 9,10,11,12,11,12,13,14
+; A straight descent beyond a divider must clear every intervening
+; column before gravity reaches row one. A holds the taps available
+; (0..4), Y the board page. Preserve the landing row in X.
+can_cross:
+  sty tmp1
+  ldy #0
+  sty tmp0
+  ldy lx
+  cpy #4
+  bcs @right
+  ; Going left, after t shifts column 4-t is still occupied.
+  ; An upright target must also turn to free the trailing half.
+  eor #$FF
+  clc
+  adc #14                  ; exclusive stop at board index 13-t
+  sta tmp2
+  lda lo_
+  eor #1
+  lsr
+  tya
+  adc #9                   ; first column beyond this pair
+  tay
+@left:
+  cpy tmp2
+  bcs @ok
+  lda (tmp0),y
+  bne @blocked
+  iny
+  bne @left
+@right:
+  adc #10                  ; carry set: leftmost possible anchor 3+t
+  sta tmp2
+  tya
+  clc
+  adc #7
+  tay
+  cpy #14                  ; column seven requires a turn plus four shifts
+  beq @test
+@back:
+  cpy tmp2
+  bcc @ok
+@test:
+  lda (tmp0),y
+  bne @blocked
+  dey
+  bne @back
+@ok:
+  sec
+  rts
+@blocked:
+  clc
+  rts
 .endif
 bi_routes:
   lda py
@@ -2657,21 +2704,14 @@ bi_cand:
   stx bi_y
   cpx #0
   beq @ceiling
+  lda py
+  bne @geometry
   lda BI_TAPS
   cmp #5
   bcs @geometry
-  ldy lx
-  cmp ::P1::shaft_taps,y
+  ldy #>board
+  jsr ::P1::can_cross
   bcs @geometry
-  lda lo_
-  lsr
-  bcc @geometry
-  lda py
-  bne @geometry
-  lda ::P1::shaft_lip,y
-  tay
-  lda board,y
-  beq @geometry
   rts
 @ceiling:
   ldy lx

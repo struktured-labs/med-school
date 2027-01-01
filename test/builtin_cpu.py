@@ -298,6 +298,30 @@ def check_planned_locks(r,expected,case):
     assert counts == expected, (case,locks,counts)
 
 
+def check_divider_deadline():
+    # Two outside stacks offer a double. A full-height divider leaves
+    # one row to get past it. The third horizontal tap needs tick nine.
+    # When gravity wins that race, a single is still available inside.
+    r = Rom(ROM, LAB)
+    r.start_game(0,2,27,37,mode=3,speed2=2,boards=0,nocopro=True)
+    players = ("P1::","P2::")
+    for side in range(2):
+        for i in range(128):
+            y,x = divmod(i,8)
+            cell = 2+y%2 if x == 5 and y else 0
+            if x in (3,6,7) and y >= 13:
+                cell = 5
+            r.w(0x400+256*side+(i^(7*side)),cell)
+    start = r.nes.save()
+    for gear,remaining in ((5,3),(6,6)):
+        r.nes.load(start)
+        for p in players:
+            r.w(r.L[p+"speedups"],gear)
+        plan_pair(r,1,1,9,reaction=12)
+        check_planned_locks(r,[remaining]*2,("divider",gear))
+    print("PASS both CPUs cross the divider only when three shifts fit")
+
+
 def check_shaft_entry():
     # A flat approach to column 6 would catch on 7. Turn a tap
     # sooner and descend beside the lip, with either color on top.
@@ -509,6 +533,7 @@ def check_trigger_rows():
 
 
 check_trigger_rows()
+check_divider_deadline()
 check_shaft_entry()
 check_ceiling_timing()
 check_flat_pair()
