@@ -100,7 +100,7 @@ def check_incoming():
             assert game.nes[queue] == 0
             assert [game.nes[base+x] for x in cols] == colors
             game.step(0, 3)
-            expected[recv] = b"JUNK IN!"
+            expected[recv] = f"{count} GOT IN".encode()
             assert banners(game) == expected
     print("PASS VS queued attack counts, pause, result priority and delivery")
 
@@ -129,7 +129,7 @@ def check_immediate_delivery():
             game.w(0x500+x, 7)
         game.step(0, 4)
         assert [game.nes[0x500+x] for x in cols] == [7]*blocked + game.ram(0x39e, 2)[blocked:]
-        expected = b"JUNK IN!" if blocked < 2 else b" "*8
+        expected = f"{2-blocked} GOT IN".encode() if blocked < 2 else b" "*8
         assert banners(game) == [b" "*8, expected], (blocked,banners(game))
         if not blocked:
             pause(game, p2=True)
@@ -179,7 +179,7 @@ def check_interrupted_speed_notice():
         assert banners(game)[receiver] == b"JUNK   2"
         game.step(4*(1-receiver), 40, 4*receiver)
         assert game.r(player+"state") == 4  # junk in flight
-        assert banners(game)[receiver] == b"JUNK IN!"
+        assert banners(game)[receiver] == b"2 GOT IN"
         for _ in range(320):
             if game.r(player+"state") == 1 and not game.r(player+"throw_t"):
                 break

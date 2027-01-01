@@ -3336,10 +3336,16 @@ vs_banner:
 @delivery:
   ; A volley can be sent and delivered on the same tick, with no
   ; queued count ever drawn. Only announce halves that got through.
-  asl
-  bpl @blank
+  and #$1C
+  beq @blank
+  lsr
+  lsr
+  ora #'0'
+  sta hudbuf+21,x
+  inx
   ldy #(vs_delivery-vs_msgs)
-  bne @write
+  lda #7
+  bne @length
 @attack:
   ora #'0'
   sta hudbuf+28,x
@@ -3384,6 +3390,7 @@ vs_banner:
   ldy #(vs_top_out-vs_msgs)
 @write:
   lda #8
+@length:
   sta tmp0
 :
   lda vs_msgs,y
@@ -4636,7 +4643,7 @@ vs_msgs:
 speed_up_text: .byte "SPEED UP"
 vs_top_out: .byte "TOP OUT!"
 vs_tie: .byte "TIE > 1P"
-vs_delivery: .byte "JUNK IN!"
+vs_delivery: .byte " GOT IN"
 pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
