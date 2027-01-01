@@ -4536,6 +4536,7 @@ nt_vs:    .incbin "build/nt_vs.bin"
 .include "puzzle_data.inc"
 .include "field_data.inc"
 .include "puzzle.inc"
+.include "packed_history.inc"
 .include "lv20.inc"
 .include "menu_repeat.inc"
 

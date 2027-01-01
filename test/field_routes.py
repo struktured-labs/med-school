@@ -1,4 +1,5 @@
-"""Play every Fault Lines win with pad inputs and compare the settled boards."""
+"""Play every expansion win with pad inputs and compare settled boards."""
+import argparse
 import subprocess
 import tempfile
 from pathlib import Path
@@ -12,7 +13,7 @@ def replay(search, cases, times, mode):
     r = picker()
     if mode:
         r.press(BTN_START, gap=18)
-    for _ in range(4):
+    for _ in range(6):
         r.press(BTN_LEFT, gap=12)
     for i, case in enumerate(cases):
         r.press(BTN_RIGHT if i else BTN_A, gap=12)
@@ -39,13 +40,17 @@ def replay(search, cases, times, mode):
             grade = 5 + int(frames(r)*9 <= 10*times[i][mode])
             assert r.nes[0x781f] == grade, (i,mode,path,card)
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
-            assert r.nes[active_slot_base(r)+offset] == grade+128
+            if i < 36:
+                assert r.nes[active_slot_base(r)+offset] == grade+128
+            else:
+                value = r.nes[active_slot_base(r)+0xc0+mode*0x900+i-36+72*(i>=54)]
+                assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 288 and wrap SELECT within the completed file.
+    # Cold boot on case 324 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x1800))
-    assert r.ram(0x7813,4) == [16,2,35,5]
+    assert r.ram(0x7813,4) == [16,2,71,5]
     screen = nt(r,NT0)
-    assert b'#288' in screen and b'36/288' in screen
+    assert b'#324' in screen and b'72/324' in screen
     r.press(BTN_SEL,gap=12)
     assert b'ALL SOLVED' in nt(r,NT0)
     r.press(BTN_RIGHT,gap=10)
@@ -60,13 +65,17 @@ def replay(search, cases, times, mode):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--fall', choices=['normal', 'still', 'both'], default='both')
+    fall = parser.parse_args().fall
+    modes = {'normal': (0,), 'still': (1,), 'both': (0,1)}[fall]
     cases = gen_field.verify()
     times = [tuple(map(int,l.split())) for l in Path('src/field_frames.txt').read_text().splitlines()]
     with tempfile.TemporaryDirectory(dir='build') as tmp:
         binary = Path(tmp)/'robot'
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as search:
-            for mode in (0,1):
+            for mode in modes:
                 replay(search,cases,times,mode)
             search.stdin.close()
-    print('PASS',sum(len(r['wins']) for r in cases),'routes in both modes')
+    print('PASS',sum(len(r['wins']) for r in cases),'routes', fall)

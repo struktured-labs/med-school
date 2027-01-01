@@ -1,4 +1,4 @@
-"""Solve Fault Lines independently and time real controller paths in both modes."""
+"""Replay the fastest controller paths through every expansion case."""
 from pathlib import Path
 import subprocess
 import sys
@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 36 and search.returncode == 0
+    assert len(out) == 72 and search.returncode == 0
     return out
 
 
@@ -32,7 +32,7 @@ def replay(cases, results):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(4):
+        for _ in range(6):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):
@@ -59,19 +59,24 @@ def replay(cases, results):
                 grade = start+0xd4+i
                 high = start+0xe6+i
                 low = start+(0x72 if i<14 else 0xea)+i
-            else:
+            elif i < 36:
                 j = i-18
                 grade = base+0xabc+18*mode+j
                 high = base+(0x8fc if mode else 0x3fc)+j
                 low = base+0xae0+18*mode+j
                 if mode and j >= 14:
                     low = base+0x1bc+j-14
-            assert r.nes[grade] == 0x86, i
-            assert r.nes[high] == (total>>8)+2, i
-            assert r.nes[low] == total%256, i
+            if i < 36:
+                assert r.nes[grade] == 0x86, i
+                assert r.nes[high] == (total>>8)+2, i
+                assert r.nes[low] == total%256, i
+            else:
+                first = base+0xc0+mode*0x900+i-36+72*(i>=54)
+                g, a, b, c, d = [(r.nes[first+18*k]>>3)&15 for k in range(5)]
+                assert g == 14 and a+b*16 == (total>>8)+2 and c+d*16 == total%256, i
             assert r.nes[base+0x1d+mode*0x900] == i+1
             assert r.nes[base+0x1b]==i+1
-            assert not any(r.ram(base+0xc0+mode*0x900,252))
+            assert not any(v & 0x87 for v in r.ram(base+0xc0+mode*0x900,252))
             print('verified',mode,i+253,flush=True)
 
 

@@ -34,6 +34,15 @@ field_threshold:
   ora #2
 :
   tax
+  ; Bit 6 of the ID left the second ASL in carry. Mode selection
+  ; above only changes bit 1, so both tables can cross a page.
+  bcc :+
+  lda field_times+$100,x
+  sta trn_best
+  lda field_times+$101,x
+  sta trn_best+1
+  rts
+:
   lda field_times,x
   sta trn_best
   lda field_times+1,x

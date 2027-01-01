@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder):
+def check(core_path, old, new, folder, *, packed=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -109,6 +109,31 @@ def check(core_path, old, new, folder):
         core.retro_unload_game()
         data, buf = boot(new, final)
         assert snapshot(data)[1] == both
+        if packed:
+            # From case 1, go to STILL and open Forked Path 307. Keep the
+            # inputs slow enough to be ordinary taps on a physical pad.
+            tap(3)
+            for key in [6]*3+[8]:
+                tap(key)
+            run(42)
+            for key in [7]*3+[2]:
+                tap(key)
+            run(180)
+            for key in [8]+[7]*4+[2]:
+                tap(key)
+            run(280)
+            saved, expanded = snapshot(data)
+            assert expanded[0x1b] == 55 and expanded[0x91d] == 1
+            assert expanded[0x9c0] == slot[0x9c0] and expanded[0xc0] == both[0xc0]
+            values = [expanded[0x9c0+90+18*i] for i in range(5)]
+            assert all(v & 0x87 == 0 for v in values), values
+            grade, h0, h1, lo, hi = [v >> 3 for v in values]
+            # Identical pad trace on the headless regression core takes 659 frames.
+            assert grade == 13 and ((h0+16*h1-2)*256+lo+16*hi) == 659, values
+            core.retro_unload_game()
+            data, buf = boot(new, saved)
+            assert snapshot(data)[1] == expanded
+            print("PASS packed case 307, both case 1 records and reload")
         core.retro_unload_game()
         print("PASS boot, two controller solves and both save reloads")
     finally:
@@ -117,4 +142,4 @@ def check(core_path, old, new, folder):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
-        check(*sys.argv[1:], Path(tmp).resolve())
+        check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:])

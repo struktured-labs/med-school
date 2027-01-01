@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (288 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (324 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -87,12 +87,22 @@ puz_bucket:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne :+
-  ldx exp_puz_idx
-  cpx #FIELD_SET
-  lda exp_puz_diff
-  bcc @first
-  adc #2
-@first:
+  lda exp_puz_idx
+  jsr field_category
+  lda @base,x
+  clc
+  adc exp_puz_diff
+  rts
+@base: .byte 0,3,6,9
+field_category:
+  ldx #0
+@next:
+  cmp #FIELD_SET
+  bcc @done
+  sbc #FIELD_SET
+  inx
+  bne @next
+@done:
   rts
 :
   clc
@@ -108,9 +118,11 @@ puz_rules:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne :+
+@tier:
   cmp #3
   bcc @rule
   sbc #3
+  bcs @tier
 @rule:
   clc
   adc #60
@@ -152,6 +164,10 @@ puz_grade_at_y:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bne puz_classic_grade
+  cpy #PACK_START
+  bcc :+
+  jmp packed_grade
+:
   lda sram_slot_ptr+1
   jsr field_grade_ptr
   lda (exp_ui_ptr),y
@@ -292,8 +308,7 @@ puz_grades:
   bcc :+
 @empty:
   ; Y is the case ID on an unsolved entry. Solved grades take priority.
-  jsr puz_attempt_page
-  jsr b2_page_keep_x
+  jsr puz_high
   cmp #1
   bne @new
   lda #'!'
@@ -591,24 +606,21 @@ puz_pause_plan:
 
 puz_label:
   cpx #PUZ_FIELD
-  bne :++
+  bne @classic
   lda exp_puz_idx
-  cmp #FIELD_SET
-  bcc :+
-  lda #<@late
+  jsr field_category
+  lda @lo,x
   sta exp_ui_ptr
-  lda #>@late
+  lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@late: .byte "LATE BLOOM  ",0
-:
-  lda #<@field
-  sta exp_ui_ptr
-  lda #>@field
-  sta exp_ui_ptr+1
-  jmp b2_puts
+@lo: .byte <@field,<@late,<@pinch,<@fork
+@hi: .byte >@field,>@late,>@pinch,>@fork
 @field: .byte "FAULT LINES ",0
-:
+@late:  .byte "LATE BLOOM  ",0
+@pinch: .byte "PINCH POINT ",0
+@fork:  .byte "FORKED PATH ",0
+@classic:
   lda puz_text_offsets,x
 puz_text:
   clc
@@ -1098,32 +1110,17 @@ puz_find_in_filter:
 ; X counts down a filtered group, or starts above the full case count.
 puz_search:
   sta exp_tmp4
-  lda #PUZ_COUNT
-  sta exp_tmp3
+  ; Keep the 251-entry scan in one frame even on the last match.
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne @ready
-  lda exp_tmp4
-  sec
-  sbc #PUZ_COUNT-FIELD_COUNT
-  sta exp_tmp4
-  lda #FIELD_COUNT
-  sta exp_tmp3
-@ready:
-  jsr puz_grade_at_y
+  beq puz_field_search
+  jsr puz_classic_grade
 @find:
   iny
-  cpy exp_tmp3
+  cpy #PUZ_COUNT
   bcc :+
   ldy #0
 :
-  cpy #FIELD_SET
-  beq @update
-  cpy #0
-  bne @compare
-@update:
-  jsr puz_grade_at_y
-@compare:
   lda exp_tmp5
   bne @grade
   lda (exp_ui_ptr),y
@@ -1145,6 +1142,35 @@ puz_search:
   tay
   ldx #PUZ_PER_BUCKET
 @next:
+  dec exp_tmp4
+  bne @find
+  jmp puz_search_empty
+
+puz_field_search:
+  lda exp_tmp4
+  sec
+  sbc #PUZ_COUNT-FIELD_COUNT
+  sta exp_tmp4
+@find:
+  iny
+  cpy #FIELD_COUNT
+  bcc :+
+  ldy #0
+:
+  jsr puz_grade_at_y
+  ldx exp_tmp5
+  bne @improve
+  cmp #128
+  bcc puz_search_found
+  bcs @skip
+@improve:
+  cmp #128
+  bcc @skip
+  and #7
+  beq @skip
+  cmp #GR_S
+  bcc puz_search_found
+@skip:
   dec exp_tmp4
   bne @find
 puz_search_empty:
@@ -1174,9 +1200,8 @@ puz_split_case:
   cpx #PUZ_FIELD
   bne :+
   lda exp_puz_idx
-  cmp #FIELD_SET
-  bcc puz_split_tier
-  sbc #FIELD_SET
+  jsr field_category
+  ldx #PUZ_FIELD
   jmp puz_split_tier
 :
   lda exp_puz_idx
@@ -1332,9 +1357,10 @@ puz_adjust:
   cpx #PUZ_FIELD
   bne :+
   lda exp_puz_idx
-  cmp #FIELD_SET
-  bcc :+
-  inx
+  jsr field_category
+  txa
+  ora #PUZ_FIELD
+  tax
 :
   plp
   bcs @prev
@@ -1345,19 +1371,17 @@ puz_adjust:
 @cat:
   cmp #PUZ_FIELD
   bcc @original
-  bne @second
-  ldx #0
-  beq :+
-@second:
-  ldx #FIELD_SET
-:
+  tax
+  lda @start-PUZ_FIELD,x
+  tax
   stx exp_puz_idx
   lda #PUZ_FIELD
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,17,14,13,16
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,19,14,13,16,17,18
+@start:   .byte 0,18,36,54
 @normal:
   plp
   ldx @field,y
@@ -1408,8 +1432,7 @@ puz_bookmark:
   cpx exp_puz_idx
   bne @save
   ldy exp_puz_idx
-  jsr puz_attempt_page
-  jsr b2_page
+  jsr puz_high
   bne @done
 @save:
   jsr b2_begin_save
@@ -1426,6 +1449,19 @@ puz_bookmark:
   adc #1
   sta (exp_ui_ptr),y
   ldy exp_puz_idx
+  jsr packed_case
+  bcc @old
+  jsr packed_target
+  jsr packed_step
+  jsr packed_byte
+  bne @commit
+  ldy exp_puz_idx
+  jsr packed_step
+  lda #1
+  jsr packed_store
+@commit:
+  jmp sram_commit_save
+@old:
   jsr puz_attempt_page
   clc
   adc sram_target_ptr+1

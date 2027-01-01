@@ -81,12 +81,12 @@ b2_solved_streak:
   ldy #SV_FIELD_SOLVED
   clc
   adc (exp_ui_ptr),y
-  jsr puz_count_288
+  jsr puz_count_324
   lda #'/'
   sta PPUDATA
-  lda #<288
+  lda #<324
   sec
-  jsr puz_count_288
+  jsr puz_count_324
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
@@ -94,13 +94,12 @@ b2_put_streak:
   jsr b2_puzzle_byte
   jmp ui_put_count
 
-; A plus carry * 256. An overflow is always in 256..288.
-puz_count_288:
+; A plus carry * 256. An overflow is always in 256..324.
+puz_count_324:
   bcc :+
   ldx #'2'
-  stx PPUDATA
   adc #55
-  jmp ui_put2d
+  jmp ui_hundreds
 :
   jmp ui_put_count
 
@@ -398,9 +397,9 @@ puz_time_low:
   bcc @first
   ldx puz_page
   beq @lateNormal
-  cpy #FIELD_COUNT-4
+  cpy #PACK_START-4
   bcc @lateStill
-  ldx #<LATE_END-(FIELD_COUNT-4)
+  ldx #<LATE_END-(PACK_START-4)
   adc #>LATE_END-1
   bne @set
 @lateNormal:
@@ -445,15 +444,25 @@ puz_read_best:
   lda sram_status
   bpl @blank
   ldy exp_puz_idx
-  jsr puz_attempt_page
-  jsr b2_page
+  jsr puz_high
   sec
   sbc #2
   bcc @blank
   sta trn_best+1
+  ldy exp_puz_idx
+  jsr packed_case
+  bcc @regular
+  ldy exp_puz_idx
+  jsr packed_step
+  jsr packed_step
+  jsr packed_step
+  jsr packed_byte
+  jmp @low
+@regular:
   lda sram_slot_ptr+1
   jsr puz_time_low
   lda (exp_ui_ptr),y
+@low:
   sta trn_best
   sec
   rts
@@ -607,6 +616,19 @@ exp_save_puzzle_b2:
   lda trn_faster
   beq @streak
   ldy exp_puz_idx
+  jsr packed_case
+  bcc @regularTime
+  jsr packed_target
+  jsr packed_step
+  lda gframe+1
+  clc
+  adc #2
+  jsr packed_store
+  jsr packed_step
+  lda gframe
+  jsr packed_store
+  jmp @restore
+@regularTime:
   jsr puz_attempt_page
   clc
   adc sram_target_ptr+1
@@ -618,6 +640,7 @@ exp_save_puzzle_b2:
   jsr puz_time_low
   lda gframe
   sta (exp_ui_ptr),y
+@restore:
   lda #0
   sta exp_ui_ptr
   lda sram_target_ptr+1
@@ -676,6 +699,20 @@ exp_save_puzzle_b2:
   cpx #PUZ_FIELD
   bne :+
   ldy exp_puz_idx
+  cpy #PACK_START
+  bcc @earlyField
+  jsr packed_target
+  jsr packed_read_grade
+  sta exp_tmp1
+  and #7
+  cmp exp_grade
+  bcs @keepPacked
+  lda exp_grade
+@keepPacked:
+  ora #8
+  jsr packed_put
+  jmp @count
+@earlyField:
   lda sram_target_ptr+1
   jsr field_grade_ptr
   jmp @write
@@ -693,8 +730,12 @@ exp_save_puzzle_b2:
   bcs @keep_g
   lda exp_grade
 @keep_g:
+  eor exp_tmp1
+  and #7
+  eor exp_tmp1
   ora #$80                 ; bit7 = solved
   sta (exp_ui_ptr),y
+@count:
   ; If newly solved (old bit7 == 0), increment SV_PUZ_SOLVED
   lda exp_tmp1
   bmi @commit
@@ -873,7 +914,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/252 STREAK: XXX
+  ; Row 24: SOLVED: XXX/324 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 
@@ -900,6 +941,7 @@ records_totals:
   ldx #0
 @count:
   lda (exp_ui_ptr),y
+  and #$87
   cmp #$86
   bne :+
   inx
@@ -932,7 +974,7 @@ records_totals:
 
   jmp screen_on
 
-; X counts the corresponding classic table. FIELD_COUNT grades
+; X counts the corresponding classic table. FIELD_SET grades
 ; start at $D4, immediately followed by the attempted/time bytes.
 field_count:
   txa
@@ -948,6 +990,7 @@ field_count:
   ldx #0
 @grade:
   lda (exp_ui_ptr),y
+  and #$87
   cmp #$86
   bne :+
   inx
@@ -959,13 +1002,24 @@ field_count:
   jsr field_grade_ptr
 @lateGrade:
   lda (exp_ui_ptr),y
+  and #$87
+  cmp #$86
+  bne :+
+  inx
+:
+  iny
+  cpy #PACK_START
+  bcc @lateGrade
+@newGrade:
+  jsr packed_active
+  jsr packed_read_grade
   cmp #$86
   bne :+
   inx
 :
   iny
   cpy #FIELD_COUNT
-  bcc @lateGrade
+  bcc @newGrade
   bcs @sum
 @clocks:
   lda #FIELD_HIGH
@@ -1001,12 +1055,24 @@ field_count:
 :
   dey
   bpl @lateTime
+  ; A win in the packed file always has a time. Grade and PB are
+  ; committed in one slot and there are no pre-clock packed saves.
+  ldy #PACK_START
+@newTime:
+  jsr packed_active
+  jsr packed_read_grade
+  bpl :+
+  inx
+:
+  iny
+  cpy #FIELD_COUNT
+  bcc @newTime
 @sum:
   stx exp_tmp0
   pla
   clc
   adc exp_tmp0
-  jmp puz_count_288
+  jmp puz_count_324
 
 b2_puzzle_byte:
   lda puz_page

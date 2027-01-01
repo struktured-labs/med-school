@@ -465,10 +465,10 @@ def menu_chr():
     return mt
 
 
-# Cartoon professor tutor (Training / Puzzle), original hand-drawn 16x24, two poses.
+# Cartoon professor tutor (Training / Puzzle), original hand-drawn 16x24, three poses.
 # Head rows: 1 auburn hair, 2 skin, 3 outline/glasses (sprite palette 2).
 # Body row: 1 coat shade, 2 white coat, 3 teal scrubs/stethoscope (sprite palette 3).
-# idle $F4-$F9, cheering $FA-$FF (TL TR ML MR BL BR).
+# All poses share hair. The worried pose also shares the neutral coat.
 TUTOR_POSES = [
  ('IDLE', [
   ".....11...11....",
@@ -496,15 +496,17 @@ TUTOR_POSES = [
   ".21122222222212.",
   ".11122222222111.",
  ]),
+ ('WORRIED', [
+  "...3333333333.3.",
+  "..33223332233.3.",
+  "..32332233223.3.",
+  "..33332233333.3.",
+  "..23223332232.3.",
+  "...32322232333..",
+  "...332222233....",
+  ".....3223.......",
+ ]),
  ('CHEER', [
-  ".....11...11....",
-  "...1.111.111.1..",
-  "..1111111111111.",
-  ".11111111111111.",
-  ".11111111111111.",
-  "..111111111111..",
-  "..112222222211..",
-  "..321222222123..",
   "..33333333333.3.",
   "..33332233323.3.",
   "..32332233223.3.",
@@ -523,11 +525,11 @@ TUTOR_POSES = [
   "..111222222111..",
  ]),
 ]
-for _n, (_name, _rows) in enumerate(TUTOR_POSES):
-    assert len(_rows) == 24 and all(len(r) == 16 for r in _rows), _name
-    for _q in range(6):
+for (_base, _height), (_name, _rows) in zip(((0xF4,24),(0xFA,8),(0xFC,16)), TUTOR_POSES, strict=True):
+    assert len(_rows) == _height and all(len(r) == 16 for r in _rows), _name
+    for _q in range(_height // 4):
         _oy, _ox = (_q // 2) * 8, (_q % 2) * 8
-        art(0xF4 + _n * 6 + _q, [_rows[_oy + y][_ox:_ox + 8] for y in range(8)])
+        art(_base + _q, [_rows[_oy + y][_ox:_ox + 8] for y in range(8)])
 
 def embed_times(out):
     # One unused gameplay tile, then unused menu highlight slots.

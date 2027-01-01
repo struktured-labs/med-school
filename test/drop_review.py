@@ -92,8 +92,8 @@ def check_actions(r, puzzle):
     start = 13*32+5
     assert nt(r,NT0)[start:start+len(label)+1] == label + (mark if passed else b"-")
     assert b"BEST GRADE" not in nt(r,NT0)
-    tile = 0xFA if passed else 0xF4
-    assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]
+    tile = 0xFC if passed else 0xFA
+    assert r.ram(0x208,8) == [79,tile,2,208,79,tile+1,2,216]
     # Enter review and use its displayed action on the second pad.
     r.press(BTN_UP, gap=14)
     keys = b"A:NEXT" if passed else b"A/SEL RETRY"
@@ -244,7 +244,7 @@ def check_case(pid, miss, late=False):
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(18-pid//18):
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(20-pid//18):
         tap(btn)
     if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
@@ -328,7 +328,7 @@ def check_blocked_spawn():
             select_lesson(r,14)
         else:
             to_menu(r)
-            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*7+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*9+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
                 r.press(key,hold=2,gap=16)
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)

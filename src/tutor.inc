@@ -1,6 +1,6 @@
 ; =====================================================================
 ;  Cartoon professor tutor avatar (Training Mode + Puzzle Mode)
-;  Original art: 16x24 (2x3 tiles), two poses, CHR sprite tiles $F4-$FF.
+;  Original art: 16x24 (2x3 tiles), three poses, CHR sprite tiles $F4-$FF.
 ;    idle/talking  $F4 TL $F5 TR $F6 ML $F7 MR $F8 BL $F9 BR
 ;    cheering      $FA TL $FB TR $FC ML $FD MR $FE BL $FF BR
 ;  Head rows use sprite palette 2, body row sprite palette 3. Those two
@@ -112,6 +112,16 @@ tutor_card:
   sta exp_tmp4
   ldx #208
   ldy #72
+  jsr @place
+  lda exp_result
+  lsr
+  bcs :+                    ; result 1 cheers, 2 looks worried
+  ldx #$FA
+  stx oam+9
+  inx
+  stx oam+13
+:
+  rts
 @place:
   stx exp_tmp1
   ldx #0
@@ -124,6 +134,12 @@ tutor_emit:
   adc exp_tmp2
   sta oam,x
   lda exp_tmp4
+  cpy #2
+  bcs :+
+  cmp #$FA
+  bcc :+
+  sbc #6                   ; cheering uses the same hair
+:
   sta oam+1,x
   inc exp_tmp4
   cpy #4

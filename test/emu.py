@@ -69,10 +69,12 @@ class Rom:
 
 def check_tutor(r, left, top, *, cheering=False, first_sprite=0):
     """Check six OAM entries and the visible colors of both sprite palettes."""
-    tile = 0xFA if cheering else 0xF4
+    face = 0xFC if cheering else 0xFA if top == 72 else 0xF6
+    coat = 0xFE if cheering else 0xF8
     for i in range(6):
         sprite = r.ram(0x200 + 4 * (first_sprite + i), 4)
-        expected = [top - 1 + 8 * (i // 2), tile + i, 2 if i < 4 else 3, left + 8 * (i % 2)]
+        tile = (0xF4,face,coat)[i//2] + i%2
+        expected = [top - 1 + 8 * (i // 2), tile, 2 if i < 4 else 3, left + 8 * (i % 2)]
         assert sprite == expected, (i, sprite, expected)
     # PPU palette RAM in cynes save states. Skip mirrored transparent entries.
     palette = bytes(r.nes.save())[13545:13577]
@@ -84,7 +86,7 @@ def check_next_box(r):
     """Check actual OAM bounds against the label, both halves and frame."""
     left = r.nes[0x243]
     top = r.nes[0x240]+1
-    cheering = r.nes[0x241] == 0xFA
+    cheering = r.nes[0x249] == 0xFC
     check_tutor(r,left,top,cheering=cheering,first_sprite=16)
     # NEXT occupies y=32..39. The inner right and bottom edges
     # are x=231 and y=71, even at the extremes of the bounce.

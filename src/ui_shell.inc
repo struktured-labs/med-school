@@ -204,10 +204,9 @@ ui_numbered_case:
   cpx #PUZ_FIELD
   bne ui_one_based
   ldx #'2'
-  stx PPUDATA
   clc
   adc #53
-  jmp ui_put2d
+  jmp ui_hundreds
 ui_one_based:
   clc
   adc #1
@@ -215,11 +214,14 @@ ui_put_count:
   cmp #100
   bcc ui_put2d
   ldx #'0'
-@hundreds:
+ui_hundreds:
+  cmp #100
+  bcc @put
   inx
   sbc #100
   cmp #100
-  bcs @hundreds
+  bcs ui_hundreds
+@put:
   stx PPUDATA
 ; Reuse the same decimal conversion as the live HUD. Y is preserved.
 ui_put2d:
