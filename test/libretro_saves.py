@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder, *, packed=False, extended=False):
+def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -73,6 +73,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False):
             tap(key)
         return data, buf
 
+    assert not (wide and (packed or extended))
     extension = bytes((i*13+i//256)&255 for i in range(512))
     promoted = False
 
@@ -132,11 +133,43 @@ def check(core_path, old, new, folder, *, packed=False, extended=False):
         core.retro_unload_game()
         data, buf = boot(new, final)
         assert snapshot(data)[1] == both
+        if wide:
+            # Case 451, normal save upgraded by the actual STILL bookmark.
+            tap(3)
+            for key in [6,6,6,8]:
+                tap(key)
+            run(50)
+            expected = bytearray(512)
+            expected[306] = 1
+            extension = bytes(expected)
+            promoted = True
+            pending, attempt = snapshot(data)
+            assert attempt[0x1b] == 199
+            for key in [6,2]:
+                tap(key)
+            run(240)
+            for key in [6,8,2]:
+                tap(key)
+            run(300)
+            saved = c.string_at(data,8192)
+            start = 0x1900+512*saved[0x1801]
+            ticks = int.from_bytes(saved[start+306:start+308],"big")-512
+            assert 0 < ticks < 1500, ticks
+            expected[0] = 13<<4
+            expected[306:308] = (ticks+512).to_bytes(2,"big")
+            extension = bytes(expected)
+            saved, solved = snapshot(data)
+            assert solved[0x91d] == 1 and solved[0xc0] == both[0xc0]
+            assert solved[0x9c0] == both[0x9c0]
+            core.retro_unload_game()
+            data, buf = boot(new, saved)
+            assert snapshot(data)[1] == solved
+            print("PASS case 451 controller promotion, solve and reload", ticks)
         if packed:
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*10+[8]:
+            for key in [6]*11+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:
@@ -188,4 +221,4 @@ def check(core_path, old, new, folder, *, packed=False, extended=False):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:],
-              extended="--extended" in sys.argv[4:])
+              extended="--extended" in sys.argv[4:], wide="--wide" in sys.argv[4:])

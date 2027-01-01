@@ -1381,19 +1381,9 @@ def replay_buckets(recs, sols):
     # Mixed gauntlet: replay the first success and confirm that it
     # neither skips a category nor credits the step a second time.
     tap(BTN_B)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
-    tap(BTN_RIGHT)
+    from catalog import EXTRA
+    for _ in range(EXTRA//18 + 2):
+        tap(BTN_RIGHT)
     assert r.nes[0x7813] == 15
     selected = None
     for step in (0, 0, 1, 2, 3, 4):
@@ -1543,7 +1533,7 @@ def main():
     assert r.nes[0x7813] == 16 and 72 <= r.nes[0x7815] < 90
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # High Wire
     assert r.nes[0x7813] == 16 and 90 <= r.nes[0x7815] < 108
-    for start in (108,126,144,162,180):
+    for start in (108,126,144,162,180,198):
         r.press(BTN_RIGHT, gap=10)
         assert r.nes[0x7813] == 16 and start <= r.nes[0x7815] < start+18
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Random

@@ -38,6 +38,7 @@ sram_status      = $7800       ; bit7=present, bit2=inited, bit1=B valid, bit0=A
 sram_active      = $7801       ; 0 = Slot A active, 1 = Slot B active
 sram_gen         = $7802       ; [2] active generation counter (LE)
 sram_target_version = $7804 ; inherited at begin, promoted only by extension writes
+sram_active_version = $7805
 sram_valid_a     = $7808       ; 0 or 1
 sram_valid_b     = $7809       ; 0 or 1
 sram_slot_ptr    = $780A       ; [2] active slot base ($6000 or $6C00)
@@ -356,6 +357,9 @@ sram_load_active_meta:
   jsr sram_set_ptr_slot
   stx sram_slot_ptr
   sta sram_slot_ptr+1
+  ldy #4
+  lda (ptr),y
+  sta sram_active_version
   ldy #6
   lda (ptr),y
   sta sram_gen

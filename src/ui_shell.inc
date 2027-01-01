@@ -206,6 +206,10 @@ ui_numbered_case:
   ldx #'2'
   clc
   adc #53
+  bcc :+
+  ldx #'4'
+  adc #55                  ; wrap adds 256, write 400 + residual
+:
   jmp ui_hundreds
 ui_one_based:
   clc

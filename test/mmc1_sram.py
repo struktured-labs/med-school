@@ -38,17 +38,19 @@ def write_sram(r, addr, data: bytes):
 def slot_crc_python(r, base):
     hdr = read_sram(r, base, 10)
     pay = read_sram(r, base + 0x10, PAYLOAD_LEN)
+    if hdr[4] == 2:
+        pay += read_sram(r,0x7900 if base == SLOT_A else 0x7b00,512)
     return crc16_ccitt_false(hdr + pay)
 
-def verify_slot(r, base, expect_gen=None):
+def verify_slot(r, base, expect_gen=None, version=1):
     hdr = read_sram(r, base, 16)
     assert hdr[0:4] == b"MSAV", f"bad magic at {base:#x}: {hdr[0:4]!r}"
-    assert hdr[4] == 1, f"bad version: {hdr[4]}"
+    assert hdr[4] == version, f"bad version: {hdr[4]}"
     gen = hdr[6] | (hdr[7] << 8)
     plen = hdr[8] | (hdr[9] << 8)
     stored_crc = hdr[10] | (hdr[11] << 8)
     commit = hdr[12:16]
-    assert plen == PAYLOAD_LEN, f"bad len: {plen:#x}"
+    assert plen == PAYLOAD_LEN + 512*(version-1), f"bad len: {plen:#x}"
     assert commit == b"OK!\x00", f"bad commit: {commit!r}"
     calc_crc = slot_crc_python(r, base)
     assert stored_crc == calc_crc, f"CRC mismatch at {base:#x}: stored={stored_crc:#06x} calc={calc_crc:#06x}"

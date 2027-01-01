@@ -54,6 +54,8 @@ def cross_record(r,base,mode,index):
 
 def fixture(total=TOTAL):
     r = picker()
+    if total > 450:
+        write_sram(r,0x7900+512*r.nes[0x7801],bytes(512))
     base = active_slot_base(r)
     for mode in (0,1):
         page = base+mode*0x900
@@ -85,6 +87,11 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 450:
+                start = 0x7900 + 512*r.nes[0x7801]
+                j = i-450
+                r.w(start+j,r.nes[start+j] | ((8+mark) << (4*mode)))
+                write_sram(r,start+102+mode*204+2*j,bytes((hi,lo)))
             elif i >= 432:
                 value = ((8+mark)<<16) | (clock+512)
                 for a,mask,n,shift in cross_cells(mode,i-432):
@@ -105,8 +112,11 @@ def fixture(total=TOTAL):
                 offset = 0x80+4*j+256*((j>=16)+(j>=64))
                 for k,n in enumerate((hi//16,hi%16,lo//16,lo%16)):
                     r.w(side+offset+k,n<<4 | (1,4,3,2)[k])
+    if total > 450:
+        r.w(base+4,2)
+        r.w(base+9,13)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
-    return read_sram(r,0x6000,0x1800)
+    return read_sram(r,0x6000,0x2000)
 
 
 def walk(direction):

@@ -14,7 +14,9 @@ TAIL_START = FLAG_START + 14
 .assert FLAG_START = PAIR_START+5, error, "paired clock boundary"
 CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
-.assert FIELD_COUNT <= CROSS_LAST+1, error, "packed clock capacity"
+EXT_START = CROSS_LAST+1
+EXT_CAPACITY = 102
+.assert FIELD_COUNT <= EXT_START+EXT_CAPACITY, error, "extended clock capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -39,10 +41,36 @@ packed_read_grade:
   and #$87             ; return the sign of the grade even for zero
   rts
 
+ext_active:
+  lda sram_active
+ext_grade_ptr:
+  asl
+  clc
+  adc #>SRAM_EXT_A-1
+  sta exp_ui_ptr+1
+  lda #<-EXT_START
+  sta exp_ui_ptr
+  rts
 packed_active:
+  cpy #EXT_START
+  bcc :+
+  lda sram_active_version
+  cmp #SRAM_EXT_VERSION
+  beq ext_active
+  lda #<(ext_blank-EXT_START)
+  sta exp_ui_ptr
+  lda #>(ext_blank-EXT_START)
+  sta exp_ui_ptr+1
+  rts
+:
   lda sram_slot_ptr+1
   bne packed_ptr
 packed_target:
+  cpy #EXT_START
+  bcc :+
+  lda sram_target
+  jmp ext_grade_ptr
+:
   lda sram_target_ptr+1
 packed_ptr:
   cpy #CROSS_START
@@ -111,6 +139,10 @@ packed_byte:
   ora exp_tmp2
   rts
 packed_nibble:
+  cpy #EXT_START
+  bcc :+
+  jmp ext_grade
+:
   cpy #CROSS_START
   bcc :+
   cpy #CROSS_LAST
@@ -134,6 +166,10 @@ packed_store:
   lsr
   lsr
 packed_put:
+  cpy #EXT_START
+  bcc :+
+  jmp ext_store_grade
+:
   cpy #CROSS_START
   bcc :+
   cpy #CROSS_LAST
@@ -166,6 +202,10 @@ puz_high:
 ; independent of the last Training session. Only the inactive slot
 ; is ever written. The four low nibbles still belong to Training.
 split_high:
+  cpy #EXT_START
+  bcc :+
+  jmp ext_high
+:
   cpy #CROSS_START
   bcc :+
   cpy #CROSS_LAST
@@ -286,6 +326,10 @@ split_put:
   rts
 
 split_attempt:
+  cpy #EXT_START
+  bcc :+
+  jmp ext_attempt
+:
   cpy #CROSS_START
   bcc :+
   cpy #CROSS_LAST
@@ -315,6 +359,10 @@ split_attempt:
   jmp sram_commit_save
 
 split_save_time:
+  cpy #EXT_START
+  bcc :+
+  jmp ext_save
+:
   cpy #CROSS_START
   bcc :+
   cpy #CROSS_LAST
@@ -643,3 +691,95 @@ cross_write:
   lsr
   lsr
   jmp cross_put
+
+; Version 2. One grade byte per case (low NORMAL, high STILL),
+; followed by the two separate arrays of high/low clock pairs.
+; All three tables are indexed relative to case 451.
+.assert 5*EXT_CAPACITY <= SRAM_EXT_SIZE, error, "extension overflow"
+ext_blank: .res FIELD_COUNT-EXT_START,0
+ext_grade:
+  lda puz_page
+  beq @low
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  rts
+@low:
+  lda (exp_ui_ptr),y
+  and #15
+  rts
+ext_store_grade:
+  ldx puz_page
+  beq @low
+  asl
+  asl
+  asl
+  asl
+  eor (exp_ui_ptr),y
+  and #$F0
+  jmp @write
+@low:
+  eor (exp_ui_ptr),y
+  and #15
+@write:
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  rts
+
+ext_high:
+  lda sram_active_version
+  cmp #SRAM_EXT_VERSION
+  beq :+
+  lda #0
+  rts
+:
+  lda sram_active
+  jsr ext_clock
+  lda (exp_ui_ptr),y
+  rts
+ext_clock:
+  asl
+  clc
+  adc #>SRAM_EXT_A
+  sta exp_ui_ptr+1
+  lda puz_page
+  beq @normal
+  inc exp_ui_ptr+1
+  lda #<(3*EXT_CAPACITY)
+  bne @index
+@normal:
+  lda #EXT_CAPACITY
+@index:
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #EXT_START
+  asl
+  tay
+  rts
+ext_attempt:
+  ldy #4
+  ldx #EXTEND_VECTOR
+  jsr bank_call_y
+  ldy exp_puz_idx
+  lda sram_target
+  jsr ext_clock
+  lda (exp_ui_ptr),y
+  bne :+
+  lda #1
+  sta (exp_ui_ptr),y
+:
+  jmp sram_commit_save
+ext_save:
+  lda sram_target
+  jsr ext_clock
+  lda gframe+1
+  clc
+  adc #2
+  sta (exp_ui_ptr),y
+  iny
+  lda gframe
+  sta (exp_ui_ptr),y
+  rts

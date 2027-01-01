@@ -44,7 +44,8 @@ def verify():
     cases += json.loads(Path("test/fuse_cases.json").read_text())
     cases += json.loads(Path("test/anchor_cases.json").read_text())
     cases += json.loads(Path("test/cross_cases.json").read_text())
-    assert len(cases) == 198
+    cases += json.loads(Path("test/flank_cases.json").read_text())
+    assert len(cases) == 216
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -94,6 +95,9 @@ def verify():
                 approaches.add(tucked)
             elif 126 <= i < 144:
                 assert cascades >= 2
+            elif i >= 198:
+                if peak > 1:
+                    approaches.add("cascade")
             elif i >= 180:
                 if simultaneous:
                     approaches.add("together")
@@ -119,7 +123,15 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 180:
+        if i >= 198:
+            # The two flanks offer genuinely different starts. A tempting
+            # first germ clear strands the rest beyond par.
+            openings = {w[0] for w in wins}
+            assert max(p[0] for p in openings)-min(p[0] for p in openings) >= 4
+            assert "cascade" in approaches
+            assert any(gp.count_viruses(gp.lock_capsule(b,q[0],*pose)[0]) <
+                       gp.count_viruses(b) for pose in legal-openings)
+        elif i >= 180:
             assert approaches == {"together", "cascade"}, i
         elif i >= 144:
             assert approaches == {"clear", "setup"}, i
@@ -165,7 +177,7 @@ def generate(cases, times):
     assert len(times) == len(cases)
     for normal, still in times:
         out.append(f'  .word {normal*10//9}, {still*10//9}')
-    out += ['.segment "BANK3_RO"']
+    out += ['.segment "BANK5_RO"']
     for name, prefix in [('lo','<'), ('hi','>')]:
         out.append(f'field_{name}: .byte ' + ','.join(f'{prefix}field_{i}' for i in range(len(cases))))
     sizes = []

@@ -1,4 +1,5 @@
 """Follow a legal winning prefix, then miss the last lock on each expansion board."""
+import argparse
 from field import gen_field
 from puzzle_mode import play_route
 from still import (picker, wait_pair, result, pose, active_slot_base, nt, NT0, gp,
@@ -50,7 +51,7 @@ def miss(r, case, index, still):
     return left
 
 
-def check(cases, still):
+def check(cases, still, offset=0):
     r = picker()
     if still:
         r.press(BTN_START,gap=18)
@@ -59,7 +60,7 @@ def check(cases, still):
     for _ in range(len(cases)//18+2):
         tap(BTN_LEFT)
     singles = 0
-    for index,case in enumerate(cases):
+    for index,case in enumerate(cases,offset):
         if index % 18 == 0:
             tap(BTN_DOWN)
         if index % 6 == 0:
@@ -79,6 +80,10 @@ def check(cases, still):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--latest',action='store_true',help='replay only the newest set')
+    args = parser.parse_args()
     cases = gen_field.verify()
+    offset = len(cases)-18 if args.latest else 0
     for mode in (0,1):
-        check(cases,mode)
+        check(cases[offset:],mode,offset)

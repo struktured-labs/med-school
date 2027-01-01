@@ -22,7 +22,7 @@ def empty_training():
                 r.w(addr+n,r.nes[addr+n] & ~mask)
         write_sram(r,base+side+0x15,b'\0\0')
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,'little'))
-    return read_sram(r,0x6000,0x1800), bytearray(read_sram(r,base,0xc00))
+    return read_sram(r,0x6000,0x2000), bytearray(read_sram(r,base,0xc00))
 
 
 def sweep(mirror):
@@ -70,7 +70,9 @@ def sweep(mirror):
         slot = side + (REVISED[i][2] if i in REVISED else 0x280+2*i)
         expected[slot:slot+2] = frames(r).to_bytes(2,'little')
         base = active_slot_base(r)
-        verify_slot(r,base)
+        verify_slot(r,base,version=2)
+        ext = 0x1900 + 512*r.nes[0x7801]
+        assert read_sram(r,0x6000+ext,512) == image[0x1900:0x1b00]
         actual = read_sram(r,base,0xc00)
         assert actual[16:] == expected[16:], (mirror,i,[(hex(k),actual[k],expected[k])
             for k in range(16,0xc00) if actual[k] != expected[k]][:12])

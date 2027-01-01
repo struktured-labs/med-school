@@ -10,14 +10,14 @@ from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_L
                    BTN_RIGHT, BTN_A, BTN_B, BTN_SEL, nt, NT0, gp)
 
 
-def replay(search, cases, times, mode):
+def replay(search, cases, times, mode, start=0):
     r = picker()
     if mode:
         r.press(BTN_START, gap=18)
-    for _ in range(13):
+    for _ in range((len(cases)-start)//18+2):
         r.press(BTN_LEFT, gap=12)
-    for i, case in enumerate(cases):
-        r.press(BTN_RIGHT if i else BTN_A, gap=12)
+    for i, case in enumerate(cases[start:],start):
+        r.press(BTN_RIGHT if i>start else BTN_A, gap=12)
         initial = r.nes.save()
         for path in case['wins']:
             r.nes.load(initial)
@@ -43,6 +43,9 @@ def replay(search, cases, times, mode):
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
+            elif i>=198:
+                ext = 0x7900+512*r.nes[0x7801]
+                assert (r.nes[ext+i-198] >> (4*mode)) & 15 == grade+8
             elif i>=180:
                 assert cross_record(r,active_slot_base(r),mode,i-180) >> 16 == grade+8
             else:
@@ -52,11 +55,15 @@ def replay(search, cases, times, mode):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 450 and wrap SELECT within the completed file.
-    r = picker(r.ram(0x6000,0x1800))
-    assert r.ram(0x7813,4) == [16,2,197,5]
+    # Cold boot on case 468 and wrap SELECT within the completed file.
+    r = picker(r.ram(0x6000,0x2000))
+    assert r.ram(0x7813,4) == [16,2,215,5]
     screen = nt(r,NT0)
-    assert b'#450' in screen and b'198/450' in screen
+    assert b'#468' in screen and f'{len(cases)-start}/468'.encode() in screen, screen[448:480]
+    if start:
+        r.press(BTN_SEL,gap=12)
+        assert b'#253 (-)' in nt(r,NT0)
+        return
     r.press(BTN_SEL,gap=12)
     assert b'ALL SOLVED' in nt(r,NT0)
     r.press(BTN_RIGHT,gap=10)
@@ -66,7 +73,7 @@ def replay(search, cases, times, mode):
     assert r.nes[0x7813] == 0
     r.press(BTN_A,gap=12)
     wait_pair(r)
-    r = picker(r.ram(0x6000,0x1800))
+    r = picker(r.ram(0x6000,0x2000))
     assert r.nes[0x7813] == 0 and b'(!)' in nt(r,NT0)
 
 
@@ -75,10 +82,12 @@ if __name__ == '__main__':
     parser.add_argument('--fall', choices=['normal', 'still', 'both'], default='both')
     parser.add_argument('--half', choices=['even','odd'],
                         help="run both halves separately to divide a long controller audit")
+    parser.add_argument('--latest',action='store_true',help='replay only the newest set')
     args = parser.parse_args()
     fall = args.fall
     modes = {'normal': (0,), 'still': (1,), 'both': (0,1)}[fall]
     cases = gen_field.verify()
+    start = len(cases)-18 if args.latest else 0
     if args.half:
         # The solver requires two distinct winning opening columns. Both
         # workers therefore play every case and check their own cold reload.
@@ -91,6 +100,6 @@ if __name__ == '__main__':
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as search:
             for mode in modes:
-                replay(search,cases,times,mode)
+                replay(search,cases,times,mode,start)
             search.stdin.close()
-    print('PASS',sum(len(r['wins']) for r in cases),'routes', fall, args.half or 'all')
+    print('PASS',sum(len(r['wins']) for r in cases[start:]),'routes', fall, args.half or 'all')

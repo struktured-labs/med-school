@@ -63,7 +63,7 @@ def fixture(tmp):
     main = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
                                                   ".word nmi, capacity_reset, irq")
     field = Path("src/field_data.inc").read_text()
-    table = 'field_times:\n  .repeat 198, i\n    .word 101+i, 601+i\n  .endrepeat\n'
+    table = 'field_times:\n  .repeat 216, i\n    .word 101+i, 601+i\n  .endrepeat\n'
     field = field[:field.index("field_times:")] + table + field[field.index('.segment',field.index("field_times:")):]
     source = main.replace('.include "field_data.inc"',field)
     (tmp/"test.s").write_text(source+HARNESS)
@@ -129,6 +129,6 @@ if __name__ == "__main__":
         r = fixture(Path(folder))
         history(r)
         for mode in (0,1):
-            for index in range(198):
+            for index in range(216):
                 invoke(r,1,index,mode,101+index+500*mode)
-        print("PASS 396 expansion thresholds through case 450")
+        print("PASS 432 expansion thresholds through case 468")

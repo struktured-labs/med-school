@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 198 and search.returncode == 0
+    assert len(out) == 216 and search.returncode == 0
     return out
 
 
@@ -33,7 +33,7 @@ def replay(cases, results):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(13):
+        for _ in range(14):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):
@@ -54,7 +54,7 @@ def replay(cases, results):
             assert str(253+i).encode() in card, (i,card)
             assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
             base = active_slot_base(r)
-            verify_slot(r, base)
+            verify_slot(r, base, version=2 if i>=198 else 1)
             start = base+0x300+mode*0x400
             if i < 18:
                 grade = start+0xd4+i
@@ -71,6 +71,12 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 198:
+                ext = 0x7900+512*r.nes[0x7801]
+                j = i-198
+                assert r.nes[ext+j] == 14 << (4*mode)
+                addr = ext+102+mode*204+2*j
+                assert r.ram(addr,2) == [(total>>8)+2,total%256]
             elif i >= 180:
                 assert cross_record(r,base,mode,i-180) == (14<<16)+total+512
             elif i >= 162:
