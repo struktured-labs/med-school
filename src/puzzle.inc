@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (414 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (432 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,7 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12,15,18,21,24
+@base: .byte 0,3,6,9,12,15,18,21,24,27
 field_category:
   ldx #0
 @next:
@@ -617,8 +617,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -628,6 +628,7 @@ puz_label:
 @door:  .byte "SIDE DOOR   ",0
 @echo:  .byte "DOUBLE ECHO ",0
 @fuse:  .byte "LONG FUSE   ",0
+@anchor:.byte "ANCHOR POINT",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1135,24 +1136,50 @@ puz_search:
 @next:
   dec exp_tmp4
   bne @find
-  jmp puz_search_empty
+puz_search_empty:
+  clc
+  rts
+puz_search_found:
+  tya
+  tax
+  ldy exp_puz_cat
+  sec
+  rts
 
 puz_field_search:
   lda exp_tmp4
   sec
   sbc #PUZ_COUNT-FIELD_COUNT
   sta exp_tmp4
+  lda #0
+  sta exp_tmp0
 @find:
   iny
   cpy #FIELD_COUNT
   bcc :+
   ldy #0
+  sty exp_tmp0
 :
   ; Search packed marks in place. Expanding each one into a
   ; classic grade can lose the next frame's START on a long scan.
   cpy #PACK_START
   bcc @original
+  ; All grades up to the next segment boundary share one base.
+  ; The initial zero also forces a reload after the search wraps.
+  cpy exp_tmp0
+  bcc @read
   jsr packed_active
+  ldx #0
+@boundary:
+  tya
+  cmp @end,x
+  bcc :+
+  inx
+  bne @boundary
+:
+  lda @end,x
+  sta exp_tmp0
+@read:
   lda (exp_ui_ptr),y
   and #$78
   ldx exp_tmp5
@@ -1183,15 +1210,8 @@ puz_field_search:
 @skip:
   dec exp_tmp4
   bne @find
-puz_search_empty:
-  clc
-  rts
-puz_search_found:
-  tya
-  tax
-  ldy exp_puz_cat
-  sec
-  rts
+  beq puz_search_empty
+@end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,FIELD_COUNT
 
 puz_choose_case:
   sty exp_puz_cat
@@ -1389,9 +1409,9 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,24,14,13,16,17,18,19,20,21,22,23
-@start:   .byte 0,18,36,54,72,90,108,126,144
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,25,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,25,14,13,16,17,18,19,20,21,22,23,24
+@start:   .byte 0,18,36,54,72,90,108,126,144,162
 @normal:
   plp
   ldx @field,y

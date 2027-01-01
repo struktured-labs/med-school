@@ -9,8 +9,10 @@
 PACK_USED = (SPLIT_START-PACK_START)*5
 SHARED_START = SPLIT_START + PUZ_COUNT - PACK_USED
 PAIR_START = SPLIT_START + TRN_LESSONS
-.assert FIELD_COUNT <= SHARED_START+FIELD_SET, error, "packed grade capacity"
-.assert FIELD_COUNT <= PAIR_START+5, error, "packed time capacity"
+FLAG_START = SHARED_START + FIELD_SET
+TAIL_START = FLAG_START + 14
+.assert FLAG_START = PAIR_START+5, error, "paired clock boundary"
+.assert FIELD_COUNT <= TAIL_START+4, error, "packed clock capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -42,7 +44,20 @@ packed_target:
   lda sram_target_ptr+1
 packed_ptr:
   ; When the original 252 grade nibbles are full, use the same
-  ; reserved bits of the first 18 expansion grades.
+  ; reserved bits of the first 36 expansion grades.
+  cpy #FLAG_START
+  bcc :+
+  adc #>LATE_GRADES-1
+  sta exp_ui_ptr+1
+  lda puz_page
+  beq @late
+  lda #FIELD_SET
+@late:
+  clc
+  adc #<LATE_GRADES-FLAG_START
+  sta exp_ui_ptr
+  rts
+:
   cpy #SHARED_START
   bcc :+
   jsr field_page
@@ -133,26 +148,48 @@ puz_high:
 ; independent of the last Training session. Only the inactive slot
 ; is ever written. The four low nibbles still belong to Training.
 split_high:
+  cpy #FLAG_START
+  bcc :+
+  cpy #TAIL_START
+  bcs :+
+  jmp flag_high
+:
   lda sram_slot_ptr+1
   jsr split_pointer
-  bcc split_read
+  bcs :+
+  jmp split_read
+:
   lda (exp_ui_ptr),y
   rts
 
 split_target:
   lda sram_target_ptr+1
-; Carry set for the last five clocks per side. These use whole
+; Carry set for the full-byte clocks per side. These use whole
 ; bytes in zero-filled gaps of the v1 slot, high byte first.
 split_pointer:
   sta exp_ui_ptr+1
   cpy #PAIR_START
   bcc @training
-  lda puz_page
-  beq :+
+  cpy #TAIL_START
+  bcc @old
   tya
-  adc #4                 ; carry still set, skip five NORMAL pairs
+  sbc #TAIL_START-PAIR_START-10
   tay
-:
+  lda puz_page
+  beq @pair
+  tya
+  clc
+  adc #4
+  tay
+  bne @pair
+@old:
+  lda puz_page
+  beq @pair
+  tya
+  clc
+  adc #5
+  tay
+@pair:
   lda @lo-PAIR_START,y
   sta exp_ui_ptr
   lda @hi-PAIR_START,y
@@ -162,8 +199,8 @@ split_pointer:
   ldy #0
   sec
   rts
-@lo: .lobytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC
-@hi: .hibytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC
+@lo: .lobytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE
+@hi: .hibytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE
 @training:
   txa
   pha
@@ -217,6 +254,12 @@ split_put:
   rts
 
 split_attempt:
+  cpy #FLAG_START
+  bcc :+
+  cpy #TAIL_START
+  bcs :+
+  jmp flag_attempt
+:
   jsr split_target
   bcc @shared
   lda (exp_ui_ptr),y
@@ -234,6 +277,12 @@ split_attempt:
   jmp sram_commit_save
 
 split_save_time:
+  cpy #FLAG_START
+  bcc :+
+  cpy #TAIL_START
+  bcs :+
+  jmp flag_save_time
+:
   jsr split_target
   bcc @shared
   lda gframe+1
@@ -251,3 +300,126 @@ split_save_time:
   iny
   lda gframe
   jmp split_store
+
+; Cases 415..428. Each byte spans three Training completion flags
+; 14 lessons apart. Bits 1..3, 1..3 and 1..2 are available. Preserve
+; bit 0 (Training) and the upper nibble (an earlier puzzle clock).
+; Y = case, A = slot page. Only the picker needs X preserved on read.
+flag_base:
+  ldx puz_page
+  beq :+
+  clc
+  adc #TRN_MIRROR_PAGE
+:
+  sta exp_tmp2
+  tya
+  sec
+  sbc #FLAG_START
+  tax
+  rts
+
+flag_next:
+  txa
+  clc
+  adc #14
+  tax
+flag_address:
+  lda exp_tmp2
+  cpx #TRN_FIRST_PAGE
+  adc #0
+  jmp trn_record_page
+
+flag_high:
+  txa
+  pha
+  lda sram_slot_ptr+1
+  jsr flag_base
+  txa
+  clc
+  adc #42
+  tax
+  jmp flag_read
+flag_low:
+  txa
+  pha
+  lda sram_slot_ptr+1
+  jsr flag_base
+flag_read:
+  jsr flag_address
+  lda (exp_ui_ptr),y
+  and #14
+  lsr
+  pha
+  jsr flag_next
+  lda (exp_ui_ptr),y
+  and #14
+  asl
+  asl
+  pha
+  jsr flag_next
+  lda (exp_ui_ptr),y
+  and #6
+  .repeat 5
+    asl
+  .endrepeat
+  sta exp_tmp2
+  pla
+  ora exp_tmp2
+  sta exp_tmp2
+  pla
+  ora exp_tmp2
+  sta exp_tmp2
+  pla
+  tax
+  lda exp_tmp2
+  rts
+
+flag_attempt:
+  jsr flag_high
+  bne :+
+  ldy exp_puz_idx
+  lda sram_target_ptr+1
+  jsr flag_base
+  txa
+  clc
+  adc #42
+  tax
+  jsr flag_address
+  lda (exp_ui_ptr),y
+  ora #2
+  sta (exp_ui_ptr),y
+:
+  jmp sram_commit_save
+
+flag_save_time:
+  lda sram_target_ptr+1
+  jsr flag_base
+  jsr flag_address
+  lda gframe
+  jsr flag_write
+  jsr flag_next
+  lda gframe+1
+  clc
+  adc #2
+flag_write:
+  jsr flag_three
+  jsr flag_three
+  asl
+  eor (exp_ui_ptr),y
+  and #6
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  rts
+flag_three:
+  pha
+  asl
+  eor (exp_ui_ptr),y
+  and #14
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  jsr flag_next
+  pla
+  lsr
+  lsr
+  lsr
+  rts

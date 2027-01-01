@@ -6,6 +6,32 @@ import subprocess
 import gen_puzzles as gp
 
 
+def saves_opener(board, queue, route):
+    """The original link stays put until a final-drop match uses it."""
+    first = gp.place_capsule(board,queue[0],*route[0])
+    link = [j for j,v in enumerate(first) if v and not board[j]]
+    if gp.find_clears(first)[1]:
+        return False
+    b = first
+    for pill, pose in zip(queue[1:-1],route[1:-1]):
+        b = gp.place_capsule(b,pill,*pose)
+        while True:
+            mask,lines = gp.find_clears(b)
+            if not lines:
+                break
+            if any(mask[j] for j in link):
+                return False
+            b = gp.apply_clear(b,mask)
+            while True:
+                b,moved = gp.gravity_step(b)
+                if any(b[j] != first[j] for j in link):
+                    return False
+                if not moved:
+                    break
+    mask,_ = gp.find_clears(gp.place_capsule(b,queue[-1],*route[-1]))
+    return any(mask[j] for j in link)
+
+
 def verify():
     cases = json.loads(Path("test/field_cases.json").read_text())
     cases += json.loads(Path("test/late_cases.json").read_text())
@@ -16,7 +42,8 @@ def verify():
     cases += json.loads(Path("test/door_cases.json").read_text())
     cases += json.loads(Path("test/echo_cases.json").read_text())
     cases += json.loads(Path("test/fuse_cases.json").read_text())
-    assert len(cases) == 162
+    cases += json.loads(Path("test/anchor_cases.json").read_text())
+    assert len(cases) == 180
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -64,6 +91,11 @@ def verify():
                 approaches.add(tucked)
             elif 126 <= i < 144:
                 assert cascades >= 2
+            elif i >= 162:
+                if gp.lock_capsule(b,q[0],*route[0])[1]:
+                    approaches.add("clear")
+                elif saves_opener(b,q,route):
+                    approaches.add("setup")
             elif i >= 144:
                 # Both immediate clears and quiet setups ending in a
                 # three-wave cascade must work. Neither is a win rule.

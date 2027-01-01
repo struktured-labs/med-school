@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 162 and search.returncode == 0
+    assert len(out) == 180 and search.returncode == 0
     return out
 
 
@@ -27,12 +27,13 @@ def replay(cases, results):
     from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_LEFT,
                        BTN_RIGHT, BTN_A, nt, NT0)
     from fellowship import frames
+    from catalog import anchor_cells
     from mmc1_sram import verify_slot
     for mode in (0, 1):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(11):
+        for _ in range(12):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):
@@ -70,6 +71,11 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 162:
+                assert r.nes[base+0xabc+mode*18+i-162] == 0xf6
+                stored = sum(((r.nes[base+a]&mask)>>n)<<shift
+                             for a,mask,n,shift in anchor_cells(mode,i-162))
+                assert stored == total+512, (i,stored,total)
             elif i >= 72:
                 j = i-72
                 pos = 0x3d4+mode*0x400+j-72 if j>=72 else mode*0x900+0xc0+180+j

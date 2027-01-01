@@ -17,6 +17,20 @@ def frames(case, mode):
     return 59999 - (case + mode*TOTAL)*(59000//(2*TOTAL))
 
 
+def anchor_cells(mode, index):
+    """Slot-relative offsets, masks and shifts for a 16-bit encoded time."""
+    if index >= 14:
+        tail = ((0x1e,0x7fe,0x9bc,0x9be),(0x90e,0x91e,0xbfc,0xbfe))
+        a = tail[mode][index-14]
+        yield a,255,0,8
+        yield a+1,255,0,0
+        return
+    for k, shift in enumerate((0,3,6,8,11,14)):
+        lesson = index+14*k
+        page = 0 if lesson<16 else 1 if lesson<64 else 2
+        yield mode*0x400+page*256+0x80+4*lesson, (6 if k%3==2 else 14), 1, shift
+
+
 def fixture(total=TOTAL):
     r = picker()
     base = active_slot_base(r)
@@ -50,6 +64,11 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 414:
+                pos = base+0xabc+mode*18+i-414
+                r.w(pos,r.nes[pos] | (8+mark)<<3)
+                for a,mask,n,shift in anchor_cells(mode,i-414):
+                    r.w(base+a,r.nes[base+a] | (((clock+512)>>shift)<<n & mask))
             else:
                 j = i-324
                 pos = side+0x3d4+j-72 if j>=72 else page+0xc0+180+j

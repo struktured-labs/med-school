@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from emu import Rom
+from catalog import anchor_cells
 from mmc1_sram import read_sram, write_sram
 
 HARNESS = """
@@ -62,7 +63,7 @@ def fixture(tmp):
     main = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
                                                   ".word nmi, capacity_reset, irq")
     field = Path("src/field_data.inc").read_text()
-    table = 'field_times:\n  .repeat 162, i\n    .word 101+i, 601+i\n  .endrepeat\n'
+    table = 'field_times:\n  .repeat 180, i\n    .word 101+i, 601+i\n  .endrepeat\n'
     field = field[:field.index("field_times:")] + table + field[field.index('.segment',field.index("field_times:")):]
     source = main.replace('.include "field_data.inc"',field)
     (tmp/"test.s").write_text(source+HARNESS)
@@ -92,15 +93,20 @@ def history(r):
     for slot in (0,0xc00):
         r.w(0x7ffe,0x60+slot//256)
         for mode in (0,1):
-            for j in range(90):
-                elapsed = 59999-657*j-11*mode
+            for j in range(108):
+                elapsed = 59999-551*j-11*mode
                 write_sram(r,r.L["gframe"],elapsed.to_bytes(2,"little"))
                 invoke(r,2,72+j,mode,elapsed)
                 assert r.nes[0x7ffd] == 0x86
                 grade = slot+(mode*0x400+0x3d4+j-72 if j>=72 else mode*0x900+0xc0+180+j)
+                if j>=90:
+                    grade = slot+0xabc+18*mode+j-90
                 original[grade] = (original[grade]&0x87) | 0x70
                 addr = slot+mode*0x400+(0x80 if j<16 else 0x180 if j<64 else 0x280)+4*j
-                if j>=85:
+                if j>=90:
+                    for a,mask,n,shift in anchor_cells(mode,j-90):
+                        original[slot+a] = (original[slot+a]&~mask) | (((elapsed+512)>>shift)<<n & mask)
+                elif j>=85:
                     pairs = (0x40e,0x410,0x412,0x417,0x419,0x41b,0x41d,0x5bc,0x5be,0x7fc)
                     addr = slot+pairs[mode*5+j-85]
                     original[addr:addr+2] = (elapsed+512).to_bytes(2,"big")
@@ -109,7 +115,7 @@ def history(r):
                         n = (elapsed+512)>>shift & 15
                         original[addr+k] = (original[addr+k]&15) | n<<4
                 assert read_sram(r,0x6000,len(original)) == original, (slot,mode,j)
-    print("PASS 360 clock and grade writes across both slots and both profiles")
+    print("PASS 432 clock and grade writes across both slots and both profiles")
 
 
 if __name__ == "__main__":
@@ -117,6 +123,6 @@ if __name__ == "__main__":
         r = fixture(Path(folder))
         history(r)
         for mode in (0,1):
-            for index in range(162):
+            for index in range(180):
                 invoke(r,1,index,mode,101+index+500*mode)
-        print("PASS 324 expansion thresholds through case 414")
+        print("PASS 360 expansion thresholds through case 432")
