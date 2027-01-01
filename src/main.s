@@ -2682,9 +2682,9 @@ solo_rank_card:
   sta hudbuf+41
   ldx #8
 @copy:
-  lda @grade,x
+  lda solo_grade_label,x
   sta hudbuf+30,x
-  lda @rank,x
+  lda solo_rank_label,x
   sta hudbuf+42,x
   dex
   bpl @copy
@@ -2709,7 +2709,10 @@ solo_rank_card:
   bne @done
   ; An improved leader can still be the only entry.
   lda solo_best
-  beq @done
+  bne solo_best_heading
+@done:
+  rts
+solo_best_heading:
   ; The score is already visible. Borrow its transfer for one
   ; frame to replace the heading without another VBlank upload.
   lda #$A1
@@ -2723,8 +2726,8 @@ solo_rank_card:
 @done:
   rts
 @best:  .byte "NEW BEST"
-@grade: .byte " GRADE   "
-@rank:  .byte " RANK  - "
+solo_grade_label: .byte " GRADE   "
+solo_rank_label:  .byte " RANK  - "
 
 .popseg
 
@@ -2769,7 +2772,39 @@ solo_clear_status:
 
 .pushseg
 .segment "BANK2"
+; The initial flash can upload the whole bottle instead of the HUD.
+; Give the new score two more ticks before borrowing its transfer.
+solo_live_best:
+  lda #$C1
+  sta hudbuf+18
+  lda solo_best
+  beq @return
+  lda P1::state
+  cmp #ST_CLEARWAIT
+  bne @return
+  lda P1::timer
+  cmp #CLEAR_FRAMES-3
+  bne @return
+  ldy #SV_1P_BOARD+2
+  jsr b2_profile_byte
+  ldx #2
+@compare:
+  lda P1::score,x
+  cmp (exp_ui_ptr),y
+  bne @different
+  dey
+  dex
+  bpl @compare
+@return:
+  rts
+@different:
+  bcc @return
+  lda #0
+  sta solo_best
+  jmp solo_best_heading
+
 solo_line:
+  jsr solo_live_best
   lda P1::lines
   cmp #2
   bcs solo_combo

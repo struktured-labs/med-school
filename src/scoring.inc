@@ -15,11 +15,13 @@ solo_target:
   lda exp_mode
   ora attract
   bne @done
+  sta solo_best
   lda sram_status
   bpl @done
   ldy #SV_1P_BOARD+7
   jsr b2_profile_byte
   beq @done
+  sta solo_best
   b2_text 16, 2, @label
   lda #17
   ldx #1

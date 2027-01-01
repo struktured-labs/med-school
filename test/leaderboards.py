@@ -199,6 +199,73 @@ def check_result(r, grade, rank, cleared=False, best=False, target=None):
     assert r.ram(0x6000,0x1800) == saved
 
 
+def check_live_best():
+    # Six germs score 63 hundreds. Cross both byte carries and
+    # beat a rounded K display by just one hundred.
+    from pause_commentary import pause, nt, NT0
+    from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
+    for target in (256, 65536, 1000001):
+        r = Rom(ROM, LAB)
+        profile = bytearray(SLOT_SIZE)
+        profile[:16] = b"MSAV\x01\x00\x07\x00\xf0\x0b\x00\x00OK!\x00"
+        profile[0x20:0x28] = target.to_bytes(3,'little') + bytes((1,0,5,0,1))
+        write_sram(r,SLOT_A,profile)
+        write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
+        r.start_game(0,0,27,37)
+        r.step(0,36)
+        setup_combo(r,1,2)
+        state = r.nes.save()
+        saved = r.ram(SLOT_A,2*SLOT_SIZE)
+        best = nt(r,NT0)[513:554]
+        for delta in (-1,0,1):
+            r.nes.load(state)
+            total = target+delta
+            for i,v in enumerate((total-63).to_bytes(3,'little')):
+                r.w(r.L['P1::score']+i,v)
+            for _ in range(60):
+                r.step(BTN_DOWN)
+                if r.r('P1::state') == 3:
+                    break
+            assert r.r('P1::state') == 3 and r.r('P1::vcount') == 1
+            r.step(0,6)
+            for phase in ('clear','resume','throw'):
+                if phase == 'resume':
+                    pause(r)
+                    r.step(0,20)
+                    pause(r)
+                    r.step(0,4)
+                if phase == 'throw':
+                    r.step(0,30)
+                    assert r.r('P1::throw_t')
+                page = nt(r,NT0)
+                assert page[417:425] == (b'NEW BEST' if delta>0 else b' SCORE  '), (target,delta,phase,page[417:425])
+                value = f"{total//10:7}K" if total>=1000000 else f"{total*100:08}"
+                assert page[449:457] == value.encode()
+                assert page[513:554] == best
+                assert r.ram(SLOT_A,2*SLOT_SIZE) == saved
+        if target == 256:
+            # The first nine germs tie the leader. Three more clear
+            # only after the loose half falls onto a different stack.
+            r.nes.load(state)
+            setup_combo(r,1,4,finish=True)
+            r.w(r.L['P1::score'],target-159)
+            flashes = []
+            for _ in range(200):
+                r.step(BTN_DOWN)
+                if r.r('P1::state') == 3 and r.r('P1::timer') == 9:
+                    page = nt(r,NT0)
+                    flashes.append((page[417:425],page[449:457]))
+                    assert r.ram(SLOT_A,2*SLOT_SIZE) == saved
+                if r.r('mstate'):
+                    break
+            assert flashes == [(b' SCORE  ',b'00025600'),(b'NEW BEST',b'00035200')], flashes
+            assert read_1p_entry(r,0)[0] == 352
+            r.press(BTN_START,gap=36)
+            page = nt(r,NT0)
+            assert page[417:425] == b' SCORE  ' and page[545:553] == b'00035200'
+    print("PASS live solo best, ties, precision, pause and deferred save")
+
+
 def check_result_grades():
     from pause_commentary import nt, NT0, pause
     r = Rom(ROM, LAB)
@@ -385,6 +452,7 @@ def check_vs_cpu_wins():
 def main():
     check_vs_cpu_wins()
     check_puzzle_counters()
+    check_live_best()
     check_result_grades()
     check_full_board()
     check_grade_pages((999999, 65536, 65535, 256, 1))

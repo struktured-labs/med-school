@@ -1129,7 +1129,9 @@ In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
 After a solo clear or loss, the panel under SCORE shows your grade and
 rank for a nonzero score. A dash means the score missed the top six.
-Beating an existing high score changes the SCORE heading to NEW BEST.
+Beating the previous high score changes SCORE to NEW BEST during the
+clear. The BEST target stays visible until the stage ends. A tie keeps
+the ordinary heading. The game saves the run at stage clear or game over.
 Records shows all six saved solo scores with level, speed and grade.
 Each scoring run counts once. Clearing a stage or losing saves your current
 score and level in the same entry. Separate runs can tie, with the earlier
