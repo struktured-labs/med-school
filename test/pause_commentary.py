@@ -500,6 +500,35 @@ def test_same_color_clears():
     print("PASS live matching pairs, outer columns, one-sided support and near misses")
 
 
+def test_adjacent_stacks():
+    from puzzle_mode import steer_and_drop
+    for seed, a, b in ((0x12, BLUE, YELLOW), (9, RED, RED)):
+        r = boot(seed_hi=seed)
+        initial = r.nes.save()
+        for x, turn in ((0, 0), (3, 2), (6, 2)):
+            left, right = (a, b) if not turn else (b, a)
+            name = ("", "RED", "YELLOW", "BLUE")[left]
+            for short in (False, True):
+                r.nes.load(initial)
+                board = Board().column(x, [V(left)]*3).column(x+1, [V(right)]*(3-short))
+                board.put(15, 0 if x else 7, V(RED))
+                install(r, 0, board)
+                before = gameplay(r)
+                pause(r)
+                wait_done(r)
+                cue = text(r)[13]
+                if short:
+                    assert "DOUBLE" not in cue, cue
+                else:
+                    assert cue == f"DOUBLE: {name} LEFT IN {x+1}-{x+2}", cue
+                pause(r)
+                assert before == gameplay(r)
+                steer_and_drop(r, x, turn)
+                assert r.r("P1::lines") == 2-short
+                assert r.r("P1::vcount") == (3 if short else 1)
+    print("PASS adjacent triples, reversed pairs and unequal supports")
+
+
 def test_upright_forecast():
     from puzzle_mode import steer_and_drop
     r = boot()
@@ -1237,6 +1266,7 @@ if __name__ == "__main__":
         test_tunnel_stack()
         test_same_color_clears()
         test_upright_forecast()
+        test_adjacent_stacks()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()

@@ -99,7 +99,9 @@ are possible. You still need to move before the pair locks.
 When both halves have the
 same color, the chart can also suggest stacking them on two matching
 pieces or laying them across two columns to finish a row.
-When an upright pair finishes two rows together, DOUBLE names the
+For two stacks of three side by side, DOUBLE gives both columns and
+the color to put on the left. When an upright pair finishes two rows
+together, DOUBLE names the
 color to put on the bottom. CHAIN uses the same cue when the top half
 drops onto three matching pieces after the lower row clears.
 The chart can also spot a chain when a horizontal clear cuts the bottom

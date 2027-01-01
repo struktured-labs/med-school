@@ -76,7 +76,9 @@ pc_low_a = PC+126           ; first color can land at the bottom of an upright
 pc_low_b = PC+127           ; likewise for the second color
 pc_prev_a = PC+128          ; reachable colors in the previous row
 pc_prev_b = PC+129
-PC_USED  = 130
+pc_flat_a = PC+130          ; exposed adjacent supports, A on the left
+pc_flat_b = PC+131          ; same, B on the left
+PC_USED  = 132
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -657,6 +659,8 @@ pc_paths:
   sta pc_low_b
   sta pc_prev_a
   sta pc_prev_b
+  sta pc_flat_a
+  sta pc_flat_b
   ldx #15
 :
   sta pc_buf,x
@@ -766,6 +770,18 @@ pc_paths:
   and pc_buf,x
   ora pc_low_b
   sta pc_low_b
+  ; Both halves must fit over their own supports on the same row.
+  lda pc_buf,x
+  lsr
+  and pc_buf,x
+  sta pc_bits
+  and pc_pose
+  ora pc_flat_a
+  sta pc_flat_a
+  lda pc_bits
+  and pc_pose+2
+  ora pc_flat_b
+  sta pc_flat_b
   lda pc_pose
   ora pc_pose+2
   sta pc_buf,x
@@ -895,7 +911,97 @@ pc_pair_x = pc_t2
 pc_pair_base = pc_t3
 pc_pair_run = pc_t4
 
+; Two adjacent stacks can clear together only in a reachable
+; flat order. Prefer them to either of the individual stack cues.
+pc_parallel:
+  lda pc_flat_a
+  ora pc_flat_b
+  beq @none
+  ldx #0
+@try:
+  lda pc_h,x
+  cmp #3
+  bcc @next
+  lda pc_path_bit,x
+  and pc_flat_a
+  beq @reverse
+  lda pc_pair_color
+  sta pc_pair_base
+  lda pc_pair_min
+  sta pc_pair_run
+  jsr @match
+  bcs @done
+@reverse:
+  lda pc_path_bit,x
+  and pc_flat_b
+  beq @next
+  lda pc_pair_min
+  sta pc_pair_base
+  lda pc_pair_color
+  sta pc_pair_run
+  jsr @match
+  bcs @done
+@next:
+  inx
+  cpx #7
+  bcc @try
+@none:
+  clc
+@done:
+  rts
+@match:
+  lda #16
+  sec
+  sbc pc_h,x
+  asl
+  asl
+  asl
+  sta pc_pair_x
+  txa
+  ora pc_pair_x
+  tay
+  lda #3
+  sta pc_pair_x
+@row:
+  lda (ptr),y
+  and #3
+  cmp pc_pair_base
+  bne @none
+  iny
+  lda (ptr),y
+  and #3
+  cmp pc_pair_run
+  bne @none
+  tya
+  adc #6                    ; carry set by equality, advance seven
+  tay
+  dec pc_pair_x
+  bne @row
+  ldy pc_base
+  txa
+  ora #$80                  ; horizontal cue, same rank as upright double
+  sta pc_rec+F_CCOL,y
+  lda pc_pair_base
+  sta pc_rec+F_CC,y
+  lda #$86
+  sta pc_rec+F_COMBO,y
+  sec
+  rts
+
 pc_pairs:
+  lda pc_pl
+  beq :+
+  lda #CPU_STRIDE
+:
+  tay
+  lda P1::cur_a,y
+  sta pc_pair_color
+  lda P1::cur_b,y
+  sta pc_pair_min
+  jsr pc_parallel
+  bcc :+
+  rts
+:
   lda pc_pl
   beq :+
   lda #CPU_STRIDE
@@ -1815,6 +1921,7 @@ pc_combo_text:
   lda pc_rec+F_CC,x
   sta pc_c
   lda pc_rec+F_CCOL,x
+  and #7
   clc
   adc #1
   sta pc_a
@@ -1835,6 +1942,14 @@ pc_combo_text:
   lda #S_AVOID
   bne pc_emit_done
 @normal:
+  lda pc_rec+F_CCOL,x
+  bpl :+
+  ldy pc_a
+  iny
+  sty pc_b
+  lda #S_PARALLEL
+  jmp pc_emit_done
+:
   lda pc_rec+F_COMBO,x
   cmp #PC_TUCK
   bne :+
