@@ -36,6 +36,25 @@ at 100 and a retry starts at 90. S, A, B and C require 95, 85, 75
 and 65 points respectively. Other solves earn D. The result and drop
 review show the deduction. Retrying resets it. Your best grade stays saved.
 
+Gold S+ is an S completed at 90% of perfect controller speed or faster.
+The cutoff is specific to the case and fall setting. For example, STILL
+case 1 takes 111 frames with perfect inputs. A finish in 123 frames
+qualifies and 124 earns S. The comparison uses exact frame counts
+(`9 * player <= 10 * robot`). Any winning route counts. Slower solves
+keep the saved S+. Records shows its count beside the fall setting.
+
+CASE FILES shows your personal best (PB) beside the grades once
+you solve a case. NORMAL and STILL keep separate times. The result
+shows the current time and best, or NEW BEST TIME for a first or faster
+finish. Records counts timed cases for the selected fall setting.
+Older saves retain all progress and start with blank times.
+
+The clock counts active gameplay frames from the first throw through
+the final clear, including cascades and time spent thinking in STILL.
+Briefings, pauses and results do not count. Retry restarts the clock.
+There is no time limit. Records compare frames at 60 per second and
+display seconds to the nearest hundredth, capped at 999.98 seconds.
+
 In Training, press START to pause. On the chart, press B to leave the
 attempt and end the current path. Earned grades, stars and the
 saved streak stay intact. SELECT switches between the chart and the
@@ -420,9 +439,21 @@ LEFT or RIGHT there to compare the two sets of Puzzle totals without
 changing how the next case plays. SELECT still flips the Training grades. The last case number is shared. Each setting keeps its own
 attempts, grades, solved count, streak and Daily best. In each CRC slot,
 $1A stores FALL, $911–$918 hold the STILL counters, $9C0–$ABB hold
-grades and $B00–$BFB mark attempts. Zero in the setting byte preserves
+grades and $B00–$BFB hold attempt and time markers. Grade 6 stores S+
+in either setting. A marker of 0 means unplayed, 1 means tried without
+a time, and 2 or more stores the frame high byte plus two. Low bytes
+use $4C0–$5BB in NORMAL and $420–$47F then $920–$9BB in STILL. Zero in the setting byte preserves
 NORMAL for older profiles. Run `python test/still.py` to play all
 252 cases through the controller and check save isolation.
+
+Run `python test/robot_times.py` to enumerate all goal-valid routes,
+find the fastest inputs and play each winning benchmark on the ROM.
+The solver includes the throw, direction repeat, both rotations, gravity,
+settling and the lock tick. The columns in `src/robot_frames.txt` are
+NORMAL and STILL in case order. After a gameplay change regenerate
+with `python test/robot_times.py --write`, rebuild and rerun the check.
+The asset builder packs both thresholds into two bytes per case in
+unused pattern slots. The game reads them while rendering is off.
 
 Puzzle has 252 cases in fourteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above

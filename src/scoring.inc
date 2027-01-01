@@ -370,12 +370,136 @@ exp_save_training_b2:
 
 ; Record Puzzle solve (A=1) or fail/streak-break (A=0) into SRAM.
 ; Inputs: exp_puz_idx (0..251), exp_grade (1..5), exp_in_daily, exp_daily_ok
+; Return Y=case, exp_ui_ptr at the low-byte base in slot A or B.
+; STILL cases 97..252 use +$8C0+Y, starting at +$920.
+puz_time_low:
+  clc
+  adc #>SV_TIME_NORMAL
+  ldx #<SV_TIME_NORMAL
+  ldy exp_puz_idx
+  pha
+  lda puz_page
+  beq @base
+  cpy #TIME_SPLIT
+  bcs @late
+  ldx #<SV_TIME_STILL
+@base:
+  pla
+  bne @set
+@late:
+  pla
+  adc #(>SV_TIME_LATE)-(>SV_TIME_NORMAL)-1 ; carry set by CPY
+@set:
+  sta exp_ui_ptr+1
+  stx exp_ui_ptr
+  rts
+
+puz_read_best:
+  lda sram_status
+  bpl @blank
+  ldy exp_puz_idx
+  jsr puz_attempt_page
+  jsr b2_page
+  sec
+  sbc #2
+  bcc @blank
+  sta trn_best+1
+  lda sram_slot_ptr+1
+  jsr puz_time_low
+  lda (exp_ui_ptr),y
+  sta trn_best
+  sec
+  rts
+@blank:
+  clc
+  rts
+
+puz_format_best:
+  lda trn_best
+  ldy trn_best+1
+puz_clock:
+  ldx #'0'
+@hundred:
+  cmp #<6000
+  pha
+  tya
+  sbc #>6000
+  bcc @rest
+  tay
+  pla
+  sec
+  sbc #<6000
+  inx
+  bne @hundred
+@rest:
+  stx exp_tmp0
+  pla
+  jsr format_clock
+  lda exp_tmp0
+  sta digits
+  rts
+
+puz_result_clock:
+  jsr puz_read_best
+  bcc @return
+  ui_position 6, 4
+  lda trn_faster
+  beq @old
+  ldx #0
+@new:
+  lda @label,x
+  sta PPUDATA
+  inx
+  cpx #14
+  bne @new
+  beq @best
+@old:
+  lda exp_result
+  cmp #1
+  bne @short
+  lda gframe
+  ldy gframe+1
+  jsr puz_clock
+  jsr @emit
+  jsr ui_space
+@short:
+  ldx #4
+  bne @new
+@best:
+  jsr puz_format_best
+@emit:
+  ldx #0
+:
+  lda digits,x
+  sta PPUDATA
+  inx
+  cpx #7
+  bne :-
+@return:
+  rts
+@label: .byte "NEW BEST TIME "
+
 exp_save_puzzle_b2:
+  ldx #0
+  stx trn_faster
   sta exp_tmp7             ; 1=solved, 0=failed
   lda sram_status
   bmi @sp_ok
   rts
 @sp_ok:
+  lda exp_tmp7
+  beq @skip
+  jsr puz_read_best
+  bcc @faster
+  lda gframe
+  cmp trn_best
+  lda gframe+1
+  sbc trn_best+1
+  bcs @skip
+@faster:
+  inc trn_faster
+  bne @save
+@skip:
   ; Avoid copying and checksumming a whole slot for an unchanged result.
   ; Keep both copies intact until a grade, streak or Daily best changes.
   ldy #SV_STREAK_CASE
@@ -424,6 +548,27 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
   jmp sram_commit_save
 @solved:
+  lda trn_faster
+  beq @streak
+  jsr puz_attempt_page
+  clc
+  adc sram_target_ptr+1
+  sta exp_ui_ptr+1
+  ldy exp_puz_idx
+  lda gframe+1
+  adc #2
+  sta (exp_ui_ptr),y
+  lda sram_target_ptr+1
+  jsr puz_time_low
+  lda gframe
+  sta (exp_ui_ptr),y
+  lda #0
+  sta exp_ui_ptr
+  lda sram_target_ptr+1
+  clc
+  adc puz_page
+  sta exp_ui_ptr+1
+@streak:
   ; Repeating a clear can improve the grade and Daily score. Count it
   ; once even across a return to the picker or a power cycle.
   ldy #SV_STREAK_CASE
@@ -658,7 +803,43 @@ records_totals:
 @normal:
   b2_text 26, 4, str_rec_normal
 @footer:
+  ui_position 26, 23
+  lda #$FF
+  jsr ui_put_spaced
+  lda #0
+  jsr puz_get_solved_byte
+  ldx #0
+@count:
+  lda (exp_ui_ptr),y
+  cmp #$86
+  bne :+
+  inx
+:
+  iny
+  cpy #PUZ_COUNT
+  bcc @count
+  txa
+  jsr ui_put_count
   b2_text 27, 4, str_rec_foot
+  ui_position 27, 13
+  lda #'P'
+  sta PPUDATA
+  lda #'B'
+  jsr ui_put_spaced
+  jsr puz_attempt_page
+  ldy #0
+  jsr b2_page
+@timed:
+  lda (exp_ui_ptr),y
+  cmp #2
+  bcc :+
+  inx
+:
+  iny
+  cpy #PUZ_COUNT
+  bcc @timed
+  txa
+  jsr ui_put_count
   jsr ui_strip
   .byte $F0, $2A,$5A,$0A,$0A,$0A,$4A,$0A,$8A
 

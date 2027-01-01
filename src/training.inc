@@ -15,6 +15,53 @@
 ; draw_nt leaves ptr just past the compressed stream. Only patch the
 ; solo playfield, never the menu, title or a versus board. These labels
 ; live in the static left panel and cost no additional vblank writes.
+; Read two threshold bytes in forced blank before drawing the HUD.
+; During Puzzle play the Training clock is free until the grade is set.
+puz_read_threshold:
+  lda exp_puz_idx
+  lsr
+  lsr
+  lsr
+  tax
+  bit PPUSTATUS
+  lda @slots+32,x
+  sta PPUADDR
+  lda exp_puz_idx
+  and #7
+  asl
+  ora @slots,x
+  sta PPUADDR
+  bit PPUDATA               ; discard buffered read
+  lda PPUDATA
+  sta trn_best
+  lda PPUDATA
+  lsr
+  sta exp_tmp0
+  lda #0
+  rol
+  sta trn_best+1
+  ldx exp_caps_par
+  lda trn_best
+@add:
+  clc
+  adc #64
+  bcc :+
+  inc trn_best+1
+:
+  dex
+  bne @add
+  ldx puz_page
+  beq @ready
+  sec
+  sbc exp_tmp0
+  bcs @ready
+  dec trn_best+1
+@ready:
+  sta trn_best
+  rts
+@slots:
+.include "build/time_slots.inc"
+
 b1_preset_labels:
   lda ptr
   cmp #<nt_game_end
@@ -26,6 +73,10 @@ b1_preset_labels:
   bne :+
 @return:
   rts
+:
+  cmp #EXP_PUZZLE
+  bne :+
+  jsr puz_read_threshold
 :
   ui_position 4, 2
   ldx #0

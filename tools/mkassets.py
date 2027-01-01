@@ -529,6 +529,30 @@ for _n, (_name, _rows) in enumerate(TUTOR_POSES):
         _oy, _ox = (_q // 2) * 8, (_q % 2) * 8
         art(0xF4 + _n * 6 + _q, [_rows[_oy + y][_ox:_ox + 8] for y in range(8)])
 
+def embed_times(out):
+    # One unused gameplay tile, then unused menu highlight slots.
+    # Neither the playfield nor sprites use the table-one highlights.
+    import json
+    from pathlib import Path
+    slots = [0xa6, *range(0x195,0x19c), *range(0x1a2,0x1a8), *range(0x1aa,0x1ad),
+             0x1bb,0x1bc,0x1bd,0x1bf,0x1c0,0x1dd,0x1de,0x1df,*range(0x1f8,0x1ff)]
+    assert len(set(slots)) == len(slots) == 32
+    for slot in slots:
+        assert out[16*slot:16*(slot+1)] == bytes(8)+bytes([255 if slot>255 else 0])*8
+    rows = Path("src/robot_frames.txt").read_text().splitlines()
+    cases = json.loads(Path("test/puzzle_solutions.json").read_text())
+    assert len(rows) == len(cases) == 252
+    for i, (row, case) in enumerate(zip(rows, cases)):
+        normal, still = (10*int(t)//9 for t in row.split())
+        base = normal - 64*case["par"]
+        assert 0 <= base < 512 and 0 <= normal-still < 128
+        offset = slots[i//8]*16 + 2*(i%8)
+        out[offset:offset+2] = (base&255, (base>>8) | ((normal-still)<<1))
+    with open(f"{OUT}/time_slots.inc","w") as table:
+        for op in "<>":
+            table.write("  .byte "+",".join(f"{op}${slot*16:04X}" for slot in slots)+"\n")
+
+
 def chr_bytes():
     out = bytearray()
     for t in tiles:
@@ -599,7 +623,12 @@ def chr_bytes():
     menu[0xf4] = gold_s(2)
     assert not any(out[16*0x2b:16*0x2c])
     out[16*0x2b:16*0x2c] = tile_bytes([gold_s(3)])
+    # Gold S+ is a single tile, including the raised plus.
+    plus = (0x72,0x87,0x82,0x60,0x10,0x10,0xe0,0)
+    assert all(p == 2 for row in menu[0xff] for p in row)
+    menu[0xff] = [[2 if row & (128 >> x) else 0 for x in range(8)] for row in plus]
     out += tile_bytes(menu)
+    embed_times(out)
     return out
 
 

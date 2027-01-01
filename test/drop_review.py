@@ -86,9 +86,11 @@ def check_actions(r, puzzle):
     current = r.nes[index]
     passed = r.nes[0x781E] == 1
     # These first attempts either earned S or missed with no prior mark.
+    from puzzle_mode import timed_grade
+    mark = b"\xff" if puzzle and timed_grade(r)==6 else b"\xf4"
     label = b"GRADE:        " if puzzle else b"GRADE:      "
     start = 13*32+5
-    assert nt(r,NT0)[start:start+len(label)+1] == label + (b"\xf4" if passed else b"-")
+    assert nt(r,NT0)[start:start+len(label)+1] == label + (mark if passed else b"-")
     assert b"BEST GRADE" not in nt(r,NT0)
     tile = 0xFA if passed else 0xF4
     assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]

@@ -6,7 +6,7 @@ all: build/$(NAME).nes
 build/lesson_data.inc: tools/gen_lessons.py tools/gen_puzzles.py src/lessons.txt src/lesson_labels.txt src/chart_labels.txt src/case_labels.txt src/lesson_paths.txt
 	python3 tools/gen_lessons.py
 ASSETS := build/chr.bin build/nt_title.bin build/nt_menu.bin build/nt_vs.bin build/nt_game.bin
-$(ASSETS) &: tools/mkassets.py tools/pause_chr.py
+$(ASSETS) &: tools/mkassets.py tools/pause_chr.py src/robot_frames.txt test/puzzle_solutions.json
 	python3 tools/mkassets.py build
 build/audio.o: music/engine/med_school_audio.s music/engine/famistudio_ca65.s music/export/med_school_sfx.s music/export/med_school_music.s music/engine/famistudio_cfg.inc music/engine/NoteTables/famistudio_note_table_lsb.bin music/engine/NoteTables/famistudio_note_table_msb.bin
 	mkdir -p build && cd music/engine && ca65 -g med_school_audio.s -o ../../build/audio.o

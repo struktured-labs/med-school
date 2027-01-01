@@ -529,7 +529,7 @@ irq:
 
 def test_interrupted_case_save():
     """Cold boot from each frame of a real save in either direction."""
-    from puzzle_mode import BTN_START, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_DOWN, to_menu
+    from puzzle_mode import BTN_START, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_DOWN, to_menu, timed_grade
 
     for source, target in ((SLOT_A,SLOT_B), (SLOT_B,SLOT_A)):
         r = Rom(ROM, LAB)
@@ -574,11 +574,13 @@ def test_interrupted_case_save():
             assert booted.ram(0x780A,2) == [0,live >> 8]
             verify_slot(booted,live,0 if complete else 65535)
             if complete:
-                assert r.nes[target+0xC0] == 0x85
+                assert r.nes[target+0xC0] == 0x80+timed_grade(r)
+                from fellowship import frames
+                assert booted.nes[target+0x4c0]+256*(booted.nes[target+0x800]-2) == frames(r)
                 assert r.nes[target+SLOT_SIZE-1] == source >> 8
                 break
             copying = True
-            changed |= r.nes[target+0xC0] == 0x85
+            changed |= r.nes[target+0xC0] == 0x80+timed_grade(r)
         else:
             raise AssertionError("no completed save after invalidation")
         assert changed, "never rebooted with new grade but incomplete commit"

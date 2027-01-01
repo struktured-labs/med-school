@@ -251,7 +251,7 @@ ui_last_drop:
   .assert @end-@lines+4 = 24, error, "last drop must end before the tutor"
 
 ui_put_grade:
-  cmp #6
+  cmp #7
   bcc :+
   lda #0
 :
@@ -259,5 +259,5 @@ ui_put_grade:
   lda ui_grade_chars,x
   sta PPUDATA
   rts
-ui_grade_chars: .byte "-DCBA",$F4
+ui_grade_chars: .byte "-DCBA",$F4,$FF
 .popseg

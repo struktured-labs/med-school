@@ -18,6 +18,17 @@ ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
 BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
 
+from pathlib import Path
+ROBOT_FRAMES = [tuple(map(int, line.split()))
+                for line in Path("src/robot_frames.txt").read_text().splitlines()]
+
+
+def timed_grade(r, grade=5):
+    ticks = r.r("gframe") + 256*r.r("gframe", 1)
+    robot = ROBOT_FRAMES[r.nes[0x7815]][bool(r.nes[0x786f])]
+    return grade + int(grade == 5 and ticks*9 <= 10*robot)
+
+
 def to_menu(r):
     r.step(0, 40)
     r.step(0, 6); r.press(BTN_START, hold=2, gap=10)
@@ -1085,7 +1096,7 @@ def replay_buckets(recs, sols):
                 r.step(0,12)
                 assert r.ram(0x7858,2) == [2,1] and r.ram(0x7877,2) == [1,1]
                 assert not r.nes[0x787E] and b"MISSED" not in nt(r,NT0)
-                assert r.nes[0x781F] == 5 and r.nes[active_slot_base(r)+0xC0+pid] == 0x85
+                assert r.nes[0x781F] == timed_grade(r) and r.nes[active_slot_base(r)+0xC0+pid] == 0x80+timed_grade(r)
                 tap(BTN_LEFT)
                 for _ in range(2):
                     tap(BTN_DOWN)
@@ -1111,8 +1122,8 @@ def replay_buckets(recs, sols):
                 start = r.nes.save()
                 for matched,route in OTHER_PLANS[pid]:
                     solve_active(r,pid,recs[pid],{"solution":route},matched=matched)
-                    assert r.nes[0x781F] == 5 and not r.r("P1::vcount")
-                    assert r.nes[active_slot_base(r)+0xC0+pid] == 0x85
+                    assert r.nes[0x781F] == timed_grade(r) and not r.r("P1::vcount")
+                    assert r.nes[active_slot_base(r)+0xC0+pid] == 0x80+timed_grade(r)
                     if pid == 144:
                         assert r.ram(0x7858,2) == [2,3] and r.ram(0x7860,2) == [2,4]
                     if pid == 219:
@@ -1430,8 +1441,8 @@ def main():
     for (tx, ty, to) in sols[0]["solution"]:
         steer_and_drop(r, tx, to)
     check_solved(r,0)
-    assert r.nes[0x781F] == 5
-    print("OK  Cat 0 (1-MOVE CLEAR) #1 solved -> Grade S, streak=1")
+    assert r.nes[0x781F] == timed_grade(r)
+    print("OK  Cat 0 (1-MOVE CLEAR) #1 solved -> S or better, streak=1")
 
     # Test 2: Back to picker -> Cat 1 Med #1 (id=24, 2-MOVE COMBO, par=2)
     r.step(0, 6); r.press(BTN_B, hold=2, gap=8)

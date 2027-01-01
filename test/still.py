@@ -7,7 +7,7 @@ sys.path[:0] = ["test", "tools"]
 import gen_puzzles as gp
 from mmc1_sram import verify_slot, write_sram
 from pause_commentary import nt, NT0
-from puzzle_mode import (Rom, ROM, LAB, BTN_A, BTN_B, BTN_LEFT, BTN_RIGHT, BTN_UP,
+from puzzle_mode import (timed_grade, Rom, ROM, LAB, BTN_A, BTN_B, BTN_LEFT, BTN_RIGHT, BTN_UP,
                          BTN_DOWN, BTN_SEL, BTN_START, to_menu, active_slot_base,
                          puzzle_records)
 
@@ -93,6 +93,7 @@ def play(r, pid, rec, moves, grade=5, step_lock=False, pause_plan=False):
         assert pose(r) == tuple(move), (pid, n, pose(r), move)
         board, _, _ = gp.lock_capsule(board, rec["queue"][n], *move)
     card = result(r)
+    grade = timed_grade(r, grade)
     assert b"STILL MODE" in card and b"CASE SOLVED!" in card, (pid, card)
     assert r.ram(0x400, 128) == board and r.ram(0x781E, 2) == [1, grade], pid
     assert r.nes[0x7817] == len(moves) and not r.nes[0x787E], pid
@@ -150,7 +151,7 @@ def check_ledge_lock():
                 hold(key, 8)
                 assert b"CASE SOLVED!" in result(r)
                 assert r.nes[0x7817] == 1 and not r.nes[0x787F]
-                assert r.nes[active_slot_base(r)+0x9C0+16] == 0x85
+                assert r.nes[active_slot_base(r)+0x9C0+16] == 0x80+timed_grade(r)
     print("PASS case 17 ledges, held DOWN, underhang, lock chords and saved S on both ports")
 
 
@@ -346,6 +347,102 @@ def check_selector():
     print("PASS one-button fall choice on both ports, colors, cold boot, motion")
 
 
+def check_speed_badge():
+    from fellowship import frames
+
+    r = picker()
+    for key in (BTN_START, BTN_A):
+        r.press(key, gap=12)
+    # Case 1 takes 111 ticks with immediate inputs. 1110/9 = 123.33.
+    for delay, grade in ((12,6), (13,5)):
+        wait_pair(r)
+        r.step(0,delay)
+        for key in (BTN_LEFT,0,BTN_LEFT,BTN_SEL):
+            r.step(key)
+        card = result(r)
+        assert frames(r) == 111+delay and r.nes[0x781f] == grade
+        assert card[435] == (0xff if grade==6 else 0xf4)
+        assert r.nes[active_slot_base(r)+0x9c0] == 0x86
+        if grade == 5:
+            assert card[467] == 0xff
+        r.press(BTN_B,gap=20)
+        assert b"#01 (\xff)" in nt(r, NT0) and nt(r, NT0)[528] == 0xff
+        if grade == 6:
+            r = picker(r.ram(0x6000,0x1800))
+            r.press(BTN_A,gap=12)
+    for key in (BTN_B,BTN_RIGHT,BTN_START):
+        r.press(key,gap=20)
+    assert nt(r, NT0)[855:859] == b"\xff 01"
+    r.press(BTN_LEFT, gap=20)
+    assert nt(r, NT0)[855:859] == b"\xff 00"
+
+
+def check_times():
+    from fellowship import frames
+    from puzzle_mode import solve_active
+
+    def stamp(n):
+        return f"{n/60:06.2f}S".encode()
+
+    r = picker()
+    for key in (BTN_START, BTN_A):
+        r.press(key, gap=20)
+    wait_pair(r)
+    start = r.nes.save()
+
+    def finish(wait=0):
+        if wait:
+            r.step(0, wait)
+        for key in (BTN_LEFT, BTN_LEFT, BTN_SEL):
+            r.press(key)
+        card = result(r)
+        n = frames(r)
+        assert stamp(n) in card
+        return n, card
+
+    # Two otherwise identical runs with different pause lengths.
+    for hold in (8, 300):
+        r.nes.load(start)
+        r.press(BTN_START, gap=hold)
+        r.press(BTN_START, gap=8)
+        n, card = finish(165)
+        assert b"NEW BEST TIME " + stamp(n) in card
+        if hold == 8:
+            first = n
+        assert n == first and n > 255
+    r = picker(r.ram(0x6000, 0x1800))
+    assert b"PB " + stamp(first) in nt(r, NT0)
+    r.press(BTN_A, gap=20)
+    wait_pair(r)
+    n, card = finish(300)
+    assert n > first and b"NEW BEST" not in card and stamp(first) in card
+    r.press(BTN_SEL, gap=20)
+    wait_pair(r)
+    faster, card = finish()
+    assert faster < first and b"NEW BEST TIME " + stamp(faster) in card
+    base = active_slot_base(r)
+    assert r.nes[base+0x9c0] == 0x85 and r.nes[0x781f] == 4
+    # A separate NORMAL solve, followed by a return to the first profile.
+    r.press(BTN_B, gap=20)
+    r.press(BTN_START, gap=20)
+    assert b"PB " not in nt(r, NT0)
+    r.press(BTN_A, gap=20)
+    solve_active(r, 0, puzzle_records()[0], json.loads(Path("test/puzzle_solutions.json").read_text())[0])
+    normal = frames(r)
+    r = picker(r.ram(0x6000, 0x1800))
+    assert b"PB " + stamp(normal) in nt(r, NT0)
+    r.press(BTN_START, gap=20)
+    assert b"PB " + stamp(faster) in nt(r, NT0)
+    # Near saturation a long idle must never wrap into a new record.
+    r.press(BTN_A, gap=20)
+    wait_pair(r)
+    r.w(r.L["gframe"], 59998 & 255)
+    r.w(r.L["gframe"]+1, 59998 >> 8)
+    n, card = finish(10)
+    assert n == 59999 and stamp(faster) in card
+    print("PASS independent puzzle times, cold boot, pause exclusion, retries and cap")
+
+
 def check_five_pairs():
     r = picker()
     for key in [BTN_START]+[BTN_LEFT]*5+[BTN_DOWN,BTN_LEFT,BTN_A]:
@@ -356,6 +453,8 @@ def check_five_pairs():
 
 
 def check_controls():
+    check_speed_badge()
+    check_times()
     check_five_pairs()
     r = picker()
     cases = puzzle_records()
@@ -477,7 +576,7 @@ def check_daily():
     verify_slot(r, base)
     assert r.ram(base+0x911, 4) == [1, 1, 1, 1]
     assert r.ram(base+0x11, 4) == [0, 0, 0, 0]
-    assert r.nes[base+0xB00+pid] == 1 and not r.nes[base+0x800+pid]
+    assert r.nes[base+0xB00+pid] >= 2 and not r.nes[base+0x800+pid]
     r = picker(r.ram(0x6000, 0x1800))
     assert r.nes[0x7815] == pid and b" (A)" in nt(r, NT0)
     r.press(BTN_LEFT | BTN_SEL, gap=18)
@@ -505,6 +604,7 @@ def check_records():
         assert (b"MIRROR " if mirror else b"CLEAR: ") in panel[384:416]
         assert (b"PUZZLE STILL" if stationary else b"PUZZLE NORMAL") in panel[832:864]
         n = int(stationary)
+        assert f"PB {n:02}".encode() in panel[864:896]
         assert f"SOLVED: {n:02}/252 STREAK: {n:02}".encode() in panel[768:800]
         assert f"BEST: {n:02}    DAILY: {n}/5".encode() in panel[800:832]
         assert r.ram(0x6000, 0x1800) == saved
@@ -530,6 +630,9 @@ def check_records():
 
 
 def sweep():
+    from fellowship import frames
+    times = []
+    grades = []
     cases = puzzle_records()
     sols = json.loads(Path("test/puzzle_solutions.json").read_text())
     assert len(cases) == len(sols) == 252
@@ -540,6 +643,8 @@ def sweep():
         rec = cases[pid]
         r.press(BTN_RIGHT if pid else BTN_A, gap=12)
         low += play(r, pid, rec, sols[pid]["solution"], step_lock=True)
+        times.append(frames(r))
+        grades.append(0x80+timed_grade(r))
         if pid % 18 == 17:
             print("STILL solved through", pid+1, flush=True)
     base = active_slot_base(r)
@@ -547,7 +652,9 @@ def sweep():
     assert r.ram(base+0x911, 3) == [252]*3
     assert r.ram(base+0x11, 3) == [0]*3
     assert r.ram(base+0xC0, 252) == [0]*252
-    assert r.ram(base+0x9C0, 252) == [0x85]*252
+    low_bytes = r.ram(base+0x420,96) + r.ram(base+0x920,156)
+    assert [lo + 256*(hi-2) for lo,hi in zip(low_bytes,r.ram(base+0xb00,252))] == times
+    assert r.ram(base+0x9C0, 252) == grades
     assert low > 0
     print("PASS all 252 STILL cases with resting DOWN locks and", low, "below-spawn actions")
 

@@ -7,7 +7,7 @@ from emu import Rom, check_tutor, check_next_box
 from fellowship import attempt, frames
 from mmc1_sram import SLOT_A, SLOT_SIZE, read_sram, write_sram, verify_slot
 from overtime import ROUTES
-from puzzle_mode import (to_menu, puzzle_records, solve_active, BTN_A, BTN_START,
+from puzzle_mode import (timed_grade, to_menu, puzzle_records, solve_active, BTN_A, BTN_START,
                          BTN_RIGHT, BTN_LEFT, BTN_DOWN)
 from training_mode import active_slot_base, enter_picker, select_lesson
 
@@ -157,6 +157,7 @@ def main():
     save = committed(r)
     from leaderboards import check_gold
     check_gold(r, 19, 13)
+    puzzle_grade = timed_grade(r)
 
     r = boot("_silent", save)
     enter_picker(r)
@@ -174,7 +175,7 @@ def main():
     assert r.ram(base+0x380,4) == [1,5,2,3]
     assert r.ram(base+0x39C,4) == [1,5,3,3]
     assert int.from_bytes(r.ram(base+0x30E,2),"little") == time
-    assert r.nes[base+0x11] == 1 and r.nes[base+0xC0+251] == 0x85
+    assert r.nes[base+0x11] == 1 and r.nes[base+0xC0+251] == 0x80+puzzle_grade
     print("PASS cross-variant Training and Puzzle saves and copro cartridge payload")
 
 

@@ -95,7 +95,7 @@ tutor_card:
   cpy #17                  ; 17/19 after GRADE, 12/14 after BEST GRADE
   bcc @pose
   lda exp_tmp4
-  cmp #6
+  cmp #7
   bcs @pose
   cmp exp_grade
   bcc @pose

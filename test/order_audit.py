@@ -4,7 +4,7 @@ import sys
 sys.path[:0] = ["test", "tools"]
 import gen_puzzles as gp
 from gen_lessons import lessons
-from puzzle_mode import puzzle_records
+from puzzle_mode import puzzle_records, timed_grade
 from mirror import reflected
 
 # Incoming loose halves after each lock, as (column, color).
@@ -162,7 +162,7 @@ def emulate(groups):
                 assert r.nes[0x781E] == 2
                 late += 1
                 continue
-            assert r.ram(0x781E, 2) == [1, 5], (i, path, stats, r.ram(0x7817, 10))
+            assert r.ram(0x781E, 2) == [1, 5 if training else timed_grade(r)], (i, path, stats, r.ram(0x7817, 10))
             assert not r.nes[0x787E] and b"MISSED DROP" not in nt(r, NT0), (i, path)
             if goal in (5, 7, 8, 9):
                 assert r.ram(0x7877, len(q)) == [1]*len(q), (i, path)
@@ -170,7 +170,7 @@ def emulate(groups):
                 assert r.nes[0x7829] == 3
             else:
                 base = 0x6C00 if r.nes[0x7801] == 1 else 0x6000
-                assert r.nes[base+0xC0+i-1] == 0x85, (i, path)
+                assert r.nes[base+0xC0+i-1] == 0x80+timed_grade(r), (i, path)
         print(i, len(wins)-late, late, flush=True)
 
 

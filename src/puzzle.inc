@@ -189,7 +189,9 @@ puz_grades:
   dex
   bpl @totals
   ldy puz_filter
-  beq @done
+  bne :+
+  rts
+:
   ldx @arrow-1,y
   lda #UI_ARROW
   sta mask1,x
@@ -217,7 +219,7 @@ puz_grades:
   jsr puz_get_solved_byte
   bpl @empty
   and #7
-  cmp #6
+  cmp #7
   bcc :+
 @empty:
   ; Y is the case ID on an unsolved entry. Solved grades take priority.
@@ -246,6 +248,21 @@ puz_grades:
   tax
   lda #UI_ARROW
   sta mask1+10,x
+  jsr puz_read_best
+  bcc @done
+  jsr puz_format_best
+  lda #'P'
+  sta mask1
+  lda #'B'
+  sta mask1+1
+  lda #' '
+  sta mask1+2
+  ldx #6
+@time:
+  lda digits,x
+  sta mask1+3,x
+  dex
+  bpl @time
 @done:
   rts
 @label: .byte "GRADES:"
@@ -1171,8 +1188,7 @@ puz_bookmark:
   ldy exp_puz_idx
   jsr puz_attempt_page
   jsr b2_page
-  cmp #1
-  beq @done
+  bne @done
 @save:
   jsr b2_begin_save
   ldy #SV_LAST_PUZZLE
@@ -1185,8 +1201,11 @@ puz_bookmark:
   adc sram_target_ptr+1
   sta exp_ui_ptr+1
   ldy exp_puz_idx
+  lda (exp_ui_ptr),y
+  bne :+
   lda #1
   sta (exp_ui_ptr),y
+:
   jmp sram_commit_save
 @done:
   rts
@@ -1740,6 +1759,15 @@ puz_eval_lock:
   sbc #10
   bcs @deduct
 @graded:
+  cpx #GR_S
+  bne :+
+  lda trn_best
+  cmp gframe
+  lda trn_best+1
+  sbc gframe+1
+  bcc :+
+  inx
+:
   stx exp_grade
   lda exp_in_daily
   beq @nod
@@ -1803,6 +1831,7 @@ puz_result_draw:
   beq :+
   b2_text 3, 7, str_still_grade
 :
+  jsr puz_result_clock
   ; Case # & Capsules used / Par (row 7)
   b2_text 7, 5, str_puz_rcase
   jsr ui_case_number

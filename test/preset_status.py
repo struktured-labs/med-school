@@ -463,6 +463,8 @@ def check_case_pause():
     def finish(n, grade):
         solve_active(r,0,rec,solution)
         r.step(0,18)
+        from puzzle_mode import timed_grade
+        grade = timed_grade(r,grade)
         assert r.nes[0x781F] == grade, (n,r.nes[0x781F])
         assert r.nes[active_slot_base(r)+0xC0] == 0x80 | grade
         receipt = f"PAUSED X{n:02} -{min(40,2*n):02} PTS".encode()
@@ -473,7 +475,7 @@ def check_case_pause():
             if n:
                 assert receipt in card, (n,key,card)
                 if key:
-                    assert receipt+b" "+b"-DCBA\xf4"[grade:grade+1] in card
+                    assert receipt+b" "+b"-DCBA\xf4\xff"[grade:grade+1] in card
             else:
                 assert b"PAUSED" not in card
 

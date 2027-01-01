@@ -100,6 +100,17 @@ STILL_PAGE      = 9      ; +$910 profile, +$9C0 grades
 STILL_TRIED     = 11     ; +$B00 attempted cases
 puz_page        = $786F  ; gap after seven drop columns
 .assert STILL_TRIED*$100 + PUZ_COUNT <= SRAM_SLOT_SIZE, error, "STILL history exceeds slot"
+; Both attempted tables retain 0 unseen and 1 attempted without time.
+; Values 2..236 encode the high byte of a best time in frames plus 2.
+; Low bytes occupy unused gaps in Mirror and STILL. Existing slot CRC
+; covers both halves. No conversion or write is required at boot.
+SV_TIME_NORMAL = $4C0
+SV_TIME_STILL = $420
+SV_TIME_LATE = $8C0
+TIME_SPLIT = 96
+.assert SV_TIME_NORMAL + PUZ_COUNT <= $5C0, error, "Mirror grades"
+.assert SV_TIME_STILL + TIME_SPLIT <= $480, error, "Mirror list"
+.assert SV_TIME_LATE + TIME_SPLIT >= $920 .and SV_TIME_LATE + PUZ_COUNT <= $9C0, error, "STILL grades"
 SV_LAST_PUZZLE  = $19    ; one-based, zero for old saves
 SV_TRIED_PAGE   = 8      ; +$800..+$8FB, $01 for cases played
 .assert SV_TRIED_PAGE*$100 >= $7D4 .and SV_TRIED_PAGE*$100 + PUZ_COUNT <= SRAM_SLOT_SIZE, error, "case history outside slot"
@@ -120,7 +131,7 @@ SV_TRN_BASE     = $80
 TRN_FIRST_PAGE  = 16
 .assert SV_TRN_BASE + TRN_FIRST_PAGE * 4 = $C0, error, "Training page boundary"
 ;   +$C0..+$1BF: Puzzle Mode Solved Table (256 bytes; 1 byte per puzzle)
-;     bit7 = solved, bits2..0 = best_grade (1..5)
+;     bit7 = solved, bits2..0 = best_grade (1..6, including S+)
 SV_PUZ_BASE     = $C0
 
 ; --- Pattern Table 1 Frame & Decoration Tiles (from tools/pause_chr.py)

@@ -1,6 +1,6 @@
 """Controller launches with known puzzle-selector seeds, independent of game RNG."""
 from emu import check_tutor
-from puzzle_mode import Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_DOWN, to_menu
+from puzzle_mode import timed_grade, Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, BTN_START, BTN_DOWN, to_menu
 
 
 def launch(seed, category, difficulty=0):
@@ -524,7 +524,7 @@ def check_next_unsolved():
         base = active_slot_base(r)
         verify_slot(r,base)
         assert r.nes[base+0x11] == count
-        assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x85)
+        assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x80+timed_grade(r))
         screen = nt(r,NT0)
         assert (b"RIGHT: NEXT UNSOLVED" in screen) == (count < 252)
         if count < 252:
@@ -572,7 +572,7 @@ def check_next_unsolved():
     r.step(0,16)
     base = active_slot_base(r)
     verify_slot(r,base)
-    assert r.nes[base+0x11] == 252 and r.nes[base+0xC0+17] == 0x85
+    assert r.nes[base+0x11] == 252 and r.nes[base+0xC0+17] == 0x80+timed_grade(r)
     assert b"IMPROVE" not in nt(r,NT0)
     r.press(BTN_DOWN,hold=2,gap=16)
     assert r.nes[0x7811] == 5 and r.nes[0x7815] == 17
@@ -663,7 +663,8 @@ def check_bookmark_save(r, before, pid):
     assert r.ram(0x6000+source,0xC00) == before[source:source+0xC00]
     payload = before[source:source+0xC00]
     payload[0x19] = pid+1
-    payload[0x800+pid] = 1
+    # Returning to a timed case must preserve the high byte of its best.
+    payload[0x800+pid] = max(1, payload[0x800+pid])
     assert r.ram(base+16,0xBF0) == payload[16:]
 
 

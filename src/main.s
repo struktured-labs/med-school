@@ -1964,6 +1964,16 @@ game_tick:
   jsr audio_song
   jmp build_frame
 @end1p:
+  ; A long STILL session must never wrap back to a record time.
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne :+
+  lda gframe
+  cmp #<59999
+  lda gframe+1
+  sbc #>59999
+  bcs @g1
+:
   inc gframe
   bne @g1
   inc gframe+1
