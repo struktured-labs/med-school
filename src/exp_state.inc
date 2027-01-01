@@ -180,8 +180,8 @@ SV_TRN_TIME = $280
 trn_best     = $784E ; [2] time to beat when this attempt started
 trn_race     = $7850 ; voluntary strict time goal
 trn_faster   = $7851 ; 1 new best, $FF missed the race time
-; Training and Puzzle only. The CPU search buffers are idle. Three pages hold
-; pairs of snapshots (lock, resolved). Drop seven uses $7880 and board1.
+; Drops 1–4 use the idle CPU planner pages. Later drops use the idle
+; second tile buffer and TRN_LAST. See review_address for the mapping.
 trn_step    = $7857      ; zero for overview, otherwise one-based drop
 trn_waves   = $7858      ; [7]
 trn_lines   = $7860      ; [7]
@@ -194,7 +194,7 @@ puz_pauses  = $787F     ; current attempt only, outside both save slots
 TRN_LAST    = $7880
 TRN_HISTORY = $7D00
 .assert TRN_LAST + 128 = $7900, error, "review overlaps save reserve"
-.assert TRN_HISTORY + 6*128 = $8000, error, "review buffer boundary"
+.assert TRN_HISTORY + 4*128 = $7F00, error, "review buffer boundary"
 
 ; Mirror drills use a second copy of the Training fields in the
 ; reserved zero-filled part of each version 1 CRC slot.
@@ -211,10 +211,11 @@ FIELD_COUNT = 252
 ; A second expansion page reuses local indices starting at case 451.
 ; The file selector distinguishes the pages. Old IDs never change.
 PUZ_PLUS = PUZ_FIELD+1
-PLUS_FIRST = 198
-PLUS_COUNT = 3*FIELD_SET
+PLUS_FIRST = 180
+PLUS_COUNT = 4*FIELD_SET
 PLUS_END = PLUS_FIRST+PLUS_COUNT
 PLUS_BIAS = FIELD_COUNT-PLUS_FIRST
+MORE_FIRST = PLUS_FIRST+3*FIELD_SET
 PLUS_MARK = FIELD_COUNT+1
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"

@@ -37,6 +37,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #6
+  bne :+
+  jsr sram_more_target
+  jmp extension_loop
+:
   cmp #2
   bne extension_loop
   jsr sram_extend_target
@@ -79,7 +84,7 @@ def command(r, n):
 
 def image(gen, body, extension=b""):
     data = body + extension
-    header = (b"MSAV" + bytes([2 if extension else 1, 0]) +
+    header = (b"MSAV" + bytes([{0:1,512:2,640:3}[len(extension)], 0]) +
               gen.to_bytes(2,"little") + len(data).to_bytes(2,"little"))
     return header + crc_hqx(header+data, 65535).to_bytes(2,"little") + b"OK!\0" + body
 
@@ -133,12 +138,52 @@ def exercise(r, a):
     print("PASS promotion from slot",a,"power cut, generation wrap, CRC and fallback")
 
 
+def more(r, a, version):
+    b = 1-a
+    body = bytes((i*17+i//256)&255 for i in range(SLOT_SIZE-16))
+    ext = bytes((i*33+i//256)&255 for i in range(512)) if version==2 else b""
+    old = image(65535,body,ext)
+    write_sram(r,SLOTS[a],old)
+    write_sram(r,EXT[a],ext)
+    write_sram(r,0x7f00,b'X'*256)
+    new = 0x7f00+128*b
+    other = 0x7f00+128*a
+    private = bytes(range(128))
+    for attempt in range(2):
+        boot(r,a,0x80 | (1<<a))
+        command(r,6)
+        assert read_sram(r,SLOTS[b]+12,4)==bytes(4)
+        assert read_sram(r,new,128)==bytes(128)
+        assert read_sram(r,other,128)==b'X'*128
+        assert read_sram(r,EXT[b],512)==(ext or bytes(512))
+        write_sram(r,new,private)
+        assert read_sram(r,SLOTS[a],SLOT_SIZE)==old
+    command(r,3)
+    full = (ext or bytes(512))+private
+    assert read_sram(r,SLOTS[b],SLOT_SIZE)==image(0,body,full)
+    boot(r,b,0x83)
+    for off in (0,63,64,127):
+        r.w(new+off,private[off]^1)
+        boot(r,a,0x80 | (1<<a))
+        r.w(new+off,private[off])
+    boot(r,b,0x83)
+    command(r,2)
+    assert read_sram(r,other,128)==private
+    r.w(other+127,17)
+    command(r,3)
+    boot(r,a,0x83)
+    assert read_sram(r,SLOTS[a],SLOT_SIZE)==image(1,body,full[:-1]+bytes([17]))
+    assert read_sram(r,new,128)==private
+    print("PASS v3 promotion, interruption, wrap, corruption, inactive copy",a,version)
+
+
 def review(r):
     # Every color of every link type, including partners at both page
     # edges, adjacent to other links and across packed byte boundaries.
     r.step(0,25)
-    protected = bytes((i*37+i//256)&255 for i in range(1024))
-    write_sram(r,EXT[0],protected)
+    protected = bytes((i*37+i//256)&255 for i in range(1536))
+    write_sram(r,EXT[0],protected[:1024])
+    write_sram(r,0x7f00,protected[-256:])
     boards = {}
     for i in range(12):
         cells = []
@@ -159,7 +204,8 @@ def review(r):
         r.w(0x7806,slot)
         command(r,5)
         assert read_sram(r,0x500,128) == expected, slot
-    assert read_sram(r,EXT[0],1024) == protected
+    assert read_sram(r,EXT[0],1024) == protected[:1024]
+    assert read_sram(r,0x7f00,256) == protected[-256:]
     print("PASS 12 independent snapshots, all colors and links, both extensions untouched")
 
 
@@ -168,3 +214,5 @@ if __name__ == "__main__":
         review(driver(Path(folder)))
         for side in range(2):
             exercise(driver(Path(folder)),side)
+            for version in (1,2):
+                more(driver(Path(folder)),side,version)

@@ -59,7 +59,7 @@ def check(bot, mode, j, old, total, pack):
     actual = read_sram(cold,base,0xc00)
     assert actual[16:] == expected[16:], [(hex(i),actual[i],expected[i])
         for i in range(16,0xc00) if actual[i]!=expected[i]]
-    assert f'{total+1}/558'.encode() in nt(cold,NT0)
+    assert f'{total+1}/576'.encode() in nt(cold,NT0)
     assert f'PB {ticks/60:06.2f}S'.encode() in nt(cold,NT0)
     # Damage only the newest clock. The prior attempt must be recoverable.
     image[base-0x6000+pos] ^= damage
@@ -68,7 +68,7 @@ def check(bot, mode, j, old, total, pack):
     assert prior != base
     verify_slot(recovered,prior)
     assert number+b'(!)' in nt(recovered,NT0)
-    assert f'{total}/558'.encode() in nt(recovered,NT0)
+    assert f'{total}/576'.encode() in nt(recovered,NT0)
 
 
 if __name__ == '__main__':

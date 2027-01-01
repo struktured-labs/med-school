@@ -25,16 +25,7 @@ review_high = review_low+80
 
 review_lock:
   ldx exp_caps_used
-  cpx #6
-  bcc review_encode
-  ; Drop seven pairs a full lock with the live final board.
-  ldx #127
-:
-  lda board1,x
-  sta TRN_LAST,x
-  dex
-  bpl :-
-  rts
+  jmp review_encode
 review_after:
   ldx exp_caps_used
   cpx #6
@@ -62,20 +53,26 @@ review_encode:
 
 ; X = zero-based drop, bit 7 selects AFTER.
 review_address:
+  ; Drops 1-4 use the same two volatile pages as the CPU planner.
+  ; Presets have no second player. Reuse that tile buffer for drop
+  ; five. Only Training reaches six, so route hints are idle then.
   txa
   and #7
-  lsr
-  clc
-  adc #>TRN_HISTORY
+  tay
+  lda @page,y
   sta exp_ui_ptr+1
   txa
-  asl
-  txa
-  ror
-  ror
-  and #$C0                 ; bit 7 is drop parity, bit 6 is AFTER
+  bpl :+
+  lda @after,y
+  bne @store
+:
+  lda @lock,y
+@store:
   sta exp_ui_ptr
   rts
+@page:  .hibytes TRN_HISTORY,TRN_HISTORY,TRN_HISTORY+$100,TRN_HISTORY+$100,tile2,TRN_LAST,TRN_LAST
+@lock:  .byte $00,$80,$00,$80,<tile2,<TRN_LAST,<(TRN_LAST+64)
+@after: .byte $40,$C0,$40,$C0,<(tile2+64),<(TRN_LAST+64)
 
 review_read_lock:
   ldx trn_step
@@ -83,7 +80,44 @@ review_read_lock:
   jmp review_decode
 review_read_after:
   lda trn_step
-  jmp review_previous
+  cmp #6
+  bne review_previous
+  jsr review_previous
+  lda exp_caps_used
+  cmp #7
+  bne @done
+  ; LOCKED 7 replaces AFTER 6. There are no Training volleys
+  ; after drop three. Remove the actual last pair before display.
+  lda trn_row+6
+  asl
+  asl
+  asl
+  clc
+  adc trn_col+6
+  sec
+  sbc #9
+  tax
+  lda board2,x
+  and #$F0
+  pha
+  lda #0
+  sta board2,x
+  pla
+  beq @done                 ; clipped above the neck
+  cmp #$40
+  bne @up
+  inx
+  bne @erase
+@up:
+  txa
+  sec
+  sbc #8
+  tax
+@erase:
+  lda #0
+  sta board2,x
+@done:
+  rts
 review_read_compare:
   lda hint_turn
 review_previous:

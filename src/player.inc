@@ -2220,7 +2220,7 @@ plan_back:
 ;    + 2 for a 2-run (6 if it contains a virus).
 ;  Copy once per think. Each legal drop writes only empty cells, so
 ;  resetting the visible halves to zero restores the original board.
-;  Scratch lives in the volatile SRAM work area ($7800-$7FFF), per player.
+;  Each planner uses one page of volatile SRAM ($7D00-$7EFF).
 ; =====================================================================
 bi_q  = pl_chg
 AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy

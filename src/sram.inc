@@ -6,17 +6,19 @@
 ;    $7800-$78FF: Volatile driver, mode state and last lock
 ;    $7900-$7AFF: Slot A extension (v2 only)
 ;    $7B00-$7CFF: Slot B extension (v2 only)
-;    $7D00-$7FFF: Volatile review or CPU scratch
+;    $7D00-$7EFF: Volatile review or CPU scratch
+;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 only)
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1 or 2)
+;    +$04:       Format version (1, 2 or 3)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
-;                followed in v2 by the same slot's two extension pages
+;                followed in v2+ by the same slot's two extension pages
+;                and in v3 by that slot's extra 128 bytes
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -28,6 +30,10 @@ SRAM_HDR_SIZE    = $0010       ; 16 bytes
 SRAM_PAYLOAD_LEN = $0BF0       ; 3,056 bytes (+$10..+$BFF)
 SRAM_VERSION     = 1
 SRAM_EXT_VERSION = 2
+SRAM_MORE_VERSION = 3
+SRAM_MORE_A = $7F00
+SRAM_MORE_B = $7F80
+SRAM_MORE_SIZE = 128
 SRAM_EXT_A       = $7900
 SRAM_EXT_B       = $7B00
 SRAM_EXT_SIZE    = $200
@@ -101,7 +107,7 @@ sram_hash:
   ldy #4
   lda (ptr),y
   cmp #SRAM_EXT_VERSION
-  bne @done
+  bcc @done
   lda ptr+1
   pha
   ldx #0
@@ -115,6 +121,31 @@ sram_hash:
   lda #>SRAM_EXT_SIZE
   sta tmp2
   jsr @pages
+  pla
+  sta ptr+1
+  ldy #4
+  lda (ptr),y
+  cmp #SRAM_MORE_VERSION
+  bne @done
+  ; Start Y at $80 so the page walker stops after 128 bytes.
+  lda ptr+1
+  pha
+  cmp #>SRAM_SLOT_A
+  beq :+
+  lda #>(SRAM_MORE_B-$80)
+  bne @more
+:
+  lda #<(SRAM_MORE_A-$80)
+  sta ptr
+  lda #>(SRAM_MORE_A-$80)
+@more:
+  sta ptr+1
+  lda #1
+  sta tmp2
+  ldy #$80
+  jsr @pages
+  lda #0
+  sta ptr
   pla
   sta ptr+1
 @done:
@@ -149,6 +180,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -161,21 +194,17 @@ sram_validate_slot:
   cpy #4
   bne @mag
   lda (ptr),y
-  ldx #>SRAM_PAYLOAD_LEN
-  cmp #SRAM_VERSION
-  beq :+
-  cmp #SRAM_EXT_VERSION
-  bne @bad
-  ldx #>(SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE)
-:
-  stx tmp0
+  tax
+  beq @bad
+  cpx #SRAM_MORE_VERSION+1
+  bcs @bad
   ldy #8
   lda (ptr),y
-  cmp #<SRAM_PAYLOAD_LEN
+  cmp sram_len_lo-1,x
   bne @bad
   iny
   lda (ptr),y
-  cmp tmp0
+  cmp sram_len_hi-1,x
   bne @bad
   ; Check commit marker "OK!\0" (+$0C..+$0F)
   ldy #$0C
@@ -247,7 +276,24 @@ sram_clone:
   lda (ptr),y
   sta sram_target_version
   cmp #SRAM_EXT_VERSION
-  bne @done
+  bcc @done
+  cmp #SRAM_MORE_VERSION
+  bne @ext
+  ldy #127
+  cpx #0
+  bne @from_b
+@from_a:
+  lda SRAM_MORE_A,y
+  sta SRAM_MORE_B,y
+  dey
+  bpl @from_a
+  bmi @ext
+@from_b:
+  lda SRAM_MORE_B,y
+  sta SRAM_MORE_A,y
+  dey
+  bpl @from_b
+@ext:
   lda sram_ext_pages,x
   sta ptr+1
   ldx sram_target
@@ -273,6 +319,40 @@ sram_clone:
 @done:
   rts
 
+; Promote only the inactive slot on its first new record. A version
+; 1 file must also initialize the two earlier extension pages.
+sram_prepare_record:
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc sram_extend_target
+  lda exp_puz_idx
+  cmp #MORE_FIRST
+  bcc sram_extend_target
+sram_more_target:
+  jsr sram_extend_target
+  lda sram_target_version
+  cmp #SRAM_MORE_VERSION
+  bcs @ready
+  ldx sram_target
+  lda #0
+  ldy #127
+  cpx #0
+  bne @b
+@a:
+  sta SRAM_MORE_A,y
+  dey
+  bpl @a
+  bmi @mark
+@b:
+  sta SRAM_MORE_B,y
+  dey
+  bpl @b
+@mark:
+  lda #SRAM_MORE_VERSION
+  sta sram_target_version
+@ready:
+  rts
+
 ; Bank 4 writers call after begin, before the first extension edit.
 ; Never trust the old scratch contents. The active v1 slot remains
 ; valid until commit, including if power fails during this clear.
@@ -285,7 +365,7 @@ sram_extend_target:
   sty ptr
   lda sram_target_version
   cmp #SRAM_EXT_VERSION
-  beq @ready
+  bcs @ready
   lda #0
   ldx #>SRAM_EXT_SIZE
 @clear:
@@ -325,15 +405,11 @@ sram_finalize_slot:
   lda sram_gen+1
   sta (ptr),y              ; +$07
   iny
-  lda #<SRAM_PAYLOAD_LEN
+  ldx sram_target_version
+  lda sram_len_lo-1,x
   sta (ptr),y              ; +$08
   iny
-  lda sram_target_version
-  cmp #SRAM_EXT_VERSION
-  lda #>SRAM_PAYLOAD_LEN
-  bcc :+
-  lda #>(SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE)
-:
+  lda sram_len_hi-1,x
   sta (ptr),y              ; +$09
   jsr sram_compute_slot_crc
   lda tmp0

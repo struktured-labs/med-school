@@ -366,6 +366,8 @@ puz_last:
   bne @ordinary
   ldy #SV_LAST_PUZZLE
   jsr b2_profile_byte
+  ldx #PUZ_PLUS
+  jsr plus_decode
   tax
   dex
   cpx #PLUS_FIRST
@@ -646,8 +648,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -661,6 +663,7 @@ puz_label:
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
+@height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
 @decoy: .byte "FALSE LEADS ",0
 @angles: .byte "NEW ANGLES  ",0
@@ -1251,7 +1254,10 @@ puz_search_pages:
   beq @empty
   iny
   cpy #END_FIRST
+  beq :+
+  cpy #MORE_FIRST
   bne loop
+:
   jmp @extension
 .endmacro
 puz_search_run:
@@ -1264,7 +1270,9 @@ puz_search_run:
   cpy #PACK_START
   bcc @plain
   cpy #CROSS_START
-  bcs @cross
+  bcc :+
+  jmp @cross
+:
   ; Resolve the storage base once per contiguous run. This keeps
   ; wraparound searches with a long PB inside one controller frame.
   jsr packed_active
@@ -1326,7 +1334,7 @@ puz_search_run:
   jmp puz_search_found
 :
   dec exp_tmp4
-  beq @empty
+  beq @none
   iny
   cpy exp_tmp0
   bcc @openPlain
@@ -1334,16 +1342,6 @@ puz_search_run:
 @plainRead:
   lda (exp_ui_ptr),y
   jmp @lower
-@cross:
-  cpy #EXT_START
-  bcs @extension
-  jsr packed_grade
-@check:
-  ldx exp_tmp5
-  bne @lower
-  cmp #128
-  bcc @found
-  bcs @next
 @lower:
   cmp #128
   bcc @next
@@ -1355,12 +1353,55 @@ puz_search_run:
   dec exp_tmp4
   beq @empty
   iny
-  cpy #PACK_START
-  bcs @restart
   cpy exp_tmp0
   bcc @plainRead
-@restart:
   jmp @segment
+@cross:
+  jsr is_extension
+  bcs @extension
+  ; Cross Talk stores the solved bit in the last of three bytes.
+  ; Check that byte alone for NEW. Only reconstruct grades for IMPROVE.
+@crossRead:
+  lda sram_slot_ptr+1
+  jsr cross_grade_ptr
+  cpy #CROSS_LAST
+  beq @last
+  lda exp_tmp5
+  bne @decode
+  iny
+  iny
+  lda (exp_ui_ptr),y
+  dey
+  dey
+  and #8
+  beq @found
+  bne @skipCross
+@decode:
+  jsr cross_get
+  jmp @compare
+@last:
+  lda (exp_ui_ptr),y
+  and #$78
+  lsr
+  lsr
+  lsr
+  ldx exp_tmp5
+  bne @compare
+  cmp #8
+  bcc @found
+  bcs @skipCross
+@compare:
+  cmp #9
+  bcc @skipCross
+  cmp #8+GR_S
+  bcc @found
+@skipCross:
+  dec exp_tmp4
+  beq @empty
+  iny
+  cpy #EXT_START
+  bcc @crossRead
+  bcs @extension
 @found:
   jmp puz_search_found
 @empty:
@@ -1701,9 +1742,7 @@ puz_bookmark:
 @last:
   ldy #SV_LAST_PUZZLE
 :
-  lda exp_puz_idx
-  clc
-  adc #1
+  jsr saved_case
   sta (exp_ui_ptr),y
   ldy exp_puz_idx
   jsr packed_case

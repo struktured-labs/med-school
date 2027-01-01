@@ -57,6 +57,9 @@ def fixture(total=TOTAL):
     if total > 450:
         write_sram(r,0x7900+512*r.nes[0x7801],bytes(512))
     base = active_slot_base(r)
+    more = 0x7f00+128*r.nes[0x7801]
+    if total>558:
+        write_sram(r,more,bytes(128))
     for mode in (0,1):
         page = base+mode*0x900
         side = base+mode*0x400
@@ -87,6 +90,10 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 558:
+                j = i-558
+                r.w(more+j,r.nes[more+j] | ((8+mark) << (4*mode)))
+                write_sram(r,more+18+36*mode+2*j,bytes((hi,lo)))
             elif i >= 552:
                 j = i-552
                 write_sram(r,base+0x76,b'T6')
@@ -120,6 +127,9 @@ def fixture(total=TOTAL):
     if total > 450:
         r.w(base+4,2)
         r.w(base+9,13)
+    if total>558:
+        r.w(base+4,3)
+        write_sram(r,base+8,bytes([0x70,14]))
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return read_sram(r,0x6000,0x2000)
 
@@ -146,7 +156,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-306), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-324), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

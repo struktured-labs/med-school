@@ -39,7 +39,7 @@ FIELD_FETCH_VECTOR = * - bank_targets
 PLUS_FETCH_VECTOR = * - bank_targets
   .word plus_fetch-1
 EXTEND_VECTOR = * - bank_targets
-  .word sram_extend_target-1
+  .word sram_prepare_record-1
 
 PC_PATHS_VECTOR = * - bank_targets
   .word pc_paths-1

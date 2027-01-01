@@ -16,14 +16,46 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert PLUS_FIRST = EXT_START, error, "new page index bias"
+.assert MORE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
-.assert PLUS_END = END_FIRST+END_CASES, error, "last clock outside profile"
+.assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
 .assert SV_END_CLOCKS+4*END_CASES = SV_END_TAG, error, "clock overlap"
 .assert SV_END_TAG+2 <= SV_TRN_BASE, error, "tag overlaps Training"
 
 ; Test the file before interpreting a local case number in Y.
+is_extension:
+  cpy #EXT_START
+  bcs @done
+  cpy #PLUS_FIRST
+  bcc @done
+  pha
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  pla
+@done:
+  rts
+
+; Extra grade bytes come first, then 18 big-endian times per mode.
+; X is live while counting grades and drawing the six-case strip.
+more_slot:
+  cpy #MORE_FIRST
+  bcc @old
+  pha
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  pla
+  bcc @old
+  cmp #1
+  lda #0
+  ror
+  sta exp_ui_ptr
+  lda #>SRAM_MORE_A
+  sta exp_ui_ptr+1
+  sec
+@old:
+  rts
+
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
@@ -49,6 +81,15 @@ packed_read_grade:
 ext_active:
   lda sram_active
 ext_grade_ptr:
+  jsr more_slot
+  bcc @old
+  lda exp_ui_ptr
+  sec
+  sbc #MORE_FIRST
+  sta exp_ui_ptr
+  dec exp_ui_ptr+1
+  rts
+@old:
   jsr tail_slot
   bcc @extension
   jsr tail_tag
@@ -73,22 +114,30 @@ ext_grade_ptr:
   sta exp_ui_ptr
   rts
 packed_active:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
-  beq ext_active
+  bcc blank_grades
+  cpy #MORE_FIRST
+  bcc ext_active
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc ext_active
+  lda sram_active_version
+  cmp #SRAM_MORE_VERSION
+  bcs ext_active
 blank_grades:
-  lda #<(ext_blank-EXT_START)
+  lda #<(ext_blank-PLUS_FIRST)
   sta exp_ui_ptr
-  lda #>(ext_blank-EXT_START)
+  lda #>(ext_blank-PLUS_FIRST)
   sta exp_ui_ptr+1
   rts
 :
   lda sram_slot_ptr+1
   bne packed_ptr
 packed_target:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   lda sram_target
   jmp ext_grade_ptr
@@ -161,7 +210,7 @@ packed_byte:
   ora exp_tmp2
   rts
 packed_nibble:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   jmp ext_grade
 :
@@ -188,7 +237,7 @@ packed_store:
   lsr
   lsr
 packed_put:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   jmp ext_store_grade
 :
@@ -224,7 +273,7 @@ puz_high:
 ; independent of the last Training session. Only the inactive slot
 ; is ever written. The four low nibbles still belong to Training.
 split_high:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   jmp ext_high
 :
@@ -348,7 +397,7 @@ split_put:
   rts
 
 split_attempt:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   jmp ext_attempt
 :
@@ -381,7 +430,7 @@ split_attempt:
   jmp sram_commit_save
 
 split_save_time:
-  cpy #EXT_START
+  jsr is_extension
   bcc :+
   jmp ext_save
 :
@@ -718,7 +767,7 @@ cross_write:
 ; followed by the two separate arrays of high/low clock pairs.
 ; All three tables are indexed relative to case 451.
 .assert 5*EXT_CAPACITY <= SRAM_EXT_SIZE, error, "extension overflow"
-ext_blank: .res FIELD_COUNT-EXT_START,0
+ext_blank: .res FIELD_COUNT-PLUS_FIRST,0
 ext_grade:
   lda puz_page
   beq @low
@@ -751,9 +800,19 @@ ext_store_grade:
   rts
 
 ext_high:
+  cpy #MORE_FIRST
+  bcc @old
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @old
+  lda sram_active_version
+  cmp #SRAM_MORE_VERSION
+  bcc @empty
+@old:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
-  beq :+
+  bcs :+
+@empty:
   lda #0
   rts
 :
@@ -762,7 +821,7 @@ ext_high:
   lda (exp_ui_ptr),y
   rts
 ; A identifies the active or target physical slot. Keep X and Y
-; for scans. The last six IDs on the old page still use the v2 table.
+; for scans. Overlapping IDs on the older page still use the v2 table.
 tail_slot:
   cpy #END_FIRST
   bcc @done
@@ -809,6 +868,20 @@ tail_tag:
   rts
 
 ext_clock:
+  jsr more_slot
+  bcc @old
+  tya
+  sec
+  sbc #MORE_FIRST
+  asl
+  adc #FIELD_SET
+  ldy puz_page
+  beq :+
+  adc #2*FIELD_SET
+:
+  tay
+  rts
+@old:
   jsr tail_slot
   bcc @extension
   jsr tail_tag
@@ -865,6 +938,8 @@ ext_attempt:
   ; Only touch the inactive slot, after copying the entire profile.
   ldy exp_puz_idx
   lda sram_target
+  jsr more_slot
+  bcs @write
   jsr tail_slot
   bcc @write
   jsr tail_tag

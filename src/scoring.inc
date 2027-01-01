@@ -102,6 +102,38 @@ b2_emit:
 ; The picker and Records place these counters on different rows.
 ; The old expansion uses $FF, the next page uses $FE. Classic
 ; streak IDs stop at 252. Retain the local one-based number separately.
+; Local indices shift down as the catalog grows. Preserve the
+; one-based 199..252 IDs of cases 505..558. New IDs use 181..198.
+saved_case:
+  lda exp_puz_idx
+  clc
+  adc #1
+  ldx exp_puz_cat
+  cpx #PUZ_PLUS
+  bcc @done
+  cmp #MORE_FIRST+1
+  bcs @new
+  adc #FIELD_SET
+  rts
+@new:
+  sbc #3*FIELD_SET
+@done:
+  rts
+
+plus_decode:
+  cpx #PUZ_PLUS
+  bcc @done
+  cmp #199
+  bcs @old
+  cmp #181
+  bcc @done
+  adc #3*FIELD_SET-1
+  rts
+@old:
+  sbc #FIELD_SET
+@done:
+  rts
+
 streak_page:
   ldy #SV_STREAK_CASE
   lda #$FF
@@ -138,7 +170,12 @@ b2_put_streak:
 puz_count_total:
   php
   pha
-  stx exp_tmp1
+  ; Compare the packed nibble directly on this page. A full wrap
+  ; must redraw the picker before the very next controller sample.
+  txa
+  and #7
+  ora #8
+  sta exp_tmp1
   lda exp_puz_cat
   pha
   lda #PUZ_PLUS
@@ -147,14 +184,17 @@ puz_count_total:
   jsr packed_active
   ldx #0
 @loop:
-  jsr packed_read_grade
+  jsr ext_grade
   cmp exp_tmp1
   bcc :+
   inx
 :
   iny
   cpy #END_FIRST
+  beq @block
+  cpy #MORE_FIRST
   bne :+
+@block:
   jsr packed_active
 :
   cpy #PLUS_END
@@ -577,7 +617,9 @@ puz_read_best:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bcc @other
+  cmp #PUZ_PLUS
   lda exp_puz_idx
+  bcs @split
   cmp #SPLIT_START
   bcc @other
   cmp #CROSS_START
@@ -726,6 +768,7 @@ exp_save_puzzle_b2:
 @samePage:
   ldy #SV_FIELD_STREAK
   lda (exp_ui_ptr),y
+  jsr plus_decode
 :
 
   ldx exp_tmp7
@@ -836,9 +879,7 @@ exp_save_puzzle_b2:
   ; once even across a return to the picker or a power cycle.
   ldy #SV_STREAK_CASE
 @record:
-  lda exp_puz_idx
-  clc
-  adc #1
+  jsr saved_case
   cmp (exp_ui_ptr),y
   beq @bs_ok
   sta (exp_ui_ptr),y

@@ -42,7 +42,7 @@ def replay(cases, results):
             for turn, keys in enumerate(traces):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-54), (i,r.ram(0x7810,12))
+                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-72), (i,r.ram(0x7810,12))
                 if not turn:
                     assert r.ram(0x400,128)==case['board'], i
                 assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9
@@ -54,7 +54,7 @@ def replay(cases, results):
             assert str(253+i).encode() in card, (i,card)
             assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
             base = active_slot_base(r)
-            verify_slot(r, base, version=2 if i>=198 else 1)
+            verify_slot(r, base, version=3 if i>=306 else 2 if i>=198 else 1)
             start = base+0x300+mode*0x400
             if i < 18:
                 grade = start+0xd4+i
@@ -71,6 +71,11 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 306:
+                addr = 0x7f00+128*r.nes[0x7801]
+                j = i-306
+                assert r.nes[addr+j] == 14 << (4*mode)
+                assert r.ram(addr+18+36*mode+2*j,2) == [(total>>8)+2,total%256]
             elif i >= 300:
                 assert r.ram(base+0x76,2) == list(b'T6')
                 j = i-300

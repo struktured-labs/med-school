@@ -39,6 +39,13 @@ field_threshold:
   ora #2
 :
   tax
+  bcc :+
+  lda field_times+4*FIELD_COUNT+$100,x
+  sta trn_best
+  lda field_times+4*FIELD_COUNT+$101,x
+  sta trn_best+1
+  rts
+:
   lda field_times+4*FIELD_COUNT,x
   sta trn_best
   lda field_times+4*FIELD_COUNT+1,x
@@ -2032,13 +2039,13 @@ trn_study:
   lda #UI_ARROW
   sta PPUDATA
   ldx trn_step
-  dex
-  cpx #6
-  beq @last_drop
   ldy #4
   ldx #REVIEW_READ_LOCK_VECTOR
   jsr bank_call_y
   jsr @player_lock
+  lda trn_step
+  cmp #7
+  beq @last_drop
   lda exp_arm
   cmp #4
   beq @coach_board
@@ -2060,11 +2067,6 @@ trn_study:
   ldx #19
   jmp @bottle
 @last_drop:
-  lda #<TRN_LAST
-  sta exp_ui_ptr
-  lda #>TRN_LAST
-  sta exp_ui_ptr+1
-  jsr @player_lock
   ldx #19
   jmp @live
 
