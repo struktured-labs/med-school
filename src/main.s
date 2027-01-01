@@ -1718,6 +1718,8 @@ start_round:
   sta ptr+1
   jsr draw_nt
   jsr upload_full_1p
+  ldx #SOLO_TARGET_VECTOR
+  jsr bank_call
   jmp @hud
 @vsnt:
   lda #<nt_vs
@@ -2565,7 +2567,7 @@ solo_rank:
   beq @done
   lda #$01                    ; row 16, column 1
   sta hudbuf+29
-  lda #$41                    ; row 18, column 1
+  lda #$21                    ; row 17, column 1
   sta hudbuf+41
   ldx #8
 @copy:

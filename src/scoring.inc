@@ -8,6 +8,31 @@
   jsr b2_at
   label_entry row, col, msg
 .endmacro
+
+; The two result rows are free until the stage ends. Draw the saved
+; mark once with rendering off, before the first throw of a solo stage.
+solo_target:
+  lda exp_mode
+  ora attract
+  bne @done
+  lda sram_status
+  bpl @done
+  ldy #SV_1P_BOARD+7
+  jsr b2_profile_byte
+  beq @done
+  b2_text 16, 2, @label
+  lda #17
+  ldx #1
+  jsr ui_set_rc
+  lda #SV_1P_BOARD
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  jmp b2_put_score8
+@done:
+  rts
+@label: .byte "BEST",0
+
 ; Variable-position record, coaching and result labels all start
 ; within 256 bytes of the blank leaderboard entry.
 b2_short_text:

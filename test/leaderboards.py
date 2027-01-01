@@ -180,26 +180,32 @@ def check_full_board():
                      ((1000009,1),(1000007,2),(1000005,3),(1000000,255)))
 
 
-def check_result(r, grade, rank, cleared=False, best=False):
+def check_result(r, grade, rank, cleared=False, best=False, target=None):
     from pause_commentary import nt, NT0
     saved = r.ram(0x6000,0x1800)
     r.step(0, 8)
     page = nt(r,NT0)
     assert page[417:425] == (b"NEW BEST" if best else b" SCORE  "), page[417:425]
-    assert page[513:522] == (f" GRADE {grade} ".encode().replace(b"S", b"\x2b") if grade else b" "*9)
+    if target is not None:
+        assert page[513:522] == b" BEST    " and page[545:554] == target + b" "
+    else:
+        assert page[513:522] == f" GRADE {grade} ".encode().replace(b"S", b"\x2b")
+        assert page[545:554] == f" RANK  {rank} ".encode()
+    assert page[577:586] == b" "*9
     if grade == "S":
         check_gold(r, 8, 16)
-    assert page[577:586] == (f" RANK  {rank} ".encode() if grade else b" "*9)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
     assert page[705:714] == KEY_START + (b"NEXT" if cleared else b"MENU")
     assert r.ram(0x6000,0x1800) == saved
 
 
 def check_result_grades():
-    from pause_commentary import nt, NT0
+    from pause_commentary import nt, NT0, pause
     r = Rom(ROM, LAB)
     r.start_game(1,0,27,37)
     r.step(0,32)
+    page = nt(r,NT0)
+    assert page[513:522] == page[545:554] == b" "*9
     state = r.nes.save()
     for score,grade in ((1,"D"), (5,"C"), (20,"B"), (50,"A"), (100,"S")):
         r.nes.load(state)
@@ -210,7 +216,12 @@ def check_result_grades():
     r.press(BTN_START, gap=36)
     assert r.r("P1::level") == 2
     page = nt(r,NT0)
-    assert page[513:522] == page[577:586] == b" "*9
+    assert page[513:522] == b" BEST    " and page[545:554] == b"00010000 "
+    pause(r)
+    r.step(0, 30)
+    pause(r)
+    r.step(0, 8)
+    assert nt(r,NT0)[513:554] == page[513:554]
     # Beat the previous level by one hundred. Check both the label
     # and the digits after the one-frame HUD transfer, then start fresh.
     r.w(r.L["P1::score"],101)
@@ -224,12 +235,13 @@ def check_result_grades():
     r.w(r.L["P1::score"],0)
     before = r.ram(0x6000,0x1800)
     r.w(r.L["P1::state"],6)
-    check_result(r,None,None)
+    check_result(r,None,None,target=b"00010100")
     assert r.ram(0x6000,0x1800) == before
 
 
 def check_insertions(scores, cases):
     from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
+    from pause_commentary import nt, NT0
     entries = [score.to_bytes(3,"little") + bytes((i+5,1,5,i%5,1))
                for i,score in enumerate(scores)]
     for score,games in cases:
@@ -242,6 +254,9 @@ def check_insertions(scores, cases):
         write_sram(r,SLOT_A,profile)
         write_sram(r,SLOT_A+10,slot_crc_python(r,SLOT_A).to_bytes(2,"little"))
         r.start_game(1,0,0x56,0x78,mode=0)
+        r.step(0, 5)
+        target = (f"{scores[0]//10:7}K" if scores[0] >= 1000000 else f"{scores[0]*100:08}")
+        assert nt(r, NT0)[545:553] == target.encode()
         before = r.ram(SLOT_A,2*SLOT_SIZE)
         for i,v in enumerate(score.to_bytes(3,"little")):
             r.w(r.L["P1::score"]+i,v)
