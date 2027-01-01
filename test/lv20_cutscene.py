@@ -4,7 +4,7 @@
   1. Real 1P stage clears on Level 19 (LOW/MED/HI) do NOT show the cutscene; Start advances to Level 20.
   2. Level 20 clears on LOW / MED / HI show the cutscene after the stage-clear banner, with the
      matching honor (CUM LAUDE / MAGNA CUM LAUDE / SUMMA CUM LAUDE) in the nametable.
-  3. 256 frames of cutscene: sprites animate (OAM changes), NMI keeps running, no crash.
+  3. Full sprite cycles: sprites animate (OAM changes), NMI keeps running, no crash.
   4. Start pressed during the grace period is ignored; Start after it enters Level 21 with the score kept.
   5. Saves a 3-panel HI preview (early / mid / late) to preview PNG.
 """
@@ -76,12 +76,17 @@ def run_level20(speed, preview=False):
     frames, snaps, shots = [], [], {}
     nmi0 = r.r("nmi_count")
     start_tick = r.nes[0x7841]
-    for f in range(256):
+    confetti = [(28,0), (70,40), (120,80), (170,20), (210,60)]
+    if speed == 2:
+        confetti += [(48,10), (96,50), (150,90), (200,130)]
+    # HI combines 64-tick arcs and 152-tick rain. Cover every alignment.
+    duration = 1216 if speed == 2 else 640
+    for f in range(duration):
         img = r.step(0, 1)
         assert in_cutscene(r), f"cutscene left unexpectedly at frame {f}"
         snaps.append(oam(r))
         # The three colors stay in their own animation tiles as they bob.
-        t = r.nes[0x7841]
+        t = r.nes[0x7841] + 256*r.nes[0x7842]
         for i, phase in enumerate((0,3,5)):
             tile = (0x94,0x60,0x64)[(t//8+i)%3]+1+i
             y = 167 - (0,2,4,5,4,2,0,1)[(t//8+phase)%8]
@@ -89,17 +94,30 @@ def run_level20(speed, preview=False):
         for i, base in enumerate((44,100,150)):
             x = snaps[-1][4*(7+i)+3]
             assert x == 40+(base-40+t//2)%160, (t,i,x)
+        # Twinkling stars change the OAM index. Identify each falling
+        # single by tile range and lane, and follow it across frame 255.
+        sprites = snaps[-1]
+        # A ninth sprite beginning within eight rows of the first
+        # loses scanlines, even when its own OAM coordinates are right.
+        tops = sorted(y for y in sprites[::4] if y < 240)
+        assert all(b-a >= 8 for a,b in zip(tops,tops[8:])), (speed,t,tops)
+        drops = [(sprites[i+3], sprites[i]) for i in range(0, 256, 4)
+                 if sprites[i] < 240 and 0x81 <= sprites[i+1] <= 0x83]
+        assert len(drops) == len(confetti)
+        for lane, offset in confetti:
+            ys = [y for x,y in drops if lane <= x <= lane+3]
+            assert ys == [96 + ((t+offset)//2)%76], (speed,t,lane,ys)
         if preview and f in (10, 80, 170):
             shots[f] = np.array(img).copy()
-        assert t == (start_tick+f+1) % 256, (speed,f,t)
+        assert t == start_tick+f+1, (speed,f,t)
         assert r.r("nmi_count") == (nmi0+f+1) % 256
     distinct = len(set(snaps))
     assert distinct >= 20, f"sprites barely animate: {distinct} distinct OAM states"
     moved = sum(1 for a, b in zip(snaps, snaps[1:]) if a != b)
-    assert moved >= 60, f"OAM changed on only {moved} of 255 frame steps"
+    assert moved >= 60, f"OAM changed on only {moved} of {duration-1} frame steps"
     vis = sum(1 for i in range(0, 256, 4) if snaps[-1][i] < 0xEF)
     assert vis >= 10, f"too few visible sprites: {vis}"
-    print(f"OK  {SPEED[speed]} cutscene ran 256 frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
+    print(f"OK  {SPEED[speed]} cutscene ran {duration} frames: {distinct} distinct OAM states, {moved} animated steps, {vis} sprites visible, NMI alive")
     # Check actual nametable bytes even on emulator builds without a
     # nametable attribute. The prompt uses the separate live update path.
     screen = nt(r, NT0)

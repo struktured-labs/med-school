@@ -16,6 +16,11 @@ lv20_speed  = $7844        ; speed the Level 20 stage was cleared on (0 LOW, 1 M
 lv20_avatar = $7845        ; P1 avatar
 lv20_idx    = $7846        ; next free OAM byte
 lv20_phase  = $7847
+; These three loops do not divide 256. Use idle UI scratch so the
+; sprites keep moving when the low byte of the scene timer wraps.
+lv20_travel = exp_tmp5
+lv20_fall   = exp_tmp6
+lv20_pose   = exp_tmp7
 
 .segment "CODE"
 ; Level 20 cutscene gate: entered by jmp from the Bank 0 round-over hook.
@@ -139,6 +144,10 @@ lv20_enter:
   jsr ui_divider
   lda #10
   jsr audio_song            ; SWING RX: upbeat celebration
+  lda #0
+  sta lv20_travel
+  sta lv20_fall
+  sta lv20_pose
   jsr lv20_build_sprites
   lda #0
   sta hudbuf
@@ -180,11 +189,31 @@ lv20_stars:
 ; -------------------------------------------------------------
 ;  Per-frame tick
 ; -------------------------------------------------------------
+.macro lv20_step counter, period
+  inc counter
+  lda counter
+  cmp #period
+  bcc :+
+  lda #0
+  sta counter
+:
+.endmacro
+
 lv20_tick:
   inc lv20_t
   bne @t
   inc lv20_t+1
 @t:
+  lda lv20_t
+  lsr
+  bcs @draw
+  lv20_step lv20_travel, 160
+  lv20_step lv20_fall, 76
+  lda lv20_t
+  and #7
+  bne @draw
+  lv20_step lv20_pose, 3
+@draw:
   jsr lv20_build_sprites
   lda #0
   sta hudbuf
@@ -299,7 +328,8 @@ lv20_build_sprites:
   sbc exp_tmp4
   sta exp_tmp1
   ; tile = frame[(t/8 + i) mod 3] + colour
-  jsr lv20_eighth
+  lda lv20_pose
+  clc
   adc lv20_phase
 @m3:
   cmp #3
@@ -377,8 +407,7 @@ lv20_build_sprites:
   sec
   sbc exp_tmp4
   sta exp_tmp1
-  lda lv20_t
-  lsr a
+  lda lv20_travel
   clc
   adc lv20_cx,x
   ; The rightmost capsule crosses 255 at tick 212. Subtract
@@ -424,13 +453,8 @@ lv20_build_sprites:
   clc
   adc lv20_fph,x
   sta exp_tmp4
-  lsr a
-  clc
-  adc #96
-  cmp #172
-  bcc @fy
-  sbc #76
-@fy:
+  lda lv20_fph,x
+  jsr lv20_drop_y
   sta exp_tmp1
   lda exp_tmp4
   lsr a
@@ -464,7 +488,7 @@ lv20_build_sprites:
   lda lv20_arc_tab,y
   lsr a
   sta exp_tmp4
-  lda #112
+  lda lv20_hy,x
   sec
   sbc exp_tmp4
   sta exp_tmp1
@@ -479,16 +503,8 @@ lv20_build_sprites:
   bne @h
   ldx #0
 @hc:
-  lda lv20_t
-  clc
-  adc lv20_hcph,x
-  lsr a
-  clc
-  adc #96
-  cmp #172
-  bcc @hcy
-  sbc #76
-@hcy:
+  lda lv20_hcph,x
+  jsr lv20_drop_y
   sta exp_tmp1
   lda lv20_hcx,x
   sta exp_tmp0
@@ -508,6 +524,19 @@ lv20_build_sprites:
   inx
   bne @hl
 @hd:
+  rts
+
+; A = even phase offset in frames. Advance one pixel every two
+; frames and wrap only at the bottom of the 76-pixel drop.
+lv20_drop_y:
+  lsr
+  clc
+  adc lv20_fall
+  adc #96                   ; at most 65 + 75, carry clear
+  cmp #172
+  bcc :+
+  sbc #76
+:
   rts
 
 .segment "BANK2_RO"
@@ -547,6 +576,8 @@ lv20_fph:      .byte 0, 40, 80, 20, 60
 lv20_ftile:    .byte $81, $82, $83, $81, $82
 lv20_hph:      .byte 0, 5, 10, 16, 21, 26
 lv20_hx:       .byte 40, 72, 104, 144, 176, 208
+; Stagger adjacent stars by one tile to leave room for falling singles.
+lv20_hy:       .byte 112, 120, 112, 120, 112, 120
 lv20_hcph:     .byte 10, 50, 90, 130
 lv20_hcx:      .byte 48, 96, 150, 200
 lv20_hct:      .byte $83, $81, $82, $83
