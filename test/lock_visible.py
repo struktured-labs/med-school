@@ -350,8 +350,8 @@ check_dense_triples()
 
 def check_paired_cascades():
     # Complete a horizontal line across six supported triples.
-    # The loose halves then fall one row to clear six columns at
-    # once. The second wave used to cost both players a video frame.
+    # Linked pairs and singles fall one row and clear six columns
+    # at once. The full stacks stress both scans on the same tick.
     r = Rom(ROMF,LABF)
     r.start_game(0,2,27,37,mode=2,level2=0,speed2=2,nocopro=True)
     r.step(0,36)
@@ -362,8 +362,13 @@ def check_paired_cascades():
             cell = 0
             if y>=13:
                 cell = 5+x%2
-            elif x not in (3,4) and y>=9:
-                cell = 7 if y==12 else 1+x%2
+            elif x not in (3,4) and y>=2:
+                if y==12:
+                    cell = 7
+                else:
+                    cell = 1+x%2 if y>=9 else 1+(x+y+1)%2
+                    if x in (0,1,6,7):
+                        cell |= 0x30 if x%2 else 0x40
             r.w(0x400+side*256+i,cell)
         for name,value in (("cur_a",3),("cur_b",3),("vcount",30),("py",12),("pcnt",0)):
             r.w(r.L[p+name],value)
@@ -374,10 +379,15 @@ def check_paired_cascades():
             r.step(0,delay)
         for p in players:
             r.w(r.L[p+"pcnt"],69)
-        for tick in range(64):
+        for tick in range(74):
             before = r.r("ticks")
             r.step()
             assert r.r("ticks")== (before+1)%256, ("paired cascade",delay,tick)
+            for base in (0x480,0x580):
+                if tick in (6,60):
+                    assert sum(bool(v) for v in r.ram(base,128)) == (8 if tick==6 else 36)
+                if tick in (25,73):
+                    assert not any(r.ram(base,128)), ("stale flash",base,tick)
             if tick in (6,60):
                 for p in players:
                     count = 6 if tick==6 else 24

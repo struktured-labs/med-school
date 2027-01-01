@@ -994,7 +994,7 @@ st_check:
   sta state
   rts
 @none:
-  ; find_clears already cleared the mask and found no runs.
+  ; No runs marked this tick.
   lda from_lock
   beq @nosend
 .if PNUM = 0
@@ -1081,6 +1081,17 @@ attack_layout:
 st_clearwait:
   dec timer
   bne @r
+  ; The last flash has already been drawn. Retire its markers now
+  ; so the next wave can spend the entire check tick on the board.
+  ; New rounds and preset loads start with an empty mask.
+  lda #0
+  ldx #31
+@cm:
+  .repeat 4, i
+    sta mask+32*i,x
+  .endrepeat
+  dex
+  bpl @cm
   lda #1
   sta whole_board+PNUM        ; retire the whole flash together
   sta fall_snd
@@ -1248,13 +1259,6 @@ next:
 find_clears:
   lda #0
   sta clear_count
-  ldx #31
-@cm:
-  .repeat 4, i
-    sta mask+32*i,x
-  .endrepeat
-  dex
-  bpl @cm
   ; Rows first, then columns, for garbage color order at crossings.
   scan_runs 1
   scan_runs 8

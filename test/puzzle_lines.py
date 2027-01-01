@@ -38,6 +38,18 @@ def check_cartridge():
         r.step()
     assert r.r("mode") == 2 and r.r("gframe") == 1
     assert all(r.r(side+"state") == 1 for side in ("P1::","P2::"))
+    # Fill both masks on the last frame of a previous flash. Let
+    # the cartridge retire them before testing the next scan.
+    for base,side in ((0x400,"P1::"),(0x500,"P2::")):
+        assert not any(r.ram(base+128,128))
+        for i in range(128):
+            r.w(base+128+i,3)
+        r.w(r.L[side+"state"],3)
+        r.w(r.L[side+"timer"],1)
+    r.step()
+    for base,side in ((0x400,"P1::"),(0x500,"P2::")):
+        assert r.r(side+"state")==4
+        assert not any(r.ram(base+128,128)), side
     initial = r.nes.save()
     rng = random.Random(872)
     cases = [[0]*128, [1]*128, [1]*4+[2]*4+[0]*120,
@@ -73,7 +85,6 @@ def check_cartridge():
         for base,side in ((0x400,"P1::"),(0x500,"P2::")):
             for i,v in enumerate(board):
                 r.w(base+i,v)
-                r.w(base+128+i,3)  # stale clear from a previous lock
             for name,v in (("state",2),("lines",0),("from_lock",0),("vcount",gp.count_viruses(board))):
                 r.w(r.L[side+name],v)
         mask,colors = check(board)
