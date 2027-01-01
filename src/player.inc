@@ -1314,37 +1314,72 @@ apply_clear:
   lda #3
 :
   jsr audio_sfx
-@sc:
+  ldx #PLAYER_OFFSET
+  jmp ::P1::score_wave
+
+.if PNUM = 0
+; tmp4 counts distinct germs in this wave. Compute the unscaled
+; award once, then add it once per speed multiplier, saturating.
+score_wave:
   lda tmp4
-  beq @r
-  dec tmp4
-  dec vcount
-  inc chain_v
-  ldy chain_v
-  cpy #7
-  bcc @cy
-  ldy #6
-@cy:
-  ldx speed
-@add:
-  lda chain_pts-1,y
+  beq @done
+  lda vcount,x
+  sec
+  sbc tmp4
+  sta vcount,x
+  ldy chain_v,x
+  lda chain_v,x
   clc
-  adc score
-  sta score
-  bcc @c2
-  inc score+1
-  bne @c2
-  inc score+2
-  bne @c2
-  lda #$FF                   ; a long run must never wrap back to zero
-  sta score
-  sta score+1
-  sta score+2
-@c2:
-  dex
+  adc tmp4
+  sta chain_v,x
+  lda #0
+  sta tmp1
+@prefix:
+  cpy #5
+  bcs @bulk
+  adc chain_pts,y          ; carry clear, at most 1+2+4+8+16
+  iny
+  dec tmp4
+  bne @prefix
+  beq @ready
+@bulk:
+  ; From germ six onward each adds 32. The prefix fits in five
+  ; bits. Split the remaining count into high and low award bytes.
+  sta tmp0
+  lda tmp4
+  .repeat 3
+    lsr
+    ror tmp1
+  .endrepeat
+  tay
+  lda tmp1
+  ora tmp0
+  sty tmp1
+@ready:
+  sta tmp0
+  ldy speed,x
+@add:
+  clc
+  lda score,x
+  adc tmp0
+  sta score,x
+  lda score+1,x
+  adc tmp1
+  sta score+1,x
+  bcc @next
+  inc score+2,x
+  bne @next
+  lda #$FF
+  sta score,x
+  sta score+1,x
+  sta score+2,x
+  rts
+@next:
+  dey
   bpl @add
-  jmp @sc
-@r: rts
+@done:
+  rts
+.endif
 
 gravity_pass:
   lda #0

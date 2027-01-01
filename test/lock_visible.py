@@ -348,6 +348,79 @@ def check_dense_triples():
 check_dense_triples()
 
 
+def check_paired_cascades():
+    # Complete a horizontal line across six supported triples.
+    # The loose halves then fall one row to clear six columns at
+    # once. The second wave used to cost both players a video frame.
+    r = Rom(ROMF,LABF)
+    r.start_game(0,2,27,37,mode=2,level2=0,speed2=2,nocopro=True)
+    r.step(0,36)
+    players = ("P1::","P2::")
+    for side,p in enumerate(players):
+        for i in range(128):
+            y,x = divmod(i,8)
+            cell = 0
+            if y>=13:
+                cell = 5+x%2
+            elif x not in (3,4) and y>=9:
+                cell = 7 if y==12 else 1+x%2
+            r.w(0x400+side*256+i,cell)
+        for name,value in (("cur_a",3),("cur_b",3),("vcount",30),("py",12),("pcnt",0)):
+            r.w(r.L[p+name],value)
+    ready = r.nes.save()
+    for delay in range(10):
+        r.nes.load(ready)
+        if delay:
+            r.step(0,delay)
+        for p in players:
+            r.w(r.L[p+"pcnt"],69)
+        for tick in range(64):
+            before = r.r("ticks")
+            r.step()
+            assert r.r("ticks")== (before+1)%256, ("paired cascade",delay,tick)
+            if tick in (6,60):
+                for p in players:
+                    count = 6 if tick==6 else 24
+                    assert r.r(p+"lines")== (1 if tick==6 else 7)
+                    assert r.r(p+"chain_v")==count and r.r(p+"vcount")==30-count
+                    points = sum(3 * min(32,1<<i) for i in range(count))
+                    assert int.from_bytes(r.ram(r.L[p+"score"],3),"little")==points
+    print("PASS paired seven-line cascades keep pace across both waves")
+
+
+def check_wave_scores():
+    # Replay a clear at each point on the doubling curve, with
+    # independent carries on the two sides and a near-cap score.
+    r = start(2,"P1::")
+    ready = r.nes.save()
+    for prior in (0,1,2,3,4,5,6,20):
+        for removed in (0,1,2,4,5,6,7,8,13,16,21):
+            for speed in range(3):
+                r.nes.load(ready)
+                cases = (("P1::",speed,0xfffb),("P2::",2-speed,0xfffff3))
+                for side,(p,rate,initial) in enumerate(cases):
+                    for i in range(128):
+                        cell = 0 if i<104 else 1+i//8%2 + 4*(i>=128-removed)
+                        r.w(0x400+256*side+i,cell)
+                    for j in range(3):
+                        r.w(r.L[p+"score"]+j,(initial>>(8*j))&255)
+                    for name,value in (("state",2),("chain_v",prior),("vcount",removed),("speed",rate)):
+                        r.w(r.L[p+name],value)
+                r.step()
+                for p,rate,initial in cases:
+                    expected = initial
+                    for i in range(prior,prior+removed):
+                        expected = min(0xffffff,expected+(rate+1)*min(32,1<<i))
+                    score = int.from_bytes(r.ram(r.L[p+"score"],3),"little")
+                    assert score==expected, (p,prior,removed,rate,score,expected)
+                    assert r.r(p+"vcount")==0 and r.r(p+"chain_v")==prior+removed
+    print("PASS 528 wave awards including carries, saturation and capsule-only runs")
+
+
+check_paired_cascades()
+check_wave_scores()
+
+
 def check_horizontal_flash():
     # The locking half should start and finish flashing with the
     # other three cells, even when all four occupy one upload half.

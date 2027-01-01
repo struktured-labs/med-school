@@ -4638,7 +4638,7 @@ gravity_tab:
 pill_a: .byte 1,1,1,2,2,2,3,3,3
 pill_b: .byte 1,2,3,1,2,3,1,2,3
 link_delta: .byte 0, <-8, 8, <-1, 1, 0, 0, 0
-chain_pts: .byte 1, 2, 4, 8, 16, 32
+chain_pts: .byte 1, 2, 4, 8, 16
 ; copro o4 (0 V a-top, 1 V b-top, 2 H a-left, 3 H b-left) -> Med School o
 o4_to_o: .byte 3, 1, 0, 2
 ; garbage column sets (columns 0 and 4 never receive garbage)
