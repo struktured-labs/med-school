@@ -2187,12 +2187,14 @@ AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 BI_ROUTES = AI_SCR+128
 BI_LIMIT = BI_ROUTES+64
 BI_TAPS = BI_LIMIT+1
+BI_FIRST = BI_TAPS+1     ; earliest anchor row for zero to five presses
 .if PNUM = 0
-; A ceiling lock allows no extra row for steering. The first eight
-; scoring ticks and the handoff consume nine ticks, partly or wholly
-; inside the throw. Count taps before the first gravity step, which
-; runs before input. A is the visible timer and X the player offset.
-ceiling_taps:
+; The eight scoring ticks and handoff can run inside the throw.
+; The first press is one tick later. Gravity precedes input, so a
+; press on a drop tick can only reach a landing on the lower row.
+; A = visible timer, X = player offset, Y = private planner page.
+landing_deadlines:
+  sty ptr+1
   clc
   adc #9
   sec
@@ -2204,19 +2206,46 @@ ceiling_taps:
   jsr hum_pp
   sta tmp1
   jsr fall_threshold
+  sta tmp2
+  inc tmp2
+  lda #<BI_FIRST
+  sta ptr
   ldy #0
-  sec
-  sbc tmp0
+  tya
+  sta (ptr),y
+  sta tmp3                    ; presses available on row zero
+  lda py,x                    ; slow reactions can start below the neck
+  tax
+  lda tmp0
+  clc
+  adc #1
 @tap:
-  beq @done
-  bcc @done
   iny
-  sbc tmp1
-  bcs @tap
-@done:
+@fall:
+  cmp tmp2
+  bcc @save
+  sbc tmp2
+  inx
+  bne @fall
+@save:
+  pha
+  txa
+  sta (ptr),y
+  bne :+
+  sty tmp3
+:
+  pla
+  clc
+  adc tmp1
+  cpy #5
+  bcc @tap
+  ldy tmp3
   rts
-ceiling_shifts: .byte 3,2,1,0,1,2,3,4
-ceiling_turns:  .byte 0,1,2,1
+.pushseg
+.segment "RODATA"
+landing_shifts: .byte 3,2,1,0,1,2,3,4
+landing_turns:  .byte 0,1,2,1
+.popseg
 ; A straight descent beyond a divider must clear every intervening
 ; column before gravity reaches row one. A holds the taps available
 ; (0..4), Y the board page. Preserve the landing row in X.
@@ -2623,7 +2652,8 @@ bi_think:
   bne :+
   lda H_VT
   ldx #PLAYER_OFFSET
-  jsr ::P1::ceiling_taps
+  ldy #>AI_SCR
+  jsr ::P1::landing_deadlines
   sty BI_TAPS
   jsr ev_copy
   lda BI_LIMIT
@@ -2707,26 +2737,27 @@ bi_cand:
 :
   jsr landing_row
   stx bi_y
-  cpx #0
-  beq @ceiling
   lda py
-  bne @geometry
+  bne @timing
   lda BI_TAPS
   cmp #5
   bcs @geometry
+  cpx #0
+  beq @timing
   ldy #>board
   jsr ::P1::can_cross
-  bcs @geometry
-  rts
-@ceiling:
+  bcc @reject
+@timing:
   ldy lx
-  lda ::P1::ceiling_shifts,y
+  lda ::P1::landing_shifts,y
   ldy lo_
   clc
-  adc ::P1::ceiling_turns,y
-  cmp BI_TAPS
-  bcc @geometry
-  beq @geometry
+  adc ::P1::landing_turns,y
+  tay
+  txa
+  cmp BI_FIRST,y
+  bcs @geometry
+@reject:
   rts
 @geometry:
   lda BI_LIMIT

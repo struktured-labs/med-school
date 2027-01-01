@@ -375,6 +375,30 @@ def check_ceiling_timing():
     print("PASS both CPUs finish ceiling clears within the available taps")
 
 
+def check_ledge_timing():
+    # Both walls offer six germs after three shifts and two turns.
+    # At HI+7 the fifth press on tick 17 fits before the row-one
+    # lock on tick 18. At HI+8 the same lock comes on tick 16.
+    # Lowering the stacks by one row buys back the double.
+    for depth, gear, left in ((1,7,3), (1,8,6), (1,14,6), (2,8,3),
+                              (2,31,6), (3,21,3), (3,39,6)):
+        r = Rom(ROM, LAB)
+        r.start_game(0,2,27,37,mode=3,boards=0,nocopro=True,speed2=2)
+        for side,p in enumerate(("P1::","P2::")):
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 7 if x == 5 and y >= 13 else 0
+                if x < 2 and y > depth:
+                    # Alternating supports never extend a run of germs.
+                    cell = 6-(x^side) if y <= depth+3 else 3-2*((y-depth)%2)
+                r.w(0x400+side*256+(j^(7*side)), cell)
+            r.w(r.L[p+"speedups"],gear)
+            r.w(r.L[p+"k_pace"],0)
+        plan_pair(r,1,2,9,reaction=12)
+        check_planned_locks(r,[left,left],(depth,gear))
+    print("PASS both CPUs downshift to a reachable single when a ledge locks too early")
+
+
 def check_flat_pair():
     # The same pair must face opposite ways to clear both stacks.
     # An upright drop can only clear one, even in the right column.
@@ -536,6 +560,7 @@ check_trigger_rows()
 check_divider_deadline()
 check_shaft_entry()
 check_ceiling_timing()
+check_ledge_timing()
 check_flat_pair()
 check_sealed_targets()
 check_roof_timing()

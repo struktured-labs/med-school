@@ -1050,7 +1050,9 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   `test/tuck_ai.py` A/B-plays `k_sdt` 0 vs 1 per side; `test/sdt_ai.py` is the regression.
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
   evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
-  It is weaker than the copro.
+  For each landing it checks whether the required shifts and turns can fit
+  before gravity locks the pair. A higher ledge gives the CPU fewer taps.
+  Its reaction delay and minimum time between presses still apply.
 - **Copro build** `build/medschool_copro.nes` (`make copro`) uses the same
   PRG and CHR payload with mapper 100. The custom core must decode
   all four PRG bank bits, fix bank 15 at $C000 and support 8 KB of
