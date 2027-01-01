@@ -81,8 +81,9 @@ def check_row_masks():
         r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
         p = ("P1::","P2::")[side]
         r.w(r.L[("P2::cpu","P1::cpu")[side]],0)
-        # An open spawn, edge blockers, offset roofs and an empty row.
-        occupied = [0x81,0x42,0x03,0x60,0,0x05,0x41,0x84,0xC2,
+        # Block the shoulder so the CPU needs the full route search.
+        # Keep the spawn open, both edge blockers and the floor channel.
+        occupied = [0x83,0x42,0x03,0x60,0,0x05,0x41,0x84,0xC2,
                     0x13,0x45,0xC3,0x27,0xF1,0x55,0xF7]
         if side:
             occupied = [int(f"{v:08b}"[::-1],2) for v in occupied]
@@ -337,6 +338,8 @@ def check_flat_pair():
     for i, p in enumerate(("P1::","P2::")):
         assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ok")
         assert (r.r(p+"ai_fin"), r.r(p+"ai_ty"), r.r(p+"ai_o")) == (1+4*i,12,2*i)
+        # Both open lanes admit the target pose on every descent row.
+        assert r.ram(0x3C0+16*i,13) == [(2*i << 3) | (1+4*i)]*13
     for _ in range(180):
         r.step()
         if not (r.r("P1::vcount") or r.r("P2::vcount")):
@@ -501,17 +504,17 @@ for gid in range(int(sys.argv[1]) if len(sys.argv) > 1 else 6):
     while r.r("mode") == 2 and f < 20000:
         tick = r.r("ticks")
         r.step(0, 1); f += 1
-        if gid == 0 and 30 < f <= 5030 and tick == r.r("ticks"):
+        if gid in (0,4) and 30 < f <= 5030 and tick == r.r("ticks"):
             missed += 1
         for i, p in enumerate(("P1", "P2")):
             pi = r.r(p + "::pidx")
             if pi != last[i]: locks[i] += 1; last[i] = pi
         if r.r("P1::state") in (5, 6) or r.r("P2::state") in (5, 6): break
-    if gid == 0:
-        # Same board, simultaneous plans. Exclude setup and keep at
-        # least 99.84 percent of the first 5000 frames playable.
-        assert missed * 5000 <= 8 * min(5000, f-30), missed
-        print(f"Level 8 simultaneous planning: {missed}/{min(5000, f-30)} missed ticks")
+    if gid in (0,4):
+        # The simultaneous handoffs on pairs 30 and 17 used to miss
+        # a tick on these seeds. Exclude setup, then check every frame.
+        assert f >= 5030 and not missed, (gid,f,missed)
+        print(f"Level {lv} simultaneous planning: 5000 uninterrupted ticks")
     out.append(dict(gid=gid, lv=lv, frames=f, v0=v0, v1=(r.r("P1::vcount"), r.r("P2::vcount")),
                     locks=locks, st=(r.r("P1::state"), r.r("P2::state"))))
     print(out[-1], flush=True)

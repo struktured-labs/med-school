@@ -2541,8 +2541,6 @@ bi_think:
 ; page, so restore this side's rows before backtracking. Late starts
 ; and intentional mistakes need the general route planner.
 bi_plan:
-  lda BI_LIMIT
-  beq @fresh
   lda py
   bne @fresh
   lda pflags
@@ -2550,6 +2548,25 @@ bi_plan:
   bne @fresh
   lda bi_best
   beq @fresh
+  lda BI_LIMIT
+  bne @obstructed
+  ; An open spawn lane connects the starting pose to every
+  ; legal straight descent. The scorer already checked the drop.
+  ; Backtracking would choose the same pose on every row.
+  lda ai_o
+  asl
+  asl
+  asl
+  ora ai_fin
+  ldx ai_ty
+@straight:
+  sta PLAN,x
+  dex
+  bpl @straight
+  lda #1
+  sta ai_ok
+  rts
+@obstructed:
   jsr build_masks
   ldx #15
 @restore:
