@@ -958,7 +958,7 @@ lock_pill:
 
 st_check:
   jsr find_clears
-  lda any
+  lda clear_count
   beq @none
 .if PNUM = 0
   inc exp_cur_waves
@@ -1144,13 +1144,28 @@ probe:
   cmp tmp3
   bne skip1
   jsr note_run
-  lda tmp3
-  sta any
-  sta mask-3*stride,x
-  sta mask-2*stride,x
-  sta mask-stride,x
+  ; Start at the first cell of the confirmed four. The next
+  ; three probes must match, then continue to the end of the run.
+  txa
+  sec
+  sbc #3*stride
+  tax
 extend:
+  ; Reuse this bottle's tile buffer until build_tiles replaces it.
+  ; A crossing counts two runs but queues the shared cell once.
+  .if stride = 8
+    lda mask,x
+    bne :+
+  .endif
+  ldy clear_count
+  txa
+  sta tilebuf,y
+  inc clear_count
+  lda tmp3
   sta mask,x
+  .if stride = 8
+:
+  .endif
   .if stride = 1
     inx
     cpx tmp0
@@ -1212,7 +1227,7 @@ next:
 
 find_clears:
   lda #0
-  sta any
+  sta clear_count
   ldx #31
 @cm:
   .repeat 4, i
@@ -1233,12 +1248,12 @@ apply_clear:
   sta whole_board+PNUM
   lda #0
   sta tmp4
-  ldx #0
   ; The mask stays intact throughout. A marked partner is going
   ; away too, so its board cell never needs to be read again.
 @cell:
-  lda mask,x
-  beq @next
+  dec clear_count
+  ldy clear_count
+  ldx tilebuf,y
   lda board,x
   and #4
   beq @pill
@@ -1271,9 +1286,8 @@ apply_clear:
 .endif
   lda #0
   sta board,x
-@next:
-  inx
-  bpl @cell
+  lda clear_count
+  bne @cell
   lda #2
   ldx tmp4
   beq :+

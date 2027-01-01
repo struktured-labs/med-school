@@ -300,6 +300,54 @@ def check_clear_together():
 check_clear_together()
 
 
+def check_dense_triples():
+    # One red pair fills the middle of a row and both columns below.
+    # Lock on both sides, sweeping the upload and audio phases. Counting
+    # logical ticks catches a late frame even if all three lines score.
+    r = start(2,"P1::")
+    players = ("P1::","P2::")
+    for side,player in enumerate(players):
+        for i in range(128):
+            y,x = divmod(i,8)
+            cell = 0
+            if y >= 4:
+                cell = 2+(x//3+y//3)%2
+                if y >= 6:
+                    cell += 4
+                if x in (3,4):
+                    if y <= 6:
+                        cell = 0
+                    elif y <= 9:
+                        cell = 5
+                elif y == 6:
+                    cell = 5
+            r.w(0x400+256*side+i,cell)
+        for key,value in (("cur_a",1),("cur_b",1),("py",6),
+                          ("pcnt",0),("vcount",78)):
+            r.w(r.L[player+key],value)
+    initial = r.nes.save()
+    for delay in range(16):
+        r.nes.load(initial)
+        r.step(0,5+delay)
+        for player in players:
+            r.w(r.L[player+"pcnt"],69)
+        for tick in range(7):
+            before = r.r("ticks")
+            r.step()
+            assert r.r("ticks") == (before+1)%256, (delay,tick)
+        for side,player in enumerate(players):
+            assert r.r(player+"state") == 3 and r.r(player+"lines") == 3
+            assert r.r(player+"vcount") == 66
+            assert int.from_bytes(r.ram(r.L[player+"score"],3),"little") == 510
+            board = r.ram(0x400+256*side,128)
+            assert not any(board[48:56])
+            assert all(not board[8*y+x] for y in (7,8,9) for x in (3,4))
+    print("PASS simultaneous dense triples keep pace and score twelve germs once")
+
+
+check_dense_triples()
+
+
 def check_horizontal_flash():
     # The locking half should start and finish flashing with the
     # other three cells, even when all four occupy one upload half.
