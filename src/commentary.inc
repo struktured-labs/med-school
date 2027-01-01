@@ -2132,7 +2132,7 @@ pc_analyzing: .byte "READING THE CHART...",0
 ; pause BG palettes: 0 virus colours (meters), 1 white text + cyan frames,
 ; 2 RX card (white text, green frames), 3 gold banner
 pc_palette:
-  .byte $0F,$16,$28,$12, $0F,$30,$10,$21, $0F,$30,$1A,$2A, $0F,$27,$38,$28
+  .byte $0F,$26,$28,$21, $0F,$30,$10,$21, $0F,$30,$1A,$2A, $0F,$27,$38,$28
 pc_attr:
   ; Length and attribute for each run, including the final blank band.
   .byte 1,$D5, 6,$F5, 1,$75

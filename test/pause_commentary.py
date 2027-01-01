@@ -409,6 +409,19 @@ SCENARIOS = [
      ["DEAD EVEN - ANYONE CAN WIN"]),
 ]
 
+def check_meter_ink(ink):
+    # Sample actual meter pixels rather than palette indices. The red
+    # doubles as warning text, and blue draws the VITALS header.
+    colors = [np.array(ink(col), dtype=float) for col in (10, 17, 24)]
+    red, yellow, blue = colors
+    assert red[0] > max(red[1:]) and blue[2] > max(blue[:2]), colors
+    assert min(yellow[:2]) > yellow[2], colors
+    for rgb in colors:
+        linear = np.where(rgb <= 10, rgb/3294.6, ((rgb/255 + .055)/1.055)**2.4)
+        contrast = 1 + 20 * np.dot(linear, [.2126, .7152, .0722])
+        assert contrast >= 4.5, (rgb, contrast)
+
+
 def run_scenario(name, mode, b1, b2, expected):
     # Deal red/red for the red chain, including the normal sprite cache.
     r = boot(mode, seed_hi=9 if name == "1p_chain" else 0x12)
@@ -460,8 +473,8 @@ def run_scenario(name, mode, b1, b2, expected):
         # Inspect the actual pixels, including both player rows.
         def ink(x):
             return tuple(r.frame[y*8+3, x*8+3])
+        check_meter_ink(ink)
         red = ink(10)
-        assert red[0] > max(red[1:]), (name, y, red)
         assert all(ink(x) == red for x in range(11,11+min(5,board.count(V(RED)))))
     attr = raw[0x3C0:]
     danger = name in ("1p_choked", "vs_cpu_neck", "2p_blocked")

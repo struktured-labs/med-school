@@ -53,7 +53,7 @@ def check_palette_changes():
     assert play[1:4] == pastel
     pause(r)
     r.step(0, 20)
-    assert palette()[1:4] == bytes((0x16, 0x28, 0x12))
+    assert palette()[1:4] == bytes((0x26, 0x28, 0x21))
     pause(r)
     r.step(0, 3)
     assert palette() == play
