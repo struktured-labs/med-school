@@ -55,7 +55,7 @@ def check(bot, pack, prior, taps):
             verify_slot(r,active,version=2)
             assert read_sram(r,0x7900+512*r.nes[0x7801],512) == ext
             assert read_sram(r,active+16,3056) == expected[16:]
-            assert f'{prior+1}/522'.encode() in nt(r,NT0)
+            assert f'{prior+1}/540'.encode() in nt(r,NT0)
             assert f'PB {best/60:06.2f}S'.encode() in nt(r,NT0)
         print(f"PASS case {prior+1} both paths, full profile, grade and time",mode,mark,best)
 
@@ -65,6 +65,6 @@ if __name__ == '__main__':
         binary = Path(tmp)/'robot'
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
-            check(bot,"order",468,5)
-            check(bot,"tempo",486,4)
+            check(bot,"order",468,6)
+            check(bot,"tempo",486,5)
             bot.stdin.close()

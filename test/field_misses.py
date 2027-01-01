@@ -20,14 +20,32 @@ def near_miss(board, pill):
     return min(choices)[2]
 
 
-def miss(r, case, index, still):
+def tempting_opening(case):
+    board = case["board"]
+    pill = case["queue"][0]
+    def removed(pose):
+        after, _, _ = gp.lock_capsule(board, pill, *pose)
+        return gp.count_viruses(board) - gp.count_viruses(after)
+    winners = {path[0] for path in case["wins"]}
+    choices = [pose for pose in gp.reachable_locks(board) if pose not in winners]
+    target = max(choices, key=lambda pose: (removed(pose),
+                                            gp.is_straight_drop_reachable(board, *pose)))
+    assert removed(target) >= 2 and removed(target) > removed(case["route"][0])
+    return target
+
+
+def miss(r, case, index, still, decoy=False):
     r.press(BTN_A, gap=14)
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
         assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-54)
         goal = tuple(placement)
-        if turn+1 == len(case["queue"]):
+        if decoy:
+            # Take the attractive clear, then try to save the position
+            # by removing as many germs as possible on each later drop.
+            goal = near_miss(board, pill) if turn else tempting_opening(case)
+        elif turn+1 == len(case["queue"]):
             goal = near_miss(board, pill)
         if still:
             keys = dict(A=BTN_A, B=BTN_B, L=BTN_LEFT, R=BTN_RIGHT)
@@ -66,6 +84,9 @@ def check(cases, still, offset=0):
         if index % 6 == 0:
             tap(BTN_DOWN)
         start = r.nes.save()
+        if 270 <= index < 288:
+            miss(r,case,index,still,decoy=True)
+            r.nes.load(start)
         singles += miss(r,case,index,still) == 1
         r.nes.load(start)
         tap(BTN_RIGHT)

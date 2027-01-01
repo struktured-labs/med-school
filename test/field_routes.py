@@ -55,7 +55,7 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 522 and wrap SELECT within the completed file.
+    # Cold boot on case 540 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
     assert r.ram(0x7813,4) == [17,2,len(cases)-55,5]
     screen = nt(r,NT0)

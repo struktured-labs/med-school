@@ -48,7 +48,8 @@ def verify():
     cases += json.loads(Path("test/order_cases.json").read_text())
     cases += json.loads(Path("test/tempo_cases.json").read_text())
     cases += json.loads(Path("test/angles_cases.json").read_text())
-    assert len(cases) == 270
+    cases += json.loads(Path("test/decoy_cases.json").read_text())
+    assert len(cases) == 288
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -128,7 +129,17 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 252:
+        if i >= 270:
+            # A big first clear is tempting, but the coach can win
+            # with fewer germs removed on the first drop.
+            def removed(pose):
+                after, _, _ = gp.lock_capsule(b, q[0], *pose)
+                return gp.count_viruses(b) - gp.count_viruses(after)
+            start = removed(case['route'][0])
+            assert sum(map(bool, b)) >= 50
+            assert any(removed(pose) >= max(2, start+1)
+                       for pose in legal - {r[0] for r in wins}), i
+        elif i >= 252:
             # A standing opener and a flat one win from different columns.
             first = case["route"][0]
             assert any(r[0][0] != first[0] and r[0][2]%2 != first[2]%2 for r in wins)

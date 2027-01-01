@@ -1083,7 +1083,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/522 STREAK: XXX
+  ; Row 24: SOLVED: XXX/540 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 

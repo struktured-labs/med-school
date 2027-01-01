@@ -136,7 +136,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         if wide:
             # Case 451, normal save upgraded by the actual STILL bookmark.
             tap(3)
-            for key in [6,6,6,6,6,6,8]:
+            for key in [6]*7+[8]:
                 tap(key)
             run(50)
             expected = bytearray(512)
@@ -169,7 +169,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*14+[8]:
+            for key in [6]*15+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:
