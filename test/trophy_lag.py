@@ -502,6 +502,45 @@ def check_double_top_out():
     print("PASS simultaneous top-outs from direct blocks and incoming junk")
 
 
+def check_result_flash():
+    # One board finishes while its opponent's crossing is flashing.
+    # A loose half above the crossing would trigger another clear
+    # if the result accidentally continued processing gravity.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+    game.step(0, 40)
+    initial = game.nes.save()
+    for loser in (0,1):
+        for prior in (0,2):
+            game.nes.load(initial)
+            for side in (0,1):
+                setup_combo(game, side+1, 4 if side==loser else 2, finish=True)
+                game.w(game.L[f"P{side+1}::wins"],prior)
+            for tick in range(100):
+                delayed = 0 if tick < 26 else 4
+                game.step(delayed if loser==0 else 4, btn2=delayed if loser==1 else 4)
+                if game.r("mstate"):
+                    break
+            player = f"P{loser+1}::"
+            base = 0x400+256*loser
+            assert game.r("mstate") == (2 if prior else 1)
+            assert game.r(player+"state") == 3 and game.r(player+"timer") >= 7
+            board = game.ram(base,128)
+            assert board[89] and not board[97] and game.r(player+"vcount") == 3
+            def field():
+                page = nt(game,NT0)
+                return [page[(10+y)*32+4+16*loser+x] for y in range(16) for x in range(8)]
+            game.step(0,5)
+            assert sum(0x99 <= t <= 0x9b for t in field()) == 11
+            game.step(0,55)
+            tiles = field()
+            assert [i for i,t in enumerate(tiles) if t != 0x80] == [89,105,113,121], tiles
+            assert game.ram(base,128)==board and game.r(player+"vcount")==3
+            assert game.r("round_winner")==1-loser and game.r(player+"wins")==prior
+            assert banners(game)[loser] == b"  LOSE  "
+    print("PASS VS round and match end retire active flashes without continuing cascades")
+
+
 def check_simultaneous_clear():
     # Both last germs can disappear before either cascade finishes.
     # Only a finish on the same tick uses the first-player tiebreak.
@@ -542,6 +581,7 @@ check_immediate_delivery()
 check_interrupted_speed_notice()
 check_double_top_out()
 check_simultaneous_clear()
+check_result_flash()
 check_falling_warning()
 check_landing_warning()
 check_exhibition_exit()

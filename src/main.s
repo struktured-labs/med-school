@@ -2317,6 +2317,20 @@ round_over_tick:
   cmp #200
   bcs @go
 @wait:
+  ; A VS finish can catch the other bottle mid-flash. Finish only
+  ; that display interval. Never step gravity or resolve another wave.
+  lda layout
+  beq @draw
+  lda P1::state
+  cmp #ST_CLEARWAIT
+  bne :+
+  jsr P1::st_clearwait
+:
+  lda P2::state
+  cmp #ST_CLEARWAIT
+  bne @draw
+  jsr P2::st_clearwait
+@draw:
   jmp build_frame
 @go:
   ; Level 20 graduation cutscene hook: the whole round-over decision (1P next
