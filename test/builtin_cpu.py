@@ -6,12 +6,12 @@ from emu import Rom
 ROM, LAB = "build/medschool.nes", "build/medschool.labels"
 
 
-def check_landings(r, board, side):
+def check_landings(r, board, side, base=0x130):
     from gen_puzzles import reachable_locks, is_grounded, can_place
     # Compare the complete set of legal landings against the puzzle
     # solver's controller search, including pockets beyond blockers.
     actual = set()
-    for i,mask in enumerate(r.ram(0x130,64)):
+    for i,mask in enumerate(r.ram(base,64)):
         y,turn = divmod(i,4)
         for x in range(8):
             if mask & (1 << x):
@@ -249,6 +249,35 @@ def check_roof_timing():
             goal = tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o"))
             assert goal in reachable_locks(board), (sample,p,goal)
     print("PASS 96 obstructed CPU landings with no missed planning ticks")
+
+    # A one-tick offset puts both roof searches on the same frame.
+    # The wall opens at row seven. Later pockets require carrying
+    # the right reachable poses across the shared scratch handoff.
+    rows = [4]*3 + [6]*4 + [2,10,11,25,31,63,185,187,252]
+    for delay in (4,12,15):
+        r.nes.load(start)
+        boards = []
+        for side,p in enumerate(sides):
+            board = [5+(x+y)%3 if row & (1<<x) else 0
+                     for y,row in enumerate(rows) for x in range(8)]
+            if side:
+                board = [board[i^7] for i in range(128)]
+            boards.append(board)
+            for j,cell in enumerate(board):
+                r.w(0x400+side*256+j,cell)
+            r.w(r.L[p+"throw_t"],24-side)
+            r.w(r.L[p+"pflags"],3)
+            r.w(r.L[p+"react_t"],delay)
+        for tick in range(delay+9):
+            before = r.r("ticks")
+            r.step()
+            assert r.r("ticks") == (before+1)%256, (delay,tick)
+        for side,(p,board) in enumerate(zip(sides,boards)):
+            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ok")
+            goal = tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o"))
+            assert goal in reachable_locks(board), (delay,p,goal)
+            check_landings(r,board,p,0x7D80+256*side)
+    print("PASS overlapping CPU throws and both private route tables")
 
 
 def check_planned_locks(r,expected,case):

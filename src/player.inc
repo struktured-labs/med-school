@@ -2225,6 +2225,18 @@ bi_routes:
   ora board+6
   sta BI_LIMIT
   beq @done
+  ; Short reactions and late starts still need the whole search now.
+  lda react_t
+  cmp #2
+  bcc @full
+  lda #$80
+  sta BI_LIMIT
+  lda #7
+  sta ai_ty
+  jsr reachable_rows
+  ldx #31
+  bne @copy
+@full:
   lda #15
   sta ai_ty
   jsr reachable_rows
@@ -2236,6 +2248,49 @@ bi_routes:
   bpl @copy
 @done:
   rts
+
+bi_finish:
+  ; The other CPU may have used the shared scratch. Row seven
+  ; contains the complete frontier needed to descend to row eight.
+  lda #1
+  sta BI_LIMIT
+  lda #16
+  ldx #8
+  jsr mask_range
+  lda #15
+  sta ai_ty
+  lda #>BI_ROUTES
+  jmp ::P1::finish_rows
+.if PNUM = 0
+.pushseg
+.segment "CODE"
+finish_rows:
+  sta ptr+1
+  lda #<BI_ROUTES
+  sta ptr
+  ldy #31
+  ldx #3
+:
+  lda (ptr),y
+  sta pl_sa,x
+  dey
+  dex
+  bpl :-
+  lda #7
+  sta pl_y
+  lda #15
+  sta pl_row
+  jsr plan_extend
+  ldy #63
+:
+  lda PL_RCH,y
+  sta (ptr),y
+  dey
+  cpy #32
+  bcs :-
+  rts
+.popseg
+.endif
 
 ev_copy:
   ; Both planners can start on the same tick.
@@ -2519,6 +2574,7 @@ bi_think:
   sty BI_TAPS
   jsr ev_copy
   lda BI_LIMIT
+  asl                       ; recheck open lanes or an interrupted half-search
   bne :+
   jsr bi_routes
 :
@@ -3080,9 +3136,15 @@ drive_core:
   lda react_t              ; reaction delay from the spawn (the throw counts): no input yet
   beq @f2
   dec react_t
-  ; Stagger the roof searches across the first two throw ticks.
-  ; Neither consumes input time or competes with drop evaluation.
+  ; Alternate the two searches over the first four throw ticks.
+  ; A negative limit means this side still needs rows 8 to 15.
   lda throw_t
+  cmp #(THROW_F-PNUM-2)
+  bne :+
+  lda BI_LIMIT
+  bpl @wait
+  jmp bi_finish
+:
   cmp #(THROW_F-PNUM)
   bne @wait
   lda pflags
