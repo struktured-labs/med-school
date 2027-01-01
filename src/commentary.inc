@@ -394,7 +394,7 @@ pc_colors:
   lda exp_mode
   bne @settled               ; drills have their own drop and goal logic
   ldx pc_pl
-  ldy @player,x
+  ldy pc_player,x
   lda P1::state,y
   cmp #ST_CHECK
   bcc @settled
@@ -412,8 +412,6 @@ pc_colors:
 @moving:
   sta pc_motion,x
   jmp pc_next_bottle
-@player:
-  .byte 0,CPU_STRIDE
 @settled:
   lda #0
   sta pc_col
@@ -592,6 +590,8 @@ pc_columns:
   inc pc_state
   rts
 
+pc_player: .byte 0,CPU_STRIDE
+
 ; ---- stage 3: one-piece clears, double clears and cascades
 ; Bound neighbor scans per frame, even when a whole wall moves.
 ; pc_fill clears the continuation slot on every pause.
@@ -706,8 +706,32 @@ pc_combo_color:
   lda #3
   sta pc_type
 pc_combo_commit:
-  ldx pc_base
+  ; Prefer a clear at or below the live pair with a matching color over a stronger
+  ; pattern for a later pair. Preserve the pattern in the low bits.
   lda pc_type
+  cmp #2
+  bcc @rank
+  ldx pc_pl
+  ldy pc_player,x
+  lda P1::state,y
+  cmp #ST_FALL
+  bne @later
+  lda pc_row
+  cmp P1::py,y
+  bcc @later
+  lda pc_c
+  cmp P1::cur_a,y
+  beq @live
+  cmp P1::cur_b,y
+  bne @later
+@live:
+  lda pc_type
+  ora #$80
+  bne @rank
+@later:
+  lda pc_type
+@rank:
+  ldx pc_base
   cmp pc_rec+F_COMBO,x
   bcc @nc
   beq @nc
@@ -1257,6 +1281,7 @@ pc_combo_text:
   bne pc_emit_done
 @normal:
   lda pc_rec+F_COMBO,x
+  and #$7F
   clc
   adc #S_NOCOMBO
 pc_emit_done:
@@ -1492,10 +1517,15 @@ pc_advice:
   inc pc_who
 @c1:
   lda pc_t0
-  cmp #5
+  cmp #$85
   beq @chain
-  cmp #2
+  cmp #$82
   bcs @clear
+  cmp #2
+  bcc :+
+  lda #S_ADV_LATER
+  jmp pc_emit_done
+:
   lda #S_ADV_BUILD
   jmp pc_emit_done
 @chain:

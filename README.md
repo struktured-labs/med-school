@@ -86,6 +86,9 @@ stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
 level, showing OVER 489 once the speed counter stops advancing.
+The chart favors openings at or below the falling pair that match either
+color. PLAN FOR LATER marks a setup missing a color or already above
+the pair. You still need a path to the gap.
 The chart can spot a chain when a horizontal clear cuts the bottom
 off an upright pair and its top drops into a matching line. It also
 checks stacks of loose halves that fall together after a row clears.

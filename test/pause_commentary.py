@@ -56,9 +56,9 @@ def text(r):
     return ["".join(decode(c) for c in b[y*32:(y+1)*32]).strip()
             for y in range(30)]
 
-def boot(mode=0):
+def boot(mode=0, seed_hi=0x12):
     r = Rom(ROM, LAB)
-    r.start_game(3, 1, 0x12, 0x34, mode=mode, level2=3, nocopro=True)
+    r.start_game(3, 1, seed_hi, 0x34, mode=mode, level2=3, nocopro=True)
     for _ in range(120):
         r.step(0)
         if r.r("mode") == 2 and r.r("P1::state") == 1 and r.r("P1::throw_t") == 0:
@@ -189,6 +189,56 @@ def chain():
     b.put(13, 3, BLUE)       # loose half drops when the red row clears
     return b
 
+def red_pair(r, side):
+    for field, value in (("cur_id", 0), ("cur_a", RED), ("cur_b", RED)):
+        r.w(r.L[f"P{side+1}::"+field], value)
+
+
+def test_live_pair():
+    from puzzle_mode import steer_and_drop
+    r = boot()
+    assert (r.r("P1::cur_a"), r.r("P1::cur_b")) == (BLUE, YELLOW)
+    board = chain().column(7, [V(YELLOW)] * 3)
+    install(r, 0, board)
+    pause(r)
+    wait_done(r)
+    rows = text(r)
+    assert rows[13] == "YELLOW 3-STACK: COL 8", rows
+    assert rows[22] == "RX: P1 CLEAR SETUP", rows
+    pause(r)
+    steer_and_drop(r, 7, 3)
+    # The loose blue above yellow drops into the three blue germs.
+    assert r.r("P1::vcount") == 6 and r.r("P1::lines") == 2
+    assert r.ram(0x47c, 4) == [0]*4
+
+    # Each bottle owns its colors. A matching row beats the other
+    # player's red chain if that player has no red in hand.
+    for side in (0, 1):
+        r = boot(2)
+        install(r, side, combo())
+        install(r, 1-side, chain().column(7, [V(YELLOW)]))
+        red_pair(r, side)
+        pause(r)
+        wait_done(r)
+        rows = text(r)
+        assert rows[13+6*side] == "RED 3-ROW: GAP IN COL 4", rows
+        assert rows[19-6*side] == "CHAIN: RED INTO COL 1", rows
+        assert rows[22] == f"RX: P{side+1} CLEAR SETUP", rows
+
+    # The yellow landing is now above the pair. It cannot move up.
+    r = boot()
+    install(r, 0, combo().column(7, [V(YELLOW)] * 3))
+    for _ in range(36):
+        if r.r("P1::py") > 12:
+            break
+        r.step(4)
+    assert r.r("P1::py") == 13
+    pause(r)
+    wait_done(r)
+    assert text(r)[22] == "RX: P1 PLAN FOR LATER", text(r)
+    print("PASS live pair, competing setups, actual clear and passed landing")
+
+
 def test_released_halves():
     from puzzle_mode import steer_and_drop
 
@@ -206,7 +256,7 @@ def test_released_halves():
         assert r.r("P1::vcount") == left, (col, r.ram(0x400,128))
 
     chain_hint = "CHAIN: RED INTO COL "
-    single_hint = "RED 3-ROW: DROP IN COL "
+    single_hint = "RED 3-ROW: GAP IN COL "
     # Two loose halves fall two rows. Neither can complete the second
     # line alone. Change just one color and the blue germs must survive.
     for flip in (False, True):
@@ -279,7 +329,7 @@ def test_tall_release_inputs():
         r.step(0)
     assert 0 < count < 100
     wait_done(r)
-    assert text(r)[13] == "RED 3-ROW: DROP IN COL 4", text(r)
+    assert text(r)[13] == "RED 3-ROW: GAP IN COL 4", text(r)
     assert r.ram(0x400,128) == b.b
 
 
@@ -308,11 +358,11 @@ SCENARIOS = [
     ("1p_choked", 0, choked, None,
      ["DANGER HIGH - CUT THE STACK", "RED HEAVY (6)", "COL 2 CHOKED - HEIGHT 13"]),
     ("vs_p1_combo", 2, combo, many,
-     ["P1 LEADS BY 5", "RED 3-ROW: DROP IN COL 4", "P2  R:4  Y:3  B:3"]),
+     ["P1 LEADS BY 5", "RED 3-ROW: GAP IN COL 4", "P2  R:4  Y:3  B:3"]),
     ("vs_cpu_neck", 1, neck, combo,
      ["CPU LEADS BY 11", "P1 UNDER PRESSURE!", "NECK DANGER: COL 4", "RX: P1 MUST CLEAR THE NECK"]),
     ("1p_chain", 0, chain, None,
-     ["CHAIN: RED INTO COL 1", "RX: P1 CAN TRIGGER A CHAIN"]),
+     ["CHAIN: RED INTO COL 1", "RX: P1 CHAIN SETUP"]),
     ("1p_buried", 0, buried, None,
      ["COL 7 BURIED: 5 ROWS ABOVE", "ALMOST CLEAR - 3 TO GO"]),
     ("2p_blocked", 2, combo, lambda: neck(True),
@@ -322,7 +372,8 @@ SCENARIOS = [
 ]
 
 def run_scenario(name, mode, b1, b2, expected):
-    r = boot(mode)
+    # Deal red/red for the red chain, including the normal sprite cache.
+    r = boot(mode, seed_hi=9 if name == "1p_chain" else 0x12)
     install(r, 0, b1())
     if b2:
         install(r, 1, b2())
@@ -733,7 +784,7 @@ def test_settling():
         rows = text(r)
         assert "BOARD STILL SETTLING" in rows and rows[12+6*side] == "JUNK FALLING", rows
         assert "NECK BLOCKED" not in " ".join(rows)
-        assert rows[13+6*(1-side)] == "RED 3-ROW: DROP IN COL 4"
+        assert rows[13+6*(1-side)] == "RED 3-ROW: GAP IN COL 4"
         assert rows[22] == "RX: RESUME TO SEE RESULT"
         assert not diff(frozen, protected(r))
         pause(r)
@@ -791,6 +842,7 @@ if __name__ == "__main__":
             failures.append(str(e))
             print("FAIL", e)
     if not selected:
+        test_live_pair()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()
