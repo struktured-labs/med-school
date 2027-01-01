@@ -204,6 +204,8 @@ exp_record_1p_score:
 @has_score:
   jsr exp_calc_1p_grade
   sta exp_grade
+  lda #0
+  sta solo_best
   ; Find the first strictly lower score before copying a slot. Y walks
   ; the three little-endian score bytes. Equal entries stay in order.
   ldy #SV_1P_GAMES
@@ -223,23 +225,40 @@ exp_record_1p_score:
   bpl @byte
   bmi @next
 @different:
-  bcs @save
+  bcc @next
+  ; Compare against the old leader before replacing a checkpoint.
+  ; The result HUD only displays this flag for rank one.
+  ldy #SV_1P_BOARD+7
+  lda (exp_ui_ptr),y
+  sta solo_best
+  jmp @save
 @next:
   lda exp_tmp6
+  ; This run cannot move down. At an unchanged score update its level,
+  ; keeping all earlier runs with equal scores ahead of it.
+  cmp solo_slot
+  beq @save
   clc
   adc #8
   tay
   cpy #SV_1P_BOARD+8*SV_1P_SLOTS
   bcc @find
   sty exp_tmp6
-  ; No room on the board. Only the games counter could change.
+  ; A run below sixth counts once, even if it qualifies later.
+  lda solo_slot
+  bne @done
   ldy #SV_1P_GAMES
   lda (exp_ui_ptr),y
   cmp #$FF
   bne @save
+  lda exp_tmp6
+  sta solo_slot
+@done:
   rts
 @save:
   jsr b2_begin_save
+  lda solo_slot
+  bne @insert
   ldy #SV_1P_GAMES
   lda (exp_ui_ptr),y
   cmp #$FF
@@ -256,6 +275,12 @@ exp_record_1p_score:
   sta ptr
   lda exp_ui_ptr+1
   sta ptr+1
+  ; Stop at the previous checkpoint. Rows below it stay in place.
+  ldy solo_slot
+  beq @last
+  cpy #SV_1P_BOARD+8*SV_1P_SLOTS
+  bcc @shift
+@last:
   ldy #SV_1P_BOARD+8*(SV_1P_SLOTS-1)
 @shift:
   cpy exp_tmp6
@@ -289,6 +314,8 @@ exp_record_1p_score:
   lda #1                   ; valid entry flag
   sta (exp_ui_ptr),y
 @commit:
+  lda exp_tmp6
+  sta solo_slot
   jmp sram_commit_save
 
 ; Start a transaction with exp_ui_ptr at the inactive slot, A = page.

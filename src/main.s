@@ -1614,6 +1614,7 @@ start_match:
   sta P1::wins
   sta P2::wins
   sta round_no
+  sta solo_slot
   sta P1::score
   sta P1::score+1
   sta P1::score+2
@@ -2593,14 +2594,8 @@ solo_rank:
   sta hudbuf+49
   cmp #'1'
   bne @done
-  ; A new first place pushed the previous leader to slot two.
-  ; Leave SCORE alone for the first entry on an empty board.
-  lda sram_slot_ptr
-  sta ptr
-  lda sram_slot_ptr+1
-  sta ptr+1
-  ldy #SV_1P_BOARD+8+7
-  lda (ptr),y
+  ; An improved leader can still be the only entry.
+  lda solo_best
   beq @done
   ; The score is already visible. Borrow its transfer for one
   ; frame to replace the heading without another VBlank upload.

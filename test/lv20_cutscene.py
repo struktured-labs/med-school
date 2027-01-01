@@ -159,9 +159,11 @@ def main():
     for sp in (0, 1, 2):
         r = run_level20(sp, preview=(sp == 2))
         check_setup(r, quit_game=False)
+    from leaderboards import active_slot_base, read_1p_entry
     # A also advances
     r = Rom(ROM, LAB)
     r.start_game(20, 1, 0x55, 0x66, mode=0)
+    r.w(r.L["P1::score"], 20)
     clear_stage(r)
     press_start_banner(r)
     assert in_cutscene(r)
@@ -181,7 +183,11 @@ def main():
         assert bytes(r.ram(0x6a8+3, 2)) == str(expected).encode()
         assert bytes(r.ram(0x6a8+14, 2)) == b"84"
         if level < 100:
+            r.w(r.L["P1::score"], level)
             clear_stage(r)
+            assert r.nes[active_slot_base(r)+16] == 1
+            assert read_1p_entry(r, 0)[:2] == (level, level)
+            assert not read_1p_entry(r, 1)[5]
             press_start_banner(r)
     print("OK  Level 21 through 99 and repeat 99 retain all 84 germs")
     check_setup(r, quit_game=True)

@@ -70,6 +70,9 @@ exp_cells       = exp_dirty  ; settled count during play, picker is inactive
 exp_lock_flag   = $7827  ; 1 = capsule just finished resolving (st_check @none)
 exp_orig_mode   = $7828  ; saved cfg_mode
 exp_stars       = $7829  ; stars earned on current lesson (1..3)
+; Solo never runs a lesson. Remember its last checkpoint until start_match,
+; including across the graduation scene. Zero means no score recorded yet.
+solo_slot       = exp_stars
 exp_puz_list    = $782A  ; [5] 5 puzzle IDs for Daily Dose gauntlet
 exp_arm         = $782F  ; 1 after release. Bit 7 stages picker text. Other screens use 2–4 for study or review.
 exp_tmp0        = $7830
@@ -78,6 +81,7 @@ exp_tmp2        = $7832
 exp_tmp3        = $7833
 exp_tmp4        = $7834
 exp_tmp5        = $7835
+solo_best       = exp_tmp5  ; valid only on the solo result HUD
 exp_tmp6        = $7836
 exp_tmp7        = $7837
 exp_cur_lines   = $7838  ; lines cleared in current lock (persisted across st_check)

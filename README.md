@@ -971,6 +971,9 @@ After a solo clear or loss, the panel under SCORE shows your grade and
 rank for a nonzero score. A dash means the score missed the top six.
 Beating an existing high score changes the SCORE heading to NEW BEST.
 Records shows all six saved solo scores with level, speed and grade.
+Each scoring run counts once. Clearing a stage or losing saves your current
+score and level in the same entry. Separate runs can tie, with the earlier
+run listed first. Existing records keep their places until beaten.
 At 100 million points, SCORE and Records switch to whole thousands (K).
 Rankings still use every hundred points up to the cap of 1,677,721,500.
 
