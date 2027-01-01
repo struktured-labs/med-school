@@ -212,6 +212,44 @@ def check_sealed_targets():
                     assert bool(cell & 4) == (col in remaining), (side,col,y)
 
 
+def check_roof_timing():
+    # Both CPUs can finish a search on the same frame. Make the
+    # two boards different, with a ceiling block and an open neck.
+    from gen_puzzles import reachable_locks
+    r = Rom(ROM,LAB)
+    r.start_game(0,0,27,37,mode=3,boards=0,nocopro=True)
+    sides = ("P1::", "P2::")
+    for _ in range(50):
+        if all(r.r(p+"throw_t") == 24 for p in sides):
+            break
+        r.step()
+    start = r.nes.save()
+    rng = random.Random(620)
+    for sample in range(48):
+        r.nes.load(start)
+        boards = []
+        for side,p in enumerate(sides):
+            board = [5+rng.randrange(3) if rng.randrange(12)<1+(sample+side)%6 else 0
+                     for _ in range(128)]
+            board[3:5] = [0,0]
+            board[rng.choice((1,2,5,6))] = 6
+            boards.append(board)
+            for j,cell in enumerate(board):
+                r.w(0x400+256*side+j,cell)
+            r.w(r.L[p+"pflags"],3)
+            r.w(r.L[p+"react_t"],2)
+        # Two reaction ticks, eight evaluation ticks and one route.
+        for tick in range(11):
+            before = r.r("ticks")
+            r.step()
+            assert r.r("ticks") != before, (sample,tick)
+        for p,board in zip(sides,boards):
+            assert r.r(p+"ai_have") == 2 and r.r(p+"ai_ok"), (sample,p)
+            goal = tuple(r.r(p+k) for k in ("ai_fin","ai_ty","ai_o"))
+            assert goal in reachable_locks(board), (sample,p,goal)
+    print("PASS 96 obstructed CPU landings with no missed planning ticks")
+
+
 def check_flat_pair():
     # The same pair must face opposite ways to clear both stacks.
     # An upright drop can only clear one, even in the right column.
@@ -370,6 +408,7 @@ def check_trigger_rows():
 check_trigger_rows()
 check_flat_pair()
 check_sealed_targets()
+check_roof_timing()
 check_double_choice()
 check_double_scores()
 check_edge_scores()

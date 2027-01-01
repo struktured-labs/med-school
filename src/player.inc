@@ -1917,7 +1917,7 @@ plan_rows:
   rts
 @ok0:
   jsr reachable_rows
-@fwd_done:
+plan_target:
   ; target reachable?
   lda ai_ty
   asl a
@@ -1943,7 +1943,7 @@ plan_rows:
   jsr build_row          ; extend legal masks with the new target
   inc pl_row
   jsr ::P1::plan_extend
-  jmp @fwd_done
+  jmp plan_target
 @tgt:
   lda ai_o
   asl a
@@ -2414,7 +2414,7 @@ bi_think:
   jsr ::P1::mistake
 @fn:
   jsr straight_row
-  jsr plan_rows
+  jsr bi_plan
   lda #2
   sta ai_have
   rts
@@ -2440,6 +2440,35 @@ bi_think:
   dec bi_n
   bne @loop
   rts
+
+; If the pair has not descended, the forward search that admitted
+; the selected landing still holds. The opponent uses the same work
+; page, so restore this side's rows before backtracking. Late starts
+; and intentional mistakes need the general route planner.
+bi_plan:
+  lda BI_LIMIT
+  beq @fresh
+  lda py
+  bne @fresh
+  lda pflags
+  and #4
+  bne @fresh
+  lda bi_best
+  beq @fresh
+  jsr build_masks
+  ldx #15
+@restore:
+  .repeat 4, block
+    lda BI_ROUTES+block*16,x
+    sta PL_RCH+block*16,x
+  .endrepeat
+  dex
+  bpl @restore
+  lda #0
+  sta ai_ok
+  jmp plan_target
+@fresh:
+  jmp plan_rows
 
 bi_cand:
   lda bi_c
