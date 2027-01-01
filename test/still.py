@@ -46,13 +46,16 @@ def result(r):
 
 def check_hud(r, pid, paused=False):
     board = nt(r, NT0)
+    assert board[760:764] == bytes((0x22,0x23,0x24,0x25))
+    for y,word in enumerate((b"STEP", b"THEN", b"LOCK"),24):
+        assert board[y*32+24:y*32+28] == word
     assert board[129:138].strip() == b"STILL"
     assert board[162:165] == f"{pid+1:02}".rjust(3).encode(), (pid, board[161:170])
     assert board[225:234].strip() == bytes((0xbd, 0x76, 0x77, 0x76, 0xdd, 0xbe))
     assert board[257:266].strip() == (b"RETRY" if paused else b"DROP")
 
 
-def play(r, pid, rec, moves, grade=5):
+def play(r, pid, rec, moves, grade=5, step_lock=False):
     board = [0]*128
     for c, value in rec["cells"]:
         board[c] = value
@@ -70,7 +73,13 @@ def play(r, pid, rec, moves, grade=5):
             assert pose(r)[1] == row
             low += row > 0
             r.press(buttons[key], hold=1, gap=1)
-        r.step(BTN_SEL)
+        if step_lock:
+            for y in range(pose(r)[1], move[1]):
+                r.press(BTN_DOWN, hold=1, gap=1)
+                assert pose(r)[1] == y+1 and r.r("P1::state") == 1
+            assert pose(r) == tuple(move) and gp.is_grounded(board, *pose(r))
+        r.step(BTN_DOWN if step_lock else BTN_SEL)
+        assert r.r("P1::state") == 2 and not r.r("paused"), (pid,n,move)
         r.step()
         assert pose(r) == tuple(move), (pid, n, pose(r), move)
         board, _, _ = gp.lock_capsule(board, rec["queue"][n], *move)
@@ -81,6 +90,59 @@ def play(r, pid, rec, moves, grade=5):
     base = active_slot_base(r)
     assert r.nes[base+0x9C0+pid] == (0x80 | grade), pid
     return low
+
+
+def check_ledge_lock():
+    # Hard case 17. Walk to it with the pad, then use several real
+    # contacts as opportunities to turn or slide under a shelf.
+    for variant in ("medschool", "medschool_pastel"):
+        r = Rom(f"build/{variant}.nes", f"build/{variant}.labels")
+        to_menu(r)
+        for key in [BTN_RIGHT]*5 + [BTN_START, BTN_START, BTN_DOWN, BTN_LEFT,
+                                     BTN_DOWN, BTN_LEFT, BTN_LEFT, BTN_A]:
+            r.press(key, gap=18)
+        wait_pair(r)
+        assert r.nes[0x7815] == 16
+        board = r.ram(0x400, 128)
+        start = r.nes.save()
+        for port in (1, 2):
+            r.nes.load(start)
+
+            def hold(key, ticks):
+                r.step(key if port == 1 else 0, ticks, key if port == 2 else 0)
+
+            for steps, key, target in ((3, BTN_RIGHT, (4,3,0)), (4, BTN_LEFT, (3,7,0)),
+                                       (0, BTN_B, (3,7,1)), (4, BTN_LEFT, (2,11,1)),
+                                       (1, BTN_LEFT, (1,12,1))):
+                for _ in range(steps):
+                    r.step(0, 2)
+                    hold(BTN_DOWN, 4)
+                assert gp.is_grounded(board, *pose(r))
+                # Roll from DOWN to LEFT without lifting the D-pad.
+                if target == (1,12,1):
+                    hold(BTN_DOWN, 50)
+                    assert pose(r) == (2,12,1)
+                    assert not gp.can_place(board, 1, 11, 1)
+                    key |= BTN_DOWN
+                hold(key, 4)
+                r.step(0, 3)
+                assert pose(r) == target and r.r("P1::state") == 1
+                assert not r.nes[0x7817] and r.ram(0x400,128) == board
+
+            resting = r.nes.save()
+            for key in (BTN_DOWN, BTN_SEL, BTN_UP|BTN_SEL, BTN_LEFT|BTN_SEL,
+                        BTN_DOWN|BTN_SEL, BTN_START|BTN_SEL):
+                r.nes.load(resting)
+                hold(key, 1)
+                assert r.r("P1::state") == 2 and pose(r) == (1,12,1), (port,key)
+                assert not r.r("paused") and not r.nes[0x781D]
+                locked = r.ram(0x400,128)
+                assert [i for i in range(128) if board[i] != locked[i]] == [89,97]
+                hold(key, 8)
+                assert b"CASE SOLVED!" in result(r)
+                assert r.nes[0x7817] == 1 and not r.nes[0x787F]
+                assert r.nes[active_slot_base(r)+0x9C0+16] == 0x85
+    print("PASS case 17 ledges, held DOWN, underhang, lock chords and saved S on both ports")
 
 
 def check_landing(r):
@@ -110,7 +172,21 @@ def check_landing(r):
                 px, py = 96+8*col, 80+8*row
                 assert r.frame[py:py+8, px:px+8, :3].max() > 60, (delay, turn, col, row)
     r.nes.load(start)
-    print("PASS hard drop removes old sprites and shows both landing halves")
+    # A chord while airborne drops from the current pose. No sideways
+    # move, picker shortcut, pause or retry can take the SELECT edge.
+    for port in (1,2):
+        for extra in (BTN_UP, BTN_LEFT, BTN_RIGHT, BTN_DOWN, BTN_START, BTN_A, BTN_B):
+            r.nes.load(start)
+            x,y,o = pose(r)
+            board = r.ram(0x400,128)
+            while gp.can_place(board,x,y+1,o):
+                y += 1
+            chord = BTN_SEL | extra
+            r.step(chord if port == 1 else 0, btn2=chord if port == 2 else 0)
+            assert y > 0 and pose(r) == (x,y,o) and r.r("P1::state") == 2
+            assert not r.r("paused") and not r.nes[0x781D]
+    r.nes.load(start)
+    print("PASS hard drop, SELECT chords and both landing halves")
 
 
 def check_lock_resume():
@@ -212,8 +288,9 @@ def check_picker_ink():
         assert ink(6, b"GOAL") == ink(25, b"A") == ink(27, b"SEL") == gold
         assert ink(6, b"CLEAR") == ink(25, b"PLAY") == ink(27, b"NEW") == white
         r.press(BTN_START, gap=16)
-        assert ink(18, b"DOWN") == ink(18, b"A/B") == ink(18, b"SEL") == gold
-        assert ink(18, b"STEP") == ink(18, b"TURN") == ink(18, b"DROP") == white
+        assert ink(18, b"DOWN") == ink(19, b"A/B") == ink(18, b"SEL") == gold
+        assert ink(18, b"STEP OR LOCK") == ink(19, b"TURN") == ink(18, b"DROP") == white
+        assert ink(19, b"L/R") == gold and ink(19, b"MOVE") == white
         r.press(BTN_A, gap=24)
         wait_pair(r)
         r.press(BTN_START, gap=12)
@@ -267,7 +344,7 @@ def check_controls():
     assert b"START:FALL >NORMAL  STILL" in nt(r, NT0)
     r.press(BTN_START, gap=20)
     assert b"START:FALL  NORMAL >STILL" in nt(r, NT0)
-    assert b"DOWN:STEP A/B:TURN SEL:DROP" in nt(r, NT0)
+    assert b"DOWN:STEP OR LOCK   SEL:DROP" in nt(r, NT0)
     # A cold boot carries only the two CRC slots, never the input latch.
     r = picker(r.ram(0x6000, 0x1800))
     assert b"START:FALL  NORMAL >STILL" in nt(r, NT0)
@@ -293,11 +370,10 @@ def check_controls():
     for y in range(2, 13):
         r.press(BTN_DOWN, hold=1, gap=1)
         assert pose(r) == (1, y, 0)
-    r.step(BTN_DOWN, 180)
     assert pose(r) == (1, 12, 0) and r.r("P1::state") == 1
     assert r.nes[0x7817] == 0 and not r.nes[0x781E]
-    r.step()
-    r.step(0, btn2=BTN_SEL)
+    r.step(BTN_DOWN)
+    assert r.r("P1::state") == 2 and pose(r) == (1, 12, 0)
     assert b"CASE SOLVED!" in result(r)
     assert r.nes[active_slot_base(r)+0x9C0] == 0x85
     # A fresh NORMAL solve is still available. Its picker, attempted
@@ -444,7 +520,7 @@ def sweep():
     for pid in range(252):
         rec = cases[pid]
         r.press(BTN_RIGHT if pid else BTN_A, gap=12)
-        low += play(r, pid, rec, sols[pid]["solution"])
+        low += play(r, pid, rec, sols[pid]["solution"], step_lock=True)
         if pid % 18 == 17:
             print("STILL solved through", pid+1, flush=True)
     base = active_slot_base(r)
@@ -454,10 +530,11 @@ def sweep():
     assert r.ram(base+0xC0, 252) == [0]*252
     assert r.ram(base+0x9C0, 252) == [0x85]*252
     assert low > 0
-    print("PASS all 252 STILL cases with", low, "below-spawn actions")
+    print("PASS all 252 STILL cases with resting DOWN locks and", low, "below-spawn actions")
 
 
 if __name__ == "__main__":
+    check_ledge_lock()
     check_lock_resume()
     check_picker_ink()
     check_edges()

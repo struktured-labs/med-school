@@ -388,13 +388,14 @@ NORMAL (the default) and STILL. The arrow and gold text mark the active
 choice. Press **A** to play. LEFT + SELECT still works as a shortcut. In STILL the capsule waits for you,
 even when resting on a ledge. Take as long as you need between taps.
 The panel replaces SPEED with the current SELECT action. DROP changes
-to RETRY while paused.
+to RETRY while paused. The lower right panel reminds you to tap DOWN
+again to lock after stepping onto a ledge.
 
 | Tap | Action |
 | --- | --- |
 | LEFT or RIGHT | Move one column |
 | A or B | Rotate in either direction |
-| DOWN | Step one row if clear, without locking |
+| DOWN | Step one row if clear. Tap again when resting to lock in place. |
 | SELECT | Drop straight to the first support and lock |
 | START | Pause with the board visible |
 | START then SELECT | Retry from pause |
@@ -402,7 +403,11 @@ to RETRY while paused.
 Release between taps. A touch controller can send one pressed frame
 followed by a neutral frame for each action. Wait for the throw to
 finish before the first tap. For a tuck, step down beside the overhang,
-slide or turn underneath, then lock. UP cannot lift the capsule.
+slide or turn underneath, then tap DOWN against the support to lock.
+Holding DOWN never repeats a step or spends another turn. UP cannot
+lift the capsule. With a live pair, SELECT drops straight down even if
+you press a direction or START at the same time. To retry, pause first,
+then tap SELECT after the PAUSE label appears.
 After locking, the same clears, cascades, goals and par apply.
 
 The picker shows grades and totals for the selected setting. Results

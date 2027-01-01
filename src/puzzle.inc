@@ -477,9 +477,10 @@ puz_picker_draw:
   beq @highlight
 @still:
   b2_text 4, 4, str_fall_still
-  b2_text 18, 3, str_fall_keys
+  b2_text 18, 2, str_fall_keys
+  b2_text 19, 2, str_still_move
   jsr ui_strip
-  .byte $E0, $6A,$5A,$0A,$5A,$0A,$4A,$1A,$8A
+  .byte $E0, $6A,$1A,$0A,$0A,$0A,$4A,$1A,$8A
   ldy #8
 @highlight:
   ; Highlight START and the selected fall choice. Keep the goal

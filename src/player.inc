@@ -677,9 +677,10 @@ fall_tick:
   and #BTN_DOWN
   beq @shift
   jsr drop_legal
-  bcc @rest
+  ; A legal step never locks, leaving time to slide or turn.
+  ; Press DOWN again against support to commit this exact pose.
+  bcc @land
   inc py,x
-@rest:
   rts
 @shift:
   jmp fall_input

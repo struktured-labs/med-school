@@ -63,6 +63,7 @@ b1_preset_labels:
   beq @level
   ; STILL has no speed. Draw the number once, freeing both small
   ; live fields for one SELECT action that changes during pause.
+  jsr still_down_label
   ui_position 7, 2
   ldx #0
 @button:
@@ -172,6 +173,21 @@ b1_preset_labels:
   rts
 @titles: .byte "CASE  ","DRILL ","RACE  ","MIRROR","M RACE","STILL "
 @goals:  .byte "X CHAIN","S LIMIT"
+
+still_down_label:
+  ; Use the small logo box for the second lock control.
+  ldy #0
+  .repeat 4, line
+    ui_position (23+line), 23
+:
+    lda @down,y
+    sta PPUDATA
+    iny
+    cpy #(6*(line+1))
+    bne :-
+  .endrepeat
+  rts
+@down: .byte " ",$22,$23,$24,$25," "," STEP "," THEN "," LOCK "
 
 ; Instructor, goal stats, page titles and feedback use one 256-byte
 ; window. Keep X intact for the stat value after printing its label.

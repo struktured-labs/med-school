@@ -1812,6 +1812,23 @@ game_tick:
   beq @tp
   jmp enter_title
 @tp:
+  ; On a live STILL pair a fresh SELECT owns the frame, even
+  ; alongside START. Retry requires an already paused game.
+  lda padnew
+  and #BTN_SELECT
+  beq @pause
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @pause
+  lda puz_page
+  beq @pause
+  lda paused
+  ora P1::throw_t
+  bne @pause
+  lda P1::state
+  cmp #ST_FALL
+  beq @np
+@pause:
   jsr pause_releases
   lda paused
   eor #1

@@ -543,7 +543,8 @@ def chr_bytes():
     from pause_chr import pause_chr, tile_bytes
     # Invert button glyphs on the live HUD without changing nearby
     # bottle palettes. These spare slots belong only to table zero.
-    for slot, key in zip((0xbc, 0xbd, 0xbe, 0xbf, 0x75, 0x76, 0x77, 0xdd), "BSTARELC"):
+    for slot, key in zip((0xbc, 0xbd, 0xbe, 0xbf, 0x75, 0x76, 0x77, 0xdd,
+                          0x22, 0x23, 0x24, 0x25), "BSTARELCDOWN"):
         pos = 16 * slot
         assert not any(out[pos:pos+16]), hex(slot)
         # Six ink rows leave a light border above and below the glyph.
