@@ -88,7 +88,7 @@ def check_actions(r, puzzle):
     # These first attempts either earned S or missed with no prior mark.
     label = b"GRADE:        " if puzzle else b"GRADE:      "
     start = 13*32+5
-    assert nt(r,NT0)[start:start+len(label)+1] == label + (b"S" if passed else b"-")
+    assert nt(r,NT0)[start:start+len(label)+1] == label + (b"\xf4" if passed else b"-")
     assert b"BEST GRADE" not in nt(r,NT0)
     tile = 0xFA if passed else 0xF4
     assert r.ram(0x200,8) == [71,tile,2,208,71,tile+1,2,216]

@@ -45,7 +45,7 @@ def check_palette_changes():
     assert palette()[1:4] == bytes((0x31, 0x28, 0x21))
     for key in [BTN_RIGHT]*4 + [BTN_START, BTN_A]:
         r.press(key, gap=18)
-    assert palette()[1:4] == bytes((0x30, 0x28, 0x2C))
+    assert palette()[1:4] == bytes((0x30, 0x38, 0x2C))
     r.press(BTN_RIGHT, gap=18)
     assert palette()[1:4] == pastel
     r.press(BTN_A, gap=21)
@@ -94,22 +94,22 @@ def check_grade_pages():
             r.press(BTN_DOWN, gap=10)
         r.press(BTN_A, gap=12)
         assert r.nes[0x7812] == i
-        assert nt(r,NT0)[22*32+23:22*32+28] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
+        assert nt(r,NT0)[22*32+23:22*32+28] == (b"B 1/3", b"A 2/3", b"\xf4 3/3")[i%3], i
         # Both cards preview regular path grades, even when the
         # mirrored coach's personal grade above the path differs.
         strip = b"".join((b"\x82" if n == i else b" ") +
-                         f"{n+1:02}{'BAS'[n%3]}".encode() for n in groups[i])
+                         f"{n+1:02}{'BAS'[n%3]}".encode().replace(b"S", b"\xf4") for n in groups[i])
         assert nt(r,NT0)[23*32+3:23*32+28] == b"PATH:" + strip, i
         r.press(BTN_UP, gap=14)
         assert nt(r,NT0)[88:94] == b"MIRROR", i
-        assert nt(r,NT0)[825:830] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
+        assert nt(r,NT0)[825:830] == (b"A 2/3", b"\xf4 3/3", b"B 1/3")[i%3], i
         r.press(BTN_UP,gap=14)
         assert nt(r,NT0)[88:94] == b" "*6, i
-        assert nt(r,NT0)[825:830] == (b"B 1/3", b"A 2/3", b"S 3/3")[i%3], i
+        assert nt(r,NT0)[825:830] == (b"B 1/3", b"A 2/3", b"\xf4 3/3")[i%3], i
         r.press(BTN_UP,gap=14)
         r.press(BTN_LEFT, gap=14)
         advice = nt(r,NT0)
-        assert advice[22*32+23:22*32+28] == (b"A 2/3", b"S 3/3", b"B 1/3")[i%3], i
+        assert advice[22*32+23:22*32+28] == (b"A 2/3", b"\xf4 3/3", b"B 1/3")[i%3], i
         assert advice[23*32+3:23*32+28] == b"BASE:" + strip, i
         r.press(BTN_B, gap=13)
     assert read_sram(r, SLOT_A, 2*SLOT_SIZE) == saved
@@ -155,6 +155,8 @@ def main():
     solutions = json.loads(Path("test/puzzle_solutions.json").read_text())
     solve_active(r,251,puzzle_records()[251],solutions[251])
     save = committed(r)
+    from leaderboards import check_gold
+    check_gold(r, 19, 13)
 
     r = boot("_silent", save)
     enter_picker(r)

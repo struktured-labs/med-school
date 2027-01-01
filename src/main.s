@@ -2566,6 +2566,9 @@ solo_rank:
   bpl @copy
   ldx exp_grade
   lda ui_grade_chars,x
+  bpl :+
+  lda #$2B                    ; table zero has the professor at $F4
+:
   sta hudbuf+37
   ; exp_record_1p_score leaves the insertion offset in exp_tmp6,
   ; including the end offset when the score missed the board.

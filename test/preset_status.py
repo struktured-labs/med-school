@@ -473,7 +473,7 @@ def check_case_pause():
             if n:
                 assert receipt in card, (n,key,card)
                 if key:
-                    assert receipt+b" "+b"-DCBAS"[grade:grade+1] in card
+                    assert receipt+b" "+b"-DCBA\xf4"[grade:grade+1] in card
             else:
                 assert b"PAUSED" not in card
 

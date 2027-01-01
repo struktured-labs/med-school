@@ -590,6 +590,15 @@ def chr_bytes():
         for y, (a,b) in enumerate(zip(digits[left], digits[right])):
             bits = (a << 5) | (b << 1)
             tick[y] = [1 if bits & (128 >> x) else 0 for x in range(8)]
+    # The zero-colour germ is never drawn. A heavy gold S with cut
+    # corners reads separately from inverse rectangular button labels.
+    assert not any(map(any, menu[0xf4]))
+    badge = (0x3e,0x63,0x60,0x3e,0x03,0x63,0x3e,0)
+    def gold_s(ink):
+        return [[ink if row & (128 >> x) else 0 for x in range(8)] for row in badge]
+    menu[0xf4] = gold_s(2)
+    assert not any(out[16*0x2b:16*0x2c])
+    out[16*0x2b:16*0x2c] = tile_bytes([gold_s(3)])
     out += tile_bytes(menu)
     return out
 
@@ -850,6 +859,8 @@ game.region(22, 2, 29, 9, 1); box(game, 22, 2, 29, 9)
 game.region(22, 22, 29, 27, 1); box(game, 22, 22, 29, 27)  # rows 28-29 fall in TV/MiSTer overscan
 bottle_regions(game, 12)
 bottle(game, 12, 10)
+# Solo grade at (8,16). Both palettes keep ordinary text white.
+game.region(8, 16, 9, 17, 3)
 game.text(2, 4, "LEVEL"); game.text(2, 7, "SPEED"); game.text(2, 10, "VIRUS")
 game.text(2, 13, "SCORE"); game.text(23, 4, "NEXT")
 game.text(23, 24, "MED")

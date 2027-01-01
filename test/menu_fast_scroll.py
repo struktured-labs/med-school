@@ -296,6 +296,7 @@ local function main()
     local s=""
     for c=3,29 do
       local v=ppu(0x2000+row*32+c)
+      if v==0xf4 then v=83 end
       if v>=32 and v<127 then s=s..string.char(v) else s=s.."?" end
     end
     return s
@@ -304,7 +305,7 @@ local function main()
     check(rowtext(16):find("GRADES:",1,true),rowtext(16))
     for i=1,6 do
       local pos=0x2000+16*32+14+2*i
-      check(ppu(pos)==string.byte(expected,i),"grade "..i.." "..rowtext(16))
+      check(ppu(pos)==(expected:sub(i,i)=="S" and 0xf4 or string.byte(expected,i)),"grade "..i.." "..rowtext(16))
       check(ppu(pos-1)==(sel==i and 0x82 or 32),"grade cursor "..rowtext(16))
     end
   end
@@ -625,7 +626,7 @@ local function main()
     check(ppu(0x2000+y*32+x)==t,"study tile at "..x..","..y)
   end
   -- Check the artwork too. Menu highlights share the gameplay tile IDs.
-  -- Only the four unused color-zero slots differ. Check both planes
+  -- Five unused color-zero slots hold the rulers and S. Check both planes
   -- of each row number and keep the original blank gameplay tiles.
   local rulers = {
     [4]={10,10,10,14,2,2,2}, [8]={14,10,10,14,10,10,14},
@@ -634,7 +635,11 @@ local function main()
   for i=0,24*16-1 do
     local tick=rulers[math.floor(i/16)]
     local expected=ppu(0x800+i)
-    if tick then
+    if math.floor(i/16)==20 then
+      check(expected==0,"blank gameplay germ "..i)
+      local gold={62,99,96,62,3,99,62,0}
+      expected=gold[i%16-7] or 0
+    elseif tick then
       check(expected==0,"gameplay blank "..i)
       expected=tick[i%16+1] or 0
     end

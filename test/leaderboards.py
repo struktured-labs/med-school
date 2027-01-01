@@ -75,6 +75,13 @@ def check_frame_alignment(img, label):
     print(f"OK  {label}: frame borders aligned and unbroken (x=10..243, rows {top}..{bot})")
 
 
+def check_gold(r, x, y):
+    # Check the rendered stroke, including the palette selected by the
+    # surrounding attribute block. A normal S or a keycap has different ink.
+    assert tuple(r.frame[y*8, x*8+3, :3]) == (204, 210, 120), (x, y)
+    assert not r.frame[y*8, x*8, :3].any()
+
+
 def check_grade_pages(scores):
     from mmc1_sram import SLOT_A, SLOT_SIZE, write_sram, slot_crc_python
     from pause_commentary import nt, NT0
@@ -95,7 +102,7 @@ def check_grade_pages(scores):
                 grade = (len(grades) + page // 256) % 6
                 offset = page + start + 4*i
                 profile[offset:offset+4] = bytes([1, grade, 2, 1]) if grade else bytes(4)
-                grades.append(b"-DCBAS"[grade])
+                grades.append(b"-DCBA\xf4"[grade])
         expected.append(grades)
     write_sram(r, SLOT_A, profile)
     write_sram(r, SLOT_A+10, slot_crc_python(r, SLOT_A).to_bytes(2, "little"))
@@ -105,6 +112,11 @@ def check_grade_pages(scores):
     r.press(BTN_START, gap=16)
     for grades in expected:
         screen = nt(r, NT0)
+        if scores:
+            check_gold(r, 24, 5)
+        for i, tile in enumerate(grades):
+            if tile == 0xf4:
+                check_gold(r, 9+2*(i%8), 13+i//8)
         assert screen[4*32+3:4*32+17] == b"1P HIGH SCORES"
         for i in range(6):
             row = (5+i)*32
@@ -115,7 +127,7 @@ def check_grade_pages(scores):
                 speed = ("LO","MD","HI")[i%3]
                 grade = "SABCD"[i%5]
                 fields = f"{label} L{20-i:02} {speed}  {grade}"
-            assert screen[row+3:row+25] == f"{i+1}.  {fields}".encode(), screen[row:row+32]
+            assert screen[row+3:row+25] == f"{i+1}.  {fields}".encode().replace(b"S", b"\xf4"), screen[row:row+32]
         assert screen[11*32+2:11*32+29] == b","*27
         for i in range(0, 85, 8):
             row = (13 + i//8)*32
@@ -174,7 +186,9 @@ def check_result(r, grade, rank, cleared=False, best=False):
     r.step(0, 8)
     page = nt(r,NT0)
     assert page[417:425] == (b"NEW BEST" if best else b" SCORE  "), page[417:425]
-    assert page[513:522] == (f" GRADE {grade} ".encode() if grade else b" "*9)
+    assert page[513:522] == (f" GRADE {grade} ".encode().replace(b"S", b"\x2b") if grade else b" "*9)
+    if grade == "S":
+        check_gold(r, 8, 16)
     assert page[577:586] == (f" RANK  {rank} ".encode() if grade else b" "*9)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
     assert page[705:714] == KEY_START + (b"NEXT" if cleared else b"MENU")

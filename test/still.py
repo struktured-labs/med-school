@@ -398,7 +398,7 @@ def check_controls():
     # A fresh NORMAL solve is still available. Its picker, attempted
     # flags, solved count and streak must be independent.
     r = picker(r.ram(0x6000, 0x1800))
-    assert b"#01 (S)" in nt(r, NT0)
+    assert b"#01 (\xf4)" in nt(r, NT0)
     r.press(BTN_START, gap=20)
     assert b"#01 (-)" in nt(r, NT0) and b"START:FALL >NORMAL  STILL" in nt(r, NT0)
     r.press(BTN_A, gap=18)

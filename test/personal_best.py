@@ -62,7 +62,7 @@ def revised_drill(idx, name, moves, clock):
         assert nt(r,NT0)[4*32+10:4*32+21] == expected, (idx, visit)
         r.press(BTN_A,gap=12)
         card = nt(r,NT0)
-        assert name in card and b"S 3/3" in card
+        assert name in card and b"\xf4 3/3" in card
         if idx >= 16:
             r.press(BTN_UP,gap=14)
             study = nt(r,NT0)
@@ -200,7 +200,7 @@ def study_race():
     r.press(BTN_LEFT,gap=14)
     tips = nt(r,NT0)
     assert b"UP:BASE" in tips and stamp in tips and b"LEFT: RACE" in tips
-    assert b"S 3/3" in tips[22*32:23*32]
+    assert b"\xf4 3/3" in tips[22*32:23*32]
     r.press(BTN_LEFT,gap=9)
     wait_for_play(r)
     assert nt(r,NT0)[130:136] == b"M RACE" and stamp in nt(r,NT0)
@@ -212,7 +212,7 @@ def study_race():
     attempt(r, mirror, delay=60)
     r.step(0,12)
     assert frames(r) == clock and r.nes[0x781E] == 2
-    assert b"BEST GRADE: S" in nt(r,NT0)
+    assert b"BEST GRADE: \xf4" in nt(r,NT0)
     assert b"TIED BEST" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
     retry_from_result(r)
     assert nt(r,NT0)[130:136] == b"M RACE"
@@ -235,7 +235,7 @@ def main():
     old_profile(r)
     enter_picker(r)
     r.press(BTN_A, gap=12)
-    assert nt(r,NT0)[22*32+23:22*32+28] == b"S 3/3"
+    assert nt(r,NT0)[22*32+23:22*32+28] == b"\xf4 3/3"
     assert not best(r) and b"LEFT: RACE" not in nt(r, NT0)
     r.press(BTN_LEFT, gap=9)
     assert r.ram(0x7811,2) == [2,0]
@@ -267,7 +267,7 @@ def main():
     r.step(0,12)
     assert frames(r) == t and r.nes[0x781E] == 2 and not r.r("P1::vcount")
     assert b"TIME NOT BEATEN" in nt(r,NT0) and r.ram(0x6000,0x1800) == saved
-    assert b"BEST GRADE: S" in nt(r,NT0)
+    assert b"BEST GRADE: \xf4" in nt(r,NT0)
     assert b"TIED BEST" in nt(r,NT0)
     retry_from_result(r)
     attempt(r, MOVES, delay=61)

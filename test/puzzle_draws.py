@@ -298,7 +298,7 @@ def check_picker_improvement():
     for i in range(252):
         r.w(base+i,0 if i%2 else 0x85)
     tap(BTN_SEL | BTN_DOWN | BTN_A)
-    assert r.r("mode") == 3 and nt(r,NT0)[517:539] == b"NONE D-A  \x82S - S - S -"
+    assert r.r("mode") == 3 and nt(r,NT0)[517:539] == b"NONE D-A  \x82\xf4 - \xf4 - \xf4 -"
     r.w(base+251,0x81)
     r.w(base,0x84)
     start = r.nes.save()
@@ -426,8 +426,8 @@ def check_filtered_search():
             r.w(base+pid, 0x85)
         tap(BTN_SEL)
         screen = nt(r,NT0)
-        assert screen[517:539] == b"ALL SOLVED S\x82S S S S S"
-        assert b"#02 (S)" in screen, screen[448:480]
+        assert screen[517:539] == b"ALL SOLVED \xf4\x82\xf4 \xf4 \xf4 \xf4 \xf4"
+        assert b"#02 (\xf4)" in screen, screen[448:480]
         tap(BTN_UP)
         assert b"GRADES:" in nt(r,NT0)[517:539]
         tap(BTN_UP)
@@ -487,7 +487,7 @@ def check_replay_updates():
         assert (after == original) == (turn >= 3), turn
         from pause_commentary import nt, NT0
         assert r.nes[0x781F] == (4 if turn == 4 else grade)
-        assert (b"BEST GRADE:   S" in nt(r,NT0)) == (turn == 4)
+        assert (b"BEST GRADE:   \xf4" in nt(r,NT0)) == (turn == 4)
         assert b"NEXT UNSOLVED" not in nt(r,NT0)
         assert b"IMPROVE" not in nt(r,NT0)
         r.press(BTN_DOWN,hold=2,gap=12)
@@ -693,7 +693,7 @@ def check_last_case():
     write_sram(old,base+10,slot_crc_python(old,base).to_bytes(2,"little"))
     r = boot(old.ram(0x6000,0x1800))
     r.press(BTN_UP|BTN_SEL,gap=8)
-    assert b"#01 (S)" in nt(r,NT0)
+    assert b"#01 (\xf4)" in nt(r,NT0)
     for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
         r.press(key,gap=10)
     assert b"#252 (-)" in nt(r,NT0)

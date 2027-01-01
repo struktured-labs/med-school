@@ -9,11 +9,11 @@
 .pushseg
 .segment "RODATA"
 ui_palette:
-  ; BG palettes 0..3 (PT1 ASCII uses color 1, frames use color 3)
-  .byte $0F, $30, $28, $2C   ; pal 0: white text, cyan rules
-  .byte $0F, $28, $30, $2C   ; pal 1: bright gold banner & highlights
-  .byte $0F, $2C, $30, $2C   ; pal 2: bright cyan frame & section headers
-  .byte $0F, $2A, $30, $2C   ; pal 3: bright green card / solved / stars
+  ; PT1 ASCII and keycaps use ink 1, the S badge ink 2, frames ink 3.
+  .byte $0F, $30, $38, $2C   ; pal 0: white text, cyan rules
+  .byte $0F, $28, $38, $2C   ; pal 1: bright gold banner & highlights
+  .byte $0F, $2C, $38, $2C   ; pal 2: bright cyan frame & section headers
+  .byte $0F, $2A, $38, $2C   ; pal 3: bright green card / solved / stars
   ; Sprite palettes 0..3 (for mascot portraits)
   .byte $0F, $16, $28, $30
   .byte $0F, $12, $2C, $30
@@ -259,5 +259,5 @@ ui_put_grade:
   lda ui_grade_chars,x
   sta PPUDATA
   rts
-ui_grade_chars: .byte "-DCBAS"
+ui_grade_chars: .byte "-DCBA",$F4
 .popseg

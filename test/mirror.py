@@ -208,7 +208,7 @@ def main():
         if i in (0,5,6,84):
             r.press(BTN_RIGHT,gap=16)
             assert nt(r,NT0)[66:94] == header
-            assert nt(r,NT0)[825:830] == b"S 3/3"
+            assert nt(r,NT0)[825:830] == b"\xf4 3/3"
             r.press(BTN_LEFT,gap=16)
         base = active_slot_base(r)
         assert bytes(r.ram(base+16,0x3F0)) == regular[16:0x400], title
@@ -238,7 +238,7 @@ def main():
     after = nt(r,NT0)
     assert b"MIRROR 85/85 STARS: 255/255" in after, after[384:416]
     assert after[24*32:26*32] == before[24*32:26*32]
-    assert b"S S S S S S S S" in after[21*32:22*32]
+    assert b"\xf4 \xf4 \xf4 \xf4 \xf4 \xf4 \xf4 \xf4" in after[21*32:22*32]
     r.press(BTN_SEL,gap=18)
     assert nt(r,NT0) == before
     print("OK all 85 reflected passes, misses, separate clocks and grades after reset")

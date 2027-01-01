@@ -242,7 +242,7 @@ def check_mirror_list():
             screen = nt(r,NT0)
             assert r.ram(0x7811,2) == [1,0], (first,delay)
             assert b"MIRROR RESIDENCY" in screen and b"STARS 03/48" in screen
-            assert b"BEST 02.05S" in screen and screen[6*32+26:6*32+29] == b"(S)"
+            assert b"BEST 02.05S" in screen and screen[6*32+26:6*32+29] == b"(\xf4)"
     assert b"BEST" not in tap(r,BTN_RIGHT)
     assert r.nes[0x7812] == 1
     last = tap(r,BTN_LEFT)
@@ -396,7 +396,7 @@ def main():
         assert r.ram(0x7811,2) == [2,idx]
         assert f"PATH {step}/5".encode() in card
         # The row reflects the latest committed grades, including the retry.
-        columns = [f"{num:02}{grade if n < step else '-'}".encode()
+        columns = [f"{num:02}{grade if n < step else '-'}".encode().replace(b"S", b"\xf4")
                    for n,(num,grade) in enumerate(zip((1,3,4,5,6),"SSASS"),1)]
         expected = b"PATH:" + b"".join((b"\x82" if n == step else b" ") + label
                                        for n,label in enumerate(columns,1))
