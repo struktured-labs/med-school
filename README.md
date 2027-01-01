@@ -25,7 +25,11 @@ button held continuously through pause does not turn the pair again.
 
 ## Residency and Case Files
 
-In Puzzle, START freezes the visible board. Press START to resume,
+In Puzzle, START freezes the visible board. PLAN above the bottle shows
+the remaining pairs in their starting orientation, including the one
+in hand. Read left to right, top row first. The strip disappears on
+resume. This works in NORMAL and STILL, including Random and Daily
+after the draw. Press START to resume,
 B to leave for the list (ending a Daily Dose run), or SELECT to retry.
 Each pause costs two points up to a total of 40. A fresh solve starts
 at 100 and a retry starts at 90. S, A, B and C require 95, 85, 75

@@ -55,7 +55,7 @@ def check_hud(r, pid, paused=False):
     assert board[257:266].strip() == (b"RETRY" if paused else b"DROP")
 
 
-def play(r, pid, rec, moves, grade=5, step_lock=False):
+def play(r, pid, rec, moves, grade=5, step_lock=False, pause_plan=False):
     board = [0]*128
     for c, value in rec["cells"]:
         board[c] = value
@@ -66,6 +66,15 @@ def play(r, pid, rec, moves, grade=5, step_lock=False):
         wait_pair(r)
         assert r.ram(0x400, 128) == board and r.nes[0x7815] == pid, (pid, n)
         check_hud(r, pid)
+        if pause_plan:
+            from preset_status import check_pause_strip
+            live = nt(r, NT0)
+            r.press(BTN_START)
+            check_pause_strip(r, rec["queue"][n:rec["par"]])
+            r.press(BTN_START)
+            restored = nt(r, NT0)
+            assert restored[140:180] == live[140:180]
+            assert restored[960:] == live[960:]
         for row, key in gp.controller_route(board, tuple(move)):
             for y in range(pose(r)[1], row):
                 r.press(BTN_DOWN, hold=1, gap=1)
@@ -337,7 +346,17 @@ def check_selector():
     print("PASS one-button fall choice on both ports, colors, cold boot, motion")
 
 
+def check_five_pairs():
+    r = picker()
+    for key in [BTN_START]+[BTN_LEFT]*5+[BTN_DOWN,BTN_LEFT,BTN_A]:
+        r.press(key, gap=18)
+    solution = json.loads(Path("test/puzzle_solutions.json").read_text())[210]
+    play(r, 210, puzzle_records()[210], solution["solution"], grade=4, pause_plan=True)
+    assert b"PAUSED X05 -10 PTS" in nt(r, NT0)
+
+
 def check_controls():
+    check_five_pairs()
     r = picker()
     cases = puzzle_records()
     sols = json.loads(Path("test/puzzle_solutions.json").read_text())

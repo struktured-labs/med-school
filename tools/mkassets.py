@@ -552,6 +552,13 @@ def chr_bytes():
         cap = [[1]*8] + [[int(not pixel) for pixel in glyph[y]]
                          for y in (0, 1, 3, 4, 5, 6)] + [[3]*8]
         out[pos:pos+16] = tile_bytes([cap])
+    # The pause strip fits PLAN and two pairs on the first line.
+    glyph = [[2 if p == '#' else 0 for c in "PLAN" for p in FONT[c][y]+" "]
+             for y in range(7)] + [[0]*24]
+    for i, slot in enumerate((0x26,0x27,0x2a)):
+        pos = 16*slot
+        assert not any(out[pos:pos+16])
+        out[pos:pos+16] = tile_bytes([[row[i*8:i*8+8] for row in glyph]])
     menu = pause_chr(menu_chr())
     # The same controller instructions appear in both background tables.
     # Slots $9C..$9F follow the final pop frame and are unused by setup.

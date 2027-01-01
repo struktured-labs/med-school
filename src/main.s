@@ -1779,7 +1779,10 @@ puzzle_pause:
   lda pause_nmi
   sta nmi_count
   inc nmi_count
-  jmp build_frame
+  jsr compose_frame
+  ldx #PLAN_VECTOR
+  jsr bank_call
+  jmp publish_frame
 @enter:
   lda puz_pauses
   cmp #99
@@ -1794,6 +1797,8 @@ puzzle_pause:
   sta hudbuf+42,x
   dex
   bpl @text
+  ldx #PLAN_VECTOR
+  jsr bank_call
   lda #2
   sta nmi_ready
   rts
@@ -2360,6 +2365,12 @@ still_action:
 ; ------------------------------------------------------------- display build
 .segment "CODE"
 build_frame:
+  jsr compose_frame
+publish_frame:
+  lda #3
+  sta nmi_ready
+  rts
+compose_frame:
   lda #$FF
   sta oam+24*4
   sta oam+25*4
@@ -2453,10 +2464,7 @@ build_frame:
   ldy #16
   jsr P2::avatar_anim
 @fin:
-  jsr music_logic
-  lda #3
-  sta nmi_ready
-  rts
+  jmp music_logic
 
 ; Y = pill id, X = OAM offset, tmp1 = y, A = x
 next_sprite:
@@ -3599,7 +3607,13 @@ nmi:
   ora #4
   tax
   jsr upload_half
-  jmp nmi_hud
+  ; On Puzzle resume the quilt replaces the PLAN. Skip the unchanged
+  ; upper fields to keep that transfer within the normal HUD budget.
+  lda hudbuf+51
+  cmp #2
+  bne nmi_hud
+  ldx #27
+  jmp nmi_hud_x
 @vs:
   lda nmi_count
   and #1

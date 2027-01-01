@@ -407,6 +407,14 @@ def check_pending_goal():
     print("PASS final clear remains pending through pause on a win and a miss")
 
 
+def check_pause_strip(r, queue):
+    screen = nt(r, NT0)
+    pairs = [bytes((0x85+p//3, 0x89+p%3)) for p in queue]
+    assert screen[140:148] == bytes((0x26,0x27,0x2a)) + b" ".join(pairs[:2]).ljust(5)
+    assert screen[172:180] == b" ".join(pairs[2:]).ljust(8)
+    assert screen[971:973] == bytes((0xa0,0xa0))
+
+
 def check_case_pause():
     import json
     from puzzle_draws import launch
@@ -427,6 +435,10 @@ def check_case_pause():
             return (frames(r), r.ram(0x400,128), r.ram(0x6000,0x1800),
                     r.ram(0x200,256), nt(r,NT1))
         frozen = state()
+        live = nt(r, NT0)
+        par = puzzle_records()[r.nes[0x7815]]["par"]
+        queue = r.ram(0x311, par)
+        assert live[140:148] == bytes((0xb0,0xb1))*4
         r.step(0 if tier else BTN_START,btn2=BTN_START if tier else 0)
         bottle = r.frame[80:208,96:160].copy()
         assert bottle.max() > 100
@@ -435,7 +447,11 @@ def check_case_pause():
             assert not r.r("pc_view") and r.r("paused")
             assert (r.frame[80:208,96:160] == bottle).all(), (category,tick)
         assert state() == frozen and b"PAUSE" in nt(r,NT0)
+        check_pause_strip(r, queue[int(category == 10):])
         r.press(BTN_START,gap=8)
+        after = nt(r, NT0)
+        for i in (140,172,971):
+            assert after[i:i+8] == live[i:i+8]
         assert not r.r("paused") and frames(r) > frozen[0]
 
     r = launch(1,0)

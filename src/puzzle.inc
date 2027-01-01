@@ -410,6 +410,63 @@ puz_plan = mask1+PUZ_RULE_POS+18
 @done:
   rts
 @plan: .byte "PLAN"
+; The tutor palette is already loaded. Borrow its HUD tail for two
+; lines above the neck. The first command length (2) flags the resume
+; transfer to NMI. Restore both pattern and palette on the first frame.
+puz_pause_plan:
+  ldy #27
+  lda paused
+  beq :+
+  ldy #55
+:
+  ldx #27
+@copy:
+  lda @rows,y
+  sta hudbuf+51,x
+  dey
+  dex
+  bpl @copy
+  lda paused
+  beq @done
+  ; locked advances before the clear animation, caps_used after it.
+  ldx P1::locked
+  ldy #0
+@next:
+  cpx exp_caps_par
+  bcs @done
+  tya
+  pha
+  lda @slots,y
+  tay
+  txa
+  pha
+  lda pills+1,x
+  tax
+  lda pill_a,x
+  ora #$84
+  sta hudbuf+51,y
+  lda pill_b,x
+  ora #$88
+  sta hudbuf+52,y
+  pla
+  tax
+  inx
+  pla
+  tay
+  iny
+  bne @next
+@done:
+  rts
+@slots: .byte 11,14,19,22,25
+@rows:
+  .byte 2,$23,$CB,$AA,$AA
+  .byte 8,$20,$8C,$B0,$B1,$B0,$B1,$B0,$B1,$B0,$B1
+  .byte 8,$20,$AC,$B2,$B3,$B2,$B3,$B2,$B3,$B2,$B3,0
+  .byte 2,$23,$CB,$A0,$A0
+  .byte 8,$20,$8C,$26,$27,$2A,"     "
+  .byte 8,$20,$AC,"        ",0
+  .assert *-@rows = 56, error, "pause plan HUD size"
+
 puz_label:
   lda puz_text_offsets,x
 puz_text:
