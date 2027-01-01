@@ -103,7 +103,7 @@ b2_emit:
 ; The old expansion uses $FF, the next page uses $FE. Classic
 ; streak IDs stop at 252. Retain the local one-based number separately.
 ; Local indices shift down as the catalog grows. Preserve the
-; one-based 199..252 IDs of cases 505..558. New IDs use 181..198.
+; one-based 199..252 IDs of cases 505..558. Then 181..198 and 163..180.
 saved_case:
   lda exp_puz_idx
   clc
@@ -113,10 +113,15 @@ saved_case:
   bcc @done
   cmp #MORE_FIRST+1
   bcs @new
-  adc #FIELD_SET
+  adc #2*FIELD_SET
   rts
 @new:
-  sbc #3*FIELD_SET
+  cmp #THREE_FIRST+1
+  bcs :+
+  sbc #2*FIELD_SET-1
+  rts
+:
+  sbc #4*FIELD_SET
 @done:
   rts
 
@@ -126,11 +131,16 @@ plus_decode:
   cmp #199
   bcs @old
   cmp #181
+  bcc :+
+  adc #2*FIELD_SET-1
+  rts
+:
+  cmp #163
   bcc @done
-  adc #3*FIELD_SET-1
+  adc #4*FIELD_SET-1
   rts
 @old:
-  sbc #FIELD_SET
+  sbc #2*FIELD_SET
 @done:
   rts
 
@@ -193,6 +203,8 @@ puz_count_total:
   cpy #END_FIRST
   beq @block
   cpy #MORE_FIRST
+  beq @block
+  cpy #THREE_FIRST
   bne :+
 @block:
   jsr packed_active
@@ -932,6 +944,21 @@ exp_save_puzzle_b2:
   ; Slot bases are page aligned. Indexed indirect carries into page 1.
   lda #SV_PUZ_BASE
   sta exp_ui_ptr
+  lda sram_target_version
+  cmp #SRAM_COMPACT
+  bcc @write
+  ; Preserve the new clock bit and the earlier packed grade.
+  ldy exp_puz_idx
+  jsr classic_read
+  sta exp_tmp1
+  and #7
+  cmp exp_grade
+  bcs @count
+  lda (exp_ui_ptr),y
+  and #$F8
+  ora exp_grade
+  sta (exp_ui_ptr),y
+  jmp @count
 @write:
   ldy exp_puz_idx
   lda (exp_ui_ptr),y
@@ -1154,7 +1181,7 @@ records_totals:
   jsr puz_classic_grade
   ldx #0
 @count:
-  lda (exp_ui_ptr),y
+  jsr classic_read
   and #$87
   cmp #$86
   bne :+

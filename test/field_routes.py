@@ -25,7 +25,7 @@ def replay(search, cases, times, mode, start=0):
             for pill, pose in zip(case['queue'],path):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i if i < 252 else i-72)
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i if i < 252 else i-90)
                 occupied = ''.join('1' if v else '0' for v in b)
                 print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
                 keys = list(map(int,search.stdout.readline().split()))
@@ -43,6 +43,9 @@ def replay(search, cases, times, mode, start=0):
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
+            elif i>=324:
+                addr = 0x7f00+128*r.nes[0x7801]+90+i-324
+                assert (r.nes[addr] >> (4*mode)) & 15 == grade+8
             elif i>=306:
                 addr = 0x7f00+128*r.nes[0x7801]+i-306
                 assert (r.nes[addr] >> (4*mode)) & 15 == grade+8
@@ -61,9 +64,9 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 576 and wrap SELECT within the completed file.
+    # Cold boot on case 594 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
-    assert r.ram(0x7813,4) == [17,2,len(cases)-73,5]
+    assert r.ram(0x7813,4) == [17,2,len(cases)-91,5]
     screen = nt(r,NT0)
     assert f'#{252+len(cases)}'.encode() in screen and f'{len(cases)-start}/{252+len(cases)}'.encode() in screen, screen[448:480]
     if start:

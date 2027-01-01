@@ -248,7 +248,7 @@ def check_case(pid, miss, late=False):
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(34-pid//18):
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(35-pid//18):
         tap(btn)
     if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
@@ -332,7 +332,7 @@ def check_blocked_spawn():
             select_lesson(r,14)
         else:
             to_menu(r)
-            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*23+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*24+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
                 r.press(key,hold=2,gap=16)
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)

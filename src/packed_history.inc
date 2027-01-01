@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert MORE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert THREE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -83,9 +83,14 @@ ext_active:
 ext_grade_ptr:
   jsr more_slot
   bcc @old
+  cpy #THREE_FIRST
   lda exp_ui_ptr
-  sec
-  sbc #MORE_FIRST
+  bcs @three
+  sbc #MORE_FIRST-1
+  jmp @grade
+@three:
+  sbc #THREE_FIRST-90
+@grade:
   sta exp_ui_ptr
   dec exp_ui_ptr+1
   rts
@@ -125,8 +130,12 @@ packed_active:
   cmp #PUZ_PLUS
   bcc ext_active
   lda sram_active_version
-  cmp #SRAM_MORE_VERSION
+  cmp #SRAM_COMPACT
   bcs ext_active
+  cmp #SRAM_MORE_VERSION
+  bcc blank_grades
+  cpy #THREE_FIRST
+  bcc ext_active
 blank_grades:
   lda #<(ext_blank-PLUS_FIRST)
   sta exp_ui_ptr
@@ -806,8 +815,12 @@ ext_high:
   cmp #PUZ_PLUS
   bcc @old
   lda sram_active_version
+  cmp #SRAM_COMPACT
+  bcs @old
   cmp #SRAM_MORE_VERSION
   bcc @empty
+  cpy #THREE_FIRST
+  bcs @empty
 @old:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
@@ -870,6 +883,10 @@ tail_tag:
 ext_clock:
   jsr more_slot
   bcc @old
+  cpy #THREE_FIRST
+  bcc @more
+  jmp compact_clock
+@more:
   tya
   sec
   sbc #MORE_FIRST
@@ -964,6 +981,7 @@ ext_attempt:
   bne :+
   lda #1
   sta (exp_ui_ptr),y
+  jsr compact_flush
 :
   jmp sram_commit_save
 ext_save:
@@ -976,4 +994,84 @@ ext_save:
   iny
   lda gframe
   sta (exp_ui_ptr),y
+compact_flush:
+  lda exp_ui_ptr+1
+  cmp #>exp_tmp2
+  bne @done
+  ldy exp_puz_idx
+  lda sram_target
+  jsr compact_base
+  ldx #16
+@bit:
+  asl exp_tmp3
+  rol exp_tmp2
+  lda (exp_ui_ptr),y
+  and #$7f
+  bcc :+
+  ora #$80
+:
+  sta (exp_ui_ptr),y
+  iny
+  dex
+  bne @bit
+@done:
   rts
+
+; Fourteen frame pairs live in the sign bits of the first 224
+; classic grades on each side. The final four fit in the v3 pages.
+compact_clock:
+  cpy #THREE_FIRST+14
+  bcc @bits
+  tya
+  sbc #THREE_FIRST+14
+  asl
+  adc #108
+  ldy puz_page
+  beq :+
+  adc #8
+:
+  tay
+  rts
+@bits:
+  txa
+  pha
+  lda exp_ui_ptr
+  asl
+  lda #0
+  rol
+  jsr compact_base
+  ldx #16
+@bit:
+  lda (exp_ui_ptr),y
+  asl
+  rol exp_tmp3
+  rol exp_tmp2
+  iny
+  dex
+  bne @bit
+  lda #<exp_tmp2
+  sta exp_ui_ptr
+  lda #>exp_tmp2
+  sta exp_ui_ptr+1
+  ldy #0
+  pla
+  tax
+  rts
+
+compact_base:
+  tax
+  lda @slots,x
+  clc
+  adc puz_page
+  sta exp_ui_ptr+1
+  lda #SV_PUZ_BASE
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #THREE_FIRST
+  .repeat 4
+    asl
+  .endrepeat
+  tay
+  rts
+@slots: .hibytes SRAM_SLOT_A,SRAM_SLOT_B

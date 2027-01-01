@@ -11,10 +11,10 @@
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1, 2 or 3)
+;    +$04:       Format version (1–4)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3/v4)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
@@ -31,6 +31,7 @@ SRAM_PAYLOAD_LEN = $0BF0       ; 3,056 bytes (+$10..+$BFF)
 SRAM_VERSION     = 1
 SRAM_EXT_VERSION = 2
 SRAM_MORE_VERSION = 3
+SRAM_COMPACT = 4
 SRAM_MORE_A = $7F00
 SRAM_MORE_B = $7F80
 SRAM_MORE_SIZE = 128
@@ -126,7 +127,7 @@ sram_hash:
   ldy #4
   lda (ptr),y
   cmp #SRAM_MORE_VERSION
-  bne @done
+  bcc @done
   ; Start Y at $80 so the page walker stops after 128 bytes.
   lda ptr+1
   pha
@@ -180,8 +181,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -196,7 +197,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_MORE_VERSION+1
+  cpx #SRAM_COMPACT+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -278,7 +279,7 @@ sram_clone:
   cmp #SRAM_EXT_VERSION
   bcc @done
   cmp #SRAM_MORE_VERSION
-  bne @ext
+  bcc @ext
   ldy #127
   cpx #0
   bne @from_b
@@ -321,11 +322,74 @@ sram_clone:
 
 ; Promote only the inactive slot on its first new record. A version
 ; 1 file must also initialize the two earlier extension pages.
+; The older format uses bit 7 for solved and bits 0..2 for grade.
+; Valid completed grades occupy 1..6. Reserve 7 for a historic clear
+; without a grade. Bits 3..6 still belong to earlier expansion cases.
+; Only migrate the inactive copy, before editing the first new case.
+sram_compact_target:
+  jsr sram_more_target
+  lda sram_target_version
+  cmp #SRAM_COMPACT
+  bcs @ready
+  lda #<SV_PUZ_BASE
+  sta ptr
+  lda sram_target_ptr+1
+  sta ptr+1
+  jsr @pack
+  lda sram_target_ptr+1
+  clc
+  adc #STILL_PAGE
+  sta ptr+1
+  jsr @pack
+  ldx sram_target
+  lda @extra,x
+  sta ptr
+  lda #>SRAM_MORE_A
+  sta ptr+1
+  lda #0
+  ldy #90
+@clear:
+  sta (ptr),y
+  iny
+  bpl @clear
+  lda #SRAM_COMPACT
+  sta sram_target_version
+@ready:
+  rts
+@extra: .lobytes SRAM_MORE_A,SRAM_MORE_B
+@pack:
+  ldy #0
+@next:
+  lda (ptr),y
+  bmi @solved
+  and #$78
+  jmp @store
+@solved:
+  and #7
+  beq @ungraded
+  lda (ptr),y
+  and #$7f
+  bpl @store
+@ungraded:
+  lda (ptr),y
+  and #$78
+  ora #7
+@store:
+  sta (ptr),y
+  iny
+  cpy #PUZ_COUNT
+  bcc @next
+  rts
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #THREE_FIRST
+  bcc :+
+  jmp sram_compact_target
+:
   cmp #MORE_FIRST
   bcc sram_extend_target
 sram_more_target:

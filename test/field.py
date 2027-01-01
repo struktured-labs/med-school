@@ -42,7 +42,7 @@ def replay(cases, results):
             for turn, keys in enumerate(traces):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-72), (i,r.ram(0x7810,12))
+                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-90), (i,r.ram(0x7810,12))
                 if not turn:
                     assert r.ram(0x400,128)==case['board'], i
                 assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9
@@ -54,7 +54,7 @@ def replay(cases, results):
             assert str(253+i).encode() in card, (i,card)
             assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
             base = active_slot_base(r)
-            verify_slot(r, base, version=3 if i>=306 else 2 if i>=198 else 1)
+            verify_slot(r, base, version=4 if i>=324 else 3 if i>=306 else 2 if i>=198 else 1)
             start = base+0x300+mode*0x400
             if i < 18:
                 grade = start+0xd4+i
@@ -71,6 +71,15 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 324:
+                j = i-324
+                head = 0x7f00+128*r.nes[0x7801]
+                assert r.nes[head+90+j] == 14 << (4*mode)
+                if j<14:
+                    value = sum((v>>7)<<(15-k) for k,v in enumerate(r.ram(base+0xc0+mode*0x900+16*j,16)))
+                else:
+                    value = int.from_bytes(r.ram(head+108+8*mode+2*(j-14),2),"big")
+                assert value == total+512, (i,value,total)
             elif i >= 306:
                 addr = 0x7f00+128*r.nes[0x7801]
                 j = i-306
@@ -113,7 +122,7 @@ def replay(cases, results):
                 assert g == 14 and a+b*16 == (total>>8)+2 and c+d*16 == total%256, i
             assert r.nes[base+0x1d+mode*0x900] == min(i+1,252)
             assert r.nes[base+0x1b]==min(i+1,253)
-            assert not any(v & 0x87 for v in r.ram(base+0xc0+mode*0x900,252))
+            assert not any(v & (7 if i>=324 else 0x87) for v in r.ram(base+0xc0+mode*0x900,252))
             print('verified',mode,i+253,flush=True)
 
 

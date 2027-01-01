@@ -37,6 +37,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #7
+  bne :+
+  jsr sram_compact_target
+  jmp extension_loop
+:
   cmp #6
   bne :+
   jsr sram_more_target
@@ -82,9 +87,9 @@ def command(r, n):
     raise AssertionError(("driver hung", n))
 
 
-def image(gen, body, extension=b""):
+def image(gen, body, extension=b"", version=None):
     data = body + extension
-    header = (b"MSAV" + bytes([{0:1,512:2,640:3}[len(extension)], 0]) +
+    header = (b"MSAV" + bytes([version or {0:1,512:2,640:3}[len(extension)], 0]) +
               gen.to_bytes(2,"little") + len(data).to_bytes(2,"little"))
     return header + crc_hqx(header+data, 65535).to_bytes(2,"little") + b"OK!\0" + body
 
@@ -177,6 +182,52 @@ def more(r, a, version):
     print("PASS v3 promotion, interruption, wrap, corruption, inactive copy",a,version)
 
 
+def compact(r,a,version):
+    b = 1-a
+    data = bytearray((29*i+i//256)&255 for i in range(SLOT_SIZE-16))
+    # Every valid grade, the old clear with no grade, and unsolved.
+    # Put unrelated records in each upper nibble.
+    expected = data.copy()
+    for mode in (0,1):
+        for i in range(252):
+            pos = 0xb0+0x900*mode+i
+            mark = (i+3*mode)%8
+            keep = ((i//8+i)%16)<<3
+            data[pos] = keep | ((128+mark%7) if mark else 0)
+            expected[pos] = keep | mark
+    ext = bytes((i*13+i//256)&255 for i in range((0,512,640)[version-1]))
+    original = image(65535,data,ext)
+    write_sram(r,SLOTS[a],original)
+    write_sram(r,EXT[a],ext[:512])
+    head = 0x7f00+128*a
+    other = 0x7f00+128*b
+    write_sram(r,head,ext[512:])
+    write_sram(r,other,b'X'*128)
+    tail = ext[:602].ljust(640,b'\0')
+    for _ in range(2):
+        boot(r,a,0x80|(1<<a))
+        command(r,7)
+        assert read_sram(r,SLOTS[a],SLOT_SIZE)==original
+        assert read_sram(r,SLOTS[b]+12,4)==bytes(4)
+        assert read_sram(r,SLOTS[b]+16,len(data))==expected
+        assert read_sram(r,EXT[b],512)==tail[:512]
+        assert read_sram(r,other,128)==tail[512:]
+    command(r,3)
+    assert read_sram(r,SLOTS[b],SLOT_SIZE)==image(0,expected,tail,4)
+    boot(r,b,0x83)
+    for offset in (0xc0,0x9c0):
+        cell = SLOTS[b]+offset+223
+        r.w(cell,r.nes[cell]^128)
+        boot(r,a,0x80|(1<<a))
+        r.w(cell,r.nes[cell]^128)
+    boot(r,b,0x83)
+    command(r,7)
+    command(r,3)
+    boot(r,a,0x83)
+    assert read_sram(r,SLOTS[a],SLOT_SIZE)==image(1,expected,tail,4)
+    print('PASS compact migration and interruption',a,version)
+
+
 def review(r):
     # Every color of every link type, including partners at both page
     # edges, adjacent to other links and across packed byte boundaries.
@@ -214,5 +265,7 @@ if __name__ == "__main__":
         review(driver(Path(folder)))
         for side in range(2):
             exercise(driver(Path(folder)),side)
+            for version in (1,2,3):
+                compact(driver(Path(folder)),side,version)
             for version in (1,2):
                 more(driver(Path(folder)),side,version)

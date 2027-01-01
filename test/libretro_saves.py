@@ -78,6 +78,13 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
     promoted = False
     extra = None
 
+    def elapsed():
+        # gframe in system RAM freezes on the winning lock. Longer save
+        # writes can move the first playable frame within a fixed pad trace.
+        ram = core.retro_get_memory_data(2)
+        assert ram and core.retro_get_memory_size(2) >= 32
+        return int.from_bytes(c.string_at(ram+0x1e,2),"little")
+
     def snapshot(data):
         ram = c.string_at(data,8192)
         i = ram[0x1801]
@@ -145,7 +152,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             assert extended and not (wide or packed)
             # Enter 559 from a v2 file with both first-case times.
             tap(3)
-            for key in [6,6,6,8]:
+            for key in [6,6,6,6,8]:
                 tap(key)
             run(50)
             extra = bytearray(128)
@@ -173,7 +180,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         if wide:
             # Case 451, normal save upgraded by the actual STILL bookmark.
             tap(3)
-            for key in [6]*9+[8]:
+            for key in [6]*10+[8]:
                 tap(key)
             run(50)
             expected = bytearray(512)
@@ -206,7 +213,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*17+[8]:
+            for key in [6]*18+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:
@@ -221,8 +228,8 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             values = [expanded[0x9c0+90+18*i] for i in range(5)]
             assert all(v & 0x87 == 0 for v in values), values
             grade, h0, h1, lo, hi = [v >> 3 for v in values]
-            # Identical pad trace on the headless regression core takes 659 frames.
-            assert grade == 13 and ((h0+16*h1-2)*256+lo+16*hi) == 659, values
+            assert elapsed() in (658,659), elapsed()
+            assert grade == 13 and ((h0+16*h1-2)*256+lo+16*hi) == elapsed(), values
             core.retro_unload_game()
             data, buf = boot(new, saved)
             assert snapshot(data)[1] == expanded
@@ -242,7 +249,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             a,b,d,e = split[0x480:0x484]
             assert (a|b|d|e)&15 == 0
             ticks = ((a+(b>>4)-2)<<8)+d+(e>>4)
-            assert ticks == 745, ticks
+            assert ticks == elapsed() and ticks in (744,745), (ticks,elapsed())
             core.retro_unload_game()
             data, buf = boot(new, saved)
             assert snapshot(data)[1] == split

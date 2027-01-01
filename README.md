@@ -486,7 +486,7 @@ with `python test/robot_times.py --write`, rebuild and rerun the check.
 The asset builder packs both thresholds into two bytes per case in
 unused pattern slots. The game reads them while rendering is off.
 
-**Fault Lines, cases 253–270.** From the first category press LEFT twenty
+**Fault Lines, cases 253–270.** From the first category press LEFT twenty-one
 times. Use UP and DOWN to choose a row and LEFT or RIGHT to change the
 tier or case. SELECT finds the next unsolved case in this file. UP with
 SELECT goes back to your last attempt, even across files. Random and
@@ -496,99 +496,104 @@ Clear every germ in two, three or four drops. Look for the color a linked
 half will land on after its partner disappears. Each board has multiple
 winning opening columns. You can use any clear within par.
 
-**Late Bloom, cases 271–288.** Press LEFT nineteen times from the first
+**Late Bloom, cases 271–288.** Press LEFT twenty times from the first
 category. Plan the second capsule before locking the first. A quiet
 opening can join a buried group to a later cascade. Only the germ count
 and drop budget determine a win. The expansion categories share SELECT
 search and RIGHT on the win card, including the 270 to 271 boundary.
 
-**Pinch Point, cases 289–306.** Press LEFT eighteen times from the first
+**Pinch Point, cases 289–306.** Press LEFT nineteen times from the first
 category. Every board needs at least one slide under a shelf. In STILL,
 step down to the entry row, steer into the gap and press SELECT. After
 a miss, RIGHT shows a possible entry and the taps that finish the move.
 Any route that clears the germs within par counts.
 
-**Forked Path, cases 307–324.** Press LEFT seventeen times from the first
+**Forked Path, cases 307–324.** Press LEFT eighteen times from the first
 category. Each board lets you win with an immediate clear or a quiet
 setup. At least one tempting clear leaves too much to finish in par.
 Check the next colors before choosing which group to break.
 
-**Split Shift, cases 325–342.** Press LEFT sixteen times from the first
+**Split Shift, cases 325–342.** Press LEFT seventeen times from the first
 category. Look for a second clear before taking the first one. Each
 board has an opening that clears a group but leaves too much for the
 remaining capsules. Every route that clears all germs within par wins.
 
-**High Wire, cases 343–360.** Press LEFT fifteen times from the first
+**High Wire, cases 343–360.** Press LEFT sixteen times from the first
 category. A tall stack crowds one of the two entry columns. Look for
 a way to pull the support out from under it while keeping a route
 open for the next capsule. Clearing all germs within par wins.
 
-**Side Door, cases 361–378.** Press LEFT fourteen times from the first
+**Side Door, cases 361–378.** Press LEFT fifteen times from the first
 category. Every case can be won by dropping straight down or by
 sliding under an overhang. Try a different opening column if the
 hinted path looks awkward.
 
-**Double Echo, cases 379–396.** Press LEFT thirteen times from the first
+**Double Echo, cases 379–396.** Press LEFT fourteen times from the first
 category. Look for two cascades on separate drops. Check which halves
 will fall when you remove a support. The goal is still to clear all
 germs within par, in any order.
 
-**Long Fuse, cases 397–414.** Press LEFT twelve times from the first
+**Long Fuse, cases 397–414.** Press LEFT thirteen times from the first
 category. Try setting up a final cascade of three or more waves. You
 can also win by clearing a group on the very first drop. Any route
 that clears all germs within par counts.
 
-**Anchor Point, cases 415–432.** Press LEFT eleven times from the first
+**Anchor Point, cases 415–432.** Press LEFT twelve times from the first
 category. Try parking the first capsule where the last drop can use it.
 Every board also has an opening that clears a group immediately. Both
 approaches win if you clear every germ within par.
 
-**Cross Talk, cases 433–450.** Press LEFT ten times from the first
+**Cross Talk, cases 433–450.** Press LEFT eleven times from the first
 category. Try breaking two lines at once. You can also set off a chain
 that breaks one line at a time. The goal is to clear all germs within
 par, regardless of how you group the clears.
 
-**Wide Open, cases 451–468.** Press LEFT nine times from the first
+**Wide Open, cases 451–468.** Press LEFT ten times from the first
 category. Look across the whole bottle before taking the first germ.
 Every board has a tempting germ clear that leaves too much to finish
 in par. Winning first moves are available at least four columns apart.
 A cascade is one way through. Any route that clears all germs in par wins.
 
-**Trade Places, cases 469–486.** Press LEFT eight times from the first
+**Trade Places, cases 469–486.** Press LEFT nine times from the first
 category. Try the first two placements in either order. The colors on
 the second capsule may be reversed, so check the orientation first.
 Each board lets you make the same two placements in either order and
 finish with the same remaining moves. Other solutions work too. Clear
 every germ within par.
 
-**Change Pace, cases 487–504.** Press LEFT seven times from the first
+**Change Pace, cases 487–504.** Press LEFT eight times from the first
 category. Try setting off a cascade, then start in another column and
 solve the same board with single waves. Either approach wins if you
 clear every germ within par.
 
-**New Angles, cases 505–522.** Press LEFT six times from the first
+**New Angles, cases 505–522.** Press LEFT seven times from the first
 category. Each board has a flat opening and an upright opening that
 win from different columns. Check which halves will fall after a clear.
 An early match can leave a buried germ out of reach. Clear all germs
 in two drops on Easy, three on Medium or four on Hard.
 
-**False Leads, cases 523–540.** Press LEFT five times from the first
+**False Leads, cases 523–540.** Press LEFT six times from the first
 category. A tempting opening clears at least two germs but leaves too
 much for the remaining capsules. Look at the next colors and work
 backward from the buried germs. Each board has winning openings in
 different columns. Clear every germ within par.
 
-**Two Finishes, cases 541–558.** Press LEFT four times from the first
+**Two Finishes, cases 541–558.** Press LEFT five times from the first
 category. Pick a side for your final capsule and plan backward. Each
 board has one solution finishing entirely on the left and another
 finishing on the right, with different opening columns. Any route
 that clears every germ within par wins.
 
-**High and Low, cases 559–576.** Press LEFT three times from the first
+**High and Low, cases 559–576.** Press LEFT four times from the first
 category. Compare a landing high on the pile with a move deep in a gap.
 Every case has winning openings in different columns at least four rows
 apart. Check the preview for the color that can reach a buried germ.
 Clear every germ within par using any route.
+
+**Three Ways, cases 577–594.** Press LEFT three times from the first
+category. Each board has winning openings in at least three different
+columns. Look for a way to uncover the buried germs that still leaves
+room for the next pair. Any route that clears every germ within par wins.
 
 **Saving expansion progress.** In each fall setting, Pinch Point and
 Forked Path store five four-bit values per case in bits 3 through 6 of
@@ -639,7 +644,7 @@ $58. Six two-byte clocks per mode start at $5E and $6A, with the same
 encoding as the extension. Run `python test/tail_history.py` to check
 both modes through interrupted writes, cold boots and clock damage.
 
-Starting case 559 or later upgrades the inactive copy to version 3.
+Starting a case from 559 through 576 upgrades the inactive copy to version 3.
 This adds 128 bytes per slot at $7F00 and $7F80. Each holds 18 grade
 bytes and two tables of 18 clocks at offsets 18 and 54. The original
 CRC now covers these bytes after the two version 2 pages. The marker
@@ -648,6 +653,17 @@ Cases 559–576 use local numbers 181–198 with the same page markers.
 Back up before using an older build, which cannot load version 3.
 Run `python test/height_history.py` to check the first upgrade from a
 full 558-case save, interrupted writes and fallback after clock damage.
+
+Starting a Three Ways case upgrades the inactive save copy to version 4.
+The original 252 grades in each setting now use three bits each. Zero
+means unsolved and seven preserves a legacy clear with no grade. Cases
+577–590 store each clock in the top bits of sixteen consecutive original
+grades. The other four clocks per setting and all eighteen grade pairs
+fit in the version 3 extension. The new bookmark numbers are 163–180.
+Back up your battery file before returning to an older build. Older builds
+cannot read version 4. Run `python test/three_history.py` to check migration
+and recovery, then `python test/compact_history.py` to verify that solving
+an original case preserves its neighbors' records.
 
 To verify these boards run `python test/field.py` and
 `python test/field_routes.py`. The first checks minimum par, losing
@@ -665,13 +681,13 @@ patterns on a complete 486-case save. Run `python test/angles_history.py`
 to check the 504- and 522-case upgrades, damaged-clock recovery and totals above 511. Run `python test/catalog.py` to check every
 case number, grade strip and best time in both scroll directions and fall settings.
 Run `python test/shared_training.py` to replay both Training profiles with all
-1,152 puzzle times populated. Run `python test/history_capacity.py` after building the standard ROM to
+1,188 puzzle times populated. Run `python test/history_capacity.py` after building the standard ROM to
 check every shared address and timing table page in a disposable test build.
 After a board change, run
 `python test/field.py --write`, then `python tools/gen_field.py` and
 `make variants` before running both tests again.
 
-Puzzle has 576 cases in thirty-two categories. Each has a distinct starting
+Puzzle has 594 cases in thirty-three categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP
@@ -707,7 +723,7 @@ set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, the card shows the next unsolved case number.
 RIGHT plays that case across tiers in the current file. It wraps and
 disappears when the file is complete. The original 252 cases and the
-324 expansion cases each have their own search.
+342 expansion cases each have their own search.
 DOWN plays the next solved case below S, skipping the current case.
 Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.

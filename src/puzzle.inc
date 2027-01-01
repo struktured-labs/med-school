@@ -215,7 +215,19 @@ puz_classic_grade:
   clc
   adc puz_page
   sta exp_ui_ptr+1
+classic_read:
+  lda sram_active_version
+  cmp #SRAM_COMPACT
   lda (exp_ui_ptr),y
+  bcc @done
+  and #7
+  beq @done
+  cmp #7
+  bcc :+
+  lda #0
+:
+  ora #$80
+@done:
   rts
 
 ; -------------------------------------------------------------
@@ -242,7 +254,7 @@ puz_count_tiers:
   lda #PUZ_PER_BUCKET
   sta exp_tmp0
 @case:
-  lda (exp_ui_ptr),y
+  jsr classic_read
   bpl @next
   inc puz_totals,x
   lda puz_totals,x
@@ -648,8 +660,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -663,6 +675,7 @@ puz_label:
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
+@three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
 @decoy: .byte "FALSE LEADS ",0
@@ -1156,11 +1169,11 @@ puz_search:
 :
   lda exp_tmp5
   bne @grade
-  lda (exp_ui_ptr),y
+  jsr classic_read
   bpl @direct
   bmi @skip
 @grade:
-  lda (exp_ui_ptr),y
+  jsr classic_read
   bpl @skip
   and #7
   beq @skip
@@ -1251,17 +1264,18 @@ puz_search_pages:
 ; grade block boundary needs a fresh pointer within that page.
 .macro next_ext loop
   dec exp_tmp4
-  beq @empty
+  beq @shortExit
   iny
-  cpy #END_FIRST
-  beq :+
-  cpy #MORE_FIRST
+  cpy exp_tmp0
   bne loop
-:
   jmp @extension
 .endmacro
 puz_search_run:
   sta exp_tmp4
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @segment
+  jmp @extension
 @segment:
   cpy #FIELD_COUNT
   bcc :+
@@ -1412,6 +1426,23 @@ puz_search_run:
 ; saves. A full wrap with a long best time must leave the next tap live.
 @extension:
   jsr packed_active
+  ; Compare just the next boundary while scanning. The original
+  ; expansion stays contiguous all the way to the end of its page.
+  ldx #FIELD_COUNT
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @boundarySet
+  cpy #THREE_FIRST
+  bcs @boundarySet
+  ldx #THREE_FIRST
+  cpy #MORE_FIRST
+  bcs @boundarySet
+  ldx #MORE_FIRST
+  cpy #END_FIRST
+  bcs @boundarySet
+  ldx #END_FIRST
+@boundarySet:
+  stx exp_tmp0
   ; Pick the comparison once per block. The high nibble can be
   ; compared in place. A full search must not eat the next START.
   ldx exp_tmp5
@@ -1446,10 +1477,15 @@ puz_search_run:
   cmp #$90
   bcc :+
   cmp #(8+GR_S)*16
-  bcc @found
+  bcc @lastMatch
 :
   next_ext @highBetter
 .delmacro next_ext
+@shortExit:
+  clc
+  rts
+@lastMatch:
+  jmp puz_search_found
 @end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 
 puz_choose_case:

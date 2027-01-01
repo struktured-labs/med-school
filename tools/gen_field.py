@@ -51,7 +51,8 @@ def verify():
     cases += json.loads(Path("test/decoy_cases.json").read_text())
     cases += json.loads(Path("test/finish_cases.json").read_text())
     cases += json.loads(Path("test/height_cases.json").read_text())
-    assert len(cases) == 324
+    cases += json.loads(Path("test/three_cases.json").read_text())
+    assert len(cases) == 342
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -131,7 +132,10 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 306:
+        if i >= 324:
+            assert len({r[0][0] for r in wins}) >= 3
+            assert sum(map(bool,b)) >= 42
+        elif i >= 306:
             # Offer a high and a low landing on different first columns.
             # Only clearing the germs within par is required in play.
             first = case['route'][0]
