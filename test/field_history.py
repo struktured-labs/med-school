@@ -18,10 +18,10 @@ def distinct_layouts():
 
     for record in puzzle_records().values():
         check(record['cells'])
-    for pack in ("field", "late", "pinch", "fork", "split", "high", "door", "echo"):
+    for pack in ("field", "late", "pinch", "fork", "split", "high", "door", "echo", "fuse"):
         for record in json.loads(Path(f"test/{pack}_cases.json").read_text()):
             check(enumerate(record["board"]))
-    assert len(layouts) == 396
+    assert len(layouts) == 414
 
 
 def cold_attempt(mode, count):
@@ -43,7 +43,7 @@ def cold_attempt(mode, count):
     verify_slot(r,base)
     original = bytearray(read_sram(r,base,0xc00))
     r = picker(read_sram(r,0x6000,0x1800))
-    for key in [BTN_LEFT]*(11-count//18)+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
+    for key in [BTN_LEFT]*(12-count//18)+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(key,gap=15)
     assert f"#{252+count} (-)".encode() in nt(r,NT0), (mode,count,nt(r,NT0)[448:480],r.ram(0x7813,4))
     seen = set()
@@ -58,7 +58,9 @@ def cold_attempt(mode, count):
         seen.add(selected)
         if selected:
             expected[0x1b] = count
-            if count == 144:
+            if count == 162:
+                expected[(0x419,0x7fc)[mode]] = 1
+            elif count == 144:
                 expected[0x39d+mode*0x400] |= 0x10
             elif count == 126:
                 expected[0x255+mode*0x400] |= 0x10
@@ -78,7 +80,7 @@ def cold_attempt(mode, count):
     wait_pair(r)
     assert nt(r,NT0)[162:165] == str(252+count).encode()
     cold.press(BTN_SEL,gap=15)
-    assert cold.ram(0x7813,4)==[16,0,count%144,0]
+    assert cold.ram(0x7813,4)==[16,0,count%162,0]
     cold.press(BTN_UP|BTN_SEL,gap=15)
     assert cold.ram(0x7813,4)==[16,2,count-1,5]
     cold.press(BTN_START,gap=18)
@@ -91,7 +93,7 @@ def search_then_start(mode):
     r = picker()
     if mode:
         r.press(BTN_START,gap=16)
-    for _ in range(10):
+    for _ in range(11):
         r.press(BTN_LEFT,gap=12)
     base = active_slot_base(r)
     assert b"#253 (-)" in nt(r,NT0)
@@ -99,31 +101,33 @@ def search_then_start(mode):
         write_sram(r,base+offset,bytes([0x85])*18)
     for offset in (0,90,180,198,216,234):
         write_sram(r,base+0xc0+mode*0x900+offset,bytes([0xed])*18)
-    last = base+0xc0+mode*0x900+251
-    cases = json.loads(Path("test/echo_cases.json").read_text())
+    last = base+0x3d4+mode*0x400+17
+    write_sram(r,last-17,bytes([0xed])*18)
+    cases = json.loads(Path("test/fuse_cases.json").read_text())
     for action, value in ((BTN_SEL,0x85),(BTN_SEL|BTN_DOWN,0xe5)):
         r.w(last,value)
         start = r.nes.save()
         r.step(action)
         r.step(BTN_START)
         wait_pair(r)
-        assert r.ram(0x7813,4) == [16,2,143,5]
+        assert r.ram(0x7813,4) == [16,2,161,5]
         assert r.ram(0x400,128) == cases[-1]["board"]
         r.nes.load(start)
 
 
 def records_across_boundary():
-    # Model a completed 270-case NORMAL save and a 396-case STILL save.
+    # Model a completed 270-case NORMAL save and a 414-case STILL save.
     # Both totals exceed the range of the old one-byte counters.
     r = picker()
     base = active_slot_base(r)
     for i in range(2):
         profile = base + 0x900*i
         r.w(profile+0x11,252)
-        r.w(profile+0x1d,18+i*126)
+        r.w(profile+0x1d,18+i*144)
         write_sram(r,profile+0xc0,bytes([0x86])*252)
         write_sram(r,base+0x800+i*0x300,bytes([4])*252)
         write_sram(r,base+0x3d4+i*0x400,bytes([0x86])*18+bytes([2])*18)
+    write_sram(r,base+0x7d4,bytes([0xf6])*18)
     write_sram(r,base+0xace,bytes([0x86])*18)
     write_sram(r,base+0x8fc,bytes([2])*18)
     write_sram(r,base+0x9c0,bytes([0xf6])*18)
@@ -140,9 +144,9 @@ def records_across_boundary():
     assert b"#271 (-)" in nt(r,NT0) and b"LATE BLOOM  " in nt(r,NT0)
     for key in (BTN_B,BTN_RIGHT,BTN_START):
         r.press(key,gap=20)
-    for n in (270,396):
+    for n in (270,414):
         card = nt(r,NT0)
-        assert f"SOLVED: {n}/396".encode() in card[768:800], card[768:800]
+        assert f"SOLVED: {n}/414".encode() in card[768:800], card[768:800]
         assert b"\xff "+str(n).encode() in card[832:864], card[832:864]
         assert f"PB {n}".encode() in card[864:896], card[864:896]
         assert read_sram(r,0x6000,0x1800) == saved
@@ -154,6 +158,6 @@ if __name__ == '__main__':
     records_across_boundary()
     for mode in (0,1):
         search_then_start(mode)
-        for count in (36,54,72,90,108,126,144):
+        for count in (36,54,72,90,108,126,144,162):
             cold_attempt(mode,count)
-    print('PASS 396 unique layouts, power cuts, last case, wrap and independent attempts')
+    print('PASS 414 unique layouts, power cuts, last case, wrap and independent attempts')

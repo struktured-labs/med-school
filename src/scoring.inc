@@ -94,7 +94,7 @@ b2_put_streak:
   jsr b2_puzzle_byte
   jmp ui_put_count
 
-; A plus carry * 256. An overflow is always in 256..396.
+; A plus carry * 256. An overflow is always in 256..414.
 puz_count_total:
   bcc :+
   ldx #'2'
@@ -462,11 +462,16 @@ puz_read_best:
   ; puz_high left Y on the second nibble of the split clock.
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne :+
+  bne :++
   lda exp_puz_idx
   cmp #SPLIT_START
-  bcc :+
+  bcc :++
   iny
+  cmp #PAIR_START
+  bcc :+
+  lda (exp_ui_ptr),y
+  jmp @low
+:
   jsr split_read
   jmp @low
 :
@@ -941,7 +946,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/396 STREAK: XXX
+  ; Row 24: SOLVED: XXX/414 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 

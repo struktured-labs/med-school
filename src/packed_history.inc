@@ -7,8 +7,10 @@
 ; From case 325 on, one reserved grade nibble per case. Each clock
 ; occupies four high nibbles of the corresponding Training record.
 PACK_USED = (SPLIT_START-PACK_START)*5
-.assert FIELD_COUNT-SPLIT_START <= PUZ_COUNT-PACK_USED, error, "packed grade capacity"
-.assert FIELD_COUNT-SPLIT_START <= TRN_LESSONS, error, "packed time capacity"
+SHARED_START = SPLIT_START + PUZ_COUNT - PACK_USED
+PAIR_START = SPLIT_START + TRN_LESSONS
+.assert FIELD_COUNT <= SHARED_START+FIELD_SET, error, "packed grade capacity"
+.assert FIELD_COUNT <= PAIR_START+5, error, "packed time capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -39,6 +41,16 @@ packed_active:
 packed_target:
   lda sram_target_ptr+1
 packed_ptr:
+  ; When the original 252 grade nibbles are full, use the same
+  ; reserved bits of the first 18 expansion grades.
+  cpy #SHARED_START
+  bcc :+
+  jsr field_page
+  sta exp_ui_ptr+1
+  lda #FIELD_GRADE-SHARED_START
+  sta exp_ui_ptr
+  rts
+:
   clc
   adc puz_page
   sta exp_ui_ptr+1
@@ -123,12 +135,36 @@ puz_high:
 split_high:
   lda sram_slot_ptr+1
   jsr split_pointer
-  jmp split_read
+  bcc split_read
+  lda (exp_ui_ptr),y
+  rts
 
 split_target:
   lda sram_target_ptr+1
+; Carry set for the last five clocks per side. These use whole
+; bytes in zero-filled gaps of the v1 slot, high byte first.
 split_pointer:
   sta exp_ui_ptr+1
+  cpy #PAIR_START
+  bcc @training
+  lda puz_page
+  beq :+
+  tya
+  adc #4                 ; carry still set, skip five NORMAL pairs
+  tay
+:
+  lda @lo-PAIR_START,y
+  sta exp_ui_ptr
+  lda @hi-PAIR_START,y
+  clc
+  adc exp_ui_ptr+1
+  sta exp_ui_ptr+1
+  ldy #0
+  sec
+  rts
+@lo: .lobytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC
+@hi: .hibytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC
+@training:
   txa
   pha
   tya
@@ -146,6 +182,7 @@ split_pointer:
   jsr trn_record_page
   pla
   tax
+  clc
   rts
 
 ; High time byte comes first (0 unseen, 1 tried, 2+ timed).
@@ -181,6 +218,13 @@ split_put:
 
 split_attempt:
   jsr split_target
+  bcc @shared
+  lda (exp_ui_ptr),y
+  bne :+
+  lda #1
+  sta (exp_ui_ptr),y
+  jmp sram_commit_save
+@shared:
   jsr split_read
   bne :+
   dey
@@ -191,6 +235,15 @@ split_attempt:
 
 split_save_time:
   jsr split_target
+  bcc @shared
+  lda gframe+1
+  adc #1                 ; carry set, add the two status codes
+  sta (exp_ui_ptr),y
+  iny
+  lda gframe
+  sta (exp_ui_ptr),y
+  rts
+@shared:
   lda gframe+1
   clc
   adc #2

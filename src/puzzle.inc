@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (396 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (414 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,7 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12,15,18,21
+@base: .byte 0,3,6,9,12,15,18,21,24
 field_category:
   ldx #0
 @next:
@@ -171,6 +171,7 @@ puz_grade_at_y:
   lda sram_slot_ptr+1
   jsr field_grade_ptr
   lda (exp_ui_ptr),y
+  and #$87
   rts
 field_grade_ptr:
   cpy #FIELD_SET
@@ -616,8 +617,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -626,6 +627,7 @@ puz_label:
 @high:  .byte "HIGH WIRE   ",0
 @door:  .byte "SIDE DOOR   ",0
 @echo:  .byte "DOUBLE ECHO ",0
+@fuse:  .byte "LONG FUSE   ",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1146,6 +1148,25 @@ puz_field_search:
   bcc :+
   ldy #0
 :
+  ; Search packed marks in place. Expanding each one into a
+  ; classic grade can lose the next frame's START on a long scan.
+  cpy #PACK_START
+  bcc @original
+  jsr packed_active
+  lda (exp_ui_ptr),y
+  and #$78
+  ldx exp_tmp5
+  bne @packedImprove
+  cmp #$40
+  bcc puz_search_found
+  bcs @skip
+@packedImprove:
+  cmp #$48
+  bcc @skip
+  cmp #$40+GR_S*8
+  bcc puz_search_found
+  bcs @skip
+@original:
   jsr puz_grade_at_y
   ldx exp_tmp5
   bne @improve
@@ -1368,9 +1389,9 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,23,14,13,16,17,18,19,20,21,22
-@start:   .byte 0,18,36,54,72,90,108,126
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,24,14,13,16,17,18,19,20,21,22,23
+@start:   .byte 0,18,36,54,72,90,108,126,144
 @normal:
   plp
   ldx @field,y

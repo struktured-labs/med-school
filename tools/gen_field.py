@@ -15,7 +15,8 @@ def verify():
     cases += json.loads(Path("test/high_cases.json").read_text())
     cases += json.loads(Path("test/door_cases.json").read_text())
     cases += json.loads(Path("test/echo_cases.json").read_text())
-    assert len(cases) == 144
+    cases += json.loads(Path("test/fuse_cases.json").read_text())
+    assert len(cases) == 162
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -61,8 +62,15 @@ def verify():
                 assert not (c[27] or c[28])
             elif 108 <= i < 126:
                 approaches.add(tucked)
-            elif i >= 126:
+            elif 126 <= i < 144:
                 assert cascades >= 2
+            elif i >= 144:
+                # Both immediate clears and quiet setups ending in a
+                # three-wave cascade must work. Neither is a win rule.
+                if gp.lock_capsule(b,q[0],*route[0])[1]:
+                    approaches.add("clear")
+                elif waves >= 3:
+                    approaches.add("setup")
             if 18 <= i < 36:
                 # A setup is a property of the board, never an added goal.
                 assert gp.lock_capsule(b,q[0],*route[0])[1] == 0
@@ -71,6 +79,8 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
+        if i >= 144:
+            assert approaches == {"clear", "setup"}, i
         if 54 <= i < 108:
             # These sets include plausible clears that cannot finish in par.
             openings = {r[0] for r in wins}

@@ -14,18 +14,18 @@ def grade(case, mode):
 
 
 def frames(case, mode):
-    return 59999 - (case + mode*TOTAL)*73
+    return 59999 - (case + mode*TOTAL)*(59000//(2*TOTAL))
 
 
-def fixture():
+def fixture(total=TOTAL):
     r = picker()
     base = active_slot_base(r)
     for mode in (0,1):
         page = base+mode*0x900
         side = base+mode*0x400
         r.w(page+0x11,252)
-        r.w(page+0x1d,EXTRA)
-        for i in range(TOTAL):
+        r.w(page+0x1d,total-252)
+        for i in range(total):
             mark = grade(i,mode)
             clock = frames(i,mode)
             hi,lo = divmod(clock+512,256)
@@ -52,8 +52,12 @@ def fixture():
                     pos += 18
             else:
                 j = i-324
-                pos = page+0xc0+180+j
+                pos = side+0x3d4+j-72 if j>=72 else page+0xc0+180+j
                 r.w(pos,r.nes[pos] | (8+mark)<<3)
+                if j>=85:
+                    addr = ((0x40e,0x410,0x412,0x417,0x419),(0x41b,0x41d,0x5bc,0x5be,0x7fc))
+                    write_sram(r,base+addr[mode][j-85],bytes((hi,lo)))
+                    continue
                 offset = 0x80+4*j+256*((j>=16)+(j>=64))
                 for k,n in enumerate((hi//16,hi%16,lo//16,lo%16)):
                     r.w(side+offset+k,n<<4 | (1,4,3,2)[k])
