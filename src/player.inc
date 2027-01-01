@@ -115,7 +115,6 @@ new_round:
   sta throw_t
   sta HOLDN
   sta whole_board+PNUM
-  sta flash_both+PNUM
   sta speedups
   sta speed_notice
   sta locked
@@ -1062,9 +1061,8 @@ attack_layout:
 st_clearwait:
   dec timer
   bne @r
-  lda flash_both+PNUM
-  sta whole_board+PNUM
-  lda #1                       ; pieces left hanging by the clear will fall: sound once
+  lda #1
+  sta whole_board+PNUM        ; retire the whole flash together
   sta fall_snd
   lda #ST_GRAV
   sta state
@@ -1229,23 +1227,18 @@ find_clears:
 .delmacro scan_runs
 
 apply_clear:
+  ; Even a single row can have two display sources. The locking
+  ; half is a held sprite while the rest are background tiles.
+  lda #1
+  sta whole_board+PNUM
   lda #0
   sta tmp4
-  sta tmp5
   ldx #0
   ; The mask stays intact throughout. A marked partner is going
   ; away too, so its board cell never needs to be read again.
 @cell:
   lda mask,x
   beq @next
-  ; Track which halves flash, including disconnected lines in a combo.
-  lda #1
-  cpx #64
-  bcc :+
-  asl
-:
-  ora tmp5
-  sta tmp5
   lda board,x
   and #4
   beq @pill
@@ -1281,12 +1274,6 @@ apply_clear:
 @next:
   inx
   bpl @cell
-  lda tmp5
-  cmp #3
-  lda #0
-  rol
-  sta flash_both+PNUM
-  sta whole_board+PNUM
   lda #2
   ldx tmp4
   beq :+

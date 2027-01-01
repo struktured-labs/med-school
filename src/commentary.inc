@@ -81,15 +81,12 @@ PC_WIDTH = 28
 ; Reading PPUSTATUS in a tight loop can miss VBlank at the boundary,
 ; stretching a blank frame over the next controller press.
 pc_blank:
-  lda nmi_ready
-  pha
   lda #NMI_BLANK
   sta nmi_ready
   jsr b1_wait_blank
   lda #0
   sta PPUMASK
   bit PPUSTATUS
-  pla                       ; pending upload on entry
   rts
 
 b1_wait_blank:
@@ -126,7 +123,6 @@ pc_start:
   jsr pc_blank
   ; A completed NMI only guarantees one section of the bottle.
   ; Finish the rest before freezing the board or rebuilding sprites.
-  pha
   jsr upload_full_1p_or_vs
   ; Chart entry finished any pending whole-bottle update. A retained
   ; lock sprite would cover the completed flash in frozen board view.
@@ -144,8 +140,8 @@ pc_start:
   ldy #0
   dex
   bpl @completed
-  pla
-  beq @nopend
+  ; A whole-bottle transfer can consume the normal HUD slot.
+  ; Finish this frame's counters while rendering is still off.
   ldx #0
 @he:
   ldy hudbuf,x

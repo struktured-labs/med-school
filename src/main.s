@@ -85,7 +85,6 @@ hudbuf  = $06A8           ; [88] $06A8-$06FF (free after BSS end $06A7; VS troph
 ; Full trophy refreshes end with a terminator at hudbuf+82.
 whole_board = hudbuf+83       ; two flags, one per bottle
 upload_stop = hudbuf+85     ; row loop limit, used only during upload
-flash_both = hudbuf+86      ; replay the same upload when a flash ends
 PL_EM   = $0100        ; [16] CPU planner scratch (bottom of the stack page)
 PL_LH   = $0110        ; [16]
 PL_LV   = $0120        ; [16]
@@ -3596,7 +3595,7 @@ nmi:
   bne @shelf
   ldy upload_row,x
 @whole:
-  ; A clear or fall spans both halves. Borrow the regular HUD slot
+  ; A clear starts or ends, or a fall crosses the center. Borrow the HUD slot
   ; for eight more rows. The live HUD refreshes on the next tick.
   lda #0
   sta whole_board,x

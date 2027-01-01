@@ -66,15 +66,20 @@ for name, mode, bx, pfx, bbase in LAYOUTS[1:]:
             r.step()
             assert r.r(pfx+"state") == 2
             cells = ((3, row), (3, row-1) if turn else (4, row))
+            slot = 0x208 if pfx == "P2::" else 0x200
+            linked = r.ram(slot,8)
             for tick in range(7):
                 frame = r.step()
                 assert r.r(pfx+"state") == 3
                 if tick < 2:
-                    # A stale linked pair would also light both cells.
-                    slot = 0x208 if pfx == "P2::" else 0x200
-                    col, y = cells[1]
-                    assert r.nes[slot+1] == 0x98+color
-                    assert r.nes[slot+5] == 0x80+r.nes[bbase+8*y+col]
+                    # OAM is queued for the next upload. Keep the
+                    # linked pair until this side gets its turn.
+                    if tick == 0 and r.r("nmi_count") % 2 != (pfx == "P2::"):
+                        assert r.ram(slot,8) == linked
+                    else:
+                        col, y = cells[1]
+                        assert r.nes[slot+1] == 0x98+color
+                        assert r.nes[slot+5] == 0x80+r.nes[bbase+8*y+col]
                 for half, (col, y) in enumerate(cells):
                     x0, y0 = (bx+col)*8, (10+y)*8
                     if frame[y0:y0+8, x0:x0+8, :3].max() < 60:
@@ -295,31 +300,84 @@ def check_clear_together():
 check_clear_together()
 
 
-def check_frozen_flash():
-    from pause_commentary import pause
-    r = start(2,"P1::")
-    initial = r.nes.save()
-    for delay in range(4):
-        r.nes.load(initial)
-        lock_clear(r,2,delay)
-        r.step()  # first frame in the clear state
+def check_horizontal_flash():
+    # The locking half should start and finish flashing with the
+    # other three cells, even when all four occupy one upload half.
+    for mode,columns in ((0,(12,)), (2,(4,20))):
+        r = start(mode,"P1::")
+        initial = r.nes.save()
+        for delay in range(2*len(columns)):
+            for row in (6,15):
+                r.nes.load(initial)
+                for side in range(len(columns)):
+                    base = 0x400+side*256
+                    player = f"P{side+1}::"
+                    for j in range(128):
+                        y,x = divmod(j,8)
+                        cell = 5+side if y == row and x < 3 else 0
+                        if (y > row and x == 3) or j == 127:
+                            cell = 7 if y%2 else 6
+                        r.w(base+j,cell)
+                    for key,value in (("cur_a",1+side),("cur_b",3),("py",row),
+                                      ("pcnt",0),("vcount",4+15-row)):
+                        r.w(r.L[player+key],value)
+                r.step(0,6+delay)
+                for side in range(len(columns)):
+                    r.w(r.L[f"P{side+1}::pcnt"],69)
+                samples = [[] for _ in columns]
+                y = (10+row)*8
+                for tick in range(26):
+                    r.step()
+                    for side,bx in enumerate(columns):
+                        samples[side].append([r.frame[y:y+8,x*8:x*8+8].tobytes()
+                                              for x in range(bx,bx+4)])
+                for side,frames in enumerate(samples):
+                    active = []
+                    for tick,tiles in enumerate(frames):
+                        if any(a == b for a,b in zip(tiles,frames[10])):
+                            assert tiles == frames[10], (mode,side,delay,row,tick)
+                            active.append(tick)
+                    assert len(active) == 16 and active[-1]-active[0] == 15, active
+    print("PASS horizontal clear pixels change together on both halves")
 
-        def lines():
-            return [r.frame[120:152,x:x+8].tobytes() for x in (56,184)]
-        at_clear = r.nes.save()
-        r.step(0,6)
-        expected = lines()
-        r.nes.load(at_clear)
-        pause(r)
-        r.step(0,24)
-        r.step(0x20)
-        r.step(0,8)
-        assert r.r("pc_view") == 3
-        assert lines() == expected, (delay,"frozen")
-        pause(r)
-        for tick in range(4):
-            r.step()
-            assert lines() == expected, (delay,"resume",tick)
+
+check_horizontal_flash()
+
+
+def check_frozen_flash():
+    from pause_commentary import nt, NT0, pause
+    for mode,columns in ((0,(120,)), (2,(56,184))):
+        r = start(mode,"P1::")
+        initial = r.nes.save()
+        for delay in range(2*len(columns)):
+            r.nes.load(initial)
+            lock_clear(r,len(columns),delay)
+            r.step()  # first frame in the clear state
+
+            def display():
+                page = nt(r,NT0)
+                def digits(y,x,n):
+                    start = 32*y+x
+                    return page[start:start+n]
+                counts = ([digits(3,x,2) for x in (10,26)] if mode else
+                          [digits(11,3,2),digits(14,1,7)])
+                return counts,[r.frame[120:152,x:x+8].tobytes() for x in columns]
+
+            at_clear = r.nes.save()
+            r.step(0,6)
+            expected = display()
+            assert expected[0][0] == b"07"
+            r.nes.load(at_clear)
+            pause(r)
+            r.step(0,24)
+            r.step(0x20)
+            r.step(0,8)
+            assert r.r("pc_view") == 3
+            assert display() == expected, (mode,delay,"frozen",display()[0])
+            pause(r)
+            for tick in range(4):
+                r.step()
+                assert display() == expected, (mode,delay,"resume",tick)
     print("PASS both whole flashes in frozen board view and on resume")
 
 
