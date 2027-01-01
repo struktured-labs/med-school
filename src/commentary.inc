@@ -919,9 +919,6 @@ pc_parallel:
   beq @none
   ldx #0
 @try:
-  lda pc_h,x
-  cmp #3
-  bcc @next
   lda pc_path_bit,x
   and pc_flat_a
   beq @reverse
@@ -950,33 +947,59 @@ pc_parallel:
 @done:
   rts
 @match:
-  lda #16
-  sec
-  sbc pc_h,x
+  ; The two exposed supports have equal height. Each half can
+  ; finish a stack below it or a run extending away from the pair.
+  lda pc_h,x
+  eor #15
   asl
   asl
   asl
   sta pc_pair_x
   txa
   ora pc_pair_x
-  tay
-  lda #3
   sta pc_pair_x
-@row:
-  lda (ptr),y
-  and #3
-  cmp pc_pair_base
-  bne @none
-  iny
-  lda (ptr),y
-  and #3
-  cmp pc_pair_run
-  bne @none
-  tya
-  adc #6                    ; carry set by equality, advance seven
   tay
-  dec pc_pair_x
-  bne @row
+  lda #0
+  sta pc_t6                 ; did the left half use a horizontal run?
+  lda pc_pair_base
+  jsr @stack
+  bcs @right
+  inc pc_t6
+  cpx #3
+  bcc @none
+  ldy pc_pair_x
+  .repeat 3
+    dey
+    lda (ptr),y
+    and #3
+    cmp pc_pair_base
+    bne @none
+  .endrepeat
+@right:
+  ldy pc_pair_x
+  iny
+  lda pc_pair_run
+  jsr @stack
+  bcs @both
+  cpx #4
+  bcs @none
+  ; Two horizontal runs of the same color join into one line.
+  lda pc_t6
+  beq :+
+  lda pc_pair_run
+  cmp pc_pair_base
+  beq @none
+:
+  ldy pc_pair_x
+  iny
+  .repeat 3
+    iny
+    lda (ptr),y
+    and #3
+    cmp pc_pair_run
+    bne @short
+  .endrepeat
+@both:
   ldy pc_base
   txa
   ora #$80                  ; horizontal cue, same rank as upright double
@@ -986,6 +1009,27 @@ pc_parallel:
   lda #$86
   sta pc_rec+F_COMBO,y
   sec
+  rts
+
+@stack:
+  sta pc_t5
+  lda pc_h,x
+  cmp #3
+  bcc @short
+  .repeat 3
+    tya
+    clc
+    adc #8
+    tay
+    lda (ptr),y
+    and #3
+    cmp pc_t5
+    bne @short
+  .endrepeat
+  sec
+  rts
+@short:
+  clc
   rts
 
 pc_pairs:

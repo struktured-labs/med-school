@@ -500,6 +500,67 @@ def test_same_color_clears():
     print("PASS live matching pairs, outer columns, one-sided support and near misses")
 
 
+def test_flat_row_doubles():
+    from puzzle_mode import steer_and_drop
+    r = boot()
+    initial = r.nes.save()
+    for x, turn in ((3,0),(3,2),(0,2),(6,0)):
+        left, right = (BLUE,YELLOW) if not turn else (YELLOW,BLUE)
+        for height in ((0,2) if x == 3 else (3,)):
+            y = 15-height
+            for short in (False,True):
+                r.nes.load(initial)
+                board = Board().put(6,0 if x == 6 else 7,V(RED))
+                for col in (x,x+1):
+                    for row in range(y+1,16):
+                        board.put(row,col,V(RED))
+                for i in range(3):
+                    if x == 0:
+                        board.put(y+i+1,x,V(left))
+                    else:
+                        board.put(y,x-1-i,V(left))
+                    if short and i == 2:
+                        continue
+                    if x == 6:
+                        board.put(y+i+1,x+1,V(right))
+                    else:
+                        board.put(y,x+2+i,V(right))
+                install(r,0,board)
+                pause(r)
+                wait_done(r)
+                cue = text(r)[13]
+                name = 'BLUE' if left == BLUE else 'YELLOW'
+                if short:
+                    assert 'DOUBLE' not in cue, cue
+                else:
+                    assert cue == f'DOUBLE: {name} LEFT IN {x+1}-{x+2}', cue
+                pause(r)
+                steer_and_drop(r,x,turn)
+                assert r.r('P1::lines') == 2-short, (x,turn,height,short)
+    r = boot(seed_hi=9)
+    initial = r.nes.save()
+    for x in (0,3,6):
+        r.nes.load(initial)
+        y = 12 if x != 3 else 15
+        board = Board().put(6,0 if x else 7,V(BLUE))
+        for i in range(3):
+            if x == 3:
+                board.put(y,i,V(RED)).put(y,5+i,V(RED))
+            else:
+                col = 0 if not x else 7
+                board.put(y+1+i,col,V(RED)).put(y+1+i,1 if not x else 6,V(BLUE))
+                board.put(y,2+i if not x else 5-i,V(RED))
+        install(r,0,board)
+        pause(r)
+        wait_done(r)
+        cue = text(r)[13]
+        assert ('DOUBLE' in cue) == (x != 3), cue
+        pause(r)
+        steer_and_drop(r,x,0)
+        assert r.r('P1::lines') == 1+(x != 3)
+    print("PASS flat double on floor, raised rows, mixed axes and short runs")
+
+
 def test_adjacent_stacks():
     from puzzle_mode import steer_and_drop
     for seed, a, b in ((0x12, BLUE, YELLOW), (9, RED, RED)):
@@ -1267,6 +1328,7 @@ if __name__ == "__main__":
         test_same_color_clears()
         test_upright_forecast()
         test_adjacent_stacks()
+        test_flat_row_doubles()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()
