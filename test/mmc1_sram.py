@@ -290,6 +290,7 @@ build_first_frame:
 .include "mmc1.inc"
 HIGH_VECTOR = CASE_DATA_VECTOR
 puz_fetch = $8000
+field_threshold = $8000
 .repeat 12, i
 .segment .sprintf("BANK%d", i+3)
   lda #i+3

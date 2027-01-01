@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (252 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (288 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -87,7 +87,12 @@ puz_bucket:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne :+
+  ldx exp_puz_idx
+  cpx #FIELD_SET
   lda exp_puz_diff
+  bcc @first
+  adc #2
+@first:
   rts
 :
   clc
@@ -103,6 +108,10 @@ puz_rules:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne :+
+  cmp #3
+  bcc @rule
+  sbc #3
+@rule:
   clc
   adc #60
 :
@@ -148,6 +157,19 @@ puz_grade_at_y:
   lda (exp_ui_ptr),y
   rts
 field_grade_ptr:
+  cpy #FIELD_SET
+  bcc @first
+  adc #>LATE_GRADES-1
+  sta exp_ui_ptr+1
+  lda puz_page
+  beq :+
+  lda #FIELD_SET
+:
+  clc
+  adc #<LATE_GRADES-FIELD_SET
+  sta exp_ui_ptr
+  rts
+@first:
   jsr field_page
   sta exp_ui_ptr+1
   lda #FIELD_GRADE
@@ -338,6 +360,22 @@ puz_attempt_page:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bne puz_classic_attempt
+  cpy #FIELD_SET
+  bcc @first
+  tya
+  clc
+  adc #<LATE_HIGH-FIELD_SET
+  tay
+  lda puz_page
+  beq :+
+  lda #>LATE_STILL_HIGH
+  bne @page
+:
+  lda #>LATE_HIGH
+@page:
+  adc #0
+  rts
+@first:
   tya
   clc
   adc #FIELD_HIGH
@@ -553,13 +591,23 @@ puz_pause_plan:
 
 puz_label:
   cpx #PUZ_FIELD
-  bne :+
+  bne :++
+  lda exp_puz_idx
+  cmp #FIELD_SET
+  bcc :+
+  lda #<@late
+  sta exp_ui_ptr
+  lda #>@late
+  sta exp_ui_ptr+1
+  jmp b2_puts
+@late: .byte "LATE BLOOM  ",0
+:
   lda #<@field
   sta exp_ui_ptr
   lda #>@field
   sta exp_ui_ptr+1
   jmp b2_puts
-@field: .byte "FAULT LINES",0
+@field: .byte "FAULT LINES ",0
 :
   lda puz_text_offsets,x
 puz_text:
@@ -1069,6 +1117,13 @@ puz_search:
   bcc :+
   ldy #0
 :
+  cpy #FIELD_SET
+  beq @update
+  cpy #0
+  bne @compare
+@update:
+  jsr puz_grade_at_y
+@compare:
   lda exp_tmp5
   bne @grade
   lda (exp_ui_ptr),y
@@ -1119,6 +1174,9 @@ puz_split_case:
   cpx #PUZ_FIELD
   bne :+
   lda exp_puz_idx
+  cmp #FIELD_SET
+  bcc puz_split_tier
+  sbc #FIELD_SET
   jmp puz_split_tier
 :
   lda exp_puz_idx
@@ -1270,18 +1328,36 @@ puz_adjust:
   php
   cpy #0
   bne @normal
-  plp
   ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  lda exp_puz_idx
+  cmp #FIELD_SET
+  bcc :+
+  inx
+:
+  plp
   bcs @prev
   lda @forward,x
   bcc @cat
 @prev:
   lda @back,x
 @cat:
+  cmp #PUZ_FIELD
+  bcc @original
+  bne @second
+  ldx #0
+  beq :+
+@second:
+  ldx #FIELD_SET
+:
+  stx exp_puz_idx
+  lda #PUZ_FIELD
+@original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,16,14,13
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,17,14,13,16
 @normal:
   plp
   ldx @field,y

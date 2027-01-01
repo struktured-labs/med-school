@@ -464,7 +464,7 @@ with `python test/robot_times.py --write`, rebuild and rerun the check.
 The asset builder packs both thresholds into two bytes per case in
 unused pattern slots. The game reads them while rendering is off.
 
-**Fault Lines, cases 253–270.** From the first category press LEFT three
+**Fault Lines, cases 253–270.** From the first category press LEFT four
 times. Use UP and DOWN to choose a row and LEFT or RIGHT to change the
 tier or case. SELECT finds the next unsolved case in this file. UP with
 SELECT goes back to your last attempt, even across files. Random and
@@ -474,6 +474,12 @@ Clear every germ in two, three or four drops. Look for the color a linked
 half will land on after its partner disappears. Each board has multiple
 winning opening columns. You can use any clear within par.
 
+**Late Bloom, cases 271–288.** Press LEFT three times from the first
+category. Plan the second capsule before locking the first. A quiet
+opening can join a buried group to a later cascade. Only the germ count
+and drop budget determine a win. The two new categories share SELECT
+search and RIGHT on the win card, including the 270 to 271 boundary.
+
 To verify these boards run `python test/field.py` and
 `python test/field_routes.py`. The first checks minimum par, losing
 openings, distinct winners and both fastest pad times. The second plays
@@ -481,7 +487,7 @@ every winning route in both settings. After a board change, run
 `python test/field.py --write`, then `python tools/gen_field.py` and
 `make variants` before running both tests again.
 
-Puzzle has 270 cases in fifteen categories. Each has a distinct starting
+Puzzle has 288 cases in sixteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP
@@ -517,7 +523,7 @@ set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, the card shows the next unsolved case number.
 RIGHT plays that case across tiers in the current file. It wraps and
 disappears when the file is complete. The original 252 cases and the
-18 Fault Lines cases each have their own search.
+36 expansion cases each have their own search.
 DOWN plays the next solved case below S, skipping the current case.
 Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.

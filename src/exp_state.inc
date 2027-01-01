@@ -47,9 +47,9 @@ GR_S    = 5
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
 exp_lesson      = $7812  ; 0..84
-exp_puz_cat     = $7813  ; 0..15 (0..13 cats, 14=RANDOM, 15=DAILY DOSE)
+exp_puz_cat     = $7813  ; 0..13 original, 14 Random, 15 Daily, 16 expansion
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
-exp_puz_idx     = $7815  ; 0..251 active puzzle ID
+exp_puz_idx     = $7815  ; 0..251 original or 0..35 expansion
 exp_puz_sub     = $7816  ; 0..5 sub-index inside bucket
 exp_caps_used   = $7817  ; capsules locked so far in drill/puzzle
 exp_caps_par    = $7818  ; par / max capsule budget
@@ -194,7 +194,8 @@ trn_mirror = $785F ; 0 regular, 4 mirrored
 .assert $400 + $3D4 <= SRAM_SLOT_SIZE, error, "mirror grades outside slot"
 
 PUZ_FIELD = 16
-FIELD_COUNT = 18
+FIELD_SET = 18
+FIELD_COUNT = 36
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the
 ; tail after lesson 85, plus 14 bytes following the revised clocks.
@@ -202,7 +203,20 @@ SV_FIELD_LAST = $1B
 SV_FIELD_STREAK = $1C
 SV_FIELD_SOLVED = $1D
 FIELD_GRADE = $D4
-FIELD_HIGH = FIELD_GRADE + FIELD_COUNT
+FIELD_HIGH = FIELD_GRADE + FIELD_SET
 FIELD_LOW = $72
-FIELD_TAIL = FIELD_HIGH + FIELD_COUNT
-.assert FIELD_TAIL + FIELD_COUNT-14 <= $100, error, "field times"
+FIELD_TAIL = FIELD_HIGH + FIELD_SET
+.assert FIELD_TAIL + FIELD_SET-14 <= $100, error, "field times"
+
+; The second set keeps all earlier addresses. Grade bytes follow
+; the classic STILL records. Two free regions across page boundaries
+; hold the attempted/time bytes. The last four low bytes fit before
+; the first extended lesson.
+LATE_GRADES = $ABC
+LATE_HIGH = $3FC
+LATE_STILL_HIGH = $8FC
+LATE_LOW = LATE_GRADES + 2*FIELD_SET
+LATE_END = $1BC
+.assert LATE_LOW + 2*FIELD_SET - 4 = $B00, error, "late times collide"
+.assert LATE_HIGH + FIELD_SET <= $415, error, "mirror header"
+.assert LATE_STILL_HIGH + FIELD_SET <= $910, error, "still header"

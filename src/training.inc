@@ -20,7 +20,12 @@
 puz_read_threshold:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bne @original
+  bne classic_threshold
+  ldy #3
+  ldx #FIELD_TIME_VECTOR
+  jmp bank_call_y
+.segment "BANK3"
+field_threshold:
   lda exp_puz_idx
   asl
   asl
@@ -34,7 +39,8 @@ puz_read_threshold:
   lda field_times+1,x
   sta trn_best+1
   rts
-@original:
+.segment "BANK1"
+classic_threshold:
   lda exp_puz_idx
   lsr
   lsr

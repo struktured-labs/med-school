@@ -81,12 +81,12 @@ b2_solved_streak:
   ldy #SV_FIELD_SOLVED
   clc
   adc (exp_ui_ptr),y
-  jsr puz_count_270
+  jsr puz_count_288
   lda #'/'
   sta PPUDATA
-  lda #<270
+  lda #<288
   sec
-  jsr puz_count_270
+  jsr puz_count_288
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
@@ -94,8 +94,8 @@ b2_put_streak:
   jsr b2_puzzle_byte
   jmp ui_put_count
 
-; A plus carry * 256. An overflow is always in 256..270.
-puz_count_270:
+; A plus carry * 256. An overflow is always in 256..288.
+puz_count_288:
   bcc :+
   ldx #'2'
   stx PPUDATA
@@ -393,8 +393,27 @@ puz_time_low:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne @original
-  jsr field_page
   ldy exp_puz_idx
+  cpy #FIELD_SET
+  bcc @first
+  ldx puz_page
+  beq @lateNormal
+  cpy #FIELD_COUNT-4
+  bcc @lateStill
+  ldx #<LATE_END-(FIELD_COUNT-4)
+  adc #>LATE_END-1
+  bne @set
+@lateNormal:
+  ldx #<LATE_LOW-FIELD_SET
+  clc
+  bcc @page
+@lateStill:
+  ldx #<LATE_LOW
+@page:
+  adc #>LATE_LOW
+  bne @set
+@first:
+  jsr field_page
   ldx #FIELD_LOW
   cpy #14
   bcc @set
@@ -656,6 +675,7 @@ exp_save_puzzle_b2:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
   bne :+
+  ldy exp_puz_idx
   lda sram_target_ptr+1
   jsr field_grade_ptr
   jmp @write
@@ -924,7 +944,7 @@ field_count:
   beq @clocks
   lda #FIELD_GRADE
   sta exp_ui_ptr
-  ldy #FIELD_COUNT-1
+  ldy #FIELD_SET-1
   ldx #0
 @grade:
   lda (exp_ui_ptr),y
@@ -934,11 +954,23 @@ field_count:
 :
   dey
   bpl @grade
-  bmi @sum
+  ldy #FIELD_SET
+  lda sram_slot_ptr+1
+  jsr field_grade_ptr
+@lateGrade:
+  lda (exp_ui_ptr),y
+  cmp #$86
+  bne :+
+  inx
+:
+  iny
+  cpy #FIELD_COUNT
+  bcc @lateGrade
+  bcs @sum
 @clocks:
   lda #FIELD_HIGH
   sta exp_ui_ptr
-  ldy #FIELD_COUNT-1
+  ldy #FIELD_SET-1
   ldx #0
 @time:
   lda (exp_ui_ptr),y
@@ -948,12 +980,33 @@ field_count:
 :
   dey
   bpl @time
+  lda #<LATE_HIGH
+  sta exp_ui_ptr
+  lda puz_page
+  beq :+
+  lda #>LATE_STILL_HIGH
+  bne @high
+:
+  lda #>LATE_HIGH
+@high:
+  clc
+  adc sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #FIELD_SET-1
+@lateTime:
+  lda (exp_ui_ptr),y
+  cmp #2
+  bcc :+
+  inx
+:
+  dey
+  bpl @lateTime
 @sum:
   stx exp_tmp0
   pla
   clc
   adc exp_tmp0
-  jmp puz_count_270
+  jmp puz_count_288
 
 b2_puzzle_byte:
   lda puz_page

@@ -1384,6 +1384,7 @@ def replay_buckets(recs, sols):
     tap(BTN_RIGHT)
     tap(BTN_RIGHT)
     tap(BTN_RIGHT)
+    tap(BTN_RIGHT)
     assert r.nes[0x7813] == 15
     selected = None
     for step in (0, 0, 1, 2, 3, 4):
@@ -1524,6 +1525,8 @@ def main():
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Hold Fire
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Fault Lines
     assert r.nes[0x7813] == 16
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Late Bloom
+    assert r.nes[0x7813] == 16 and r.nes[0x7815] >= 18
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Random
     assert r.nes[0x7813] == 14
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)

@@ -277,13 +277,13 @@ def check_puzzle_counters():
             for offset, cleared, stars in ((0,33,99),(0x400,34,100)):
                 r.w(base+offset+0x15,cleared)
                 r.w(base+offset+0x16,stars)
-            extra = 18 if totals[0] == 252 else 0
+            extra = 36 if totals[0] == 252 else 0
             r.w(base+0x1d,extra)
             saved = r.ram(0x6000,0x1800)
             for key in [BTN_RIGHT]*page+[BTN_START]:
                 r.press(key,gap=16)
             solved,streak,best,daily = totals
-            lines = (f"SOLVED: {solved+extra:02}/270 STREAK: {streak:02}",
+            lines = (f"SOLVED: {solved+extra:02}/288 STREAK: {streak:02}",
                      f"BEST: {best:02}    DAILY: {daily}/5")
             screen = nt(r,NT0)
             for row,line in zip(rows,lines):

@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 18 and search.returncode == 0
+    assert len(out) == 36 and search.returncode == 0
     return out
 
 
@@ -32,7 +32,7 @@ def replay(cases, results):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(3):
+        for _ in range(4):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):
@@ -55,9 +55,20 @@ def replay(cases, results):
             base = active_slot_base(r)
             verify_slot(r, base)
             start = base+0x300+mode*0x400
-            assert r.nes[start+0xd4+i]==0x86, i
-            assert r.nes[start+0xe6+i]==(total>>8)+2, i
-            assert r.nes[start+(0x72 if i<14 else 0xea)+i]==total%256, i
+            if i < 18:
+                grade = start+0xd4+i
+                high = start+0xe6+i
+                low = start+(0x72 if i<14 else 0xea)+i
+            else:
+                j = i-18
+                grade = base+0xabc+18*mode+j
+                high = base+(0x8fc if mode else 0x3fc)+j
+                low = base+0xae0+18*mode+j
+                if mode and j >= 14:
+                    low = base+0x1bc+j-14
+            assert r.nes[grade] == 0x86, i
+            assert r.nes[high] == (total>>8)+2, i
+            assert r.nes[low] == total%256, i
             assert r.nes[base+0x1d+mode*0x900] == i+1
             assert r.nes[base+0x1b]==i+1
             assert not any(r.ram(base+0xc0+mode*0x900,252))
