@@ -454,7 +454,61 @@ def test_speed_notice():
     print("PASS speed-up cues follow real gravity steps, pause, cap and Silent")
 
 
+def test_lock_warnings():
+    from pause_commentary import pause, text, wait_done
+    # At row one the upright pair can vanish, split, or block the neck.
+    # The warning should never appear for just the single lock tick.
+    for mode,side in ((0,0),(2,0),(2,1)):
+        p = f"P{side+1}::"
+        base = 0x400+256*side
+        r = Rom(ROM,LAB)
+        r.start_game(0,0,27,37,mode=mode,level2=0,speed2=0,nocopro=True)
+        for _ in range(100):
+            if r.r(p+"state")==1 and not r.r(p+"throw_t"):
+                break
+            r.step()
+        def press(key):
+            r.step(0 if side else key,btn2=key if side else 0)
+        initial = r.nes.save()
+        for run,top in ((2,1),(3,2),(2,2)):
+            r.nes.load(initial)
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 5 if y<2+run else 6+y%2
+                r.w(base+j,cell if x==3 and y>=2 else 0)
+            for k,v in (("vcount",14),("cur_a",1),("cur_b",top)):
+                r.w(r.L[p+k],v)
+            press(BTN_B)
+            r.step(0,9)
+            ready = r.nes.save()
+            seen = set()
+            for delay in range(16):
+                r.nes.load(ready)
+                if delay:
+                    r.step(0,delay)
+                for _ in range(8):
+                    press(BTN_D)
+                    if r.r(p+"state")==2:
+                        break
+                assert (r.r(p+"state"),r.r(p+"py")) == (2,1)
+                warn = 0x220+8*side
+                assert r.nes[warn] == r.nes[warn+4] == 255, (mode,side,delay)
+                if mode and not delay and top==1:
+                    before = r.nes.save()
+                    pause(r,p2=bool(side))
+                    wait_done(r)
+                    assert text(r)[12+6*side] == "CHECKING FOR CLEARS", text(r)
+                    r.nes.load(before)
+                press(0)
+                assert r.r(p+"vcount")==14-(run if run+1+(top==1)>=4 else 0)
+                assert bool(r.nes[base+3]) == (top==2)
+                seen.add(r.nes[warn])
+            assert seen == ({255} if top==1 else {71,255}), (mode,side,run,top,seen)
+    print("PASS no false neck flash on instant clears, warnings on surviving halves")
+
+
 def main():
+    test_lock_warnings()
     test_speed_notice()
     test_landing_edges()
     test_cpu_ages()

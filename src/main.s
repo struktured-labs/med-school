@@ -204,6 +204,7 @@ puz_moves: .res 1         ; successful NORMAL shifts and turns less minimum cost
 .endscope
 
 p2_legal = P2::legal
+p2_hold_warnings = P2::hold_warnings
 
 ; Setup runs before the first round. A is the difficulty and X is
 ; the zero-page offset of this player relative to P1.

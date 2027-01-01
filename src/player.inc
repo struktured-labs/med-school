@@ -437,15 +437,7 @@ st_spawn:
   ; Keep actual stack warnings while the volley passes through the
   ; upper four rows. Re-evaluate as soon as the first gravity pass
   ; with no movement completes, before checking chains or spawning.
-  jsr neck_cells
-  cmp #1
-  jsr shake_cells            ; preserves carry from the neck check
-  beq :+
-  lda #1
-:
-  rol
-  ora #$80
-  sta junk_warning
+  jsr hold_warnings
   ldx #(PNUM*4)
 @gl:
   ldy gq_col,x
@@ -832,6 +824,18 @@ count_move:
 ; orientation once to select the colour order and keep vertical in C.
 lock_pill:
   sta tmp1
+  ; A lock may clear the very cells it just filled. Keep the
+  ; pre-lock warnings through the first check, including on pause.
+  lda py,x
+  cmp #5
+  bcs :+
+  cpx #0
+  bne @second
+  jsr hold_warnings
+  jmp :+
+@second:
+  jsr ::p2_hold_warnings
+:
   lda #0
   sta tmp0
   lda py,x
@@ -953,7 +957,25 @@ lock_pill:
   jmp audio_sfx
 .endif
 
+; The warning bits describe the last settled stack. Bit 6 stays
+; clear on a lock so the VS banner cannot announce a junk delivery.
+.pushseg
+.segment "CODE"
+hold_warnings:
+  jsr neck_cells
+  cmp #1
+  jsr shake_cells            ; preserves carry from the neck check
+  beq :+
+  lda #1
+:
+  rol
+  ora #$80
+  sta junk_warning
+  rts
+.popseg
 st_check:
+  lda #0
+  sta junk_warning
   jsr find_clears
   lda clear_count
   beq @none

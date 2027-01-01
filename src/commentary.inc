@@ -398,6 +398,7 @@ pc_colors:
   lda P1::state,y
   cmp #ST_CHECK
   bcc @settled
+  beq @clear                 ; a lock can hold warnings during ST_CHECK
   lda P1::junk_warning,y
   bpl @clear
   lda #S_FALLING
