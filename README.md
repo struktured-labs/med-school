@@ -480,70 +480,75 @@ Clear every germ in two, three or four drops. Look for the color a linked
 half will land on after its partner disappears. Each board has multiple
 winning opening columns. You can use any clear within par.
 
-**Late Bloom, cases 271–288.** Press LEFT fiveteen times from the first
+**Late Bloom, cases 271–288.** Press LEFT fifteen times from the first
 category. Plan the second capsule before locking the first. A quiet
 opening can join a buried group to a later cascade. Only the germ count
 and drop budget determine a win. The expansion categories share SELECT
 search and RIGHT on the win card, including the 270 to 271 boundary.
 
-**Pinch Point, cases 289–306.** Press LEFT thirteen times from the first
+**Pinch Point, cases 289–306.** Press LEFT fourteen times from the first
 category. Every board needs at least one slide under a shelf. In STILL,
 step down to the entry row, steer into the gap and press SELECT. After
 a miss, RIGHT shows a possible entry and the taps that finish the move.
 Any route that clears the germs within par counts.
 
-**Forked Path, cases 307–324.** Press LEFT twelve times from the first
+**Forked Path, cases 307–324.** Press LEFT thirteen times from the first
 category. Each board lets you win with an immediate clear or a quiet
 setup. At least one tempting clear leaves too much to finish in par.
 Check the next colors before choosing which group to break.
 
-**Split Shift, cases 325–342.** Press LEFT eleven times from the first
+**Split Shift, cases 325–342.** Press LEFT twelve times from the first
 category. Look for a second clear before taking the first one. Each
 board has an opening that clears a group but leaves too much for the
 remaining capsules. Every route that clears all germs within par wins.
 
-**High Wire, cases 343–360.** Press LEFT ten times from the first
+**High Wire, cases 343–360.** Press LEFT eleven times from the first
 category. A tall stack crowds one of the two entry columns. Look for
 a way to pull the support out from under it while keeping a route
 open for the next capsule. Clearing all germs within par wins.
 
-**Side Door, cases 361–378.** Press LEFT nine times from the first
+**Side Door, cases 361–378.** Press LEFT ten times from the first
 category. Every case can be won by dropping straight down or by
 sliding under an overhang. Try a different opening column if the
 hinted path looks awkward.
 
-**Double Echo, cases 379–396.** Press LEFT eight times from the first
+**Double Echo, cases 379–396.** Press LEFT nine times from the first
 category. Look for two cascades on separate drops. Check which halves
 will fall when you remove a support. The goal is still to clear all
 germs within par, in any order.
 
-**Long Fuse, cases 397–414.** Press LEFT seven times from the first
+**Long Fuse, cases 397–414.** Press LEFT eight times from the first
 category. Try setting up a final cascade of three or more waves. You
 can also win by clearing a group on the very first drop. Any route
 that clears all germs within par counts.
 
-**Anchor Point, cases 415–432.** Press LEFT six times from the first
+**Anchor Point, cases 415–432.** Press LEFT seven times from the first
 category. Try parking the first capsule where the last drop can use it.
 Every board also has an opening that clears a group immediately. Both
 approaches win if you clear every germ within par.
 
-**Cross Talk, cases 433–450.** Press LEFT five times from the first
+**Cross Talk, cases 433–450.** Press LEFT six times from the first
 category. Try breaking two lines at once. You can also set off a chain
 that breaks one line at a time. The goal is to clear all germs within
 par, regardless of how you group the clears.
 
-**Wide Open, cases 451–468.** Press LEFT four times from the first
+**Wide Open, cases 451–468.** Press LEFT five times from the first
 category. Look across the whole bottle before taking the first germ.
 Every board has a tempting germ clear that leaves too much to finish
 in par. Winning first moves are available at least four columns apart.
 A cascade is one way through. Any route that clears all germs in par wins.
 
-**Trade Places, cases 469–486.** Press LEFT three times from the first
+**Trade Places, cases 469–486.** Press LEFT four times from the first
 category. Try the first two placements in either order. The colors on
 the second capsule may be reversed, so check the orientation first.
 Each board lets you make the same two placements in either order and
 finish with the same remaining moves. Other solutions work too. Clear
 every germ within par.
+
+**Change Pace, cases 487–504.** Press LEFT three times from the first
+category. Try setting off a cascade, then start in another column and
+solve the same board with single waves. Either approach wins if you
+clear every germ within par.
 
 **Saving expansion progress.** In each fall setting, Pinch Point and
 Forked Path store five four-bit values per case in bits 3 through 6 of
@@ -592,16 +597,17 @@ to verify each sheltered entry on the coach route. The save tests are
 `python test/field_history.py`, `python test/packed_history.py`,
 `python test/split_history.py`, `python test/fuse_history.py` and
 `python test/flank_history.py`. Run `python test/order_history.py` to
-verify both first-drop orders on a complete 468-case save. Run `python test/catalog.py` to check every
+verify both first-drop orders on a complete 468-case save and both clear
+patterns on a complete 486-case save. Run `python test/catalog.py` to check every
 case number, grade strip and best time in both scroll directions and fall settings.
 Run `python test/shared_training.py` to replay both Training profiles with all
-972 puzzle times populated. Run `python test/history_capacity.py` after building the standard ROM to
+1,008 puzzle times populated. Run `python test/history_capacity.py` after building the standard ROM to
 check every shared address and timing table page in a disposable test build.
 After a board change, run
 `python test/field.py --write`, then `python tools/gen_field.py` and
 `make variants` before running both tests again.
 
-Puzzle has 486 cases in twenty-seven categories. Each has a distinct starting
+Puzzle has 504 cases in twenty-eight categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP

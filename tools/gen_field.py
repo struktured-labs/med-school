@@ -46,7 +46,8 @@ def verify():
     cases += json.loads(Path("test/cross_cases.json").read_text())
     cases += json.loads(Path("test/flank_cases.json").read_text())
     cases += json.loads(Path("test/order_cases.json").read_text())
-    assert len(cases) == 234
+    cases += json.loads(Path("test/tempo_cases.json").read_text())
+    assert len(cases) == 252
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -96,6 +97,8 @@ def verify():
                 approaches.add(tucked)
             elif 126 <= i < 144:
                 assert cascades >= 2
+            elif i >= 234:
+                approaches.add((peak > 1, route[0][0]))
             elif i >= 198:
                 if peak > 1:
                     approaches.add("cascade")
@@ -124,7 +127,13 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 216:
+        if i >= 234:
+            # Link a cascade or use individual clears from another
+            # opening column. Neither style changes the win condition.
+            assert any(chain and not plain and x != y for chain,x in approaches
+                       for plain,y in approaches)
+            assert any(gp.lock_capsule(b,q[0],*pose)[1] for pose in legal-{r[0] for r in wins})
+        elif i >= 216:
             # Compare the exact colored cells and links played on the
             # board, including reversed colors on the second capsule.
             def placement_key(route):

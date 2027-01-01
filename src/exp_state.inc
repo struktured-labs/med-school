@@ -49,7 +49,7 @@ exp_screen      = $7811  ; ESCR_*
 exp_lesson      = $7812  ; 0..84
 exp_puz_cat     = $7813  ; 0..13 original, 14 Random, 15 Daily, 16 expansion
 exp_puz_diff    = $7814  ; 0..2 (EASY, MED, HARD)
-exp_puz_idx     = $7815  ; 0..251 original or 0..233 expansion
+exp_puz_idx     = $7815  ; 0..251 original or 0..251 expansion
 exp_puz_sub     = $7816  ; 0..5 sub-index inside bucket
 exp_caps_used   = $7817  ; capsules locked so far in drill/puzzle
 exp_caps_par    = $7818  ; par / max capsule budget
@@ -203,7 +203,7 @@ FIELD_SET = 18
 PACK_START = 36
 FORK_START = 54
 SPLIT_START = 72
-FIELD_COUNT = 234
+FIELD_COUNT = 252
 PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the

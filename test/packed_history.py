@@ -34,6 +34,8 @@ def check(mode, bot, second):
     solutions = json.loads(Path('test/puzzle_solutions.json').read_text())
     name = 'fork' if second else 'pinch'
     number = 307 if second else 289
+    from catalog import EXTRA
+    steps = EXTRA // 18
     first = 90 if second else 0
     board = json.loads(Path(f'test/{name}_cases.json').read_text())[0]
     base = active_slot_base(r)
@@ -44,7 +46,7 @@ def check(mode, bot, second):
         r.w(base+offset+0xc0+first+18*i,0x84)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,'little'))
     r = picker(read_sram(r,0x6000,0x1800))
-    for _ in range(13-second):
+    for _ in range(steps-second):
         r.press(BTN_LEFT,gap=12)
     assert f'#{number} (-)'.encode() in nt(r,NT0)
     total,grade = solve(r,bot,mode,0,board['queue'],board['route'])
@@ -62,7 +64,7 @@ def check(mode, bot, second):
     for i in range(5):
         if not i:
             r.press(BTN_B,gap=20)
-        for _ in range(1 if i else 13+4*second):
+        for _ in range(1 if i else steps+4*second):
             r.press(BTN_RIGHT,gap=12)
         index = first+18*i
         assert r.nes[0x7815] == index
@@ -71,7 +73,7 @@ def check(mode, bot, second):
         assert new >= 5 and verify()[i] == 128+new
         r = picker(read_sram(r,0x6000,0x1800))
         verify()
-    for _ in range(17+4*second):
+    for _ in range(steps+4+4*second):
         r.press(BTN_LEFT,gap=12)
     panel = nt(r,NT0)
     assert f'#{number} ('.encode() in panel and f'{total/60:06.2f}S'.encode() in panel, panel[512:544]
