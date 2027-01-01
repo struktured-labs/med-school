@@ -409,6 +409,63 @@ def check_falling_warning():
     print("PASS neck and mascot warnings track settled stacks through incoming junk")
 
 
+def check_landing_warning():
+    # The last gravity pass can't tell whether the arriving halves
+    # will vanish. Try a match and a miss at both warning boundaries.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 34, 37, mode=2, level2=0, speed2=0, chars=(3,4))
+    game.step(0, 40)
+    initial = game.nes.save()
+    for top in (2,4):
+        def warning(side):
+            if top == 2:
+                return game.nes[0x220+8*side] != 255
+            return game.nes[0x243+16*side] != 80+128*side
+
+        for match in (True,False):
+            game.nes.load(initial)
+            for side in (0,1):
+                for i in range(128):
+                    y,x = divmod(i,8)
+                    cell = 0
+                    if x in (3,7) and y >= top:
+                        cell = 3 if y < top+3 else 1+y%2+(4 if y == 15 else 0)
+                    game.w(0x400+256*side+i,cell)
+                game.w(game.L[f"P{side+1}::vcount"],2)
+                game.w(game.L[f"P{side+1}::state"],0)
+                game.w(0x390+side,2)
+                for j,x in enumerate((3,7)):
+                    game.w(0x392+side*4+j,x)
+                    game.w(0x39a+side*4+j,3 if match else 1)
+            for _ in range(90):
+                if (game.r("P1::timer") == 15 and game.r("P1::state") == 4
+                        and game.nes[0x400+8*(top-1)+3]):
+                    break
+                game.step()
+            else:
+                raise AssertionError("volley never landed")
+            landed = game.nes.save()
+            seen = [set(),set()]
+            for phase in range(16):
+                game.nes.load(landed)
+                game.w(game.L["nmi_count"],phase)
+                game.step()
+                for side in (0,1):
+                    assert game.r(f"P{side+1}::state") == 2
+                    assert not warning(side), ("premature warning",side,top,match,phase)
+                game.step()
+                for side in (0,1):
+                    assert game.r(f"P{side+1}::state") == (3 if match else 0)
+                    assert game.nes[0x400+256*side+8*(top-1)+3] == (0 if match else 1)
+                    if not match:
+                        seen[side].add(warning(side))
+                    elif top == 2:
+                        assert not warning(side)
+            if not match:
+                assert seen == [{False,True}]*2
+    print("PASS junk landing holds warnings through the clear check on both sides")
+
+
 def check_double_top_out():
     game = Rom(ROM, LAB)
     game.start_game(3, 0, 34, 37, mode=2, level2=3)
@@ -486,6 +543,7 @@ check_interrupted_speed_notice()
 check_double_top_out()
 check_simultaneous_clear()
 check_falling_warning()
+check_landing_warning()
 check_exhibition_exit()
 check_decider()
 check_top_out()

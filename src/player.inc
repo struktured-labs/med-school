@@ -435,8 +435,8 @@ st_spawn:
   beq @nog
   sta tmp0
   ; Keep actual stack warnings while the volley passes through the
-  ; upper four rows. Re-evaluate as soon as the first gravity pass
-  ; with no movement completes, before checking chains or spawning.
+  ; upper four rows. Re-evaluate after checking the landed batch
+  ; for clears, just as for a locking capsule.
   jsr hold_warnings
   ldx #(PNUM*4)
 @gl:
@@ -1116,8 +1116,8 @@ st_grav:
   lda #7
   jmp audio_sfx
 @set:
-  lda #0
-  sta junk_warning
+  ; A is zero. Leave junk_warning intact until st_check so a
+  ; fourth matching half cannot flash a false warning for one tick.
   sta fall_snd
   lda #ST_CHECK
   sta state
