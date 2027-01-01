@@ -42,6 +42,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #11
+  bne :+
+  jsr sram_turn_target
+  jmp extension_loop
+:
   cmp #9
   bne :+
   jsr sram_span_target
@@ -296,9 +301,10 @@ def flip_migration(r, a, total):
     print('PASS interrupted upgrade to v5 and CRC fallback',a,version)
 
 
-def span_migration(r, a, total):
+def tail_migration(r, a, total, target):
     """Interrupt promotion from every earlier layout on each physical side."""
     from catalog import fixture
+    addr = 0x7d40 if target == 7 else 0x7da0
     b = 1-a
     profile = fixture(total)
     side = profile[0x1801]
@@ -306,38 +312,42 @@ def span_migration(r, a, total):
     version = slot[4]
     ext = profile[0x1900+512*side:0x1b00+512*side] if version >= 2 else b""
     more = profile[0x1f00+128*side:0x1f80+128*side] if version >= 3 else b""
-    old = image(65535, slot[16:], ext+more, version)
+    span = profile[0x1da0+256*side:0x1e00+256*side] if version == 6 else b""
+    write_sram(r,0x7da0+256*a,span)
+    old = image(65535, slot[16:], ext+more+span, version)
     write_sram(r,SLOTS[a],old)
     write_sram(r,EXT[a],ext)
     write_sram(r,0x7f00+128*a,more)
     for i in (0,1):
-        write_sram(r,0x7da0+256*i,b"\xa5"*96)
+        write_sram(r,addr+256*i,b"\xa5"*96)
     for _ in range(2):
         boot(r,a,0x80|(1<<a))
-        command(r,9)
+        command(r,11 if target == 7 else 9)
         assert read_sram(r,SLOTS[a],3072) == old
         assert read_sram(r,SLOTS[b]+12,4) == bytes(4)
-        assert read_sram(r,0x7da0+256*a,96) == b"\xa5"*96
-        assert read_sram(r,0x7da0+256*b,96) == bytes(96)
+        assert read_sram(r,addr+256*a,96) == b"\xa5"*96
+        assert read_sram(r,addr+256*b,96) == bytes(96)
     new = bytes(range(96))
-    write_sram(r,0x7da0+256*b,new)
+    write_sram(r,addr+256*b,new)
     command(r,3)
     boot(r,b,0x83)
-    assert r.nes[SLOTS[b]+4] == 6
-    if version == 5:
-        assert read_sram(r,SLOTS[b],3072) == image(0,slot[16:],ext+more+new,6)
+    assert r.nes[SLOTS[b]+4] == target
+    if version == target-1:
+        assert read_sram(r,SLOTS[b],3072) == image(0,slot[16:],ext+more+new+span,target)
         assert read_sram(r,EXT[b],512) == ext
         assert read_sram(r,0x7f00+128*b,128) == more
+    if span:
+        assert read_sram(r,0x7da0+256*b,96) == span
     for k in (0,17,18,53,54,89,95):
-        r.w(0x7da0+256*b+k,k^1)
+        r.w(addr+256*b+k,k^1)
         boot(r,a,0x80|(1<<a))
-        r.w(0x7da0+256*b+k,k)
+        r.w(addr+256*b+k,k)
     boot(r,b,0x83)
     command(r,1)
-    assert read_sram(r,0x7da0+256*a,96) == new
+    assert read_sram(r,addr+256*a,96) == new
     command(r,3)
     boot(r,a,0x83)
-    print("PASS v6 interruption, fallback and clone",a,version)
+    print(f"PASS v{target} interruption, fallback and clone",a,version)
 
 
 def review(r):
@@ -405,7 +415,9 @@ if __name__ == "__main__":
         for side in range(2):
             exercise(driver(Path(folder)),side)
             for total in (450,552,576,594,612):
-                span_migration(driver(Path(folder)),side,total)
+                tail_migration(driver(Path(folder)),side,total,6)
+            for total in (450,552,576,594,612,630):
+                tail_migration(driver(Path(folder)),side,total,7)
             for total in (450,552,576,594):
                 flip_migration(driver(Path(folder)),side,total)
             for version in (1,2,3):

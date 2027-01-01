@@ -54,7 +54,8 @@ def verify():
     cases += json.loads(Path("test/three_cases.json").read_text())
     cases += json.loads(Path("test/flip_cases.json").read_text())
     cases += json.loads(Path("test/span_cases.json").read_text())
-    assert len(cases) == 378
+    cases += json.loads(Path("test/turn_cases.json").read_text())
+    assert len(cases) == 396
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -134,7 +135,14 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 360:
+        if i >= 378:
+            # A shared opening leaves both horizontal and upright finishes.
+            # Neither orientation is required for credit.
+            prefix = list(map(tuple, case["route"][:min(2, len(q)-1)]))
+            assert {r[-1][2] & 1 for r in wins if list(r[:len(prefix)]) == prefix} == {0,1}, i
+            assert sum(map(bool,b)) >= 42
+            assert any(v & 4 and b[k-8] and b[k-16] for k,v in enumerate(b) if k >= 16)
+        elif i >= 360:
             # Long or short transitions between successive locks. Neither
             # is a requirement in play. The two starts use different columns.
             def span(route):

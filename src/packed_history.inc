@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert SPAN_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert TURN_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -93,6 +93,10 @@ ext_grade_ptr:
   cpy #SPAN_FIRST
   bcc :+
   jsr span_slot
+  bcc @span
+  sbc #TURN_FIRST
+  jmp @grade
+@span:
   sec
   sbc #SPAN_FIRST
   jmp @grade
@@ -146,20 +150,25 @@ packed_active:
   cmp #PUZ_PLUS
   bcc ext_active
   lda sram_active_version
+  cmp #SRAM_TURN
+  bcs ext_active
+  cpy #TURN_FIRST
+  bcs blank_grades
   cmp #SRAM_SPAN
   bcs ext_active
   cpy #SPAN_FIRST
   bcs blank_grades
   cmp #SRAM_FLIP
-  bcs ext_active
+  bcs @active
   cpy #FLIP_FIRST
   bcs blank_grades
   cmp #SRAM_COMPACT
-  bcs ext_active
+  bcs @active
   cmp #SRAM_MORE_VERSION
   bcc blank_grades
   cpy #THREE_FIRST
   bcs blank_grades
+@active:
   jmp ext_active
 blank_grades:
   lda #<(ext_blank-PLUS_FIRST)
@@ -840,6 +849,10 @@ ext_high:
   cmp #PUZ_PLUS
   bcc @old
   lda sram_active_version
+  cmp #SRAM_TURN
+  bcs @old
+  cpy #TURN_FIRST
+  bcs @empty
   cmp #SRAM_SPAN
   bcs @old
   cpy #SPAN_FIRST
@@ -920,7 +933,11 @@ span_slot:
   lda #>SRAM_SPAN_A
   adc #0
   sta exp_ui_ptr+1
+  cpy #TURN_FIRST
   lda #<SRAM_SPAN_A
+  bcc :+
+  lda #<SRAM_TURN_A
+:
   sta exp_ui_ptr
   rts
 
@@ -931,6 +948,10 @@ ext_clock:
   bcc :+
   jsr span_slot
   tya
+  bcc @span
+  sbc #TURN_FIRST
+  jmp @scale
+@span:
   sec
   sbc #SPAN_FIRST
   jmp @scale

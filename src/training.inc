@@ -39,7 +39,17 @@ field_threshold:
   ora #2
 :
   tax
+  bcs @second
+  ; Beyond 128 plus cases the two shifts wrap back to offset zero.
+  lda exp_puz_idx
+  cmp #PLUS_FIRST+128
   bcc :+
+  lda field_times+4*FIELD_COUNT+$200,x
+  sta trn_best
+  lda field_times+4*FIELD_COUNT+$201,x
+  sta trn_best+1
+  rts
+@second:
   lda field_times+4*FIELD_COUNT+$100,x
   sta trn_best
   lda field_times+4*FIELD_COUNT+$101,x

@@ -7,20 +7,20 @@
 ;    $7900-$7AFF: Slot A extension (v2+)
 ;    $7B00-$7CFF: Slot B extension (v2+)
 ;    $7D00-$7D3F and $7E00-$7E3F: First lock and settled board
-;    $7D40-$7D9F and $7E40-$7E9F: Reserved, outside both CRCs
+;    $7D40-$7D9F and $7E40-$7E9F: Slot A/B Late Turn records (v7+)
 ;    $7DA0-$7DFF and $7EA0-$7EFF: Slot A/B Long Reach records (v6+)
 ;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 and later)
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–6)
+;    +$04:       Format version (1–7)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
-;                then in v3+ by 128 bytes and in v6+ by 96 more bytes
+;                then in v3+ by 128 bytes, then 96 bytes in v6 or 192 in v7
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -36,6 +36,10 @@ SRAM_MORE_VERSION = 3
 SRAM_COMPACT = 4
 SRAM_FLIP = 5
 SRAM_SPAN = 6
+SRAM_TURN = 7
+SRAM_TURN_A = $7D40
+SRAM_TURN_B = $7E40
+SRAM_TURN_SIZE = 96
 SRAM_SPAN_A = $7DA0
 SRAM_SPAN_B = $7EA0
 SRAM_SPAN_SIZE = 96
@@ -160,6 +164,12 @@ sram_hash:
   lda (ptr),y
   cmp #SRAM_SPAN
   bcc @done
+  ; v7 authenticates the contiguous $40..$FF tail. v6 starts at $A0.
+  ldy #<SRAM_SPAN_A
+  cmp #SRAM_TURN
+  bcc :+
+  ldy #<SRAM_TURN_A
+:
   lda ptr+1
   pha
   cmp #>SRAM_SLOT_B
@@ -168,7 +178,6 @@ sram_hash:
   sta ptr+1
   lda #1
   sta tmp2
-  ldy #<SRAM_SPAN_A
   jsr @pages
   pla
   sta ptr+1
@@ -204,8 +213,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -220,7 +229,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_SPAN+1
+  cpx #SRAM_TURN+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -300,25 +309,31 @@ sram_clone:
   lda (ptr),y
   sta sram_target_version
   cmp #SRAM_EXT_VERSION
-  bcc @done
+  bcs :+
+  jmp @done
+:
   cmp #SRAM_MORE_VERSION
   bcc @ext
   cmp #SRAM_SPAN
   bcc @more
-  ldy #SRAM_SPAN_SIZE-1
+  ldy #<SRAM_SPAN_A
+  cmp #SRAM_TURN
+  bcc :+
+  ldy #<SRAM_TURN_A
+:
   cpx #0
   bne @right
 @left:
-  lda SRAM_SPAN_A,y
-  sta SRAM_SPAN_B,y
-  dey
-  bpl @left
-  bmi @more
+  lda SRAM_SPAN_A & $FF00,y
+  sta SRAM_SPAN_B & $FF00,y
+  iny
+  bne @left
+  beq @more
 @right:
-  lda SRAM_SPAN_B,y
-  sta SRAM_SPAN_A,y
-  dey
-  bpl @right
+  lda SRAM_SPAN_B & $FF00,y
+  sta SRAM_SPAN_A & $FF00,y
+  iny
+  bne @right
 @more:
   ldy #127
   cpx #0
@@ -662,11 +677,39 @@ sram_span_target:
 @done:
   rts
 
+sram_turn_target:
+  jsr sram_span_target
+  lda sram_target_version
+  cmp #SRAM_TURN
+  bcs @done
+  lda #SRAM_TURN
+  sta sram_target_version
+  ldx sram_target
+  lda #0
+  ldy #SRAM_TURN_SIZE-1
+  cpx #0
+  bne @right
+@left:
+  sta SRAM_TURN_A,y
+  dey
+  bpl @left
+  rts
+@right:
+  sta SRAM_TURN_B,y
+  dey
+  bpl @right
+@done:
+  rts
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #TURN_FIRST
+  bcc :+
+  jmp sram_turn_target
+:
   cmp #SPAN_FIRST
   bcc :+
   jmp sram_span_target

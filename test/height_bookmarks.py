@@ -31,7 +31,7 @@ def check():
 
 def cpu_scratch():
     # Both planner pages and the seventh-drop review share space with
-    # save storage on other screens. Run both planners on a full v3 file.
+    # save storage on other screens. Run both planners on a full v7 file.
     from emu import Rom
     from mmc1_sram import read_sram, verify_slot
     r = Rom("build/medschool.nes","build/medschool.labels")
@@ -39,7 +39,7 @@ def cpu_scratch():
     write_sram(r,0x6000,image)
     r.start_game(12,1,27,37,mode=3,level2=12,speed2=1,boards=0,nocopro=True)
     base = active_slot_base(r)
-    verify_slot(r,base,version=6)
+    verify_slot(r,base,version=7)
     r.step(0,900)
     for i in range(2):
         assert r.r(f'P{i+1}::pidx') >= 3
@@ -49,9 +49,9 @@ def cpu_scratch():
     assert read_sram(r,0x7f00,256) == image[0x1f00:]
     cold = picker(profile(r))
     assert active_slot_base(cold)==base
-    verify_slot(cold,base,version=6)
-    assert b"630/630" in nt(cold,NT0)
-    print('PASS both review pages untouched by CPU and v6 cold reload')
+    verify_slot(cold,base,version=7)
+    assert b"648/648" in nt(cold,NT0)
+    print('PASS both review pages untouched by CPU and v7 cold reload')
 
 
 if __name__ == '__main__':

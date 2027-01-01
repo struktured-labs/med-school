@@ -116,22 +116,31 @@ saved_case:
   bcc @done
   cmp #MORE_FIRST+1
   bcs :+
-  adc #4*FIELD_SET
+  adc #5*FIELD_SET
   rts
 :
+  ; Later files advance in RAM and count backwards on disk.
   cmp #THREE_FIRST+1
-  bcc @done
+  bcs :+
+  adc #FIELD_SET
+  rts
+:
   cmp #FLIP_FIRST+1
   bcs :+
-  sbc #2*FIELD_SET-1
+  sbc #FIELD_SET-1
   rts
 :
   cmp #SPAN_FIRST+1
   bcs :+
-  sbc #4*FIELD_SET-1
+  sbc #3*FIELD_SET-1
   rts
 :
-  sbc #6*FIELD_SET
+  cmp #TURN_FIRST+1
+  bcs :+
+  sbc #5*FIELD_SET-1
+  rts
+:
+  sbc #7*FIELD_SET
 @done:
   rts
 
@@ -141,23 +150,31 @@ plus_decode:
   cmp #199
   bcs @old
   cmp #181
-  bcs @done
+  bcc :+
+  sbc #FIELD_SET
+  rts
+:
   cmp #163
   bcc :+
-  adc #2*FIELD_SET-1
+  adc #FIELD_SET-1
   rts
 :
   cmp #145
   bcc :+
-  adc #4*FIELD_SET-1
+  adc #3*FIELD_SET-1
   rts
 :
   cmp #127
+  bcc :+
+  adc #5*FIELD_SET-1
+  rts
+:
+  cmp #109
   bcc @done
-  adc #6*FIELD_SET-1
+  adc #7*FIELD_SET-1
   rts
 @old:
-  sbc #4*FIELD_SET
+  sbc #5*FIELD_SET
 @done:
   rts
 
@@ -241,6 +258,7 @@ skip:
   count_marks THREE_FIRST
   count_marks FLIP_FIRST
   count_marks SPAN_FIRST
+  count_marks TURN_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0

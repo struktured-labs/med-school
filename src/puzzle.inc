@@ -665,8 +665,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -682,6 +682,7 @@ puz_label:
 @order: .byte "TRADE PLACES",0
 @flip: .byte "COLOR FLIP  ",0
 @span: .byte "LONG REACH  ",0
+@turn: .byte "LATE TURN   ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1454,6 +1455,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #TURN_FIRST
+  bcs @boundarySet
+  ldx #TURN_FIRST
   cpy #SPAN_FIRST
   bcs @boundarySet
   ldx #SPAN_FIRST
@@ -1497,7 +1501,9 @@ puz_search_run:
 @highNew:
   lda (exp_ui_ptr),y
   and #$70
-  beq @found
+  bne :+
+  jmp @found
+:
   next_ext @highNew
 @highBetter:
   lda (exp_ui_ptr),y
