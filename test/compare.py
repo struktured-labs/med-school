@@ -28,7 +28,9 @@ class Bot:
                 self.seq += [0] * self.rng.randint(1, 3)
         return self.seq.pop(0)
     def greedy_inp(self, g):
-        if g.state != M.FALL:
+        # Throw frames ignore shifts and rotations. Keep the whole plan
+        # until the first controllable frame of this capsule.
+        if g.state != M.FALL or g.throw:
             self.plan_for = None
             return 0
         key = (g.pidx, g.locked, g.speedups)
@@ -72,7 +74,9 @@ def run_game(args):
     last_gf = r.r("ticks")
     stalls = 0
     while res["frames"] < maxf:
-        inp = bot.greedy_inp(g) if style == "greedy" else bot.random_inp()
+        # Keep an input queued until the ROM actually takes a gameplay tick.
+        if not stalls:
+            inp = bot.greedy_inp(g) if style == "greedy" else bot.random_inp()
         r.step(inp)
         gf = r.r("ticks")
         if gf == last_gf:
@@ -83,7 +87,10 @@ def run_game(args):
         stalls = 0
         last_gf = gf
         used = r.r("P1::dbg_inp")
+        falling = g.state == M.FALL
         g.frame(used)
+        if falling and g.state == M.CHECK:
+            res["locks"] += 1
         a, b = rom_snap(r), g.snapshot()
         res["frames"] += 1
         if a != b:

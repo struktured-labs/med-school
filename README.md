@@ -4,7 +4,7 @@ A clean-room falling-capsule puzzle for real NES hardware (MMC1, 256 KB PRG, 8 K
 
     make            # build/medschool.nes (music on)
     make variants   # build stock, pastel, silent and copro. Check headers and report free PRG bytes by bank.
-    .venv/bin/python tools/check_release.py    # 44 headless checks, logs and smoke images in build/checks
+    .venv/bin/python tools/check_release.py    # headless checks, logs and smoke images in build/checks
     .venv/bin/python test/variant_saves.py     # shared save and copro payload
     .venv/bin/python test/compare.py 1000 12   # ROM vs reference, frame by frame
     test/shots.sh 1 1                          # fceux under a private Xvfb -> shots/
@@ -1139,8 +1139,12 @@ shows live germ counts and the lines cleared so far. It waits for pieces
 to settle before judging stack height or suggesting a move for that
 bottle. The other bottle still gets its own analysis if it is ready.
 For a matching pair, TUCK: STACK RED IN COL 5 means to stand the pair
-upright and slide under the roof into column 5. The chart favors an
-open clear when one is available.
+upright and slide under the roof into column 5. TUCK: RED PAIR IN 5-6
+means to slide the pair in flat across those two columns. The chart
+checks for support under either half and favors an open clear when
+one is available. The chart checks how many ticks remain before the
+next automatic drop. It allows one shift followed by one turn per tick.
+This is a reach estimate. A held direction can repeat more slowly.
 If both necks are crowded, the chart flags the blocked one first,
 then the taller stack. When both players have incoming junk, the chart
 reports the larger batch. Ties go to P1.

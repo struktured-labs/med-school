@@ -185,6 +185,22 @@ puz_moves: .res 1         ; successful NORMAL shifts and turns less minimum cost
 .endmacro
 
 ; ------------------------------------------------------------- players
+; Both play and the pause chart read the same fall interval.
+; X selects a bottle. Bank 3 cannot call the bank 0 routine directly.
+.macro read_fall_threshold
+  .local ready
+  ldy P1::speed,x
+  lda P1::speedups,x
+  clc
+  adc speed_base,y
+  cmp #81
+  bcc ready
+  lda #80
+ready:
+  tay
+  lda gravity_tab,y
+.endmacro
+
 .scope P1
   PNUM = 0
   board = board1

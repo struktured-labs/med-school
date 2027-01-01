@@ -580,16 +580,7 @@ init_capsule:
 ; Prediction and actual gravity use the same player offset in X.
 ; Y is scratch. Both callers compare A with their own elapsed ticks.
 fall_threshold:
-  ldy speed,x
-  lda speedups,x
-  clc
-  adc speed_base,y
-  cmp #81
-  bcc :+
-  lda #80
-:
-  tay
-  lda gravity_tab,y
+  read_fall_threshold
   rts
 .endif
 

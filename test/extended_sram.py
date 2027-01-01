@@ -72,10 +72,10 @@ SLOTS = SLOT_A, SLOT_B
 EXT = 0x7900, 0x7b00
 
 
-def driver(tmp):
+def driver(tmp, harness=HARNESS):
     src = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
                                                  ".word nmi, extension_reset, irq")
-    (tmp/"driver.s").write_text(src+HARNESS)
+    (tmp/"driver.s").write_text(src+harness)
     subprocess.run(["ca65","-g","-I","src","-I",".","-D","PASTEL=0","-D","AUDIO=1",
                     tmp/"driver.s","-o",tmp/"driver.o"],check=True)
     subprocess.run(["ld65","-C","src/mmc1.cfg",tmp/"driver.o","build/audio.o",

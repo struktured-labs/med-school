@@ -57,6 +57,7 @@ F_WTYPE  = 7                ; 0 stable, 1 buried, 2 choked, 3 neck danger, 4 nec
 F_WDEPTH = 8
 F_COMBO  = 9                ; 0 none, 1 pair, 2 row, 3 stack, 4 cross, 5 chain
                           ; $80/$81 flat/upright pair clear, $82..85 live pattern, $86/$87 upright double/chain, $7F tuck
+PC_TUCK_FLAT = $7D
 PC_TUCK_PAIR = $7E
 PC_TUCK = $7F              ; reachable but below every open clear
 F_CC     = 10
@@ -623,27 +624,68 @@ pc_turns = pc_t4
 pc_changed = pc_t5
 pc_bits = pc_t6
 pc_depth = pc_t7
+pc_window = pc_buf+23      ; active ticks remaining on this row
+pc_period = pc_buf+22      ; ticks on a new row, including its landing tick
 pc_pose = pc_left           ; [4] reuses the later row scan's bounds and counts
 .assert pc_vert = pc_pose+3, error, "chart pose masks"
 
-; One lateral step either way, or a turn from either perpendicular
-; pose. Only keep anchors where the whole pair fits.
-.macro pc_expand turn, legal
+; One tick can shift once and then rotate once. Keep all four
+; shifted masks intact until both turn directions are computed.
+; The masks bound travel by gravity, without predicting held keys.
+.macro pc_shift turn, legal
   lda pc_pose+turn
   asl
   sta pc_bits
   lda pc_pose+turn
   lsr
   ora pc_bits
-  ora pc_turns
   ora pc_pose+turn
   and legal
+  pc_keep turn
+.endmacro
+
+.macro pc_keep turn
   cmp pc_pose+turn
   beq :+
   sta pc_pose+turn
   inc pc_changed
 :
 .endmacro
+
+pc_step_poses:
+  lda #0
+  sta pc_changed
+  pc_shift 0, pc_flat
+  pc_shift 2, pc_flat
+  pc_shift 1, pc_up
+  pc_shift 3, pc_up
+  lda pc_pose
+  ora pc_pose+2
+  and pc_up
+  sta pc_bits
+  lda pc_pose+1
+  ora pc_pose+3
+  sta pc_turns
+  ; A horizontal turn kicks left only if its original anchor failed.
+  lda pc_flat
+  eor #$FF
+  and pc_turns
+  lsr
+  ora pc_turns
+  and pc_flat
+  sta pc_turns
+  .repeat 2, i
+    lda pc_pose+2*i
+    ora pc_turns
+    pc_keep 2*i
+    lda pc_pose+2*i+1
+    ora pc_bits
+    pc_keep 2*i+1
+  .endrepeat
+  lda pc_changed
+  rts
+.delmacro pc_shift
+.delmacro pc_keep
 
 pc_paths:
   lda pc_pl
@@ -707,6 +749,19 @@ pc_paths:
 :
   dex
   bpl @ledges
+  ; Gravity runs before shift and rotation. After a successful
+  ; descent the player still has the same tick to act.
+  ldx pc_depth
+  read_fall_threshold
+  tay
+  iny
+  sty pc_period
+  sec
+  sbc P1::pcnt,x
+  bcs :+
+  lda #0
+:
+  sta pc_window
   ldy pc_depth
   lda P1::px,y
   tax
@@ -744,27 +799,16 @@ pc_paths:
     and pc_flat+(i & 1)
     sta pc_pose+i
   .endrepeat
-@spread:
-  lda #0
-  sta pc_changed
-  ; Include x-1 from upright: a left kick, or a turn then a slide.
-  lda pc_pose+1
-  ora pc_pose+3
-  sta pc_turns
-  lsr
-  ora pc_turns
-  sta pc_turns
-  pc_expand 0, pc_flat
-  pc_expand 2, pc_flat
-  lda pc_pose
-  ora pc_pose+2
-  sta pc_turns
-  pc_expand 1, pc_up
-  pc_expand 3, pc_up
-  lda pc_changed
+  lda pc_window
   beq @save
-  jmp @spread
+@spread:
+  jsr pc_step_poses
+  beq @save                  ; no new reachable poses
+  dec pc_window
+  bne @spread
 @save:
+  lda pc_period
+  sta pc_window
   ; In poses 0 and 1 the anchor holds A. In 2 and 3 it holds B.
   ; A flat pair also reaches one column to the right of its anchor.
   ldx pc_depth
@@ -813,7 +857,6 @@ pc_paths:
   jmp @row
 :
   jmp pc_pairs
-.delmacro pc_expand
 pc_path_bit: .byte 1,2,4,8,16,32,64,128
 
 ; A roof can hide a stack below the first occupied cell. Check the
@@ -928,6 +971,7 @@ pc_pair_min = pc_t1
 pc_pair_x = pc_t2
 pc_pair_base = pc_t3
 pc_pair_run = pc_t4
+pc_pair_depth = pc_t5
 
 pc_pair_height:
   lda pc_h,x
@@ -1102,11 +1146,7 @@ pc_pairs:
   cpx #7
   beq @roof
   ; The taller of the two columns stops a flat pair.
-  lda pc_h,x
-  cmp pc_h+1,x
-  bcs :+
-  lda pc_h+1,x
-:
+  jsr pc_pair_height
   cmp #16
   bcs @next
   eor #15
@@ -1116,39 +1156,7 @@ pc_pairs:
   lda pc_buf,y
   and pc_path_bit,x
   beq @next
-  jsr @index
-  sty pc_pair_base
-  lda #0
-  sta pc_pair_run
-@left:
-  tya
-  and #7
-  beq @right
-  dey
-  lda (ptr),y
-  and #3
-  cmp pc_pair_color
-  bne @right
-  inc pc_pair_run
-  bne @left
-@right:
-  ldy pc_pair_base
-  iny
-@extend:
-  tya
-  and #7
-  cmp #7
-  beq @test
-  iny
-  lda (ptr),y
-  and #3
-  cmp pc_pair_color
-  bne @test
-  inc pc_pair_run
-  bne @extend
-@test:
-  lda pc_pair_run
-  cmp #2
+  jsr @match_row
   bcc @next
   lda #$80
 @found:
@@ -1198,6 +1206,86 @@ pc_pairs:
 @prev:
   dex
   bpl @shaft
+  ; A flat pair can slip below the taller column. Search only
+  ; below that roof, never above the current capsule or in midair.
+  ldx #6
+@tunnel:
+  jsr pc_pair_height
+  cmp #2
+  bcc @previous
+  sta pc_pair_base
+  lda #17                    ; first anchor one row below the roof
+  sec
+  sbc pc_pair_base
+  cmp pc_pair_min
+  bcs @try
+  lda pc_pair_min
+@try:
+  sta pc_pair_depth
+  tay
+  lda pc_buf,y
+  and pc_path_bit,x
+  beq @descend
+  cpy #15
+  beq @supported
+  iny
+  jsr @index
+  lda (ptr),y
+  iny
+  ora (ptr),y
+  beq @descend
+@supported:
+  ldy pc_pair_depth
+  jsr @match_row
+  bcc @descend
+  lda #PC_TUCK_FLAT
+  jmp @found
+@descend:
+  lda pc_pair_depth
+  clc
+  adc #1
+  cmp #16
+  bcc @try
+@previous:
+  dex
+  bpl @tunnel
+  rts
+
+; Y = row, X = left anchor. Both halves contribute to the run.
+@match_row:
+  jsr @index
+  sty pc_pair_base
+  lda #0
+  sta pc_pair_run
+@left:
+  tya
+  and #7
+  beq @right
+  dey
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @right
+  inc pc_pair_run
+  bne @left
+@right:
+  ldy pc_pair_base
+  iny
+@extend:
+  tya
+  and #7
+  cmp #7
+  beq @test
+  iny
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @test
+  inc pc_pair_run
+  bne @extend
+@test:
+  lda pc_pair_run
+  cmp #2
   rts
 
 ; A = anchor row, X = column. Carry set for a reachable upright clear.
@@ -2055,38 +2143,28 @@ pc_combo_text:
   lda #S_AVOID
   bne pc_emit_done
 @normal:
+  ; Two-column cues also name the adjacent column. Single-column
+  ; cues ignore pc_b. Ranks $7D..$81 have distinct cue strings.
+  ldy pc_a
+  iny
+  sty pc_b
   lda pc_rec+F_CCOL,x
   bpl :+
-  ldy pc_a
-  iny
-  sty pc_b
   lda #S_PARALLEL
-  jmp pc_emit_done
+  bne pc_emit_done
 :
   lda pc_rec+F_COMBO,x
-  cmp #PC_TUCK_PAIR
-  bne :+
-  lda #S_TUCK_PAIR
-  jmp pc_emit_done
-:
-  cmp #PC_TUCK
-  bne :+
-  lda #S_TUCK
-  jmp pc_emit_done
-:
-  cmp #$80
-  bne :+
-  ldy pc_a
-  iny
-  sty pc_b
-  lda #S_FLAT_PAIR
-  jmp pc_emit_done
-:
-  cmp #$81
-  bne :+
-  lda #S_UP_PAIR
-  jmp pc_emit_done
-:
+  cmp #PC_TUCK_FLAT
+  bcc @pattern
+  cmp #$82
+  bcs @pattern
+  tay
+  lda @cue-PC_TUCK_FLAT,y
+  bne pc_emit_done
+@cue:
+  .byte S_TUCK_FLAT, S_TUCK_PAIR, S_TUCK, S_FLAT_PAIR, S_UP_PAIR
+  .assert *-@cue = $82-PC_TUCK_FLAT, error, "chart cue count"
+@pattern:
   and #$7F
   clc
   adc #S_NOCOMBO
@@ -2311,7 +2389,7 @@ pc_advice:
   beq @chain
   cmp #$87
   beq @chain
-  cmp #PC_TUCK_PAIR
+  cmp #PC_TUCK_FLAT
   bcs @clear
   cmp #2
   bcc :+

@@ -514,6 +514,176 @@ def test_tucked_pairs():
     print("PASS upright tucks below two-cell roofs, one-cell slit blocks entry")
 
 
+def test_flat_tucks():
+    # The outside half slides under a blue roof to meet two red germs.
+    # A ledge below either half is enough. With neither support, the
+    # capsule can visit the same square but must fall past the match.
+    for mode, side in ((0, 0), (2, 0), (2, 1)):
+        r = boot(mode, 9)
+        p = f"P{side+1}::"
+        initial = r.nes.save()
+
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        for key, x, roof, end in ((1, 4, 5, 6), (2, 2, 2, 0)):
+            for y, support, sealed in ((15, None, False), (13, x, False),
+                                       (13, x+1, False), (13, None, False),
+                                       (15, None, True)):
+                r.nes.load(initial)
+                b = Board().put(y-1, roof, V(BLUE))
+                for col in (end, end+1):
+                    b.put(y, col, V(RED))
+                if support is not None:
+                    b.put(y+1, support, V(YELLOW))
+                if sealed:
+                    b.put(y, roof, V(YELLOW))
+                install(r, side, b)
+                if mode:
+                    install(r, 1-side, clean())
+                for _ in range(40):
+                    if r.r(p+"py") == y:
+                        break
+                    tap(4)
+                assert r.r(p+"py") == y
+                start = r.r(p+"vcount")
+                frozen = gameplay(r)
+                pause(r, p2=bool(side))
+                wait_done(r)
+                rows = text(r)
+                pause(r)
+                assert gameplay(r) == frozen
+                tap(key)
+                assert r.r(p+"px") == (3 if sealed else x)
+                for _ in range(12):
+                    tap(4)
+                    if r.r(p+"state") != 1:
+                        break
+                tap(0)
+                tap(0)
+                clear = not sealed and (y == 15 or support is not None)
+                assert start - r.r(p+"vcount") == (2 if clear else 0)
+                cue = f"TUCK: RED PAIR IN {x+1}-{x+2}"
+                assert (rows[13+6*side] == cue) == clear, rows
+                assert (rows[22] == f"RX: P{side+1} CLEAR SETUP") == clear, rows
+    print("PASS flat tucks on floor and ledges, blocked and unsupported gaps")
+
+
+def test_last_slide():
+    # Only the floor permits this slide. The final tick first tries
+    # gravity, so the identical RIGHT tap then locks short of the gap.
+    from medsim import GRAVITY_TABLE, SPEED_BASE
+    for mode, side in ((0, 0), (2, 0), (2, 1)):
+        r = boot(mode, 9)
+        p = f"P{side+1}::"
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        install(r, side, Board().put(14,5,V(BLUE)).put(15,6,V(RED)).put(15,7,V(RED)))
+        if mode:
+            install(r, 1-side, clean())
+        for _ in range(40):
+            if r.r(p+"py") == 14:
+                break
+            tap(4)
+        # With one row left the forced fall succeeds. The player
+        # can still shift on that very tick, even at maximum speed.
+        above = r.nes.save()
+        r.w(r.L[p+"speed"], 2)
+        r.w(r.L[p+"speedups"], 49)
+        pause(r)
+        wait_done(r)
+        assert text(r)[13+6*side] == "TUCK: RED PAIR IN 5-6"
+        pause(r)
+        tap(1)
+        assert (r.r(p+"px"), r.r(p+"py")) == (4, 15)
+        # At the floor the clear is now inevitable without further input.
+        pause(r)
+        wait_done(r)
+        assert text(r)[13+6*side] == "TUCK: RED PAIR IN 5-6"
+        pause(r)
+        for _ in range(4):
+            tap(0)
+        assert r.r(p+"vcount") == 1
+        r.nes.load(above)
+        for _ in range(2):
+            tap(4)
+            if r.r(p+"py") == 15:
+                break
+        assert r.r(p+"py") == 15 and not r.r(p+"pcnt")
+        floor = r.nes.save()
+        for speed, boosts in ((0, 0), (1, 4), (2, 48), (2, 49)):
+            threshold = GRAVITY_TABLE[SPEED_BASE[speed]+boosts]
+            for left in range(min(1, threshold), -1, -1):
+                r.nes.load(floor)
+                r.w(r.L[p+"speed"], speed)
+                r.w(r.L[p+"speedups"], boosts)
+                for _ in range(threshold-left):
+                    tap(0)
+                assert r.r(p+"pcnt") == threshold-left
+                before = gameplay(r)
+                pause(r, p2=bool(side))
+                wait_done(r)
+                rows = text(r)
+                pause(r)
+                assert gameplay(r) == before
+                tap(1)
+                assert r.r(p+"px") == 3+left
+                for _ in range(5):
+                    tap(4)
+                assert r.r(p+"vcount") == (1 if left else 3)
+                assert (rows[13+6*side] == "TUCK: RED PAIR IN 5-6") == bool(left), (side, speed, boosts, left, rows)
+                assert (rows[22] == f"RX: P{side+1} CLEAR SETUP") == bool(left), rows
+    print("PASS last legal slide and automatic lock on both controllers")
+
+
+def test_chart_travel():
+    # At the ledge, shift + turn fits in a single tick. A second
+    # column needs another shift before gravity locks the pair.
+    from medsim import GRAVITY_TABLE, SPEED_BASE
+    for mode, side in ((0, 0), (2, 0), (2, 1)):
+        r = boot(mode, 9)
+        p = f"P{side+1}::"
+        initial = r.nes.save()
+
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        for x in (4, 5, 6):
+            r.nes.load(initial)
+            b = Board().column(x, [V(RED), V(RED)])
+            for col in range(3, x):
+                b.put(14, col, V(BLUE))
+            install(r, side, b)
+            if mode:
+                install(r, 1-side, clean())
+            for _ in range(40):
+                if r.r(p+"py") == 13:
+                    break
+                tap(4)
+            assert r.r(p+"py") == 13 and not r.r(p+"pcnt")
+            state = r.nes.save()
+            limit = GRAVITY_TABLE[SPEED_BASE[r.r(p+"speed")]]
+            for ticks in (2*(x-3)-1, x-4):
+                r.nes.load(state)
+                r.step(0, limit-ticks)
+                pause(r, p2=bool(side))
+                wait_done(r)
+                rows = text(r)
+                pause(r)
+                tap(0x81)
+                for _ in range(x-4):
+                    tap(0)
+                    tap(1)
+                r.step(0, 5)
+                hit = ticks >= x-3
+                assert r.r(p+"lines") == int(hit)
+                assert r.r(p+"vcount") == x-3 + (0 if hit else 2)
+                assert (rows[13+6*side] == f"STACK RED PAIR IN COL {x+1}") == hit, rows
+                assert (rows[22] == f"RX: P{side+1} CLEAR SETUP") == hit, rows
+    print("PASS shift and turn together, one and two tick travel limits")
+
+
 def test_same_color_clears():
     from puzzle_mode import steer_and_drop
     r = boot(seed_hi=9)
@@ -1423,6 +1593,9 @@ if __name__ == "__main__":
         test_trapped_colors()
         test_tunnel_stack()
         test_tucked_pairs()
+        test_flat_tucks()
+        test_last_slide()
+        test_chart_travel()
         test_same_color_clears()
         test_upright_forecast()
         test_adjacent_stacks()
