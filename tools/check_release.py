@@ -13,13 +13,13 @@ LOGS = ROOT / "build" / "checks"
 # Start the longest checks first. Keep all checks independent, including
 # after a failure, so one bad menu assertion can't hide a gameplay failure.
 CHECKS = """
-puzzle_mode still builtin_cpu cpu_vs_controller music_banks mirror tuck_cues cpu_random
+puzzle_mode chart_poses still builtin_cpu cpu_vs_controller music_banks mirror tuck_cues cpu_random
 study_board endurance pulse on_call chief_rounds drop_review
 fellowship overtime zero_waste pause_commentary puzzle_draws
 training_mode menu_music menu_fast_scroll preset_status coach_compare
 attract_demo link_lab lv20_cutscene finals skill_paths personal_best variant_saves
 tail_history height_history three_history flip_history compact_history height_bookmarks angles_history order_history flank_history extended_sram mmc1_sram menu_cursor menu_sfx pause_music democheck smoke
-leaderboards solo_run puzzle_lines spawn_input ramrand lock_visible trophy_lag menu_mode_keep chart_poses
+leaderboards solo_run puzzle_lines spawn_input ramrand lock_visible trophy_lag menu_mode_keep
 """.split()
 
 

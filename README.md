@@ -1144,7 +1144,7 @@ means to slide the pair in flat across those two columns. The chart
 checks for support under either half and favors an open clear when
 one is available. The chart checks how many ticks remain before the
 next automatic drop. It allows one shift followed by one turn per tick.
-It estimates travel on one pad in two-tick steps, allowing time to
+It estimates travel on one pad in two- and three-tick steps, allowing time to
 release a button before repeating it. Longer moves can still depend on
 tap timing. Solo play also accepts alternating taps on the two pads.
 If both necks are crowded, the chart flags the blocked one first,

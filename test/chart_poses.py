@@ -1,4 +1,4 @@
-"""Compare one and two ticks of assembled chart movement with fresh pad presses in medsim."""
+"""Compare one to three ticks of assembled chart movement with fresh pad presses in medsim."""
 from pathlib import Path
 import random
 import sys
@@ -40,12 +40,17 @@ pose_loop:
   dex
   bpl @load
   lda $7807
+  cmp #3
+  beq @triple
   cmp #2
   beq @double
   jsr pc_step_poses
   jmp @read
 @double:
   jsr pc_two_ticks
+  jmp @read
+@triple:
+  jsr pc_three_ticks
 @read:
   ldx #3
 @save:
@@ -60,18 +65,21 @@ TAPS = [d | t for d in (0, sim.LEFT, sim.RIGHT) for t in (0, sim.A, sim.B)]
 
 
 def reference(game, x, orientation):
-    first, second = [0] * 4, [0] * 4
-    for a in TAPS:
-        game.x, game.y, game.o = x, 13, orientation
-        game.cnt = game.das = game.prev = 0
-        game.frame(a)
-        first[game.o] |= 1 << game.x
-        after = game.x, game.o, game.cnt, game.das, game.prev
-        for b in TAPS:
-            game.x, game.o, game.cnt, game.das, game.prev = after
-            game.frame(b)
-            second[game.o] |= 1 << game.x
-    return first, second
+    # Keep button history in the frontier. Identical pose and pad
+    # states have the same continuations, so expand each only once.
+    frontier = {(x, orientation, 0, 0, 0)}
+    for _ in range(3):
+        after = set()
+        masks = [0] * 4
+        for state in frontier:
+            for key in TAPS:
+                game.y = 13
+                game.x, game.o, game.cnt, game.das, game.prev = state
+                game.frame(key)
+                masks[game.o] |= 1 << game.x
+                after.add((game.x, game.o, game.cnt, game.das, game.prev))
+        yield masks
+        frontier = after
 
 
 def check(r):
@@ -100,7 +108,7 @@ def check(r):
                         actual = r.ram(0x7802, 4)
                         assert actual == expected, (ticks, row, top, orientation, x, actual, expected)
                     count += 1
-    print("PASS", count, "positions against", count*(9+81), "one and two tick inputs")
+    print("PASS", count, "positions against", count*(9+81+729), "one to three tick inputs")
 
 
 if __name__ == "__main__":

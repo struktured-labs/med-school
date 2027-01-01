@@ -794,6 +794,35 @@ pc_two_ticks:
   and pc_flat,y
   rts
 
+; A three-tick route must survive both ways of grouping the taps.
+; In particular, if a low ceiling forces a turn in place first,
+; the last two ticks cannot both be RIGHT. Save the 2+1 result
+; on the stack while evaluating 1+2 from the same starting masks.
+pc_three_ticks:
+  jsr pc_two_ticks
+  beq @done
+  jsr pc_step_poses
+  ldx #3
+@save:
+  lda pc_pose,x
+  pha
+  lda pc_start_pose,x
+  sta pc_pose,x
+  dex
+  bpl @save
+  jsr pc_step_poses
+  jsr pc_two_ticks
+  ldx #0
+@both:
+  pla
+  and pc_pose,x
+  sta pc_pose,x
+  inx
+  cpx #4
+  bne @both
+@done:
+  rts
+
 pc_paths:
   lda pc_col
   cmp #8
@@ -962,8 +991,15 @@ pc_paths_row:
   jsr pc_step_poses
   jmp @save
 :
+  and #1
+  beq @even
+  jsr pc_three_ticks
+  dec pc_window
+  jmp @subtract
+@even:
   jsr pc_two_ticks
   beq @save                  ; no new reachable poses
+@subtract:
   lda pc_window
   sec
   sbc #2

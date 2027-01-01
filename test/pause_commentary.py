@@ -637,6 +637,46 @@ def test_last_slide():
     print("PASS last legal slide and automatic lock on both controllers")
 
 
+def test_shaft_exit():
+    # Drop upright through column 3. The roof forces a turn in place
+    # before either shift, so RIGHT needs a release on the third tick.
+    from medsim import GRAVITY_TABLE, SPEED_BASE
+    for mode, side in ((0, 0), (2, 0), (2, 1)):
+        r = boot(mode, 9)
+        p = f"P{side+1}::"
+
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        b = Board().put(15, 6, V(RED)).put(15, 7, V(RED))
+        for x in (1, 3, 4, 5):
+            b.put(14, x, V(BLUE))
+        install(r, side, b)
+        if mode:
+            install(r, 1-side, clean())
+        tap(0x82)
+        for _ in range(40):
+            if r.r(p+"py") == 15:
+                break
+            tap(4)
+        assert [r.r(p+field) for field in ("px", "py", "po", "pcnt")] == [2, 15, 3, 0]
+        floor = r.nes.save()
+        for ticks, keys in ((3, (64, 1, 1)), (4, (64, 1, 0, 1))):
+            r.nes.load(floor)
+            r.step(0, GRAVITY_TABLE[SPEED_BASE[r.r(p+"speed")]] - ticks)
+            pause(r, p2=bool(side))
+            wait_done(r)
+            rows = text(r)
+            assert (rows[13+6*side] == "TUCK: RED PAIR IN 5-6") == (ticks == 4), rows
+            assert (rows[22] == f"RX: P{side+1} CLEAR SETUP") == (ticks == 4), rows
+            pause(r)
+            for key in keys:
+                tap(key)
+            r.step(0, 4)
+            assert r.r(p+"vcount") == (4 if ticks == 4 else 6)
+    print("PASS turn before sliding out of a shaft on both ports")
+
+
 def test_chart_travel():
     # At the ledge, shift + turn fits in a single tick. A second
     # column needs another shift before gravity locks the pair.
@@ -1638,6 +1678,7 @@ if __name__ == "__main__":
         test_tucked_pairs()
         test_flat_tucks()
         test_last_slide()
+        test_shaft_exit()
         test_chart_travel()
         test_same_color_clears()
         test_upright_forecast()
