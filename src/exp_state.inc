@@ -192,3 +192,17 @@ TRN_HISTORY = $7A00
 TRN_MIRROR_PAGE = 4
 trn_mirror = $785F ; 0 regular, 4 mirrored
 .assert $400 + $3D4 <= SRAM_SLOT_SIZE, error, "mirror grades outside slot"
+
+PUZ_FIELD = 16
+FIELD_COUNT = 18
+
+; Version 1 slots initialize these gaps to zero. Each side uses the
+; tail after lesson 85, plus 14 bytes following the revised clocks.
+SV_FIELD_LAST = $1B
+SV_FIELD_STREAK = $1C
+SV_FIELD_SOLVED = $1D
+FIELD_GRADE = $D4
+FIELD_HIGH = FIELD_GRADE + FIELD_COUNT
+FIELD_LOW = $72
+FIELD_TAIL = FIELD_HIGH + FIELD_COUNT
+.assert FIELD_TAIL + FIELD_COUNT-14 <= $100, error, "field times"

@@ -1,0 +1,78 @@
+"""Solve Fault Lines independently and time real controller paths in both modes."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+sys.path[:0] = ["test", "tools"]
+import gen_field
+from robot_times import fastest
+
+
+def calculate(cases):
+    sources = [(i, r["board"], r["queue"]) for i,r in enumerate(cases,1)]
+    winners = [(i, [(tuple(route), None) for route in r['wins']]) for i,r in enumerate(cases,1)]
+    with tempfile.TemporaryDirectory(dir="build") as tmp:
+        binary = Path(tmp)/"robot"
+        subprocess.run(["g++", "-O3", "-std=c++17", "tools/robot_input.cpp",
+                        "-o", binary], check=True)
+        with subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              text=True) as search:
+            out = list(fastest(search, winners, sources, cases))
+            search.stdin.close()
+    assert len(out) == 18 and search.returncode == 0
+    return out
+
+
+def replay(cases, results):
+    from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_LEFT,
+                       BTN_RIGHT, BTN_A, nt, NT0)
+    from fellowship import frames
+    from mmc1_sram import verify_slot
+    for mode in (0, 1):
+        r = picker()
+        if mode:
+            r.press(BTN_START, gap=18)
+        for _ in range(3):
+            r.press(BTN_LEFT, gap=12)
+        assert b'FAULT LINES' in nt(r, NT0)
+        for i, (case, both) in enumerate(zip(cases, results)):
+            total, traces = both[mode]
+            r.press(BTN_RIGHT if i else BTN_A, gap=12)
+            for turn, keys in enumerate(traces):
+                wait_pair(r)
+                assert nt(r,NT0)[162:165] == str(i+253).encode(), i
+                assert r.nes[0x7813] == 16 and r.nes[0x7815] == i, (i,r.ram(0x7810,12))
+                if not turn:
+                    assert r.ram(0x400,128)==case['board'], i
+                assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9
+                for key in keys:
+                    r.step(key)
+                assert r.r("P1::state")==2, (i, mode, turn)
+            card = result(r)
+            assert frames(r) == total, (i, mode, frames(r), total)
+            assert str(253+i).encode() in card, (i,card)
+            assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
+            base = active_slot_base(r)
+            verify_slot(r, base)
+            start = base+0x300+mode*0x400
+            assert r.nes[start+0xd4+i]==0x86, i
+            assert r.nes[start+0xe6+i]==(total>>8)+2, i
+            assert r.nes[start+(0x72 if i<14 else 0xea)+i]==total%256, i
+            assert r.nes[base+0x1d+mode*0x900] == i+1
+            assert r.nes[base+0x1b]==i+1
+            assert not any(r.ram(base+0xc0+mode*0x900,252))
+            print('verified',mode,i+253,flush=True)
+
+
+if __name__ == "__main__":
+    cases = gen_field.verify()
+    results = calculate(cases)
+    times = [(a[0], b[0]) for a,b in results]
+    data = ''.join(f'{a} {b}\n' for a,b in times)
+    table = Path("src/field_frames.txt")
+    if "--write" in sys.argv:
+        table.write_text(data)
+    else:
+        assert data == table.read_text()
+        assert gen_field.generate(cases,times) == Path('src/field_data.inc').read_text()
+        replay(cases, results)

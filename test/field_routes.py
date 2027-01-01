@@ -1,0 +1,71 @@
+"""Play every Fault Lines win with pad inputs and compare the settled boards."""
+import subprocess
+import tempfile
+from pathlib import Path
+from field import gen_field
+from fellowship import frames
+from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_LEFT,
+                   BTN_RIGHT, BTN_A, BTN_B, BTN_SEL, nt, NT0, gp)
+
+
+def replay(search, cases, times, mode):
+    r = picker()
+    if mode:
+        r.press(BTN_START, gap=18)
+    for _ in range(3):
+        r.press(BTN_LEFT, gap=12)
+    for i, case in enumerate(cases):
+        r.press(BTN_RIGHT if i else BTN_A, gap=12)
+        initial = r.nes.save()
+        for path in case['wins']:
+            r.nes.load(initial)
+            b = case['board']
+            for pill, pose in zip(case['queue'],path):
+                wait_pair(r)
+                assert nt(r,NT0)[162:165] == str(i+253).encode(), i
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == i
+                occupied = ''.join('1' if v else '0' for v in b)
+                print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
+                keys = list(map(int,search.stdout.readline().split()))
+                assert keys
+                for key in keys:
+                    r.step(key)
+                assert r.r("P1::state") == 2
+                b, _, _ = gp.lock_capsule(b,pill,*pose)
+            card = result(r)
+            assert r.ram(0x400,128) == b and not gp.count_viruses(b)
+            assert b'MISSED' not in card and r.nes[0x781e] == 1
+            assert frames(r) >= times[i][mode]
+            grade = 5 + int(frames(r)*9 <= 10*times[i][mode])
+            assert r.nes[0x781f] == grade, (i,mode,path,card)
+            assert r.nes[active_slot_base(r)+0x3d4+mode*0x400+i] == grade+128
+        print(mode,i+253,len(case['wins']),flush=True)
+    # Cold boot on case 270 and wrap SELECT within the completed file.
+    r = picker(r.ram(0x6000,0x1800))
+    assert r.ram(0x7813,4) == [16,2,17,5]
+    screen = nt(r,NT0)
+    assert b'#270' in screen and b'18/270' in screen
+    r.press(BTN_SEL,gap=12)
+    assert b'ALL SOLVED' in nt(r,NT0)
+    r.press(BTN_RIGHT,gap=10)
+    assert r.nes[0x7813] == 14
+    r.press(BTN_RIGHT,gap=10)
+    r.press(BTN_RIGHT,gap=10)
+    assert r.nes[0x7813] == 0
+    r.press(BTN_A,gap=12)
+    wait_pair(r)
+    r = picker(r.ram(0x6000,0x1800))
+    assert r.nes[0x7813] == 0 and b'(!)' in nt(r,NT0)
+
+
+if __name__ == '__main__':
+    cases = gen_field.verify()
+    times = [tuple(map(int,l.split())) for l in Path('src/field_frames.txt').read_text().splitlines()]
+    with tempfile.TemporaryDirectory(dir='build') as tmp:
+        binary = Path(tmp)/'robot'
+        subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
+        with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as search:
+            for mode in (0,1):
+                replay(search,cases,times,mode)
+            search.stdin.close()
+    print('PASS',sum(len(r['wins']) for r in cases),'routes in both modes')

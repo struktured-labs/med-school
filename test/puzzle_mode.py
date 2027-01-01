@@ -103,7 +103,7 @@ def puzzle_records():
             if token & 128:
                 break
         endings.append(text)
-    pairs = source.split("puz_pairs:")[1].split("puz_spans:")[0]
+    pairs = source.split("puz_pairs:")[1].split(".segment")[0]
     numbers = [int(x) for x in re.findall(r"\d+", pairs)]
     assert len(numbers) == 256
     symbols = [bytes([i]) for i in range(128)]
@@ -1383,6 +1383,7 @@ def replay_buckets(recs, sols):
     tap(BTN_B)
     tap(BTN_RIGHT)
     tap(BTN_RIGHT)
+    tap(BTN_RIGHT)
     assert r.nes[0x7813] == 15
     selected = None
     for step in (0, 0, 1, 2, 3, 4):
@@ -1521,6 +1522,8 @@ def main():
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Clean Sweep
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Triple Play
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Hold Fire
+    r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Fault Lines
+    assert r.nes[0x7813] == 16
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Random
     assert r.nes[0x7813] == 14
     r.step(0, 6); r.press(BTN_A, hold=2, gap=8)

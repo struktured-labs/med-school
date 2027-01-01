@@ -455,7 +455,7 @@ use $4C0–$5BB in NORMAL and $420–$47F then $920–$9BB in STILL. Zero in the
 NORMAL for older profiles. Run `python test/still.py` to play all
 252 cases through the controller and check save isolation.
 
-Run `python test/robot_times.py` to enumerate all goal-valid routes,
+For the original 252, run `python test/robot_times.py` to enumerate all goal-valid routes,
 find the fastest inputs and play each winning benchmark on the ROM.
 The solver includes the throw, direction repeat, both rotations, gravity,
 settling and the lock tick. The columns in `src/robot_frames.txt` are
@@ -464,7 +464,24 @@ with `python test/robot_times.py --write`, rebuild and rerun the check.
 The asset builder packs both thresholds into two bytes per case in
 unused pattern slots. The game reads them while rendering is off.
 
-Puzzle has 252 cases in fourteen categories. Each has a distinct starting
+**Fault Lines, cases 253–270.** From the first category press LEFT three
+times. Use UP and DOWN to choose a row and LEFT or RIGHT to change the
+tier or case. SELECT finds the next unsolved case in this file. UP with
+SELECT goes back to your last attempt, even across files. Random and
+Daily keep their original pool.
+
+Clear every germ in two, three or four drops. Look for the color a linked
+half will land on after its partner disappears. Each board has multiple
+winning opening columns. You can use any clear within par.
+
+To verify these boards run `python test/field.py` and
+`python test/field_routes.py`. The first checks minimum par, losing
+openings, distinct winners and both fastest pad times. The second plays
+every winning route in both settings. After a board change, run
+`python test/field.py --write`, then `python tools/gen_field.py` and
+`make variants` before running both tests again.
+
+Puzzle has 270 cases in fifteen categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP
@@ -498,7 +515,9 @@ line shows the next case number for a regular set or Daily Dose.
 Random Case draws on confirmation. After case 6 in a regular
 set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, the card shows the next unsolved case number.
-RIGHT plays that case across tiers and categories. It wraps to the beginning and disappears once all 252 are solved.
+RIGHT plays that case across tiers in the current file. It wraps and
+disappears when the file is complete. The original 252 cases and the
+18 Fault Lines cases each have their own search.
 DOWN plays the next solved case below S, skipping the current case.
 Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.
@@ -684,7 +703,7 @@ After a Random Case win, A draws a different case. SELECT replays the same one.
 For Random Case and Daily Dose, change DIFF to EASY, MED or HARD to draw
 from the 84 cases in that tier. The SOLVED row shows how many you have
 cleared in each tier, with an arrow beside the active filter. MIXED
-draws from all 252 and has no arrow on this row. The filter
+draws from the original 252 and has no arrow on this row. The filter
 is shared between these two modes, independent of the regular picker,
 and resets to MIXED on boot.
 
@@ -1014,7 +1033,8 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
 
 The NES 2.0 header declares 16 banks of 16 KiB PRG ROM, 8 KiB CHR ROM
 and 8 KiB battery SRAM. MMC1 mode 3 maps banks 0 through 14 at $8000
-and fixes bank 15 at $C000. Banks 0–2 keep their original roles. To
+and fixes bank 15 at $C000. Bank 3 holds case records and stages one record in the idle
+second playfield for the picker and the live decoder. To
 call code in an additional bank, put the bank number in Y and a byte
 offset into `bank_targets` in X and call `bank_call_y`. It restores the
 previous mapping before returning. The NMI stress cartridge checks a

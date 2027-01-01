@@ -76,7 +76,21 @@ puz_pick_random:
   rts
 
 ; A = category. Return the group of six for the selected tier.
+puz_kind:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne :+
+  lda #0
+:
+  rts
 puz_bucket:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  lda exp_puz_diff
+  rts
+:
+  clc
   asl
   adc exp_puz_cat
   adc exp_puz_diff
@@ -86,6 +100,12 @@ puz_bucket:
 ; six individual rules instead. Return the goal in A. Keep the rule
 ; index in X and exp_tmp7 for puz_pointer and the staged caption.
 puz_rules:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  clc
+  adc #60
+:
   tax
   lda puz_goals,x
   bpl @done
@@ -102,7 +122,7 @@ puz_rules:
 ; Compute exp_puz_idx from (exp_puz_cat, exp_puz_diff, exp_puz_sub) when cat < PUZ_RANDOM:
 ;   idx = (cat * 3 + diff) * 6 + sub = cat * 18 + diff * 6 + sub
 puz_calc_idx:
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcs @ret
   jsr puz_bucket
@@ -120,6 +140,33 @@ puz_get_solved_byte:
   .assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "puzzle save alignment"
   tay
 puz_grade_at_y:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne puz_classic_grade
+  lda sram_slot_ptr+1
+  jsr field_grade_ptr
+  lda (exp_ui_ptr),y
+  rts
+field_grade_ptr:
+  jsr field_page
+  sta exp_ui_ptr+1
+  lda #FIELD_GRADE
+  sta exp_ui_ptr
+  rts
+field_page:
+  clc
+  adc #3
+  pha
+  lda puz_page
+  beq :+
+  pla
+  clc
+  adc #4
+  rts
+:
+  pla
+  rts
+puz_classic_grade:
   lda #SV_PUZ_BASE
   sta exp_ui_ptr
   lda sram_slot_ptr+1
@@ -145,8 +192,8 @@ puz_count_tiers:
   sta puz_totals,x
   dex
   bpl @copy
-  lda #0
-  jsr puz_get_solved_byte  ; initialize pointer and Y for the whole scan
+  ldy #0
+  jsr puz_classic_grade  ; initialize pointer and Y for the whole scan
 @category:
   ldx #10                  ; ones digit for Easy, then Medium and Hard
 @tier:
@@ -179,7 +226,7 @@ puz_count_tiers:
 
 puz_grades:
   jsr puz_stage_labels
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc @ordinary
   ldx #21
@@ -270,14 +317,34 @@ puz_grades:
 ; Reopening from setup selects the actual case, even after a draw.
 ; Returning from pause or a result keeps the current draw controls.
 puz_last:
+  ldy #SV_FIELD_LAST
+  jsr b2_profile_byte
+  tax
+  dex
+  cpx #FIELD_COUNT
+  bcs :+
+  ldy #PUZ_FIELD
+  rts
+:
   ldy #SV_LAST_PUZZLE
   jsr b2_profile_byte
   tax
   dex
+  ldy #0
   cpx #PUZ_COUNT
   rts
 
 puz_attempt_page:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne puz_classic_attempt
+  tya
+  clc
+  adc #FIELD_HIGH
+  tay
+  lda #0
+  jmp field_page
+puz_classic_attempt:
   lda puz_page
   beq :+
   lda #STILL_TRIED
@@ -362,7 +429,7 @@ puz_stage_labels:
   sta exp_tmp6
   ldx exp_puz_cat
   jsr puz_label
-  txa
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc @ordinary
   ldx #OBJ_TIME
@@ -391,7 +458,7 @@ puz_plan = mask1+PUZ_RULE_POS+18
   sta puz_plan,x
   dex
   bpl @blank
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcs @done
   ldx #3
@@ -485,6 +552,15 @@ puz_pause_plan:
   .assert *-@rows = 56, error, "pause plan HUD size"
 
 puz_label:
+  cpx #PUZ_FIELD
+  bne :+
+  lda #<@field
+  sta exp_ui_ptr
+  lda #>@field
+  sta exp_ui_ptr+1
+  jmp b2_puts
+@field: .byte "FAULT LINES",0
+:
   lda puz_text_offsets,x
 puz_text:
   clc
@@ -588,7 +664,7 @@ puz_picker_selectors:
   ; Row 11: separate difficulty filter for Random and Daily
   ldx #1
   jsr puz_selector_label
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc @show_diff
   ldy puz_filter
@@ -609,7 +685,7 @@ puz_picker_selectors:
   tax
   ldy #4
   jsr puz_write_value
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcs @row_case
   ldx #puz_par_label-puz_values
@@ -664,7 +740,7 @@ puz_picker_selectors:
   ; Row 14: CASE # selector + solved/grade badge
   ldx #2
   jsr puz_selector_label
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   beq @case_rnd
   cmp #PUZ_DAILY
@@ -887,7 +963,7 @@ puz_search_open:
   pha
   jsr puz_grades
   ldy #0
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc @message
   ldx #21
@@ -932,15 +1008,18 @@ puz_search_open:
 ; Search without changing the selected case. Win cards can preview
 ; the same destination as RIGHT. Return X and carry set on success.
 puz_result_open:
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc puz_find_open
   clc
   rts
 puz_find_improvement:
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
-  bcs puz_search_empty
+  bcc :+
+  clc
+  rts
+:
   ldy exp_puz_idx
   ldx #$ff
   stx exp_tmp5             ; solved below S, exclude current case
@@ -952,7 +1031,7 @@ puz_find_open:
 puz_find_in_filter:
   sta exp_tmp5             ; zero for unsolved, nonzero for grades D through A
   ldy exp_puz_idx
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcc @all
   ldx puz_filter
@@ -971,10 +1050,22 @@ puz_find_in_filter:
 ; X counts down a filtered group, or starts above the full case count.
 puz_search:
   sta exp_tmp4
+  lda #PUZ_COUNT
+  sta exp_tmp3
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne @ready
+  lda exp_tmp4
+  sec
+  sbc #PUZ_COUNT-FIELD_COUNT
+  sta exp_tmp4
+  lda #FIELD_COUNT
+  sta exp_tmp3
+@ready:
   jsr puz_grade_at_y
 @find:
   iny
-  cpy #PUZ_COUNT
+  cpy exp_tmp3
   bcc :+
   ldy #0
 :
@@ -1007,10 +1098,12 @@ puz_search_empty:
 puz_search_found:
   tya
   tax
+  ldy exp_puz_cat
   sec
   rts
 
 puz_choose_case:
+  sty exp_puz_cat
   stx exp_puz_idx
   jsr puz_split_case
   stx exp_puz_cat
@@ -1022,16 +1115,22 @@ puz_choose_case:
 ; X category, Y difficulty, A case within the six-case group.
 ; In draw modes the picker still points at Random or Daily.
 puz_split_case:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  lda exp_puz_idx
+  jmp puz_split_tier
+:
   lda exp_puz_idx
 puz_split_id:
   ldx #0
 @cat:
   cmp #18
-  bcc @diff
+  bcc puz_split_tier
   sbc #18
   inx
   bne @cat
-@diff:
+puz_split_tier:
   ldy #0
 @bucket:
   cmp #6
@@ -1078,6 +1177,8 @@ puz_picker_tick:
   beq @nlr
   ldy #4
   ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  beq :+
   cpx #PUZ_RANDOM
   bcc :+
   iny                      ; Random and Daily have no CASE row
@@ -1092,6 +1193,8 @@ puz_picker_tick:
   cpy #1
   bne :+
   ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  beq :+
   cpx #PUZ_RANDOM
   bcc :+
   ldy #3                   ; draw filter replaces difficulty
@@ -1115,7 +1218,7 @@ puz_play_selected:
   jsr audio_sfx
   lda #0
   sta exp_retries
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   beq @launch_rnd
   cmp #PUZ_DAILY
@@ -1162,6 +1265,25 @@ puz_play_selected:
 
 ; Y selects field and modulus. Carry set for Up or Left.
 puz_adjust:
+  ; Keep the two draw IDs stable. Browse the new file between HOLD
+  ; FIRE and RANDOM so the existing left shortcut still opens DAILY.
+  php
+  cpy #0
+  bne @normal
+  plp
+  ldx exp_puz_cat
+  bcs @prev
+  lda @forward,x
+  bcc @cat
+@prev:
+  lda @back,x
+@cat:
+  sta exp_puz_cat
+  jmp @ok
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,16,14,13
+@normal:
+  plp
   ldx @field,y
   bcs @left
   inc exp_puz_cat,x
@@ -1197,6 +1319,16 @@ puz_bookmark:
   lda sram_status
   bpl @done
   jsr puz_last
+  cpy #PUZ_FIELD
+  beq @field
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  beq @save
+  bne @compare
+@field:
+  cpy exp_puz_cat
+  bne @save
+@compare:
   cpx exp_puz_idx
   bne @save
   ldy exp_puz_idx
@@ -1205,16 +1337,23 @@ puz_bookmark:
   bne @done
 @save:
   jsr b2_begin_save
+  ldy #SV_FIELD_LAST
+  lda #0
+  sta (exp_ui_ptr),y
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  beq :+
   ldy #SV_LAST_PUZZLE
+:
   lda exp_puz_idx
   clc
   adc #1
   sta (exp_ui_ptr),y
+  ldy exp_puz_idx
   jsr puz_attempt_page
   clc
   adc sram_target_ptr+1
   sta exp_ui_ptr+1
-  ldy exp_puz_idx
   lda (exp_ui_ptr),y
   bne :+
   lda #1
@@ -1243,7 +1382,22 @@ puz_launch_play:
 ; floor(span/2) plus a signed adjustment stored with a bias of eight.
 ; Return the record end in exp_tmp0 and the shared header skip in
 ; exp_tmp4. Only this untimed loader walks the preceding spans.
-puz_pointer:
+.segment "BANK3"
+puz_fetch:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne @classic
+  ldx exp_puz_idx
+  lda field_lo,x
+  sta exp_ui_ptr
+  lda field_hi,x
+  sta exp_ui_ptr+1
+  lda field_size,x
+  sta exp_tmp0
+  lda #0
+  sta exp_tmp4
+  jmp @done
+@classic:
   lda #<puz_rec_0
   sta exp_ui_ptr
   lda #>puz_rec_0
@@ -1306,6 +1460,26 @@ puz_pointer:
   inc exp_ui_ptr+1
   bne @walk
 @done:
+  ; Stage the selected record, including both grids for shared routes.
+  ; Each pair spans at most 127 bytes. Player two is idle in Case Files.
+  ldy exp_tmp0
+@copy:
+  dey
+  lda (exp_ui_ptr),y
+  sta board2,y
+  cpy #0
+  bne @copy
+  rts
+
+.segment "BANK2"
+puz_pointer:
+  ldy #3
+  ldx #CASE_DATA_VECTOR
+  jsr bank_call_y
+  lda #<board2
+  sta exp_ui_ptr
+  lda #>board2
+  sta exp_ui_ptr+1
 ; The selector and live loader must agree on the start of the queue.
 ; Return par in A. Y skips zero, one or two turn bytes.
 ; For par two the turns occupy the top of the preview byte instead.
@@ -1676,6 +1850,12 @@ apply_preset_b2:
   jmp @number
 :
   lda exp_puz_idx
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne @number
+  ; The live NORMAL HUD streams only the last two digits.
+  ; The preset screen writes the hundreds digit once.
+  adc #51                  ; carry set, plus one below
 @number:
   clc
   adc #1
@@ -1947,7 +2127,7 @@ puz_result_grade:
   b2_text 25, 4, str_puz_rf1
   jmp @footer
 :
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bcs @draw
   lda exp_puz_sub
@@ -1966,7 +2146,7 @@ puz_result_grade:
   jmp @footer
 @next:
   b2_text 25, 4, str_puz_rp1
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   beq @footer              ; a fresh draw waits for confirmation
 @numbered:
@@ -1974,7 +2154,7 @@ puz_result_grade:
   lda #'#'
   sta PPUDATA
   jsr puz_following
-  jsr ui_one_based
+  jsr ui_numbered_case
 @footer:
   b2_text 26, 4, str_puz_rp2
   jsr ui_strip
@@ -2232,27 +2412,25 @@ puz_hint:
   beq puz_miss_hint
   jsr puz_find_improvement
   bcc :+
-  inx
   txa
   pha
   jsr ui_strip
   .byte $E0, $2E,$5F,$1F,$0F,$0F,$0F,$0F,$8B
   b2_text 19, 5, str_improve_case
   pla
-  jsr ui_put_count
+  jsr ui_numbered_case
 :
   jsr puz_result_open
   bcs :+
   rts
 :
-  inx
   txa
   pha
   jsr ui_strip
   .byte $E8, $22,$05,$01,$00,$00,$00,$00,$88
   b2_text 21, 5, str_next_open
   pla
-  jmp ui_put_count
+  jmp ui_numbered_case
 puz_miss_hint:
   lda exp_arm
   cmp #2
@@ -2438,7 +2616,7 @@ puz_result_tick:
   stx exp_daily_step
   jmp @play
 @next_norm:
-  lda exp_puz_cat
+  jsr puz_kind
   cmp #PUZ_RANDOM
   bne @inc_sub
   ; NEXT advances to another case. SELECT keeps the current one.

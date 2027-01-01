@@ -199,6 +199,15 @@ ui_total:
 ; digits. Leave Y intact for callers walking a row of profile values.
 ui_case_number:
   lda exp_puz_idx
+ui_numbered_case:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne ui_one_based
+  ldx #'2'
+  stx PPUDATA
+  clc
+  adc #53
+  jmp ui_put2d
 ui_one_based:
   clc
   adc #1

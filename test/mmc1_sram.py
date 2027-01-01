@@ -288,8 +288,8 @@ exp_record_1p_score:
 build_first_frame:
   rts
 .include "mmc1.inc"
-HIGH_VECTOR = * - bank_targets
-  .word $8000-1
+HIGH_VECTOR = CASE_DATA_VECTOR
+puz_fetch = $8000
 .repeat 12, i
 .segment .sprintf("BANK%d", i+3)
   lda #i+3

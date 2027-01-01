@@ -78,13 +78,30 @@ b2_emit:
 b2_solved_streak:
   ldy #SV_PUZ_SOLVED
   jsr b2_puzzle_byte
-  ldy #PUZ_COUNT
-  jsr ui_total
+  ldy #SV_FIELD_SOLVED
+  clc
+  adc (exp_ui_ptr),y
+  jsr puz_count_270
+  lda #'/'
+  sta PPUDATA
+  lda #<270
+  sec
+  jsr puz_count_270
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
 b2_put_streak:
   ldy #SV_PUZ_STREAK
   jsr b2_puzzle_byte
+  jmp ui_put_count
+
+; A plus carry * 256. An overflow is always in 256..270.
+puz_count_270:
+  bcc :+
+  ldx #'2'
+  stx PPUDATA
+  adc #55
+  jmp ui_put2d
+:
   jmp ui_put_count
 
 b2_best_daily:
@@ -373,6 +390,17 @@ exp_save_training_b2:
 ; Return Y=case, exp_ui_ptr at the low-byte base in slot A or B.
 ; STILL cases 97..252 use +$8C0+Y, starting at +$920.
 puz_time_low:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne @original
+  jsr field_page
+  ldy exp_puz_idx
+  ldx #FIELD_LOW
+  cpy #14
+  bcc @set
+  ldx #FIELD_TAIL-14
+  bne @set
+@original:
   clc
   adc #>SV_TIME_NORMAL
   ldx #<SV_TIME_NORMAL
@@ -504,6 +532,13 @@ exp_save_puzzle_b2:
   ; Keep both copies intact until a grade, streak or Daily best changes.
   ldy #SV_STREAK_CASE
   jsr b2_puzzle_byte
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  ldy #SV_FIELD_STREAK
+  lda (exp_ui_ptr),y
+:
+
   ldx exp_tmp7
   bne @win
   cmp #0
@@ -546,15 +581,17 @@ exp_save_puzzle_b2:
   sta (exp_ui_ptr),y
   ldy #SV_STREAK_CASE
   sta (exp_ui_ptr),y
+  ldy #SV_FIELD_STREAK
+  sta (exp_ui_ptr),y
   jmp sram_commit_save
 @solved:
   lda trn_faster
   beq @streak
+  ldy exp_puz_idx
   jsr puz_attempt_page
   clc
   adc sram_target_ptr+1
   sta exp_ui_ptr+1
-  ldy exp_puz_idx
   lda gframe+1
   adc #2
   sta (exp_ui_ptr),y
@@ -569,9 +606,24 @@ exp_save_puzzle_b2:
   adc puz_page
   sta exp_ui_ptr+1
 @streak:
+  ldy #SV_FIELD_STREAK
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  beq @field
+  lda #0
+  sta (exp_ui_ptr),y
+  beq @classic
+@field:
+  ldy #SV_STREAK_CASE
+  lda #$FF
+  sta (exp_ui_ptr),y
+  ldy #SV_FIELD_STREAK
+  bne @record
+@classic:
   ; Repeating a clear can improve the grade and Daily score. Count it
   ; once even across a return to the picker or a power cycle.
   ldy #SV_STREAK_CASE
+@record:
   lda exp_puz_idx
   clc
   adc #1
@@ -601,10 +653,18 @@ exp_save_puzzle_b2:
   bcc @nodaily
   sta (exp_ui_ptr),y
 @nodaily:
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  lda sram_target_ptr+1
+  jsr field_grade_ptr
+  jmp @write
+:
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
   ; Slot bases are page aligned. Indexed indirect carries into page 1.
   lda #SV_PUZ_BASE
   sta exp_ui_ptr
+@write:
   ldy exp_puz_idx
   lda (exp_ui_ptr),y
   sta exp_tmp1             ; old byte
@@ -621,6 +681,15 @@ exp_save_puzzle_b2:
   lda #0
   sta exp_ui_ptr
   ldy #SV_PUZ_SOLVED
+  ldx exp_puz_cat
+  cpx #PUZ_FIELD
+  bne :+
+  lda sram_target_ptr+1
+  clc
+  adc puz_page
+  sta exp_ui_ptr+1
+  ldy #SV_FIELD_SOLVED
+:
   lda (exp_ui_ptr),y
   cmp #PUZ_COUNT
   bcs @commit
@@ -806,8 +875,8 @@ records_totals:
   ui_position 26, 23
   lda #$FF
   jsr ui_put_spaced
-  lda #0
-  jsr puz_get_solved_byte
+  ldy #0
+  jsr puz_classic_grade
   ldx #0
 @count:
   lda (exp_ui_ptr),y
@@ -818,15 +887,14 @@ records_totals:
   iny
   cpy #PUZ_COUNT
   bcc @count
-  txa
-  jsr ui_put_count
+  jsr field_count
   b2_text 27, 4, str_rec_foot
   ui_position 27, 13
   lda #'P'
   sta PPUDATA
   lda #'B'
   jsr ui_put_spaced
-  jsr puz_attempt_page
+  jsr puz_classic_attempt
   ldy #0
   jsr b2_page
 @timed:
@@ -838,12 +906,54 @@ records_totals:
   iny
   cpy #PUZ_COUNT
   bcc @timed
-  txa
-  jsr ui_put_count
+  jsr field_count
   jsr ui_strip
   .byte $F0, $2A,$5A,$0A,$0A,$0A,$4A,$0A,$8A
 
   jmp screen_on
+
+; X counts the corresponding classic table. FIELD_COUNT grades
+; start at $D4, immediately followed by the attempted/time bytes.
+field_count:
+  txa
+  pha
+  lda sram_slot_ptr+1
+  jsr field_page
+  sta exp_ui_ptr+1
+  lda exp_ui_ptr
+  beq @clocks
+  lda #FIELD_GRADE
+  sta exp_ui_ptr
+  ldy #FIELD_COUNT-1
+  ldx #0
+@grade:
+  lda (exp_ui_ptr),y
+  cmp #$86
+  bne :+
+  inx
+:
+  dey
+  bpl @grade
+  bmi @sum
+@clocks:
+  lda #FIELD_HIGH
+  sta exp_ui_ptr
+  ldy #FIELD_COUNT-1
+  ldx #0
+@time:
+  lda (exp_ui_ptr),y
+  cmp #2
+  bcc :+
+  inx
+:
+  dey
+  bpl @time
+@sum:
+  stx exp_tmp0
+  pla
+  clc
+  adc exp_tmp0
+  jmp puz_count_270
 
 b2_puzzle_byte:
   lda puz_page

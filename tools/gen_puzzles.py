@@ -2282,6 +2282,9 @@ def main():
         "puz_pairs:",
         *["  .byte " + ", ".join(map(str,CELL_PAIRS[i:i+16])) for i in range(0,len(CELL_PAIRS),16)],
     ]
+    # Fault Lines uses its own three uniform tiers.
+    out[out.index("puz_flags:")+1] += ", 2, 11, 20"
+    out[out.index("puz_goals:")+1] += ", 0, 0, 0"
     index_pos = len(out)
     lengths = []
     for p in puzzles:
@@ -2325,6 +2328,7 @@ def main():
         splits.append(split)
     packed_splits = [a | b << 4 for a,b in zip(splits[::2],splits[1::2])]
     out[index_pos:index_pos] = [
+        '.segment "BANK3_RO"',
         "puz_spans:", "  .byte " + ", ".join(map(str, spans)),
         "puz_splits:", "  .byte " + ", ".join(map(str, packed_splits)), ""]
     total_bytes += len(spans) + len(packed_splits)
@@ -2333,7 +2337,7 @@ def main():
         f.write("\n".join(out) + "\n")
     with open("test/puzzle_solutions.json", "w") as f:
         json.dump(solutions, f, indent=2)
-    print(f"OK generated {len(puzzles)} verified puzzles -> src/puzzle_data.inc ({total_bytes} bytes in BANK2_RO)")
+    print(f"OK generated {len(puzzles)} verified puzzles -> src/puzzle_data.inc ({total_bytes} bytes across BANK2_RO and BANK3_RO)")
     print(f"OK wrote test/puzzle_solutions.json ({len(solutions)} solutions)")
 
 if __name__ == "__main__":

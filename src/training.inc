@@ -18,6 +18,23 @@
 ; Read two threshold bytes in forced blank before drawing the HUD.
 ; During Puzzle play the Training clock is free until the grade is set.
 puz_read_threshold:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bne @original
+  lda exp_puz_idx
+  asl
+  asl
+  ldx puz_page
+  beq :+
+  ora #2
+:
+  tax
+  lda field_times,x
+  sta trn_best
+  lda field_times+1,x
+  sta trn_best+1
+  rts
+@original:
   lda exp_puz_idx
   lsr
   lsr
@@ -111,7 +128,12 @@ b1_preset_labels:
   cmp #EXP_PUZZLE
   bne @level
   lda puz_page
-  beq @level
+  bne :+
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  beq @wide
+  bne @level
+:
   ; STILL has no speed. Draw the number once, freeing both small
   ; live fields for one SELECT action that changes during pause.
   jsr still_down_label
@@ -126,9 +148,13 @@ b1_preset_labels:
   beq @number
 @select: .byte $BD,$76,$77,$76,$DD,$BE
 @number:
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  beq @wide
   lda exp_puz_idx
   cmp #99
   bcc :+
+@wide:
   ui_position 5, 2
   jmp @id
 :

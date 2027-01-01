@@ -30,7 +30,7 @@ def resolve(b):
                 break
 
 
-def fastest(search, winners):
+def fastest(search, winners, sources=None, records=None):
     @functools.lru_cache(None)
     def moves(still, speed, odd, pose, occupied):
         print(still, speed, odd, *pose, occupied, file=search.stdin, flush=True)
@@ -38,8 +38,10 @@ def fastest(search, winners):
         assert keys, (pose, occupied)
         return keys
 
-    records = puzzle_records()
-    for (case, b, queue, *_), (i, routes) in zip(order_audit.cases(), winners):
+    if sources is None:
+        sources = order_audit.cases()
+        records = puzzle_records()
+    for (case, b, queue, *_), (i, routes) in zip(sources, winners):
         assert i == case
         speed = records[i-1]["speed"]
         best = []

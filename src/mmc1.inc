@@ -128,6 +128,8 @@ bank_invoke:
 bank_targets:
   .word pc_stop-1, pc_start-1, pc_tick-1, trn_study-1
   .word apply_preset_b2-1, exp_save_training_b2-1, exp_record_1p_score-1, msr_tick-1
+CASE_DATA_VECTOR = * - bank_targets
+  .word puz_fetch-1
 CASE_CHART_VECTOR = * - bank_targets
   .word puz_chart_line-1
 CASE_CUE_VECTOR = * - bank_targets
