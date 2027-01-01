@@ -40,6 +40,44 @@ def check_warning():
     print("PASS mascot shake follows each bottle's own center")
 
 
+def check_first_wave():
+    # The left half clears the shaft, freeing the right to fall
+    # three rows and complete a second line along the floor.
+    for sender in (0, 1):
+        for cascade in (False, True):
+            game = Rom(ROM, LAB)
+            game.start_game(0,0,27,37,mode=2,level2=0,speed2=0)
+            game.step(0,36)
+            side = f"P{sender+1}::"
+            a,b = (game.r(side+k) for k in ("cur_a","cur_b"))
+            assert a != b
+            board = [0]*128
+            board[120] = 5
+            for row in (13,14,15):
+                board[8*row+3] = 4+a
+            if cascade:
+                board[125:128] = [4+b]*3
+            for i,cell in enumerate(board):
+                game.w(0x400+256*sender+i,cell)
+            game.w(game.L[side+"vcount"],sum(bool(v) for v in board))
+            game.w(game.L[side+"locked"],9)
+            history = []
+            for _ in range(240):
+                game.step(0 if sender else 4,1,4 if sender else 0)
+                msg = banners(game)[sender]
+                if not history or msg != history[-1]:
+                    history.append(msg)
+                if msg == b"SPEED UP":
+                    break
+            assert game.r(side+"vcount") == 1
+            assert game.nes[0x391-sender] == (2 if cascade else 0)
+            expected = [b" "*8,b" 1 LINE "]
+            if cascade:
+                expected.append(b" 2 LINES")
+            assert history == expected+[b"SPEED UP"], (sender,cascade,history)
+    print("PASS VS first line, gravity double, outgoing count and speed notice")
+
+
 def check_incoming():
     # One human soft-drops into two columns while the other waits.
     # Add a crossing and then a delayed fourth line to grow the volley.
@@ -640,6 +678,7 @@ check_landing_warning()
 check_exhibition_exit()
 check_decider()
 check_top_out()
+check_first_wave()
 check_incoming()
 check_headers()
 check_banners()

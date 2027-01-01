@@ -3386,8 +3386,7 @@ vs_banner:
   lda P1::from_lock,y
   beq @notice
   lda P1::lines,y
-  cmp #2
-  bcc @blank
+  beq @blank
   jmp @total
 @notice:
   ; An incoming batch can start a clear without a lock. Delivery
@@ -3483,6 +3482,8 @@ vs_banner:
 @offset:
   .byte 0,0, 8,16, 24,16
 @total:
+  cmp #1                    ; keep 11 and 21 plural
+  php
   stx tmp0
   jsr two_digits
   ldy tmp0
@@ -3501,6 +3502,11 @@ vs_banner:
   inx
   cpx #6
   bne @label
+  plp
+  bne :+
+  lda #' '
+  sta hudbuf+22,y           ; Y has advanced six cells to the suffix
+:
   rts
 @lines: .byte " LINES"
 .popseg

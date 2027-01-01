@@ -1154,8 +1154,10 @@ If both bottles finish clearing or both top out on the same tick,
 TIE > 1P shows that the first player takes the round. A chain can still
 be settling after the last germ disappears, so two zero counts alone
 do not mean a tie.
-During a VS combo, the banner above your bottle counts lines as each
-wave clears. Incoming junk, speed changes and results take priority.
+In VS, the banner above your bottle shows 1 LINE on the first single
+clear, then updates the total after each wave. Incoming junk and
+results take priority. A speed notice
+resumes once the clear settles.
 When you pause during a clear or junk delivery in solo or VS, the chart
 shows live germ counts and the lines cleared so far. It waits for pieces
 to settle before judging stack height or suggesting a move for that
