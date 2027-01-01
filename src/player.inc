@@ -39,7 +39,7 @@ ai_o: .res 1
 ai_col: .res 1      ; column steered to now
 ai_fin: .res 1      ; final column (tuck target)
 ai_trig: .res 1     ; tuck trigger row ($FF none)
-junk_warning: .res 1 ; bit 7 in flight, bit 1 mascot, bit 0 neck
+junk_warning: .res 1 ; bit 7 settling, bit 6 delivered, bit 1 mascot, bit 0 neck
 ai_ty: .res 1       ; target row of the plan
 ai_ok: .res 1       ; 1 = row plan valid
 ai_lc: .res 1       ; last adopted live copro column ($FF none)
@@ -452,6 +452,9 @@ st_spawn:
   bne @gs
   lda gq_clr,x
   sta board,y
+  lda junk_warning
+  ora #$40                  ; at least one half entered the bottle
+  sta junk_warning
 .if PNUM = 0
   lda exp_mode
   beq @gs

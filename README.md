@@ -834,6 +834,8 @@ advance automatically. Press START on either controller during a CPU
 round or match result to return to setup immediately. Each bottle shows who controls it, the starting level and
 its speed above the germ and win counts. JUNK under WINS tells you how
 many loose halves are waiting to fall into your bottle after this turn.
+JUNK IN! appears while they fall, even if they arrive between turns
+before the count can appear. A new queued attack takes priority.
 Both players can use the built-in CPU. Each side with a
 coprocessor window can use its own hardware planner.
 

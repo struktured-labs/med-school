@@ -3065,12 +3065,12 @@ vs_banner:
   cpy #0
   bne :+
   lda P1::junk_warning
-  bmi @blank
+  bmi @delivery
   lda P1::speed_notice
   jmp @notice
 :
   lda P2::junk_warning
-  bmi @blank
+  bmi @delivery
   lda P2::speed_notice
 @notice:
   beq @combo
@@ -3091,6 +3091,13 @@ vs_banner:
 @blank:
   ldy #0
   beq @write
+@delivery:
+  ; A volley can be sent and delivered on the same tick, with no
+  ; queued count ever drawn. Only announce halves that got through.
+  asl
+  bpl @blank
+  ldy #(vs_delivery-vs_msgs)
+  bne @write
 @attack:
   ora #'0'
   sta hudbuf+28,x
@@ -4237,6 +4244,7 @@ vs_msgs:
 speed_up_text: .byte "SPEED UP"
 vs_top_out: .byte "TOP OUT!"
 vs_tie: .byte "TIE > 1P"
+vs_delivery: .byte "JUNK IN!"
 pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1

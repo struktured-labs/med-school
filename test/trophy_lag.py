@@ -94,8 +94,51 @@ def check_incoming():
             assert game.nes[queue] == 0
             assert [game.nes[base+x] for x in cols] == colors
             game.step(0, 3)
-            assert banners(game) == [b" "*8]*2
+            expected[recv] = b"JUNK IN!"
+            assert banners(game) == expected
     print("PASS VS queued attack counts, pause, result priority and delivery")
+
+
+def check_immediate_delivery():
+    # The left player finishes a double just as the right player
+    # spawns. The queue is filled and emptied within one game tick.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+    game.step(0, 36)
+    setup_combo(game, 1, 2)
+    for _ in range(240):
+        if game.r("P1::state") == 2 and game.r("P1::lines") == 2:
+            break
+        game.step(4)
+    assert banners(game) == [b" 2 LINES", b" "*8]
+    game.w(game.L["P2::state"], 0)
+    ready = game.nes.save()
+    game.step()
+    assert game.r("P2::state") == 4 and game.nes[0x391] == 0
+    cols = game.ram(0x396, 2)
+    assert len(set(cols)) == 2
+    for blocked in (0,1,2):
+        game.nes.load(ready)
+        for x in cols[:blocked]:
+            game.w(0x500+x, 7)
+        game.step(0, 4)
+        assert [game.nes[0x500+x] for x in cols] == [7]*blocked + game.ram(0x39e, 2)[blocked:]
+        expected = b"JUNK IN!" if blocked < 2 else b" "*8
+        assert banners(game) == [b" "*8, expected], (blocked,banners(game))
+        if not blocked:
+            pause(game, p2=True)
+            game.step(0, 32)
+            pause(game, p2=True)
+            game.step(0, 5)
+            assert banners(game)[1] == expected
+            for _ in range(360):
+                if game.r("P2::state") != 4:
+                    break
+                game.step()
+            assert game.r("P2::state") != 4
+            game.step(0, 4)
+            assert banners(game)[1] == b" "*8
+    print("PASS immediate, partial and blocked arrivals across pause")
 
 
 def check_interrupted_speed_notice():
@@ -117,7 +160,7 @@ def check_interrupted_speed_notice():
         assert banners(game)[receiver] == b"JUNK   2"
         game.step(4*(1-receiver), 40, 4*receiver)
         assert game.r(player+"state") == 4  # junk in flight
-        assert banners(game)[receiver] == b" "*8
+        assert banners(game)[receiver] == b"JUNK IN!"
         for _ in range(320):
             if game.r(player+"state") == 1 and not game.r(player+"throw_t"):
                 break
@@ -417,6 +460,7 @@ def check_simultaneous_clear():
     print("PASS simultaneous last clears and staggered zero-germ finishes")
 
 
+check_immediate_delivery()
 check_interrupted_speed_notice()
 check_double_top_out()
 check_simultaneous_clear()
