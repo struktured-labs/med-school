@@ -44,7 +44,7 @@ def check(mode, bot, second):
         r.w(base+offset+0xc0+first+18*i,0x84)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,'little'))
     r = picker(read_sram(r,0x6000,0x1800))
-    for _ in range(5-second):
+    for _ in range(6-second):
         r.press(BTN_LEFT,gap=12)
     assert f'#{number} (-)'.encode() in nt(r,NT0)
     total,grade = solve(r,bot,mode,0,board['queue'],board['route'])
@@ -62,7 +62,7 @@ def check(mode, bot, second):
     for i in range(5):
         if not i:
             r.press(BTN_B,gap=20)
-        for _ in range(1 if i else 5+4*second):
+        for _ in range(1 if i else 6+4*second):
             r.press(BTN_RIGHT,gap=12)
         index = first+18*i
         assert r.nes[0x7815] == index
@@ -71,7 +71,7 @@ def check(mode, bot, second):
         assert new >= 5 and verify()[i] == 128+new
         r = picker(read_sram(r,0x6000,0x1800))
         verify()
-    for _ in range(9+4*second):
+    for _ in range(10+4*second):
         r.press(BTN_LEFT,gap=12)
     panel = nt(r,NT0)
     assert f'#{number} ('.encode() in panel and f'{total/60:06.2f}S'.encode() in panel, panel[512:544]

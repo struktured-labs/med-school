@@ -198,7 +198,7 @@ FIELD_SET = 18
 PACK_START = 36
 FORK_START = 54
 SPLIT_START = 72
-FIELD_COUNT = 90
+FIELD_COUNT = 108
 PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the

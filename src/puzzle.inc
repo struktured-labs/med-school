@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (342 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (360 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,7 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12
+@base: .byte 0,3,6,9,12,15
 field_category:
   ldx #0
 @next:
@@ -614,13 +614,14 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
 @fork:  .byte "FORKED PATH ",0
 @split: .byte "SPLIT SHIFT ",0
+@high:  .byte "HIGH WIRE   ",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1380,9 +1381,9 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,20,14,13,16,17,18,19
-@start:   .byte 0,18,36,54,72
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,21,14,13,16,17,18,19,20
+@start:   .byte 0,18,36,54,72,90
 @normal:
   plp
   ldx @field,y

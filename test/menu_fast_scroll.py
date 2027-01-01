@@ -419,6 +419,8 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="SPLIT SHIFT ",rowtext(8))
   tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="HIGH WIRE   ",rowtext(8))
+  tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   rule(6)
@@ -440,6 +442,8 @@ local function main()
   end
   tap("up"); idle(4)
   tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="HIGH WIRE   ",rowtext(8))
+  tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="SPLIT SHIFT ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="FORKED PATH ",rowtext(8))
@@ -456,12 +460,7 @@ local function main()
 
   -- Start in RANDOM with an almost complete file. The first open case
   -- is beyond the SRAM page boundary. The second is the last record.
-  tap("right"); idle(4)
-  tap("right"); idle(4)
-  tap("right"); idle(4)
-  tap("right"); idle(4)
-  tap("right"); idle(4)
-  tap("right"); idle(4)
+  for i=1,7 do tap("right"); idle(4) end
   local grades=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
   for id=0,251 do wr(grades+id,0x85) end
   wr(grades+61,0x84)
@@ -520,7 +519,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/342 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/360 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")
@@ -822,7 +821,7 @@ end
 
 -- Beyond the original four expansion sets, each new category adds
 -- three explicit 5-frame taps and 3 + 4 + 4 idle frames to this script.
-local catalogFrames = 1*(5+3 + 5+4 + 5+4)
+local catalogFrames = 2*(5+3 + 5+4 + 5+4)
 local co=coroutine.create(main)
 emu.addEventCallback(function()
   f=f+1

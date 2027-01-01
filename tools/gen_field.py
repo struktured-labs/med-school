@@ -12,7 +12,8 @@ def verify():
     cases += json.loads(Path("test/pinch_cases.json").read_text())
     cases += json.loads(Path("test/fork_cases.json").read_text())
     cases += json.loads(Path("test/split_cases.json").read_text())
-    assert len(cases) == 90
+    cases += json.loads(Path("test/high_cases.json").read_text())
+    assert len(cases) == 108
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -48,8 +49,12 @@ def verify():
                 assert peak >= 2
             elif i < 54:
                 assert tucked
-            elif i >= 72:
+            elif 72 <= i < 90:
                 assert clearing_drops >= 2
+            elif i >= 90:
+                # The board forces a rescue. The evaluator still just counts germs.
+                assert b[27] or b[28]
+                assert not (c[27] or c[28])
             if 18 <= i < 36:
                 # A setup is a property of the board, never an added goal.
                 assert gp.lock_capsule(b,q[0],*route[0])[1] == 0
@@ -57,7 +62,7 @@ def verify():
         assert len({r[0][0] for r in wins}) >= 2
         assert len(legal - {r[0] for r in wins}) >= 3
         if i >= 54:
-            # Both sets include plausible clears that cannot finish in par.
+            # These sets include plausible clears that cannot finish in par.
             openings = {r[0] for r in wins}
             def clears(pose):
                 return bool(gp.lock_capsule(b,q[0],*pose)[1])

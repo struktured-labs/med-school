@@ -113,7 +113,7 @@ def check(core_path, old, new, folder, *, packed=False):
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*4+[8]:
+            for key in [6]*5+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:

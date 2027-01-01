@@ -464,7 +464,7 @@ with `python test/robot_times.py --write`, rebuild and rerun the check.
 The asset builder packs both thresholds into two bytes per case in
 unused pattern slots. The game reads them while rendering is off.
 
-**Fault Lines, cases 253–270.** From the first category press LEFT seven
+**Fault Lines, cases 253–270.** From the first category press LEFT eight
 times. Use UP and DOWN to choose a row and LEFT or RIGHT to change the
 tier or case. SELECT finds the next unsolved case in this file. UP with
 SELECT goes back to your last attempt, even across files. Random and
@@ -474,32 +474,37 @@ Clear every germ in two, three or four drops. Look for the color a linked
 half will land on after its partner disappears. Each board has multiple
 winning opening columns. You can use any clear within par.
 
-**Late Bloom, cases 271–288.** Press LEFT six times from the first
+**Late Bloom, cases 271–288.** Press LEFT seven times from the first
 category. Plan the second capsule before locking the first. A quiet
 opening can join a buried group to a later cascade. Only the germ count
 and drop budget determine a win. The expansion categories share SELECT
 search and RIGHT on the win card, including the 270 to 271 boundary.
 
-**Pinch Point, cases 289–306.** Press LEFT five times from the first
+**Pinch Point, cases 289–306.** Press LEFT six times from the first
 category. Every board needs at least one slide under a shelf. In STILL,
 step down to the entry row, steer into the gap and press SELECT. After
 a miss, RIGHT shows a possible entry and the taps that finish the move.
 Any route that clears the germs within par counts.
 
-**Forked Path, cases 307–324.** Press LEFT four times from the first
+**Forked Path, cases 307–324.** Press LEFT five times from the first
 category. Each board lets you win with an immediate clear or a quiet
 setup. At least one tempting clear leaves too much to finish in par.
 Check the next colors before choosing which group to break.
 
-**Split Shift, cases 325–342.** Press LEFT three times from the first
+**Split Shift, cases 325–342.** Press LEFT four times from the first
 category. Look for a second clear before taking the first one. Each
 board has an opening that clears a group but leaves too much for the
 remaining capsules. Every route that clears all germs within par wins.
 
+**High Wire, cases 343–360.** Press LEFT three times from the first
+category. A tall stack crowds one of the two entry columns. Look for
+a way to pull the support out from under it while keeping a route
+open for the next capsule. Clearing all germs within par wins.
+
 **Saving expansion progress.** In each fall setting, Pinch Point and
 Forked Path store five four-bit values per case in bits 3 through 6 of
-the first 180 original grades. Split Shift uses the same bits in the
-next 18 original grades for its marks. It stores each best time across
+the first 180 original grades. Split Shift and High Wire use the same
+bits in the next 36 original grades. They store each best time across
 the upper four bits of four consecutive Training record bytes. NORMAL
 uses the regular side and STILL uses Mirror. The lower bits still hold
 completion, grade, capsule count and stars. Training clocks stay in
@@ -515,12 +520,13 @@ openings, distinct winners and both fastest pad times. The second plays
 every winning route in both settings. Run `python test/pinch_cues.py`
 to verify each sheltered entry on the coach route. The save tests are
 `python test/field_history.py`, `python test/packed_history.py` and
-`python test/split_history.py`.
+`python test/split_history.py`. Run `python test/catalog.py` to check every
+case number, grade strip and best time in both scroll directions and fall settings.
 After a board change, run
 `python test/field.py --write`, then `python tools/gen_field.py` and
 `make variants` before running both tests again.
 
-Puzzle has 342 cases in nineteen categories. Each has a distinct starting
+Puzzle has 360 cases in twenty categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP
@@ -556,7 +562,7 @@ set, A or START returns to case 1 of the same category and difficulty.
 On a regular win, the card shows the next unsolved case number.
 RIGHT plays that case across tiers in the current file. It wraps and
 disappears when the file is complete. The original 252 cases and the
-90 expansion cases each have their own search.
+108 expansion cases each have their own search.
 DOWN plays the next solved case below S, skipping the current case.
 Its number appears on the win card only when there is one to improve.
 This starts a fresh attempt, so a clean win can raise the grade to S.

@@ -19,7 +19,7 @@ def calculate(cases):
                               text=True) as search:
             out = list(fastest(search, winners, sources, cases))
             search.stdin.close()
-    assert len(out) == 90 and search.returncode == 0
+    assert len(out) == 108 and search.returncode == 0
     return out
 
 
@@ -32,7 +32,7 @@ def replay(cases, results):
         r = picker()
         if mode:
             r.press(BTN_START, gap=18)
-        for _ in range(7):
+        for _ in range(8):
             r.press(BTN_LEFT, gap=12)
         assert b'FAULT LINES' in nt(r, NT0)
         for i, (case, both) in enumerate(zip(cases, results)):

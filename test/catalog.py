@@ -1,0 +1,105 @@
+"""Walk every picker position with a distinct clock and a rotating grade."""
+from pathlib import Path
+
+from mmc1_sram import read_sram, write_sram, slot_crc_python
+from still import (picker, active_slot_base, BTN_START, BTN_LEFT, BTN_RIGHT,
+                   BTN_UP, BTN_DOWN, nt, NT0)
+
+EXTRA = len(Path("src/field_frames.txt").read_text().splitlines())
+TOTAL = 252 + EXTRA
+
+
+def grade(case, mode):
+    return (case*5 + case//6 + mode*3) % 6 + 1
+
+
+def frames(case, mode):
+    return 59999 - (case + mode*TOTAL)*73
+
+
+def fixture():
+    r = picker()
+    base = active_slot_base(r)
+    for mode in (0,1):
+        page = base+mode*0x900
+        side = base+mode*0x400
+        r.w(page+0x11,252)
+        r.w(page+0x1d,EXTRA)
+        for i in range(TOTAL):
+            mark = grade(i,mode)
+            clock = frames(i,mode)
+            hi,lo = divmod(clock+512,256)
+            if i < 252:
+                r.w(page+0xc0+i,128+mark)
+                r.w(base+0x800+mode*0x300+i,hi)
+                low = 0x4c0 if not mode else 0x420 if i < 96 else 0x8c0
+                r.w(base+low+i,lo)
+            elif i < 270:
+                j = i-252
+                r.w(side+0x3d4+j,128+mark)
+                r.w(side+0x3e6+j,hi)
+                r.w(side+(0x372 if j < 14 else 0x3ea)+j,lo)
+            elif i < 288:
+                j = i-270
+                r.w(base+0xabc+mode*18+j,128+mark)
+                r.w(base+0x3fc+mode*0x500+j,hi)
+                low = 0x1bc+j-14 if mode and j >= 14 else 0xae0+mode*18+j
+                r.w(base+low,lo)
+            elif i < 324:
+                pos = page+0xc0+(i-288)//18*90+i%18
+                for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
+                    r.w(pos,r.nes[pos] | n<<3)
+                    pos += 18
+            else:
+                j = i-324
+                pos = page+0xc0+180+j
+                r.w(pos,r.nes[pos] | (8+mark)<<3)
+                offset = 0x80+4*j+256*((j>=16)+(j>=64))
+                for k,n in enumerate((hi//16,hi%16,lo//16,lo%16)):
+                    r.w(side+offset+k,n<<4 | (1,4,3,2)[k])
+    write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
+    return read_sram(r,0x6000,0x1800)
+
+
+def walk(direction):
+    r = picker(fixture())
+    step = 1 if direction == BTN_RIGHT else -1
+    def tap(k):
+        r.press(k,hold=1,gap=7)
+    for mode in (0,1):
+        if mode:
+            r.press(BTN_START,gap=20)
+        def glyph(i):
+            return b'-DCBA\xf4\xff'[grade(i,mode)]
+        seen = set()
+        for group in range(TOTAL//18):
+            if step < 0 and group == 1:
+                tap(direction)
+                tap(direction)
+            tap(BTN_DOWN)
+            for tier in range(3):
+                tap(BTN_DOWN)
+                for slot in range(6):
+                    i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
+                    card = nt(r,NT0)
+                    row = card[512:544]
+                    assert r.nes[0x7815] == i%252, (mode,i,r.ram(0x7813,4))
+                    assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
+                    assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
+                    assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)
+                    seen.add(i)
+                    tap(direction)
+                tap(BTN_UP)
+                tap(direction)
+            tap(BTN_UP)
+            tap(direction)
+        if step > 0:
+            tap(direction)
+            tap(direction)
+        assert r.nes[0x7813] == 0 and len(seen) == TOTAL
+        print("PASS",TOTAL,"picker grades and clocks",mode,step)
+
+
+if __name__ == "__main__":
+    walk(BTN_RIGHT)
+    walk(BTN_LEFT)
