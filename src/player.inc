@@ -2244,10 +2244,32 @@ can_cross:
   sec
   sbc tmp0
   beq @ok
-  jsr @column
+  jsr crossing_column
   beq @left
   bne @blocked
 @right:
+  ; Entering a vertical shaft from the left takes a shift and a
+  ; turn. One of the two lips must stay clear through the last tap.
+  cmp #7
+  beq @normal
+  lda lo_
+  lsr
+  bcc @normal
+  lda lx
+  sta tmp0
+  inc tmp0
+  sbc #2
+  jsr crossing_column
+  beq @normal
+  dec tmp0
+  dec tmp0
+  lda lx
+  sec
+  sbc #2
+  jsr crossing_column
+  bne @blocked
+@normal:
+  lda lx
   sta tmp0
 @back:
   dec tmp0
@@ -2259,7 +2281,7 @@ can_cross:
   bne :+
   lda #5                   ; column seven requires a turn as well
 :
-  jsr @column
+  jsr crossing_column
   beq @back
 @blocked:
   clc
@@ -2270,7 +2292,9 @@ can_cross:
 ; A = number of presses to leave this column. A solid divider must
 ; be cleared before the first drop onto it, including on the tap tick.
 ; The landing test already bounded this tap by the target row.
-@column:
+.pushseg
+.segment "CODE"
+crossing_column:
   .assert (BI_FIRST & 7) = 0, error, "tap table alignment"
   ora #<BI_FIRST
   tay
@@ -2293,24 +2317,22 @@ can_cross:
   lda #0
 @done:
   rts
-.pushseg
-.segment "CODE"
-; Save the first occupied offset in columns 1..6. Row zero is
+; Save the first occupied offset in columns 1..7. Row zero is
 ; handled by the neck search. A value >=128 means clear to the floor.
 column_tops:
   stx ptr+1
   ldx #0
   stx ptr
-  ldx #6
+  ldx #7
 @next:
   txa
   ora #8
   tay
+  clc
 @scan:
   lda (ptr),y
   bne @top
   tya
-  clc
   adc #8
   tay
   bpl @scan
@@ -3135,6 +3157,8 @@ mistake:                   ; nudge the chosen target: wrong rotation or column +
 @x:
   rts
 
+.pushseg
+.segment "CODE"
 hum_pp:
   lda k_pace,x
   clc
@@ -3149,6 +3173,7 @@ hum_pp:
 @r:
   rts
 
+.popseg
 .endif
 
 ; ---------------------------------------------------------------- human input limits (Dec 2026)
@@ -3510,32 +3535,50 @@ drive_core:
   ldy pl_yy
   jsr pred_step
   lda pl_chg
-  beq @greedy
+  beq :+
   dec pl_k
   bne @bl
+:
   jmp @greedy
 @found:
-  ; A flat shift onto a lip can lock before the turn into the
-  ; adjacent shaft. At the ceiling a vertical turn is always free.
-  ; Prefer it when one more right tap would put the tip on the lip.
-  lda pl_yy
-  ora po
+  ; The leading half can land on a lip before the planned vertical
+  ; turn, even below the neck. Turn on the approach when legal.
+  lda po
   bne @shift_first
   lda pl_want
   and #8
   beq @shift_first
-  lda ai_ty
-  beq @shift_first
+  lda pl_yy
+  cmp ai_ty
+  bcs @shift_first
   ldy px
   cpy #6
   bcs @shift_first
-  lda board+8,y
-  bne @shift_first
   iny
   cpy ai_fin
   bne @shift_first
-  lda board+9,y
-  bne @ta
+  asl
+  asl
+  asl
+  ora px
+@look:
+  clc
+  adc #8
+  bmi @shift_first
+  tay
+  lda board,y
+  bne @shift_first
+  lda board+2,y
+  bne @turn
+  tya
+  bpl @look
+@turn:
+  lda pl_want
+  lsr
+  lsr
+  lsr
+  jsr rot_result
+  bcs @ta
 @shift_first:
   ; pick a move from cur landing in pl_sc (distance one less)
   lda px

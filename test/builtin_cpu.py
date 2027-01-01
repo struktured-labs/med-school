@@ -586,6 +586,38 @@ def check_late_plan():
     print("PASS simultaneous late reactions without missing a tick or a landing")
 
 
+def check_shaft_lips():
+    # Uneven columns. A horizontal approach can catch the outside
+    # lip before turning, or both lips can close by the second tap.
+    r = Rom(ROM,LAB)
+    r.start_game(0,2,27,37,mode=3,speed2=2,boards=0,nocopro=True)
+    start = r.nes.save()
+    for gear,delay,second,tops,port,expected in (
+        (29,12,2,(6,4,7,11,5,8,13,3),0,(6,12,3)),
+        (29,12,2,(14,2,12,11,8,11,6,3),1,(5,11,3)),
+        (29,19,1,(9,10,8,8,13,2,6,12),0,(4,12,1)),
+        (34,25,2,(10,4,1,11,5,14,3,8),1,(3,4,3)),
+        (39,25,1,(1,4,12,8,8,11,4,12),0,(2,7,0)),
+        (49,19,1,(8,5,5,9,12,14,5,11),0,(3,8,0)),
+    ):
+        r.nes.load(start)
+        for side,p in enumerate(("P1::","P2::")):
+            for j in range(128):
+                y,x = divmod(j,8)
+                cell = 5+(2*x+y)%3 if y>=tops[x] else 0
+                r.w(0x400+side*256+(j^(7*side)),cell)
+            r.w(r.L[p+"speedups"],gear)
+            r.w(r.L[p+"k_pace"],0)
+        germs = 128-sum(tops)
+        plan_pair(r,1,second,germs,reaction=delay,uninterrupted=True)
+        side = ("P1::","P2::")[port]
+        target = tuple(r.r(side+k) for k in ("ai_fin","ai_ty","ai_o"))
+        assert target == expected, (tops,side,target)
+        check_planned_locks(r,[germs,germs],tops)
+    print("PASS both CPUs enter open shafts and avoid closed approaches")
+
+
+check_shaft_lips()
 check_trigger_rows()
 check_divider_deadline()
 check_late_plan()
