@@ -1,4 +1,7 @@
-; Minimal NROM test harness (NOT game code): init engine, play Rounds, switch to Code Blue on Select.
+; Music-only NROM harness. Link all streams linearly for headless capture.
+.ifndef SONG
+SONG = 0
+.endif
 .import famistudio_init, famistudio_update, famistudio_music_play, famistudio_sfx_init, famistudio_sfx_play
 .import music_data_med_school, sounds
 .segment "HEADER"
@@ -20,7 +23,7 @@ reset: sei
  ldx #<sounds
  ldy #>sounds
  jsr famistudio_sfx_init
- lda #0          ; song_rounds
+ lda #SONG
  jsr famistudio_music_play
  lda #$80
  sta $2000      ; NMI on

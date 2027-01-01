@@ -12,9 +12,8 @@ def free_bytes(path, cart):
     spans = {name: (int(start,16),int(end,16)+1)
              for name,start,end in re.findall(
                  r"^(\w+)\s+([\dA-Fa-f]{6})\s+([\dA-Fa-f]{6})\s", table, re.M)}
-    # Stock and pastel reserve the top of bank zero for audio. Silent
-    # uses the whole bank. The six interrupt vector bytes are always fixed.
-    limits = [spans.get("MUSIC_LO",(0xC000,))[0], 0xC000, 0xC000, spans["VECTORS"][0]]
+    # Audio streams append to BANKn_RO. The interrupt vectors stay fixed.
+    limits = [0xC000] * 3 + [spans["VECTORS"][0]]
     ends = [spans[f"BANK{i}_RO"][1] for i in range(3)] + [spans["RODATA"][1]]
     gaps = [limit-end for limit,end in zip(limits,ends)]
     if min(gaps) < 0 or spans["VECTORS"] != (0xFFFA,0x10000):

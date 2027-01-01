@@ -5597,6 +5597,20 @@ famistudio_advance_channel:
 
     lda famistudio_chn_repeat,x
     beq @no_repeat
+.ifdef MED_PACKED_REFS
+    ; Bit 7 queues the second event of a packed stop/rest pair.
+    bpl :+
+    lda famistudio_chn_ptr_lo,x
+    sta @channel_data_ptr+0
+    lda famistudio_chn_ptr_hi,x
+    sta @channel_data_ptr+1
+    lda famistudio_chn_repeat,x
+    and #$0f
+    ldy #0
+    sec
+    jmp @set_repeat
+:
+.endif
     dec famistudio_chn_repeat,x
     lda #0
     rts
@@ -5647,6 +5661,26 @@ famistudio_advance_channel:
 .endif
 
 @jmp_to_opcode:
+.ifdef MED_PACKED_REFS
+    cmp #$49
+    bcc :+
+    cmp #$70
+    bcs @stop_rest
+    jmp @packed_reference
+@stop_rest:
+    ; The reference can end on the stop itself, before the empty rows.
+    eor #$f0                 ; $70..$7f -> $80..$8f
+    sta famistudio_chn_repeat,x
+    lda famistudio_chn_ref_len,x
+    cmp #1
+    bne @stop
+    lda #0
+    sta famistudio_chn_repeat,x
+@stop:
+    lda #0
+    jmp @play_note
+:
+.endif
     and #$3f
     tax
     lda @famistudio_opcode_jmp_lo,x
@@ -5761,6 +5795,29 @@ famistudio_advance_channel:
     lda (@channel_data_ptr),y
     iny
     jmp @play_note
+
+; Med School uses the otherwise unused $49..$6f range as single-byte
+; references. Same row counter and return path as $41, no extra RAM.
+.ifdef MED_PACKED_REFS
+@packed_reference:
+    sta @tmp_ptr_lo
+    tya
+    clc
+    adc @channel_data_ptr+0
+    sta famistudio_chn_return_lo,x
+    lda @channel_data_ptr+1
+    adc #0
+    sta famistudio_chn_return_hi,x
+    ldy @tmp_ptr_lo
+    lda med_ref_len-$49,y
+    sta famistudio_chn_ref_len,x
+    lda med_ref_lo-$49,y
+    sta @channel_data_ptr+0
+    lda med_ref_hi-$49,y
+    sta @channel_data_ptr+1
+    ldy #0
+    jmp @read_byte
+.endif
 
 @opcode_set_reference:
     clc ; Remember return address+3

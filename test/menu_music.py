@@ -161,7 +161,8 @@ def check_boundary_locks():
         r.w(CFG_MUSIC,choice)
         r.start_game(0,0,27,37,mode=2,level2=0,speed2=0)
         r.step(0,36)
-        period = 96 if choice in (0,1) else 80
+        # Trance and Weird now use 16 six-frame rows, like Rounds and Pulse.
+        period = 96 if choice in (0, 1, 6, 7) else 80
         for side in (0,1):
             base = 0x400+side*256
             player = f"P{side+1}::"
