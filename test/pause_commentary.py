@@ -194,6 +194,44 @@ def red_pair(r, side):
         r.w(r.L[f"P{side+1}::"+field], value)
 
 
+def test_competing_warnings():
+    r = boot(2)
+    # Move the live pairs away from the center cells before staging
+    # two uneven stacks. Each has a single germ underneath loose halves.
+    r.step(2, 1, 1)
+    r.step(0, 2)
+    assert (r.r("P1::px"), r.r("P2::px")) == (2, 4)
+    initial = r.nes.save()
+    for heights in ((13, 16), (16, 13), (13, 15), (15, 13), (14, 14)):
+        r.nes.load(initial)
+        for side, h in enumerate(heights):
+            cells = [V(RED)] + [1+i%3 for i in range(1, h)]
+            install(r, side, Board().column(4-side, cells))
+        before = gameplay(r)
+        pause(r)
+        wait_done(r)
+        rows = text(r)
+        player = 2 if heights[1] > heights[0] else 1
+        assert rows[6] == f"P{player} UNDER PRESSURE!", rows
+        assert rows[22] == f"RX: P{player} MUST CLEAR THE NECK", rows
+        for side, h in enumerate(heights):
+            warning = "BLOCKED" if h == 16 else "DANGER"
+            suffix = "!" if h == 16 else ""
+            assert rows[12+side*6] == f"NECK {warning}: COL {5-side}{suffix}", rows
+        pause(r)
+        assert gameplay(r) == before
+
+    for batches in ((2, 4), (4, 2), (3, 3)):
+        r.nes.load(initial)
+        for side, size in enumerate(batches):
+            r.w(0x390+side, size)
+        pause(r)
+        wait_done(r)
+        player = 2 if batches[1] > batches[0] else 1
+        assert text(r)[6] == f"P{player}: {max(batches)} GARBAGE INCOMING", text(r)
+    print("PASS competing warnings, heights, ties and incoming volleys")
+
+
 def test_live_pair():
     from puzzle_mode import steer_and_drop
     r = boot()
@@ -842,6 +880,7 @@ if __name__ == "__main__":
             failures.append(str(e))
             print("FAIL", e)
     if not selected:
+        test_competing_warnings()
         test_live_pair()
         test_released_halves()
         test_tall_release_inputs()

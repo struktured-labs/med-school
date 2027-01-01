@@ -1001,6 +1001,9 @@ When you pause during a clear or junk delivery in solo or VS, the chart
 shows live germ counts and the lines cleared so far. It waits for pieces
 to settle before judging stack height or suggesting a move for that
 bottle. The other bottle still gets its own analysis if it is ready.
+If both necks are crowded, the chart flags the blocked one first,
+then the taller stack. When both players have incoming junk, the chart
+reports the larger batch. Ties go to P1.
 In human matches the footer names the side one win away from victory.
 At 2–2 it reads LAST ROUND.
 At a result, START on either pad advances to the next

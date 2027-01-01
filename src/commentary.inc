@@ -1305,13 +1305,9 @@ pc_head:
   cmp pc_bur+1
   bne @unequal
   lda pc_line
-  bne @detail_even
+  bne @detail
   lda #S_EVEN
   jmp pc_emit_done
-@detail_even:
-  lda #0
-  sta pc_who
-  jmp @detail
 @unequal:
   ldy #0
   bcc @lead                ; bur0 < bur1 -> P1
@@ -1353,19 +1349,21 @@ pc_head:
   jmp pc_emit_done
 
 @detail:
-  ; incoming garbage takes priority, then pressure, then counts
+  ; Report the larger incoming batch. With no junk pending, rank
+  ; pressure by the same column warnings as the advice below.
   ldx #0
   lda gq_n
-  bne @garb
+  cmp gq_n+1
+  bcs :+
   inx
   lda gq_n+1
+:
+  cmp #0
   bne @garb
-  lda pc_who
-  eor #1
-  jsr pc_pressure
-  bcs @press
-  lda pc_who
-  jsr pc_pressure
+  ldx #F_WSCORE
+  jsr pc_stronger
+  lda pc_rec+F_DANGER,y
+  cmp #12
   bcs @press
   lda pc_rec+F_TOTAL
   sta pc_a
@@ -1374,7 +1372,6 @@ pc_head:
   lda #S_VSCOUNT
   jmp pc_emit_done
 @press:
-  sta pc_who
   lda #S_PRESSURE
   jmp pc_emit_done
 @garb:
@@ -1383,17 +1380,19 @@ pc_head:
   lda #S_GARBAGE
   jmp pc_emit_done
 
-; A = player; carry set if that player is under pressure. Preserves A.
-pc_pressure:
-  pha
-  asl a
-  asl a
-  asl a
-  asl a
-  tax
-  lda pc_rec+F_DANGER,x
-  cmp #12
-  pla
+; X = field. Return the larger value in A, its bottle in pc_who,
+; and its record offset in Y. On ties prefer P1. Chart entry zeroes
+; the unused record in solo play.
+pc_stronger:
+  ldy #0
+  sty pc_who
+  lda pc_rec,x
+  cmp pc_rec+16,x
+  bcs :+
+  lda pc_rec+16,x
+  inc pc_who
+  ldy #16
+:
   rts
 
 pc_head_1p:
@@ -1491,32 +1490,17 @@ pc_advice:
 :
   jmp pc_emit_done
 @normal:
-  ; prioritize neck danger, then the best available clear
-  lda #0
-  sta pc_who
-  lda pc_rec+F_NECK
-  bne @neck
-  lda vs_mode
+  ; A blocked neck outranks every open neck. Among open necks
+  ; the stack closest to spawn has the highest warning score.
+  ldx #F_WSCORE
+  jsr pc_stronger
+  lda pc_rec+F_NECK,y
   beq @combo
-  lda pc_rec+16+F_NECK
-  beq @combo
-  inc pc_who
-@neck:
   lda #S_ADV_NECK
   jmp pc_emit_done
 @combo:
-  lda pc_rec+F_COMBO
-  sta pc_t0
-  lda vs_mode
-  beq @c1
-  lda pc_rec+16+F_COMBO
-  cmp pc_t0
-  bcc @c1
-  beq @c1
-  sta pc_t0
-  inc pc_who
-@c1:
-  lda pc_t0
+  ldx #F_COMBO
+  jsr pc_stronger
   cmp #$85
   beq @chain
   cmp #$82
