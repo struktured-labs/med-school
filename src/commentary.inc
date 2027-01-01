@@ -1784,6 +1784,13 @@ pc_ask_quit:
   inx
   cpx #24
   bcc @copy
+  ; Only the port that asked can confirm. It can differ from the
+  ; one that paused, even in a single-player game.
+  lda pc_quit_port
+  beq :+
+  ora #'0'
+  sta hudbuf+4
+:
   lda #0
   sta hudbuf+27
   lda #2
@@ -2102,7 +2109,7 @@ pc_lbl_cpu:    .byte $15,$1D,$62,0
 pc_lbl_rx:     .byte $1E,$64,0
 pc_footer:    .byte PT_PILL,"  START:RESUME  SEL:BOARD",0
 pc_menu_hint: .byte "     B: LEAVE           ",0
-pc_confirm:   .byte "    A:  QUIT    B:  BACK",0
+pc_confirm:   .byte "P1  A:  QUIT    B:  BACK",0
 .assert pc_confirm-pc_menu_hint = 25 .and *-pc_confirm = 25, error, "quit row width"
 pc_plan:      .byte "PLAN ",0
 pc_list:      .byte "B: LIST",0

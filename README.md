@@ -16,7 +16,8 @@ Menu: UP/DOWN picks the row, LEFT/RIGHT sets level 0-20 and speed LOW/MED/HI. Af
 Harness hooks: write `$0300` level, `$0301` speed, `$0302/$0303` seed and `$0304=$A5` (seed lock) before START.
 
 To leave a solo or versus game, press START and then B on the pause
-chart. Press A on the same controller to return to setup without recording
+chart. P1 or P2 shows which controller pressed B. Press A on that
+controller to return to setup without recording
 the unfinished stage. B cancels. START resumes play. SELECT cancels the
 prompt and shows the frozen board. On that board you can release
 and re-press a direction or rotation button and hold it through START

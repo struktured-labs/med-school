@@ -642,7 +642,9 @@ def test_chart_entry_edges():
 def test_quit():
     a, b, select = 0x80, 0x40, 0x20
     hint = b"     B: LEAVE           "
-    confirm = b"    A:  QUIT    B:  BACK"
+    def prompt(port):
+        return f"P{port+1}  A:  QUIT    B:  BACK".encode()
+
     for mode in range(4):
         for port in (0,1):
             r = boot(mode)
@@ -663,10 +665,17 @@ def test_quit():
                 return nt(r)[868:892]
 
             assert footer() == hint
+            # The controller that paused need not be the one leaving.
+            tap(b, 1-port)
+            assert footer() == prompt(1-port)
+            tap(a)
+            assert footer() == prompt(1-port)
+            tap(b)
+            assert footer() == hint
             tap(a|b)
-            assert footer() == confirm
+            assert footer() == prompt(port)
             tap(a, 1-port)
-            assert footer() == confirm
+            assert footer() == prompt(port)
             tap(b)
             assert footer() == hint
             tap(a)
@@ -679,7 +688,7 @@ def test_quit():
             tap(select)
             assert footer() == hint
             tap(b)
-            assert footer() == confirm
+            assert footer() == prompt(port)
             paused = r.nes.save()
             pause(r, p2=bool(port))
             assert not r.r("paused") and gameplay(r) == game
