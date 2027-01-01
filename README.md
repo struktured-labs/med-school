@@ -1120,6 +1120,8 @@ added to SCORE. For a single line of capsule halves, the panel shows
 how many halves cleared and 0 PTS. Simultaneous lines show COMBO!
 with the germ and line totals for that drop. If falling pieces clear
 again, the panel shows the chain depth and updates both totals.
+When a combo clears only capsule halves, CELLS shows the space freed
+across all waves. A cell where two lines cross counts once.
 They stay visible through the next throw.
 
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player

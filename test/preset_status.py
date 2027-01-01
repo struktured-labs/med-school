@@ -650,6 +650,41 @@ def check_solo_clears():
     print("PASS solo double, crossing, chain, pause, expiry and victory bounce")
 
 
+def capsule_combo():
+    from emu import setup_combo
+    from pause_commentary import pause
+    for variant in ("","_pastel"):
+        game = "build/medschool"+variant
+        r = Rom(game+".nes",game+".labels")
+        r.start_game(3,0,27,37)
+        r.step(0,36)
+        setup_combo(r,1,4)
+        # The two vertical lines and one horizontal share a cell.
+        # A fourth line forms when the loose half falls after the cross.
+        for pos in range(127):
+            r.w(0x400+pos,r.nes[0x400+pos]&3)
+        r.w(r.L["P1::vcount"],1)
+        seen = []
+        for tick in range(180):
+            r.step(BTN_DOWN if r.r("P1::pidx")==2 else 0)
+            panel = nt(r,NT0)
+            lines = panel[705:714]
+            count = panel[577:585]
+            if lines in (b" 3 LINES ",b" 4 LINES "):
+                expected = b"11 CELLS" if lines==b" 3 LINES " else b"15 CELLS"
+                assert count==expected,(tick,lines,count)
+                if count not in seen:
+                    seen.append(count)
+                    pause(r)
+                    pause(r)
+                    r.step(0,3)
+                    assert nt(r,NT0)[577:585]==expected
+        assert seen==[b"11 CELLS",b"15 CELLS"]
+        assert nt(r,NT0)[577:585]==b" "*8
+        assert r.ram(0x400,128)==[0]*127+[7]
+    print("PASS capsule-only cross and cascade count unique cells through pause")
+
+
 def check_combo_expiry():
     from emu import setup_combo
     for variant in ("", "_pastel"):
@@ -670,7 +705,7 @@ def check_combo_expiry():
                     break
             r.step(0,4)
             page = nt(r,NT0)
-            assert page[577:585] == (b" 1 GERM " if count==1 else f" {count} GERMS".encode())
+            assert page[577:585] == (b" 8 CELLS" if count==0 else b" 1 GERM " if count==1 else f" {count} GERMS".encode()), page[577:585]
             assert page[705:714] == b" 2 LINES "
             # Force a blocked spawn after the combo. The count must
             # give up the shared row and never overwrite the reason.
@@ -688,6 +723,7 @@ def check_combo_expiry():
 
 
 def main():
+    capsule_combo()
     check_combo_expiry()
     check_resume_input()
     check_solo_points()

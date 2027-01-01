@@ -895,6 +895,7 @@ lock_pill:
 @placed:
   cpx #0
   bne @skip_review
+  stx drop_removed
   stx exp_cur_waves            ; P1 starts a fresh chain at lock
   ; Capture the actual link orientation before even the first clear.
   ldy exp_mode
@@ -981,10 +982,9 @@ st_check:
   lda clear_count
   beq @none
 .if PNUM = 0
-  ldx exp_mode
-  bne :+
-  sta solo_removed          ; still the unique mask count, before apply_clear
-:
+  clc
+  adc drop_removed          ; distinct cells in this wave, including crosses
+  sta drop_removed
   inc exp_cur_waves
   lda lines
   cmp exp_cur_lines

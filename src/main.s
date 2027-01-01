@@ -2803,6 +2803,7 @@ solo_combo:
   dex
   bpl @row
   lda P1::chain_v
+  beq @space
   jsr two_digits
   sta hudbuf+4
   cpx #'0'
@@ -2816,6 +2817,40 @@ solo_combo:
   sta hudbuf+10
 @done:
   rts
+@space:
+  ; A capsule-only chain has no germ score. Keep the line and wave
+  ; rows visible while showing the number of cells actually removed.
+  ldx #4
+:
+  lda @cells,x
+  sta hudbuf+6,x
+  dex
+  bpl :-
+  lda drop_removed
+  cmp #100
+  bcc :+
+  sbc #100
+  ldx #'1'
+  stx hudbuf+3
+  jsr two_digits
+  stx hudbuf+4
+  sta hudbuf+5
+  ldx #4
+@three:
+  lda @free,x
+  sta hudbuf+6,x
+  dex
+  bpl @three
+  rts
+:
+  jsr two_digits
+  sta hudbuf+4
+  cpx #'0'
+  beq @done
+  stx hudbuf+3
+  rts
+@cells: .byte "CELLS"
+@free: .byte " FREE"
 @count: .byte 8,$22,$41,"   GERMS"
 @combo: .byte "  COMBO! "
 @chain: .byte "  X CHAIN"
@@ -2828,7 +2863,7 @@ solo_single:
   bne @scored
   ; Only capsule halves disappeared. Show the actual space
   ; recovered and keep zero points distinct from the score cap.
-  lda solo_removed
+  lda drop_removed
   jsr two_digits
   sta hudbuf+31
   cpx #'0'
