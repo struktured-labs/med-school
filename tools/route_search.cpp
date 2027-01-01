@@ -97,9 +97,49 @@ struct Search {
   Board junk[7]{};
   Pose path[7];
 
-  void visit(const Board &b, int turn, int singles, int doubles) {
+  void visit(const Board &b, int turn) {
     if (turn == par || !legal(b, 3, 0, 0))
       return;
+    if (goal == 9 && par == 7) {
+      // Necessary condition only. A half may fall within its column, germs stay
+      // fixed. Relax obstacles, allow all future halves anywhere.
+      if (turn >= 3) {
+        int f[4] = {}, supply[4][8] = {}, above[4] = {};
+        for (int k = turn; k < par; ++k) {
+          ++f[pills[k] / 3 + 1];
+          ++f[pills[k] % 3 + 1];
+        }
+        for (int j = 0; j < 128; ++j)
+          if (b[j] && !(b[j] & 4))
+            ++supply[b[j] & 3][j % 8];
+        for (int y = 0; y < 16; ++y) {
+          int mask[4] = {};
+          for (int x = 0; x < 8; ++x) {
+            int v = b[8 * y + x];
+            if (v & 4)
+              mask[v & 3] |= 1 << x;
+            else if (v)
+              above[v & 3] |= 1 << x;
+          }
+          for (int c = 1; c <= 3; ++c)
+            for (int m = mask[c]; m; m &= m - 1) {
+              int x = __builtin_ctz(m);
+              int n = f[c] + supply[c][x];
+              for (int r = std::max(0, y - 3); r <= std::min(15, y + 3); ++r)
+                n += (b[8 * r + x] == (4 | c));
+              if (n >= 4)
+                continue;
+              bool ok = false;
+              for (int k = std::max(0, x - 3); k <= std::min(4, x); ++k)
+                if (__builtin_popcount((15 << k) & ~(mask[c] | above[c])) <=
+                    f[c])
+                  ok = true;
+              if (!ok)
+                return;
+            }
+        }
+      }
+    }
     Pose queue[512];
     bool seen[16][8][4]{};
     int size = 0;
@@ -140,10 +180,6 @@ struct Search {
       if ((goal == 5 && s.lines < 2) || (goal == 7 && s.waves < 2) ||
           (goal == 8 && !s.lines))
         continue;
-      int ones = singles + (s.waves == 1), twos = doubles + (s.waves == 2);
-      if (goal == 9 &&
-          (ones + twos != turn + 1 || ones > (par + 1) / 2 || twos > par / 2))
-        continue;
       auto cleared = [&] {
         return std::none_of(next.begin(), next.end(),
                             [](int v) { return v & 4; });
@@ -160,7 +196,7 @@ struct Search {
       }
       path[turn] = {x, y, o};
       if (!cleared()) {
-        visit(next, turn + 1, ones, twos);
+        visit(next, turn + 1);
         continue;
       }
       // Pass every germ-free candidate to the independent Python
@@ -196,7 +232,7 @@ int main() {
     }
     if (!std::cin)
       return 1;
-    s.visit(b, 0, 0, 0);
+    s.visit(b, 0);
     std::cout << s.id << " -1\n" << std::flush;
   }
 }

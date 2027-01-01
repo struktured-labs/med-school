@@ -395,9 +395,9 @@ def check_pending_goal():
         wait_done(r)
         chart = nt(r,NT1)
         assert chart[5*32+2:5*32+30] == b"GERMS CLEARED - GOAL PENDING"
-        expected = b"1X:0 2X:1" if first==0 else b"1X:1 2X:0"
+        expected = b"NEED  01L"
         assert chart[16*32+2:16*32+30] == b"FIND THE BEAT".ljust(19)+expected
-        assert chart[24*32+2:24*32+30] == b"GOAL: 1X:1 2X:1 ANY ORDER".ljust(28)
+        assert chart[24*32+2:24*32+30] == b"GOAL: GERMS + 3 LINES MIN".ljust(28)
         check_plan(r,[])
         assert b"DROP 2 STILL RESOLVING" in chart[13*32:14*32]
         assert b"RX: RESUME TO SEE RESULT" in chart[22*32:23*32]
@@ -661,13 +661,13 @@ def main():
     assert rows(r) == ("LEFT    2", "BLOCKED 3")
     assert r.ram(r.L["P1::score"],3) == [0,0,0]
 
-    # Subtract the actual wave count from the open quotas.
-    for x, hits in ((0, 1), (6, 0)):
+    # Subtract the actual line count from the line target.
+    for x in (0, 6):
         r = start(56)
-        assert rows(r) == ("LEFT    2", "1X:1 2X:1")
+        assert rows(r) == ("LEFT    2", "NEED  03L")
         steer_and_drop(r, x, 0)
         r.step(0, 8)
-        assert rows(r) == ("LEFT    1", f"1X:{1-hits} 2X:{hits}"), rows(r)
+        assert rows(r) == ("LEFT    1", "NEED  01L"), rows(r)
 
     # Follow the two waves before the result card replaces the game.
     r = start(6)

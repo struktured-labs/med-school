@@ -67,7 +67,7 @@ def check_markers(r, screen, player=None, coach=None):
 def check_credit(screen, objective, turn, waves, lines, history):
     # Judge the placed board independently of the cartridge counters.
     earned = {gp.OBJ_SEND: lines >= 2, gp.OBJ_RELAY: waves >= 2,
-              8: lines >= 1, gp.OBJ_PULSE: waves in (1,2) and history[:turn].count(waves) <= (len(history)+2-waves)//2}.get(objective)
+              8: lines >= 1, gp.OBJ_PULSE: True if waves else None}.get(objective)
     expected = b"" if earned is None else b"HIT" if earned else b"MISS"
     assert screen[7*32+13:7*32+19].strip() == expected, (objective, turn, waves, lines)
 
@@ -200,6 +200,9 @@ def check_drill(idx, route, result, missed=None):
         check_preview(screen,preview)
         assert press(BTN_LEFT) == score
     else:
+        if result == 2:
+            assert press(BTN_DOWN) == tips
+            assert press(BTN_LEFT) == score
         assert b"MISSED DROP" not in score and press(BTN_DOWN) == score
     overview = press(BTN_RIGHT)
     check_markers(r, overview)
@@ -272,24 +275,19 @@ def check_case(pid, miss, late=False):
     for i,v in rec["cells"]:
         board[i] = v
     if miss:
-        missed = 2 if late else 1
-        assert f"DOWN: MISSED DROP {missed:02d}".encode() in score[9*32:10*32]
-        assert b"MOVE 1 COL 1 ROW 13" in tap(BTN_RIGHT)
-        direct = tap(BTN_DOWN)
-        assert b"MISS" in direct[7*32:8*32]
+        assert f"TOTAL LINES:  {sum(r.ram(0x7860,2)):02d}/03".encode() in score
+        assert r.r("P1::vcount") and b"GERMS LEFT" in score
+        hint = tap(BTN_RIGHT)
+        assert b"MOVE 1 COL 1 ROW 13" in hint and tap(BTN_DOWN) == hint
+        assert b"CASE REVIEW" in tap(BTN_LEFT)
         assert tap(BTN_LEFT) == score
-        assert tap(BTN_DOWN) == direct
-        assert tap(BTN_LEFT) == score
-    else:
-        assert b"MISSED DROP" not in score
+    assert b"MISSED DROP" not in score
     overview = tap(BTN_LEFT)
     assert f"CASE REVIEW   #{pid+1}".encode() in overview
     check_board(overview,4,board)
     check_board(overview,20,r.ram(0x400,128))
     for turn,(pill, move) in enumerate(zip(rec["queue"], sol["solution"]),1):
         screen = tap(BTN_DOWN)
-        if miss and turn == missed:
-            assert screen == direct
         check_markers(r, screen, move)
         check_preview(screen,rec["queue"][turn])
         locked = gp.place_capsule(board,pill,*move)
@@ -367,7 +365,7 @@ def check_blocked_spawn():
 if __name__ == "__main__":
     check_blocked_spawn()
     check_drill(63, ROUTES[-1], 1)
-    check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2, missed=7)
+    check_drill(63, ROUTES[-1][:-1]+[(3,2)], 2)
     check_drill(56, ROUTES[0][::-1], 1)
     check_drill(48, [(0,1),(1,1),(3,1),(5,1),(7,1)], 2, missed=3)
     start,_,tuck = DRILLS[-1]

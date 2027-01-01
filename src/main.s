@@ -2735,7 +2735,7 @@ preset_status:
 @cells_text: .byte "CELLS  00"
 @neck_text:  .byte "BLOCKED 0"
 @clock_text: .byte "TIME 0.0S"
-@pulse_text: .byte "1X:0 2X:0"
+@pulse_text: .byte "NEED  00L"
 :
   cmp #OBJ_TIME
   bne :+
@@ -2773,12 +2773,13 @@ preset_status:
   ldx #(@pulse_text-@labels)
   jsr @message
   jsr pulse_left
-  lda tmp0
+  cmp #10
+  bcc :+
+  inc hudbuf+48
+  sbc #10
+:
   ora #'0'
-  sta hudbuf+45
-  lda tmp1
-  ora #'0'
-  sta hudbuf+50
+  sta hudbuf+49
   rts
 @locks:
   lda exp_successes
@@ -2927,32 +2928,27 @@ preset_spawn_blocked:
   clc
   rts
 
-; Pulse uses the multiset of required waves. Count only settled,
-; credited locks. Invalid drops never consume another open slot.
-; Return remaining singles and doubles in tmp0 and tmp1, X = locks.
+; Pulse stores par in the rule byte. The original 1/2 pattern
+; gives a minimum total, with no allocation to specific locks.
 pulse_left:
+  jsr preset_target
+  sec
+  sbc exp_successes
+  bcs :+
+  lda #0
+:
+  rts
+preset_target:
   lda exp_obj_param
-  lsr
-  sta tmp1
-  adc #0
+  ldx exp_obj_type
+  cpx #OBJ_PULSE
+  bne :+
+pulse_total:
   sta tmp0
-  ldx exp_caps_used
-@next:
-  dex
-  bmi @done
-  lda trn_credit,x
-  cmp #1
-  bne @next
-  lda trn_waves,x
-  cmp #1
-  bne @two
-  dec tmp0
-  jmp @next
-@two:
-  dec tmp1
-  jmp @next
-@done:
-  ldx exp_caps_used
+  lsr
+  clc
+  adc tmp0
+:
   rts
 
 ; Both preset modes evaluate the settled bottle before handling
@@ -2986,7 +2982,11 @@ preset_goal:
   beq @zero
   cpx #OBJ_NECK_CLR
   beq @zero
-  cmp exp_obj_param
+  pha
+  jsr preset_target
+  sta tmp0
+  pla
+  cmp tmp0
   bcc @pending
 @pass:
   lda #1

@@ -68,9 +68,8 @@ Pause a Training drill to reread the three coach tips below the virus
 meters. Progress appears beside the lesson title when there is an extra
 goal. The goal itself sits below the advice, so you can check the rule
 while the clock is stopped. Mirror adjusts the directions, columns and turns for the side
-in play. In Pulse Lab the counters show how many single-wave and
-double-wave drops remain. While a drop resolves, the chart waits to
-suggest another placement. When the last germ disappears, the goal
+in play. In Pulse Lab the counter shows how many lines remain. While a
+drop resolves, the chart waits to suggest another placement. When the last germ disappears, the goal
 stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
@@ -325,11 +324,10 @@ attacks while three volleys refill the lanes you just cleared. Play
 columns 5 and 7 three times. Start the last drop in 5 and slide left
 to 4 at the floor. In Mirror, count from the right and slide right.
 
-Pulse Lab (57–64) accepts one-wave and two-wave drops in any order.
-The counters show how many of each you still need. For example,
-`1X:2 2X:1` calls for two singles and one double. Two lines at once
-count as one wave. Clear a support and let a second match fall into
-place for two. In Turn the Beat, use the red half to
+Pulse Lab (57–64) counts lines across the entire attempt. A setup drop
+can score zero and a later gravity cascade can make up the difference.
+Two simultaneous lines and two lines in separate waves both count twice.
+In Turn the Beat, use the red half to
 clear a row and a column while blue clears the other column. Starting
 upright can keep the beat but strand the blue germ. In Switch Sides,
 either center pair can go first. Ignore the loose triples and stand red
@@ -627,12 +625,10 @@ all germs. Two lines at once count as one wave. Easy takes two drops,
 Medium three and Hard five. Six cases require a tuck. In 164 and 168,
 stand the first pair upright to cut through both layers.
 
-Pulse Check uses the same wave counts as Pulse Lab. Clear every germ
-and fill both counters in any order. Easy needs one single and one
-double, Medium two singles and one double, Hard three singles and two
-doubles. In 181, 182 and 186, either side can go first. A drop with
-zero or three waves cannot fill a slot, and neither can an extra single
-when only doubles remain.
+Pulse Check requires all germs cleared within par and at least 3 lines
+on Easy, 4 on Medium or 7 on Hard. Every line counts, including simultaneous lines
+and cascades after gravity. Case 194 accepts all ten lines whether they
+resolve in seven waves or nine.
 
 Clean Sweep requires an empty bottle when the last germ disappears.
 In four cases you must slide under a linked pair and clear the pieces
@@ -800,6 +796,11 @@ expanded bytes while the solo board loads.
 for seven-drop wins, a miss and three incoming junk volleys.
 `python test/pulse.py` checks reordered wins, both floor slides, 192 stars and
 recovery after corrupting the clock for lesson 64.
+Run `python test/pulse_routes.py` to enumerate and replay every Pulse Check
+all-clear in NORMAL and STILL. It checks setup moves, gravity, saved grades
+and the twelve different ways to clear case 194. The exhaustive search
+uses a C++17 compiler. Run `python test/goal_reasons.py` to check the
+six secondary goals that can still fail after the last germ clears.
 `python test/overtime.py` checks misses and late clears on every timed
 Overtime board, then earns 216 stars on a 64-lesson save. The new clocks
 start at slot offset `$300` and grades at `$380`.

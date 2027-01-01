@@ -80,7 +80,7 @@ def verify(stream):
             assert not gp.count_viruses(after), (i, path)
             waves, lines = zip(*stats)
             if goal == 9:
-                passed = sorted(waves) == [1]*((n+1)//2)+[2]*(n//2)
+                passed = sum(lines) >= n + n//2
             elif goal in (5, 7, 8):
                 passed = sum(v >= (1 if goal == 8 else 2) for v in (waves if goal == 7 else lines)) >= n
             elif goal == 10:
@@ -164,7 +164,10 @@ def emulate(groups):
                 continue
             assert r.ram(0x781E, 2) == [1, 5 if training else timed_grade(r)], (i, path, stats, r.ram(0x7817, 10))
             assert not r.nes[0x787E] and b"MISSED DROP" not in nt(r, NT0), (i, path)
-            if goal in (5, 7, 8, 9):
+            if goal == 9:
+                assert r.nes[0x783E] == sum(l for _, l in stats)
+                assert r.ram(0x7877, len(q)) == [int(l > 0) for _, l in stats]
+            if goal in (5, 7, 8):
                 assert r.ram(0x7877, len(q)) == [1]*len(q), (i, path)
             if training:
                 assert r.nes[0x7829] == 3

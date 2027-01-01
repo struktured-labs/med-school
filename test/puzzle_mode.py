@@ -764,8 +764,10 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     if expect_pass:
         expected = rec["par"] if matched is None else matched
         assert r.nes[0x784D] == expected, (pid, "wrong number of coach moves matched")
-    if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY, gp.OBJ_PULSE):
+    if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY):
         assert r.nes[0x783E] == rec["par"], pid
+    if rec["obj"] == gp.OBJ_PULSE:
+        assert r.nes[0x783E] == sum(r.ram(0x7860, rec["par"])), pid
     if expect_pass and pid == 26:
         assert r.ram(0x7858,2) == [0,2] and r.ram(0x7860,2) == [0,3]
     if expect_pass and pid == 204:
@@ -1154,7 +1156,7 @@ def replay_buckets(recs, sols):
                     assert r.ram(0x781B,2) == [1,2]
                 if pid in (127,129,131):
                     assert r.ram(0x7877,2) == [0xff,1]
-                    assert b"ATTACKS:      01/02" in nt(r,NT0)
+                    assert b"2L+ DROPS:    01/02" in nt(r,NT0)
                 if pid in (114,115,118,119):
                     chain = 4 if pid < 116 else 2
                     assert f"BEST CHAIN:   {chain:02d}/04".encode() in nt(r,NT0)

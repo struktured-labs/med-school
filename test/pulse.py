@@ -1,4 +1,4 @@
-"""Any wave order earns credit. Missing a quota or leaving a germ fails."""
+"""Any wave order earns credit. Missing the line total or leaving a germ fails."""
 from endurance import play
 from training_mode import (Rom, ROM, LAB, enter_picker, active_slot_base,
                            select_lesson, retry_from_result, back_to_picker, BTN_START)
@@ -49,41 +49,41 @@ def main():
             assert r.ram(active_slot_base(r)+offset,4) == [1,5,2,3]
             r.nes.load(opening)
             if idx == 57:
-                # Both wave quotas met, but a blue germ remains.
+                # Line target met, but a blue germ remains.
                 play(r,idx,[(4,3),(0,3)])
                 r.step(0,12)
                 assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
                 assert r.ram(0x7858,2) == [1,2] and r.ram(0x7860,2) == [2,2]
-                assert r.nes[0x783E] == 2
+                assert r.nes[0x783E] == 4
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
         if idx == 59:
-            # Both of these flat wall clears used to win. Each must
-            # now strand two germs and exhaust the single-wave quota.
+            # These flat clears strand germs even with enough lines.
             opening = r.nes.save()
             saved = r.ram(0x6000,0x1800)
-            for wrong, drop in (([(2,1),(0,0),(4,0),(7,3)], 3),
-                                ([(2,0),(0,1),(4,1),(6,0)], 4)):
+            for wrong in ([(2,1),(0,0),(4,0),(7,3)], [(2,0),(0,1),(4,1),(6,0)]):
                 play(r,idx,wrong)
                 r.step(0,12)
                 assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 2
-                assert r.nes[0x783E] == 3
-                assert f"MISSED DROP {drop:02d}".encode() in nt(r,NT0)
+                assert r.nes[0x783E] == sum(r.ram(0x7860,4))
+                assert f"LINES: {r.nes[0x783E]:02d}/06".encode() in nt(r,NT0)
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
         play(r,idx,miss)
         assert r.nes[0x781E] == 2 and not r.nes[active_slot_base(r)+offset]
         r.step(0,12)
-        assert f"MISSED DROP {len(route):02d}".encode() in nt(r,NT0)[12*32:13*32], idx
+        assert b"MISSED DROP" not in nt(r,NT0) and r.r("P1::vcount"), idx
         retry_from_result(r)
         play(r,idx,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
-        assert r.nes[0x783E] == len(route)
+        target = len(route)*3//2
+        total = sum(r.ram(0x7860,len(route)))
+        assert r.nes[0x783E] == total >= target
         if idx == 57:
             assert r.ram(0x7860,2) == [3,2] and r.ram(0x7858,2) == [1,2]
         r.step(0,12)
         assert b"MISSED DROP" not in nt(r,NT0)
-        assert f"ON BEAT: {len(route):02d}/{len(route):02d}".encode() in nt(r,NT0)
+        assert f"LINES: {total:02d}/{target:02d}".encode() in nt(r,NT0)
         assert r.ram(active_slot_base(r)+offset,4) == [1,4,len(route),2]
         back_to_picker(r)
         select_lesson(r,idx)

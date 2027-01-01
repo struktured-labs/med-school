@@ -1451,10 +1451,7 @@ pc_advice:
   cmp #OBJ_PULSE
   bne @hold
   jsr pulse_left
-  lda tmp0
   sta pc_a
-  lda tmp1
-  sta pc_b
   lda #S_NEED
   jmp pc_emit_done
 @hold:

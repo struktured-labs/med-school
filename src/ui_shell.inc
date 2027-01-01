@@ -184,7 +184,10 @@ ui_ratio:
 ; A = earned, Y = available. The first conversion preserves Y
 ; even across the 99/100 boundary on Records and the Puzzle list.
 ui_progress:
-  ldy exp_obj_param
+  pha
+  jsr preset_target
+  tay
+  pla
 ui_total:
   jsr ui_put_count
   lda #'/'

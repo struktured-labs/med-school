@@ -248,7 +248,7 @@ def check_shorter_rows():
     field = 11*32 + 15
     border = screen[field+15]
     expected = {3: b"EASY PAR 1", 4: b"EASY PAR 1 NECK", 5: b"EASY PAR 2",
-                10: b"EASY PAR 2 1-2", 11: b"EASY PAR 2 0PCS", 12: b"EASY PAR 2 3L"}
+                10: b"EASY PAR 2 3L", 11: b"EASY PAR 2 0PCS", 12: b"EASY PAR 2 3L"}
     for key, sequence in ((BTN_RIGHT, range(1,13)), (BTN_LEFT, range(11,2,-1))):
         for cat in sequence:
             r.press(key, gap=8)

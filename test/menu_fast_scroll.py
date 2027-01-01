@@ -317,7 +317,7 @@ local function main()
   -- Exercise all display widths and objective tags under the timing check.
   local rules={"CLEAR ALL GERMS","X: WAVES IN 1 DROP","L: LINES IN 1 DROP",
     "KEEP THE NECK OPEN","EMPTY THE BOTTLE","2+ LINES EACH DROP","DRAW ONE CASE",
-    "2+ WAVES EACH DROP","5 CATEGORIES","1X 2X ANY ORDER","NO EARLY CLEARS"}
+    "2+ WAVES EACH DROP","5 CATEGORIES","L: MIN TOTAL LINES","NO EARLY CLEARS"}
   local function checkPlan(pills)
     local at=0x2000+23*32+5
     local want=pills and "PLAN " or ""
@@ -397,7 +397,7 @@ local function main()
   check(rowtext(11):find("HARD PAR 5 2X+",1,true),rowtext(11))
   tap("right"); idle(3)
   check(rowtext(8):find("PULSE CHECK",1,true),rowtext(8))
-  check(rowtext(11):find("HARD PAR 5 1-2",1,true),rowtext(11))
+  check(rowtext(11):find("HARD PAR 5 7L",1,true),rowtext(11))
   tap("right"); idle(3)
   check(rowtext(8):find("CLEAN SWEEP",1,true),rowtext(8))
   check(rowtext(11):find("HARD PAR 5",1,true),rowtext(11))
@@ -737,7 +737,7 @@ local function main()
   idle(12)
   check(rd(0x7811)==5 and rd(0x781E)==2,"straight drops should miss case 144")
   check(rowtext(7):find("#144",1,true),rowtext(7))
-  check(rowtext(11):find("ATTACKS:      00/04",1,true),rowtext(11))
+  check(rowtext(11):find("2L+ DROPS:    00/04",1,true),rowtext(11))
   check(rowtext(21):find("RIGHT: SHOW MOVE HINT",1,true),rowtext(21))
   local gen=rd(0x7802)+rd(0x7803)*256
   tap("right"); idle(12)

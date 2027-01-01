@@ -2281,14 +2281,14 @@ record_drop:
   lda exp_obj_type
   cmp #OBJ_PULSE
   bne :+
-  jsr pulse_left
-  ldy exp_cur_waves
-  dey
-  cpy #2
-  bcs @missed
-  lda tmp0,y
-  bne @credit
-  beq @missed
+  ; A setup lock is neutral. Count every line, including gravity clears.
+  lda exp_cur_lines
+  beq @track
+  inc trn_credit,x
+  clc
+  adc exp_successes
+  sta exp_successes
+  jmp @track
 :
   cmp #OBJ_RUN
   bne :+

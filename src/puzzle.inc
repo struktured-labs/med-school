@@ -621,6 +621,19 @@ puz_picker_selectors:
   sta PPUDATA
   ldy puz_goals,x
   beq @row_case            ; plain germ clear
+  cpy #OBJ_PULSE
+  bne :+
+  lda #' '
+  sta PPUDATA
+  lda puz_flags,x
+  and #7
+  jsr pulse_total
+  ora #'0'
+  sta PPUDATA
+  lda #'L'
+  sta PPUDATA
+  jmp @row_case
+:
   cpy #OBJ_NECK_CLR
   bcs @fixed
   ; Chains and combos both display their actual target.
@@ -644,7 +657,7 @@ puz_picker_selectors:
 ; Indexed by objective 3..10. Timed and per-drop goals are Training only.
 @tag:
   .byte puz_tags-puz_values, puz_tags+5-puz_values, puz_tags+10-puz_values, 0
-  .byte puz_tags+15-puz_values, 0, puz_tags+20-puz_values, puz_tags+25-puz_values
+  .byte puz_tags+15-puz_values, 0, 0, puz_tags+20-puz_values
 
 @row_case:
   ; Row 14: CASE # selector + solved/grade badge
@@ -1824,6 +1837,11 @@ puz_result_draw:
 :
   jsr preset_spawn_blocked
   bcs :+
+  lda P1::vcount
+  bne @miss
+  b2_text 2, 7, str_goal_short
+  jmp :+
+@miss:
   b2_text 2, 7, str_puz_fail
 :
 
@@ -2541,7 +2559,7 @@ puz_diff_names:
 puz_fields:
   .byte " CATEGORY: "," DIFF:     "," CASE:     "
 puz_tags:
-  .byte " NECK"," 0PCS"," 2L+ "," 2X+ "," 1-2 "," END "
+  .byte " NECK"," 0PCS"," 2L+ "," 2X+ "," END "
 puz_par_label:    .byte " PAR "
 str_puz_all:      .byte "MIXED"
 str_filtered:     .byte "RANDOM / 84"

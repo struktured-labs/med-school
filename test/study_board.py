@@ -203,7 +203,14 @@ def check_par(title, objective, opening, study):
                 attacks[pose] = waves, lines, gp.count_viruses(after)
         assert attacks == {(6,12,0):(1,2,5), (3,14,2):(2,3,0)}, attacks
         assert not gp.is_straight_drop_reachable(board, 3, 14, 2)
-    if lesson in (49,52,60):
+    if lesson == 60:
+        wins = list(gp.winning_routes(board, queue, gp.OBJ_PULSE, target, par))
+        assert len(wins) == 9
+        assert {p[0][0] for p in wins} == {1, 2, 3, 4, 5}
+        assert all(p[1] == (0,9,1) and p[-1] == (7,9,3) for p in wins)
+        assert not gp.solve_puzzle(board, queue, gp.OBJ_PULSE, target, par-1)
+        return
+    if lesson in (49,52):
         # Count all reachable ways to earn the required credit on every
         # lock. Once a drop misses, no later chain can make up for it.
         paths = [(board, (), ())]
@@ -212,8 +219,7 @@ def check_par(title, objective, opening, study):
             for before, path, history in paths:
                 for pose in gp.reachable_locks(before):
                     after, waves, lines = gp.lock_capsule(before, pill, *pose)
-                    hit = {49: waves > 0, 52: lines >= 2,
-                           60: waves in (1,2) and history.count(waves)<2}[lesson]
+                    hit = {49: waves > 0, 52: lines >= 2}[lesson]
                     if hit and (turn == par-1 or gp.count_viruses(after)):
                         following.append((after, path + ((pose[0], pose[2], lines),), history+(waves,)))
             paths = following
@@ -226,13 +232,8 @@ def check_par(title, objective, opening, study):
             # take both crosses at once, followed by the two wall pairs.
             assert len(wins) == 4, wins
             assert {path[3:] for path in wins} == {((3,2,4),(0,0,2),(6,0,2))}, wins
-        else:
-            # Either center pair can go first. Both walls require uprights.
-            poses = {tuple((x,o) for x,o,_ in path) for path in wins}
-            assert poses == {((2,0), (0,1), (4,0), (7,3)),
-                             ((4,2), (0,1), (2,2), (7,3))}, poses
     if objective in ("OBJ_RUN", "OBJ_SEND", "OBJ_RELAY", "OBJ_PULSE"):
-        # At most one credit per locked capsule, even for a long chain.
+        # Pulse derives its minimum from par. Other goals count locks.
         assert target == par, title
         return
     # Relax the timer and the ban on early matches. Even with those
@@ -474,7 +475,7 @@ def main():
                 gp.OBJ_NECK_CLR: "CLEAR NECK & GERMS",
                 gp.OBJ_EMPTY: "EMPTY THE BOTTLE",
                 gp.OBJ_HOLD: "NO EARLY CLEARS",
-                gp.OBJ_PULSE: f"1X:{(target+1)//2} 2X:{target//2} ANY ORDER",
+                gp.OBJ_PULSE: f"GERMS + {target+target//2} LINES MIN",
                 objectives.index("OBJ_TIME"): f"CLEAR IN {target} SECONDS",
                 gp.OBJ_SEND: "2+ LINES EACH DROP",
                 gp.OBJ_RELAY: "2+ WAVES EACH DROP",
