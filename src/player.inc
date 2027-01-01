@@ -2349,24 +2349,18 @@ column_tops:
   rts
 .popseg
 .endif
-; A late start can use the same divider check as an open neck
-; unless an overhang prevents a turn inside a free run. PL_LV
-; contains the columns empty on both this row and the one above.
+; The throw already checked the spawn lane. After descent, straight
+; drops need no second flood fill. The pair can turn in its spawn
+; column, and can_cross rejects any intervening column whose first
+; occupied cell reaches above the crossing row. The destination
+; itself must pass legal at the current row before we score it.
 .pushseg
 .segment "CODE"
 route_blocked:
-  ldx py
-  bne @late
   lda board+1
   ora board+2
   ora board+5
   ora board+6
-  rts
-@late:
-  jsr build_row
-  ldx py
-  lda PL_LV,x
-  eor PL_EM,x
   rts
 .popseg
 bi_routes:

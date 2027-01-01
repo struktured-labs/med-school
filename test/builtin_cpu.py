@@ -617,6 +617,50 @@ def check_shaft_lips():
     print("PASS both CPUs enter open shafts and avoid closed approaches")
 
 
+def check_late_overhang():
+    # Build a high stack with a gap below the right lip. Both ports
+    # begin scoring below the neck just before the capsule hits.
+    from gen_puzzles import reachable_locks, lock_capsule, count_viruses
+    board = [0]*120 + [5,6,7,5,6,7,5,6]
+    for pill,x,y,o in (
+        (4, 7, 14, 3),(3, 7, 12, 3),(3, 6, 10, 0),(5, 6, 9, 1),(2, 4, 14, 2),
+        (8, 6, 14, 1),(5, 4, 13, 2),(8, 1, 14, 1),(5, 2, 14, 1),(2, 6, 7, 0),
+        (6, 1, 12, 1),(5, 6, 12, 3),(8, 6, 6, 0),(8, 7, 5, 3),(7, 1, 10, 1),
+        (6, 6, 5, 2),(4, 3, 12, 0),(4, 3, 11, 1),(1, 1, 8, 1),(1, 3, 9, 3),
+        (0, 2, 12, 0),(4, 4, 11, 1),(2, 7, 4, 1),(4, 6, 2, 2),(5, 5, 1, 2),
+        (8, 5, 4, 2),(5, 4, 9, 0),(0, 5, 3, 2),(3, 3, 11, 1),(3, 4, 12, 1),
+        (3, 3, 9, 2),(3, 4, 8, 3),(1, 4, 6, 1),(6, 1, 6, 3),(8, 1, 4, 2),
+        (5, 2, 11, 3),(4, 1, 3, 3),(4, 7, 1, 3),
+    ):
+        assert (x,y,o) in reachable_locks(board)
+        board,_,_ = lock_capsule(board,pill,x,y,o)
+    r = Rom(ROM,LAB)
+    r.start_game(0,2,27,37,mode=3,speed2=2,boards=0,nocopro=True)
+    for _ in range(80):
+        if r.r("P1::throw_t") == 24:
+            break
+        r.step()
+    sides = ("P1::","P2::")
+    for side,p in enumerate(sides):
+        for j,c in enumerate(board):
+            if side and c >= 0x30:
+                c ^= 0x70
+            r.w(0x400+side*256+(j^(7*side)),c)
+        for name,value in (("speedups",39),("k_pace",0),("cur_a",1),("cur_b",2),
+                           ("vcount",count_viruses(board)),("react_t",29),("pflags",3)):
+            r.w(r.L[p+name],value)
+    for tick in range(48):
+        before = r.r("ticks")
+        r.step()
+        assert r.r("ticks") == (before+1)%256, ("late overhang",tick)
+        if all(r.r(p+"state")==2 for p in sides):
+            break
+    else:
+        raise AssertionError("missed impact")
+    print("PASS simultaneous late starts beneath linked overhangs")
+
+
+check_late_overhang()
 check_shaft_lips()
 check_trigger_rows()
 check_divider_deadline()
