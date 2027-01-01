@@ -207,7 +207,40 @@ def check_boundary_locks():
     print("PASS immediate clears, genuine danger and simultaneous locks at bar boundaries")
 
 
+def check_random_followups():
+    # Replay one round transition with the same game RNG and different
+    # music histories. A six-track pool must reach all five alternatives
+    # from each track without changing the next deal.
+    r = Rom(ROM, LAB)
+    r.start_game(0,1,27,37,mode=2,level2=0,speed2=1)
+    r.step(0,40)
+    initial = r.nes.save()
+    deal = None
+    for index,previous in enumerate(POOL):
+        seen = set()
+        for seed in range(64):
+            r.nes.load(initial)
+            r.w(0x3F7,index+1)    # previous pool index, one-based
+            r.w(0x3F8,seed)       # independent music RNG
+            r.w(0x3F9,seed*97 & 255)
+            next_round(r)
+            track = r.nes[0x3F6]
+            assert track in POOL and track != previous, (previous,track)
+            assert r.r("song_cur") == CALM[track]
+            seen.add(track)
+            current = (r.ram(0x310,128), r.ram(0x400,128), r.ram(0x500,128),
+                       r.r("s0"), r.r("s1"))
+            if deal is None:
+                deal = current
+            assert current == deal, (previous,seed)
+            if len(seen) == len(POOL)-1:
+                break
+        assert seen == set(POOL)-{previous}, (previous,seen)
+    print("PASS all 30 non-repeating track transitions with identical deals")
+
+
 def main():
+    check_random_followups()
     check_boundary_locks()
     check_parallel_gravity()
     r = menu()

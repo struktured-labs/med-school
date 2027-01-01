@@ -418,27 +418,21 @@ music_round_song:
   dey
   bne @step
 
-  ; Pick a pool slot 0..MUSIC_POOL-1: first pick uniform, later picks
-  ; previous + 1 .. previous + MUSIC_POOL-1 (mod MUSIC_POOL), so never the same
-  ; track twice in a row.
+  ; First pick uses all six slots. Later picks advance one to
+  ; five slots around the pool. A mask cannot give five outcomes.
   lda music_rng
   eor music_rng+1
-  ldx music_prev
-  bne @subsequent
-@modn:
+  ldx #MUSIC_POOL
+  ldy music_prev
+  beq :+
+  dex
+:
+  stx tmp5
+  jsr mod_a                ; returns with carry clear
+  adc music_prev           ; zero on first pick, previous index + 1 later
   cmp #MUSIC_POOL
   bcc @chosen
   sbc #MUSIC_POOL
-  jmp @modn
-@subsequent:
-  and #MUSIC_POOL-2        ; 0..MUSIC_POOL-2 (MUSIC_POOL = 6)
-  clc
-  adc music_prev           ; previous + 1 .. previous + MUSIC_POOL-1 (music_prev = previous + 1)
-@wrap:
-  cmp #MUSIC_POOL
-  bcc @chosen
-  sbc #MUSIC_POOL
-  jmp @wrap
 @chosen:
   tay
   tax
