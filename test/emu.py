@@ -92,7 +92,9 @@ def check_next_box(r):
     assert 184 <= left and left+16 <= 232, left
     for i in (4,5):
         y,tile,_,x = r.ram(0x200+4*i,4)
-        assert 0x85 <= tile <= 0x8B and y == 47
+        assert 0x85 <= tile <= 0x8B
+        assert y == 47+2*max(0,r.r("P1::throw_t")-19)
+        assert y+8 < 72
         assert x+8 <= left, (x,left)
     return cheering,top
 

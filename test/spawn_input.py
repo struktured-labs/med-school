@@ -178,6 +178,26 @@ def test_arcs():
             if not t:
                 continue
             trace[t] = r.ram(0x200, 16)
+            if not mode:
+                # The next pair must be readable from the launch frame.
+                # Follow it until it reaches its resting position.
+                preview = r.ram(0x210,8)
+                if t == 24:
+                    first = preview
+                y = preview[0]
+                assert preview[4] == y and preview[3::4] == [192,200]
+                assert preview[1::4] == first[1::4]
+                assert 47 <= y <= 57
+                if t <= 19:
+                    assert y == 47
+                if t < 24:
+                    assert 0 <= prior_y-y <= 2
+                prior_y = y
+                left,top = trace[t][3],trace[t][0]+1
+                if left+16 > 192:
+                    assert top+8 < y+1, (t,top,y)
+                if left+16 > 184:
+                    assert top >= 40, (t,top)
             for i in range(2 if mode else 1):
                 prefix = f"P{i+1}::"
                 assert r.r(prefix+"px") == 3 and r.r(prefix+"po") == 0

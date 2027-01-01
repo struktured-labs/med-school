@@ -2360,7 +2360,16 @@ build_frame:
   jsr P1::build_sprites
   ldy P1::nxt_id
   ldx #16
-  lda #47
+  ; Reveal the new preview below the outgoing pair, then lift it
+  ; two pixels per frame as the throw clears the NEXT label.
+  lda P1::throw_t
+  sec
+  sbc #(THROW_F-5)
+  bcs :+
+  lda #0
+:
+  asl
+  adc #47
   sta tmp1
   lda #192
   jsr next_sprite

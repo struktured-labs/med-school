@@ -494,6 +494,10 @@ def check_retry_preview():
     assert r.r("P1::throw_t") == 24
     assert r.frame[80:88,96:160,:3].max() < 60
     assert preview == r.ram(0x200, 8) and preview != second
+    entering = second.copy()
+    entering[::4] = [57,57]
+    assert r.ram(0x210, 8) == entering
+    r.step(0,5)
     assert r.ram(0x210, 8) == second
 
 
