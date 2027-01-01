@@ -67,7 +67,8 @@ pc_h     = PC+69            ; [8] current player's column heights
 pc_buf   = PC+77            ; [28] composed line
 pc_quit_port = PC+105       ; 0 idle, 1 or 2 asks to leave a regular game
 pc_motion = PC+106          ; [2] status label, zero for stable bottles
-PC_USED  = 108
+pc_access = PC+108          ; [16] reachable landing cells by row
+PC_USED  = 124
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -586,10 +587,134 @@ pc_columns:
   clc
   adc pc_t0
   sta pc_rec+F_DANGER,x
+  jsr pc_paths
   lda #0
   sta pc_col
   inc pc_state
   rts
+
+; Track anchor columns as bits, with separate masks for flat and
+; upright pairs. A color match alone cannot cross a wall. This is
+; a geometry check, independent of timing and which end leads.
+pc_above = pc_t0
+pc_open = pc_t1
+pc_flat = pc_t2
+pc_up = pc_t3
+pc_reach_h = pc_t4
+pc_reach_v = pc_t5
+pc_bits = pc_t6
+pc_depth = pc_t7
+pc_paths:
+  ldx pc_pl
+  ldy pc_player,x
+  lda P1::state,y
+  cmp #ST_FALL
+  beq :+
+  rts
+:
+  lda P1::px,y
+  tax
+  lda #0
+  sta pc_reach_h                 ; reachable flat anchors
+  sta pc_reach_v                 ; reachable upright anchors
+  lda P1::po,y
+  lsr
+  lda pc_bit,x
+  bcs @upright
+  sta pc_reach_h
+  bcc @start
+@upright:
+  sta pc_reach_v
+@start:
+  lda P1::py,y
+  sta pc_depth
+  asl
+  asl
+  asl
+  tay
+  lda #$FF                 ; upper half may be above row zero
+  cpy #0
+  beq @row
+  tya
+  sec
+  sbc #8
+  tay
+  jsr pc_empty_row
+@row:
+  sta pc_above
+  jsr pc_empty_row
+  sta pc_open
+  and pc_above
+  sta pc_up                 ; legal upright anchors
+  and pc_reach_v
+  sta pc_reach_v
+  lda pc_open
+  lsr
+  and pc_open
+  sta pc_flat                 ; legal flat anchors
+  and pc_reach_h
+  sta pc_reach_h
+  ; Expand both ways and turn at the same anchor. From upright
+  ; include x-1 too: either a left kick, or a turn then a slide.
+@spread:
+  lda pc_reach_h
+  asl
+  sta pc_bits
+  lda pc_reach_h
+  ora pc_reach_v
+  lsr
+  ora pc_reach_h
+  ora pc_reach_v
+  ora pc_bits
+  and pc_flat
+  tax
+  lda pc_reach_v
+  asl
+  sta pc_bits
+  lda pc_reach_v
+  lsr
+  ora pc_reach_v
+  ora pc_reach_h
+  ora pc_bits
+  and pc_up
+  cmp pc_reach_v
+  sta pc_reach_v
+  bne @changed
+  cpx pc_reach_h
+  beq @save
+@changed:
+  stx pc_reach_h
+  jmp @spread
+@save:
+  txa
+  asl
+  ora pc_reach_h
+  ora pc_reach_v
+  ldx pc_depth
+  sta pc_access,x
+  inc pc_depth
+  lda pc_open
+  cpy #128
+  bcs :+
+  jmp @row
+:
+  rts
+
+; Y advances to the next row. After eight shifts bit 0 is column 0.
+pc_empty_row:
+  ldx #8
+:
+  lda (ptr),y
+  cmp #1
+  ror pc_bits
+  iny
+  dex
+  bne :-
+  lda pc_bits
+  eor #$FF
+  rts
+
+pc_bit: .byte 1,2,4,8,16,32,64,128
 
 pc_player: .byte 0,CPU_STRIDE
 
@@ -707,7 +832,7 @@ pc_combo_color:
   lda #3
   sta pc_type
 pc_combo_commit:
-  ; Prefer a clear at or below the live pair with a matching color over a stronger
+  ; Prefer an accessible clear in a live color over a stronger
   ; pattern for a later pair. Preserve the pattern in the low bits.
   lda pc_type
   cmp #2
@@ -726,6 +851,11 @@ pc_combo_commit:
   cmp P1::cur_b,y
   bne @later
 @live:
+  ldx pc_row
+  ldy pc_col
+  lda pc_access,x
+  and pc_bit,y
+  beq @later
   lda pc_type
   ora #$80
   bne @rank

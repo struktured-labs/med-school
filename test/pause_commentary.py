@@ -277,6 +277,54 @@ def test_live_pair():
     print("PASS live pair, competing setups, actual clear and passed landing")
 
 
+def test_live_paths():
+    # Same piece, stack and landing height. Only a one-row opening
+    # in the wall allows the horizontal pair to reach column eight.
+    for mode, side in ((0,0),(2,0),(2,1)):
+        r = boot(mode)
+        initial = r.nes.save()
+        p = f"P{side+1}::"
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+
+        for gap in (False, True):
+            r.nes.load(initial)
+            b = Board().column(7, [V(YELLOW)]*3)
+            for y in range(7,16):
+                if not gap or y != 10:
+                    b.put(y,5,V(1+y%2))
+            install(r,side,b)
+            if mode:
+                install(r,1-side,clean())
+            for _ in range(24):
+                if r.r(p+"py") == 7:
+                    break
+                tap(4)
+            assert (r.r(p+"px"),r.r(p+"py")) == (3,7)
+            before = gameplay(r)
+            pause(r,p2=bool(side))
+            wait_done(r)
+            rows = text(r)
+            assert rows[13+side*6] == "YELLOW 3-STACK: COL 8", rows
+            advice = "CLEAR SETUP" if gap else "PLAN FOR LATER"
+            assert rows[22] == f"RX: P{side+1} {advice}", rows
+            pause(r,p2=bool(side))
+            assert gameplay(r) == before
+            for _ in range(12):
+                if r.r(p+"py") == 10:
+                    break
+                tap(4)
+            for _ in range(3):
+                tap(1)
+                tap(0)
+            assert r.r(p+"px") == (6 if gap else 3)
+            for _ in range(15):
+                tap(4)
+            assert r.r(p+"lines") == int(gap)
+            assert r.r(p+"vcount") == (8 if gap else 12)
+    print("PASS chart distinguishes an open slide from a sealed wall on both ports")
+
+
 def test_released_halves():
     from puzzle_mode import steer_and_drop
 
@@ -970,6 +1018,7 @@ if __name__ == "__main__":
     if not selected:
         test_competing_warnings()
         test_live_pair()
+        test_live_paths()
         test_released_halves()
         test_tall_release_inputs()
         test_oam_clean_and_board_toggle()
