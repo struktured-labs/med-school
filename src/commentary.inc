@@ -128,6 +128,22 @@ pc_start:
   ; Finish the rest before freezing the board or rebuilding sprites.
   pha
   jsr upload_full_1p_or_vs
+  ; Chart entry finished any pending whole-bottle update. A retained
+  ; lock sprite would cover the completed flash in frozen board view.
+  ldx #1
+  ldy #8
+@completed:
+  lda whole_board,x
+  beq :+
+  lda #0
+  sta whole_board,x
+  lda #$FF
+  sta oam,y
+  sta oam+4,y
+:
+  ldy #0
+  dex
+  bpl @completed
   pla
   beq @nopend
   ldx #0

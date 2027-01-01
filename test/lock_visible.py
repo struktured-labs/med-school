@@ -237,6 +237,95 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
             if any(raw[i + j][1] < base and raw[i + j][0] in (0, 2) for j in range(5)): gaps += 1
     check(f"{name}: capsule never vanishes after a lock ({tot} locks)", tot >= 3 and gaps == 0, f"locks with a gap={gaps}")
 
+def lock_clear(r,players,delay):
+    """Lock one matching half above a stack that crosses the center."""
+    for side in range(players):
+        player = f"P{side+1}::"
+        for j in range(128):
+            y,x = divmod(j,8)
+            cell = 0
+            if x == 3 and y >= 6:
+                cell = 5+side if y <= 8 else 5+2*(y%2)
+            r.w(0x400+side*256+j,cell)
+        for key,value in (("cur_a",side+1),("cur_b",3),("py",5),
+                          ("pcnt",0),("vcount",10)):
+            r.w(r.L[player+key],value)
+    r.step(0,6+delay)
+    for side in range(players):
+        r.w(r.L[f"P{side+1}::pcnt"],69)
+    r.step()
+
+
+def check_clear_together():
+    from pause_commentary import nt, NT0
+    # Lock a flat pair atop three matching germs in rows 6..8.
+    # The visible run must flash and disappear as one unit, even
+    # when the other player finishes a different clear on that tick.
+    for mode,columns in ((0,(12,)), (2,(4,20))):
+        r = start(mode,"P1::")
+        initial = r.nes.save()
+        for delay in range(2*len(columns)):
+            r.nes.load(initial)
+            lock_clear(r,len(columns),delay)
+            pixels = [[] for _ in columns]
+            flashes = [[] for _ in columns]
+            for tick in range(23):
+                r.step()
+                page = nt(r,NT0)
+                for side,bx in enumerate(columns):
+                    tiles = [page[(10+y)*32+bx+3] for y in range(5,9)]
+                    # The locking half is briefly a sprite. Compare
+                    # actual pixels too so it cannot flash a tick early.
+                    x = (bx+3)*8
+                    pixels[side].append(r.frame[120:128,x:x+8].tobytes())
+                    flash = 0x99+side
+                    if flash in tiles:
+                        assert tiles == [flash]*4, (side,delay,tick,tiles)
+                        flashes[side].append(tick)
+                    elif flashes[side]:
+                        assert tiles == [0x80]*4, (side,delay,tick,tiles)
+                    assert r.r(f"P{side+1}::vcount") == 7
+            for frames in pixels:
+                assert frames.count(frames[8]) == 16, (mode,delay)
+            for ticks in flashes:
+                assert len(ticks) == 16 and ticks[-1]-ticks[0] == 15, (mode,delay,ticks)
+    print("PASS all four cells flash together for 16 ticks on both boards")
+
+
+check_clear_together()
+
+
+def check_frozen_flash():
+    from pause_commentary import pause
+    r = start(2,"P1::")
+    initial = r.nes.save()
+    for delay in range(4):
+        r.nes.load(initial)
+        lock_clear(r,2,delay)
+        r.step()  # first frame in the clear state
+
+        def lines():
+            return [r.frame[120:152,x:x+8].tobytes() for x in (56,184)]
+        at_clear = r.nes.save()
+        r.step(0,6)
+        expected = lines()
+        r.nes.load(at_clear)
+        pause(r)
+        r.step(0,24)
+        r.step(0x20)
+        r.step(0,8)
+        assert r.r("pc_view") == 3
+        assert lines() == expected, (delay,"frozen")
+        pause(r)
+        for tick in range(4):
+            r.step()
+            assert lines() == expected, (delay,"resume",tick)
+    print("PASS both whole flashes in frozen board view and on resume")
+
+
+check_frozen_flash()
+
+
 def check_falling_rows():
     from pause_commentary import nt, NT0, pause
     # A moving piece must be drawn once, including when it crosses

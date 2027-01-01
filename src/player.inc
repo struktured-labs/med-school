@@ -114,7 +114,8 @@ new_round:
   ; A retry or the other player winning can interrupt a throw or fall.
   sta throw_t
   sta HOLDN
-  sta fall_full+PNUM
+  sta whole_board+PNUM
+  sta flash_both+PNUM
   sta speedups
   sta speed_notice
   sta locked
@@ -1061,6 +1062,8 @@ attack_layout:
 st_clearwait:
   dec timer
   bne @r
+  lda flash_both+PNUM
+  sta whole_board+PNUM
   lda #1                       ; pieces left hanging by the clear will fall: sound once
   sta fall_snd
   lda #ST_GRAV
@@ -1228,12 +1231,21 @@ find_clears:
 apply_clear:
   lda #0
   sta tmp4
+  sta tmp5
   ldx #0
   ; The mask stays intact throughout. A marked partner is going
   ; away too, so its board cell never needs to be read again.
 @cell:
   lda mask,x
   beq @next
+  ; Track which halves flash, including disconnected lines in a combo.
+  lda #1
+  cpx #64
+  bcc :+
+  asl
+:
+  ora tmp5
+  sta tmp5
   lda board,x
   and #4
   beq @pill
@@ -1269,6 +1281,12 @@ apply_clear:
 @next:
   inx
   bpl @cell
+  lda tmp5
+  cmp #3
+  lda #0
+  rol
+  sta flash_both+PNUM
+  sta whole_board+PNUM
   lda #2
   ldx tmp4
   beq :+
@@ -1355,7 +1373,7 @@ gravity_pass:
 @boundary:
   cpx #56
   bcc @moved
-  inc fall_full+PNUM        ; upload the two halves together once
+  inc whole_board+PNUM      ; upload the two halves together once
 @moved:
   inc moved
 @n:
@@ -1503,7 +1521,12 @@ build_sprites:
   beq @pill
   ldx HOLDN
   beq @hide
+  ; A simultaneous result can reserve the next transfer for trophies.
+  ; Keep the lock visible until the queued flash reaches the bottle.
+  lda whole_board+PNUM
+  bne :+
   dec HOLDN
+:
   ; A blocked spawn, junk delivery or clear can start before
   ; the last lock reaches the screen. Finish the full hold.
   ldx #7
@@ -1515,6 +1538,20 @@ build_sprites:
   lda state
   cmp #ST_CLEARWAIT
   bne @done
+  ; While another bottle or a result owns the next upload, keep
+  ; the pair intact. Flash its sprite on the same tick as the run.
+  lda whole_board+PNUM
+  beq @flash
+  lda layout
+  beq @flash
+  lda nmi_count
+  and #1
+  cmp #PNUM
+  bne @done
+  lda hudbuf+47
+  ora pc_view               ; resume restores the last frame without a row upload
+  bne @done
+@flash:
   ; build_tiles already resolved each half into a flash or a
   ; surviving single. Use those same tiles during the upload.
   lda py

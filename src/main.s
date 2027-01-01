@@ -83,8 +83,9 @@ board2  = $0500
 mask2   = $0580
 hudbuf  = $06A8           ; [88] $06A8-$06FF (free after BSS end $06A7; VS trophies queue 6 rows = up to +82)
 ; Full trophy refreshes end with a terminator at hudbuf+82.
-fall_full = hudbuf+83       ; two flags, one per bottle
+whole_board = hudbuf+83       ; two flags, one per bottle
 upload_stop = hudbuf+85     ; row loop limit, used only during upload
+flash_both = hudbuf+86      ; replay the same upload when a flash ends
 PL_EM   = $0100        ; [16] CPU planner scratch (bottom of the stack page)
 PL_LH   = $0110        ; [16]
 PL_LV   = $0120        ; [16]
@@ -2390,6 +2391,7 @@ build_frame:
   jmp @fin
 @vs:
   jsr P2::build_tiles
+  jsr hud_vs               ; reserve any one-shot result transfer before sprites
   lda #BOARD_XA
   sta tmp0
   jsr P1::build_sprites
@@ -2424,7 +2426,6 @@ build_frame:
   lda #184
   jsr next_sprite
 @n4:
-  jsr hud_vs
   lda #80                  ; beside each bottle neck, right of the NEXT preview
   sta tmp2
   ldx #55
@@ -3575,7 +3576,7 @@ nmi:
   bne @vs
   ldx #0
   ldy #0
-  lda fall_full
+  lda whole_board
   bne @whole
   lda nmi_count
   and #1
@@ -3587,7 +3588,7 @@ nmi:
   lda nmi_count
   and #1
   tax
-  lda fall_full,x
+  lda whole_board,x
   beq @half
   ; Do not displace a one-shot trophy or result transfer. Keep
   ; the crossing queued for this bottle's next turn instead.
@@ -3595,10 +3596,10 @@ nmi:
   bne @shelf
   ldy upload_row,x
 @whole:
-  ; A gravity step crossed rows 7/8. Borrow the regular HUD slot
+  ; A clear or fall spans both halves. Borrow the regular HUD slot
   ; for eight more rows. The live HUD refreshes on the next tick.
   lda #0
-  sta fall_full,x
+  sta whole_board,x
   tya
   clc
   adc #16
