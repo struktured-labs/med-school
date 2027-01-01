@@ -152,7 +152,63 @@ def check_parallel_gravity():
     print("PASS each VS stack updates danger during the other side's gravity")
 
 
+def check_boundary_locks():
+    # Two halves fill rows 2 and 3, then clear themselves one tick
+    # later. Put the music boundary exactly between the two events.
+    for choice in POOL:
+        r = Rom(ROM, LAB)
+        r.step(0,5)
+        r.w(CFG_MUSIC,choice)
+        r.start_game(0,0,27,37,mode=2,level2=0,speed2=0)
+        r.step(0,36)
+        period = 96 if choice in (0,1) else 80
+        for side in (0,1):
+            base = 0x400+side*256
+            player = f"P{side+1}::"
+            for i in range(128):
+                y,x = divmod(i,8)
+                cell = 0
+                if x == 3 and y >= 4:
+                    cell = 5 if y <= 5 else 6+y%2
+                r.w(base+i,cell)
+            r.w(r.L[player+"vcount"],12)
+            r.w(r.L[player+"cur_a"],1)
+            r.w(r.L[player+"cur_b"],1)
+        r.step(0x40,btn2=0x40)
+        r.step(0,6)
+        initial = r.nes.save()
+        for side in (0,1):
+            p = f"P{side+1}::"
+            for case in ("clear","both","survive","other"):
+                r.nes.load(initial)
+                if case == "survive":
+                    r.w(r.L[p+"cur_b"],2)
+                pads = [0,0]
+                pads[side] = 4
+                if case == "both":
+                    pads = [4,4]
+                if case == "other":
+                    r.w(0x500-256*side+26,6)
+                for _ in range(10):
+                    r.step(pads[0],btn2=pads[1])
+                    if r.r(p+"state") == 2:
+                        break
+                assert r.r(p+"state") == 2 and r.r("song_pend") == DANGER[choice]
+                r.w(r.L["bar_timer"],period-1)
+                r.step()
+                assert r.r(p+"vcount") == (12 if case == "survive" else 10)
+                assert r.r("song_cur") == (DANGER if case == "other" else CALM)[choice]
+                r.step()
+                if case in ("clear","both"):
+                    assert r.r("song_cur") == CALM[choice] and r.r("song_pend") == 255
+                    assert r.r("bar_timer") == 1
+                else:
+                    assert r.r("song_cur") == DANGER[choice]
+    print("PASS immediate clears, genuine danger and simultaneous locks at bar boundaries")
+
+
 def main():
+    check_boundary_locks()
     check_parallel_gravity()
     r = menu()
     assert r.nes[CFG_MUSIC] == 4

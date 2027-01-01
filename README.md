@@ -923,15 +923,18 @@ Match win rate of each avatar against a GRAD MEDIUM reference. Each cell is 72 m
 
 PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it at full speed: HARD went from 0.57 to 0.89.
 
-## Music row and gravity (Oct 26 2026)
-- Setup screen MUSIC row: RANDOM (default) / ROUNDS (danger: Code Blue) / PULSE (driving minor-key, danger: Pulse Rx, song 8) / VITALS (bright and bouncy, danger: Vitals Rx, song 9) / OFF.
+## Music and gravity
+- The MUSIC row offers RANDOM (default), ROUNDS, PULSE, VITALS, SWING, TRANCE, WEIRD and OFF.
+  The selection lasts until power-off or soft reset. Jingles still play when OFF.
+  RANDOM picks from all six tracks at the start of each round and avoids repeating the previous random pick.
+  ROUNDS uses Code Blue for danger. PULSE and VITALS use Pulse Rx and Vitals Rx.
   Songs 8 and 9 reuse the data of 2 and 7 and play 1.2x faster (header tempo flag, added by music/fastvar.py).
-  Stored in cfg_music ($03E2); kept across games until power-off or soft reset. Jingles still play when OFF.
-  RANDOM chooses ROUNDS, PULSE or VITALS at the start of each round, never repeating the previous random track.
-  A high stack on either side switches to the danger tempo at the next bar.
+  The internal IDs are 0 ROUNDS, 1 PULSE, 2 VITALS, 3 OFF, 4 RANDOM, 5 SWING, 6 TRANCE and 7 WEIRD.
+- A high stack on either side switches to that track’s danger version at the next bar.
+  If a pair locks just as the bar ends, the game waits for the clear check before speeding up.
+  A pair that clears itself leaves the music alone. A high stack already on the other side still counts.
   While junk or loose pieces fall, only that bottle keeps its previous
   reading. The other side can still trigger danger or return to calm.
-  Danger variants follow the chosen track. Stored IDs: 0 ROUNDS, 1 PULSE, 2 VITALS, 3 OFF, 4 RANDOM.
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.

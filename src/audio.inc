@@ -124,10 +124,41 @@ audio_nmi:
   lda bar_timer
   cmp bar_len,x
   bcc @sfx
+  lda song_pend
+  bpl @pending
+  ; A cancelled switch may have waited one tick for a clear.
+  ; Keep the original bar phase when the same track continues.
+  lda bar_timer
+  sbc bar_len,x              ; carry still set by CMP
+  sta bar_timer
+  jmp @sfx
+@pending:
+  ; A lock or junk landing can briefly fill the top rows, then
+  ; clear on the very next tick. Wait only if every high stack is
+  ; still being checked. A settled threat on either side wins.
+  ldy #0
+  lda stack_danger
+  beq @other
+  lda P1::state
+  cmp #ST_CHECK
+  bne @change
+  iny
+@other:
+  lda vs_mode
+  beq @decide
+  lda stack_danger+1
+  beq @decide
+  lda P2::state
+  cmp #ST_CHECK
+  bne @change
+  iny
+@decide:
+  tya
+  bne @sfx
+@change:
   lda #0
   sta bar_timer
   lda song_pend
-  bmi @sfx
   sta song_cur
   jsr famistudio_music_play
   lda #$FF
