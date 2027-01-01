@@ -191,7 +191,7 @@ def check_result(r, grade, rank, cleared=False, best=False, target=None):
     else:
         assert page[513:522] == f" GRADE {grade} ".encode().replace(b"S", b"\x2b")
         assert page[545:554] == f" RANK  {rank} ".encode()
-    assert page[577:586] == b" "*9
+    assert page[577:586] == (b" "*9 if cleared else b" TOP OUT!"), page[577:586]
     if grade == "S":
         check_gold(r, 8, 16)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")

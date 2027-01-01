@@ -2568,18 +2568,33 @@ hud_1p:
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
 solo_rank:
+  lda #$81
+  sta hudbuf+29
   ; Once the result has landed, use one normal HUD transfer to
-  ; fill the two blank rows above it. Keep the VBlank budget fixed.
+  ; explain a blocked spawn, then two for the grade and rank.
   lda mtimer+1
   bne @normal
   lda mtimer
   cmp #2
   beq @show
+  cmp #1
+  bne @normal
+  lda P1::state
+  cmp #ST_LOSE
+  bne @normal
+  lda #$41                    ; row 18, column 1
+  sta hudbuf+29
+  lda #' '
+  sta hudbuf+30
+  ldx #7
+@reason:
+  lda vs_top_out,x
+  sta hudbuf+31,x
+  dex
+  bpl @reason
 @normal:
   lda #$C1
   sta hudbuf+18
-  lda #$81
-  sta hudbuf+29
   lda #$C1
   sta hudbuf+41
   rts
