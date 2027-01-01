@@ -331,6 +331,48 @@ def test_released_halves():
             play(b, 7 if flip else 0, chain_hint if top == BLUE else single_hint,
                  1 if top == BLUE else 4)
 
+    # The entire upright can ride a loose half or stand on the cut.
+    # It needs both blues to finish the vertical line. A yellow top
+    # leaves the pair intact, with only the red row gone.
+    for loose in (0, 1):
+        for color in (BLUE, YELLOW):
+            b = Board().put(13, 0, V(YELLOW))
+            b.put(12, 1, V(RED)).put(12, 3, V(RED))
+            b.column(2, [V(YELLOW)]*(1+loose) + [V(BLUE)]*(2-loose)
+                     + [V(RED)] + [BLUE]*loose + [0x10 | BLUE, 0x20 | color])
+            play(b, 0, chain_hint if color == BLUE else single_hint,
+                 2+loose if color == BLUE else 4)
+
+    # Both ends lose support. Check a second clear under either end.
+    for other in (1, 3):
+        b = Board().put(13, 0, V(YELLOW))
+        b.column(2, [V(BLUE)]*3 + [V(RED)])
+        b.put(12, 1, V(RED)).put(12, 3, V(RED))
+        b.put(13, other, V(YELLOW))
+        b.put(11, min(2, other), 0x40 | BLUE)
+        b.put(11, max(2, other), 0x30 | BLUE)
+        play(b, 0, chain_hint, 2)
+
+    # One end sits on a yellow germ outside the cut. Neither moves.
+    for flip in (0, 7):
+        b = Board().put(13, 0^flip, V(YELLOW)).put(12, 4^flip, V(YELLOW))
+        b.column(3^flip, [V(BLUE)]*3 + [V(RED)])
+        b.put(12, 1^flip, V(RED)).put(12, 2^flip, V(RED))
+        b.put(11, 3, 0x40 | BLUE).put(11, 4, 0x30 | BLUE)
+        play(b, flip, single_hint, 5)
+
+    # With a deeper gap under one end, a single support still holds
+    # the whole pair up. Remove it and two falling blues finish four.
+    for support in (False, True):
+        b = Board().put(13, 0, V(YELLOW))
+        for x in (1, 2, 3):
+            b.put(12, x, V(RED))
+        b.put(11, 1, 0x40 | YELLOW).put(11, 2, 0x30 | BLUE)
+        b.put(10, 2, BLUE).put(14, 2, V(BLUE)).put(15, 2, V(BLUE))
+        if support:
+            b.put(13, 1, V(YELLOW))
+        play(b, 0, single_hint if support else chain_hint, 4 if support else 1)
+
     # Two loose halves have to move together to complete the stack.
     # A germ above the falling blue stays fixed and cannot count.
     for top in (BLUE, YELLOW, V(BLUE)):

@@ -91,7 +91,9 @@ color. PLAN FOR LATER marks a setup missing a color or already above
 the pair. You still need a path to the gap.
 The chart can spot a chain when a horizontal clear cuts the bottom
 off an upright pair and its top drops into a matching line. It also
-checks stacks of loose halves that fall together after a row clears.
+checks intact uprights and loose halves falling together. When a horizontal
+pair rests on the cleared row, both ends must be free to drop. The chart
+checks where the first end will hit support.
 
 Training has 85 lessons and 255 stars. The picker shows the selected
 lesson’s best time above the list once you have one. Press RIGHT and

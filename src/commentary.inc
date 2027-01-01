@@ -769,7 +769,7 @@ pc_next_bottle:
   sta pc_state
   rts
 
-; A row can release loose halves and the tops of upright pairs. Plan
+; A row can release loose halves and intact or split upright pairs. Plan
 ; all their destinations before checking for a new line. The text
 ; buffer is idle until composition. Keep both playfields read-only.
 pc_from = pc_buf
@@ -786,32 +786,50 @@ pc_chain:
   lda pc_left
   sta pc_scan
 @plan:
-  lda pc_scan
-  cmp #8
-  bcc @no                    ; nothing can fall from above row zero
-  sbc #8
-  tay
-  lda (ptr),y
-  beq @next
-  and #$D4                   ; loose or upper half linked into the clear
-  bne @next
+  ldy pc_scan
   tya
   and #7
   tax
-  ; Include the consecutive loose halves above this release.
-  ; A germ or a neighboring link stops the column projection.
+  lda #0
+  sta pc_t6                 ; neighbor offset for a bridge over the cut
+  ; Loose halves and upright pairs move with the base of the stack.
 @above:
   tya
-  sta pc_from,x
   cmp #8
   bcc @down
   sbc #8
   tay
   lda (ptr),y
   beq @down
-  cmp #4
-  bcc @above
+  cmp #$30
+  bcc @single
+  ; A flat pair directly on the cut falls only if both ends are
+  ; released. Stop both ends at the first support in either column.
+  lda pc_from,x
+  bpl @down
+  lda (ptr),y
+  cmp #$40
+  lda pc_scan
+  bcs @left
+  cmp pc_left
+  beq @next
+  dec pc_t6
+  bne @move
+@left:
+  cmp pc_right
+  beq @next
+  inc pc_t6
+  bne @move
+@single:
+  and #4
+  bne @down
+@move:
+  tya
+  sta pc_from,x
+  bpl @above                ; board index 0..127
 @down:
+  lda pc_from,x
+  bmi @next                  ; no moving cells above this cut
   lda pc_scan
 @fall:
   sta pc_dest,x
@@ -822,7 +840,14 @@ pc_chain:
   lda (ptr),y
   bne @distance
   tya
-  jmp @fall
+  pha
+  adc pc_t6                  ; adding eight above left carry clear
+  tay
+  lda (ptr),y
+  tay
+  pla
+  cpy #0
+  beq @fall
 @distance:
   ; The lowest moving half started one row above the cut.
   lda pc_dest,x
@@ -835,9 +860,7 @@ pc_chain:
   cmp pc_right
   beq @scan
   inc pc_scan
-  bne @plan
-@no:
-  jmp pc_combo_commit
+  jmp @plan
 @scan:
   ldx #7
 pc_next_stack:
