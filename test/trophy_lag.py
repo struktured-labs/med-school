@@ -194,6 +194,58 @@ def check_interrupted_speed_notice():
     print("PASS VS junk warnings suspend and resume speed notices")
 
 
+def check_junk_clear():
+    # Trigger an actual speed increase on lock ten. Interrupt the
+    # following pair with a two-half volley in columns 3 and 7.
+    # Only one side gets the color that completes its three germs.
+    game = Rom(ROM, LAB)
+    game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
+    game.step(0, 40)
+    for side in (0, 1):
+        p = f"P{side+1}::"
+        base = 0x400 + 256*side
+        for i in range(128):
+            game.w(base+i, 7 if i in (106,114,122) else 5 if i == 127 else 0)
+        for field, value in (("locked",9), ("vcount",4), ("pcnt",69), ("py",15)):
+            game.w(game.L[p+field], value)
+    game.step(0, 31)
+    assert banners(game) == [b"SPEED UP"]*2
+    start = game.nes.save()
+    for receiver in (0, 1):
+        game.nes.load(start)
+        for side in (0, 1):
+            game.w(0x390+side, 2)
+            for j, col in enumerate((2,6)):
+                game.w(0x392+4*side+j, col)
+                game.w(0x39a+4*side+j, 3 if receiver == side else 1)
+        history = [[], []]
+        flash_ticks = 0
+        for tick in range(440):
+            key = 4 if tick < 38 else 0
+            game.step(key, btn2=key)
+            for side, banner in enumerate(banners(game)):
+                seen = history[side]
+                if not seen or seen[-1] != banner:
+                    seen.append(banner)
+            if game.r(f"P{receiver+1}::state") == 3:
+                flash_ticks += 1
+            if flash_ticks == 7:
+                assert game.r(f"P{receiver+1}::vcount") == 1
+                assert game.r(f"P{2-receiver}::vcount") == 4
+                assert banners(game)[receiver] == b"JUNK POP", history
+                pause(game)
+                pause(game)
+                game.step(0, 4)
+                assert banners(game)[receiver] == b"JUNK POP"
+        assert flash_ticks >= 8
+        for side in (0, 1):
+            expected = [b"SPEED UP", b"JUNK   2", b"2 GOT IN"]
+            if side == receiver:
+                expected.append(b"JUNK POP")
+            assert history[side] == expected + [b"SPEED UP", b" "*8], history
+    print("PASS incoming clears take priority over interrupted speed notices")
+
+
 def check_headers():
     # Independent levels, all speeds, and both kinds of opponent.
     for mode, roles in ((1, (b"1P HUMAN", b"2P   CPU")),
@@ -579,6 +631,7 @@ def check_simultaneous_clear():
 
 check_immediate_delivery()
 check_interrupted_speed_notice()
+check_junk_clear()
 check_double_top_out()
 check_simultaneous_clear()
 check_result_flash()

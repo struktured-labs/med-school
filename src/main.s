@@ -2624,18 +2624,13 @@ hud_1p:
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
 solo_rank:
-  ; Restore the normal HUD addresses every tick. Switch banks only
-  ; for the two one-shot transfers after a solo result.
-  lda #$81
-  sta hudbuf+29
-  lda #$C1
-  sta hudbuf+18
-  sta hudbuf+41
+  ; Result ticks 1 and 2 borrow HUD rows. Tick 3 restores their
+  ; normal addresses, then the panel needs no further bank calls.
   lda mtimer+1
   bne @normal
   lda mtimer
   beq @normal
-  cmp #3
+  cmp #4
   bcs @normal
   ldx #SOLO_RANK_VECTOR
   jmp bank_call
@@ -2645,7 +2640,14 @@ solo_rank:
 .pushseg
 .segment "BANK2"
 solo_rank_card:
+  lda #$81
+  sta hudbuf+29
+  lda #$C1
+  sta hudbuf+18
+  sta hudbuf+41
   lda mtimer
+  cmp #3
+  beq @normal
   cmp #2
   beq @show
   lda P1::state
@@ -3392,6 +3394,15 @@ vs_banner:
   bcc @blank
   jmp @total
 @notice:
+  ; An incoming batch can start a clear without a lock. Delivery
+  ; owns the banner through its first check. After that keep the
+  ; clear visible until spawn, even if a speed notice is waiting.
+  lda P1::state,y
+  cmp #ST_CHECK
+  bcc :+
+  ldy #(vs_junk_pop-vs_msgs)
+  bne @write
+:
   cpy #0
   beq :+
   ldy #(P2::speed_notice-P1::speed_notice)
@@ -4717,6 +4728,7 @@ speed_up_text: .byte "SPEED UP"
 vs_top_out: .byte "TOP OUT!"
 vs_tie: .byte "TIE > 1P"
 vs_delivery: .byte " GOT IN"
+vs_junk_pop: .byte "JUNK POP"
 pow10_0: .byte <10000000, <1000000, <100000, <10000, <1000, <100, <10, <1
 pow10_1: .byte >10000000, >1000000, >100000, >10000, >1000, >100, >10, >1
 pow10_2: .byte ^10000000, ^1000000, ^100000, ^10000, ^1000, ^100, ^10, ^1
