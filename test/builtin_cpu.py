@@ -561,8 +561,34 @@ def check_trigger_rows():
             assert plan == (2,1,2,expected), (p,trigger,plan)
 
 
+def check_late_plan():
+    # Equal reaction delays put both searches on the same game tick.
+    # A late reaction can move the pair down during the eight scoring ticks.
+    r = Rom(ROM, LAB)
+    r.start_game(0,2,27,37,mode=3,speed2=2,boards=0,nocopro=True)
+    start = r.nes.save()
+    for gear,delay,row in ((29,25,2),(34,19,10),(34,25,0),(39,19,10),
+                           (39,25,0),(49,19,2),(29,29,1),(39,29,2)):
+        for second in (1,2):
+            r.nes.load(start)
+            for side,p in enumerate(("P1::","P2::")):
+                for j in range(128):
+                    y,x = divmod(j,8)
+                    cell = 1+y%2 if row and y>=row and x==5 else 0
+                    if x in (3,6,7) and y>=13:
+                        cell = 5
+                    r.w(0x400+256*side+(j^(7*side)),cell)
+                r.w(r.L[p+"speedups"],gear)
+                r.w(r.L[p+"k_pace"],0)
+            plan_pair(r,1,second,9,reaction=delay,uninterrupted=True)
+            left = 3 if second == 1 and row in (0,10) else 6
+            check_planned_locks(r,[left,left],(gear,delay,row,second))
+    print("PASS simultaneous late reactions without missing a tick or a landing")
+
+
 check_trigger_rows()
 check_divider_deadline()
+check_late_plan()
 check_shaft_entry()
 check_ceiling_timing()
 check_ledge_timing()

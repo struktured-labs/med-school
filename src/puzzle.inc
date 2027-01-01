@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (468 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (486 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,10 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12,15,18,21,24,27,30,33
+@base:
+  .repeat FIELD_COUNT/FIELD_SET, i
+    .byte i*3
+  .endrepeat
 field_category:
   ldx #0
 @next:
@@ -617,8 +620,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -631,6 +634,7 @@ puz_label:
 @anchor:.byte "ANCHOR POINT",0
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
+@order: .byte "TRADE PLACES",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1210,6 +1214,8 @@ puz_field_search:
   lda (exp_ui_ptr),y
   jmp @check
 @cross:
+  cpy #EXT_START
+  bcs @extension
   jsr packed_grade
 @check:
   ldx exp_tmp5
@@ -1239,6 +1245,38 @@ puz_field_search:
 @empty:
   clc
   rts
+; The v2 grades are contiguous, with one nibble per fall setting.
+; Resolve the active slot once, including the blank view for legacy
+; saves. A full wrap with a long best time must leave the next tap live.
+@extension:
+  jsr packed_active
+@scan:
+  lda (exp_ui_ptr),y
+  ldx puz_page
+  beq @normal
+  lsr
+  lsr
+  lsr
+  lsr
+@normal:
+  and #15
+  ldx exp_tmp5
+  bne @better
+  cmp #8
+  bcc @found
+  bcs @advance
+@better:
+  cmp #9
+  bcc @advance
+  cmp #8+GR_S
+  bcc @found
+@advance:
+  dec exp_tmp4
+  beq @empty
+  iny
+  cpy #FIELD_COUNT
+  bcc @scan
+  jmp @segment
 @end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 
 puz_choose_case:
@@ -1437,9 +1475,22 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,25,26,27,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,27,14,13,16,17,18,19,20,21,22,23,24,25,26
-@start:   .byte 0,18,36,54,72,90,108,126,144,162,180,198
+  ; Keep the two draw IDs stable as the expansion grows.
+@forward:
+  .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0
+  .repeat FIELD_COUNT/FIELD_SET-1,i
+    .byte 17+i
+  .endrepeat
+  .byte 14
+@back:
+  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+FIELD_COUNT/FIELD_SET,14,13
+  .repeat FIELD_COUNT/FIELD_SET-1,i
+    .byte 16+i
+  .endrepeat
+@start:
+  .repeat FIELD_COUNT/FIELD_SET,i
+    .byte i*FIELD_SET
+  .endrepeat
 @normal:
   plp
   ldx @field,y

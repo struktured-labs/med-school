@@ -45,7 +45,8 @@ def verify():
     cases += json.loads(Path("test/anchor_cases.json").read_text())
     cases += json.loads(Path("test/cross_cases.json").read_text())
     cases += json.loads(Path("test/flank_cases.json").read_text())
-    assert len(cases) == 216
+    cases += json.loads(Path("test/order_cases.json").read_text())
+    assert len(cases) == 234
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -123,7 +124,18 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 198:
+        if i >= 216:
+            # Compare the exact colored cells and links played on the
+            # board, including reversed colors on the second capsule.
+            def placement_key(route):
+                return tuple(bytes(gp.place_capsule([0]*128,p,*pose))
+                             for p,pose in zip(q,route))
+            ways = {placement_key(route) for route in wins}
+            first,second,*rest = placement_key(case["route"])
+            assert first != second and (second,first,*rest) in ways
+            assert case["route"][0][0] != case["route"][1][0]
+            assert "cascade" in approaches
+        elif i >= 198:
             # The two flanks offer genuinely different starts. A tempting
             # first germ clear strands the rest beyond par.
             openings = {w[0] for w in wins}

@@ -2167,10 +2167,9 @@ AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 ; The two CPUs evaluate over eight ticks, so each keeps its own
 ; reachable poses beside its volatile board copy. An open spawn row
 ; admits every straight descent. Only run the search for obstructions
-; or a late start below the neck.
+; or an overhang after a late start.
 BI_ROUTES = AI_SCR+128
 BI_LIMIT = BI_ROUTES+64
-BI_TAPS = BI_LIMIT+1
 BI_FIRST = BI_LIMIT+8     ; earliest anchor row for zero to five presses
 .if PNUM = 0
 ; The eight scoring ticks and handoff can run inside the throw.
@@ -2197,7 +2196,6 @@ landing_deadlines:
   ldy #0
   tya
   sta (ptr),y
-  sta tmp3                    ; presses available on row zero
   lda py,x                    ; slow reactions can start below the neck
   tax
   lda tmp0
@@ -2215,18 +2213,19 @@ landing_deadlines:
   pha
   txa
   sta (ptr),y
-  bne :+
-  sty tmp3
-:
   pla
   clc
   adc tmp1
   cpy #5
   bcc @tap
-  ldy tmp3
   rts
+.pushseg
+.segment "RODATA"
 landing_shifts: .byte 3,2,1,0,1,2,3,4
 landing_turns:  .byte 0,1,2,1
+; Columns swept from spawn to each anchor including both halves.
+landing_span: .byte $1F,$1E,$1C,$18,$38,$78,$F8,$F8
+.popseg
 ; Check intervening columns from the far edge back toward spawn.
 ; The board copy and the earliest tap rows share the page in ptr.
 ; Moving left, a turn can free the trailing column just like a shift.
@@ -2281,26 +2280,75 @@ can_cross:
   asl
   asl
   ora tmp0
+  pha
+  lda #<(BI_FIRST+8)
+  ora tmp0
   tay
-@scan:
-  lda (ptr),y
-  bne @done
-  tya
-  sec
-  sbc #8
-  tay
-  cpy #8
-  bcs @scan
+  pla
+  cmp (ptr),y
+  bcc @open
+  lda #1
+  rts
+@open:
   lda #0
 @done:
   rts
+.pushseg
+.segment "CODE"
+; Save the first occupied offset in columns 1..6. Row zero is
+; handled by the neck search. A value >=128 means clear to the floor.
+column_tops:
+  stx ptr+1
+  ldx #0
+  stx ptr
+  ldx #6
+@next:
+  txa
+  ora #8
+  tay
+@scan:
+  lda (ptr),y
+  bne @top
+  tya
+  clc
+  adc #8
+  tay
+  bpl @scan
+@top:
+  sty tmp0
+  txa
+  ora #<(BI_FIRST+8)
+  tay
+  lda tmp0
+  sta (ptr),y
+  dex
+  bne @next
+  dex
+  rts
+.popseg
 .endif
-bi_routes:
-  lda py
-  ora board+1
+; A late start can use the same divider check as an open neck
+; unless an overhang prevents a turn inside a free run. PL_LV
+; contains the columns empty on both this row and the one above.
+.pushseg
+.segment "CODE"
+route_blocked:
+  ldx py
+  bne @late
+  lda board+1
   ora board+2
   ora board+5
   ora board+6
+  rts
+@late:
+  jsr build_row
+  ldx py
+  lda PL_LV,x
+  eor PL_EM,x
+  rts
+.popseg
+bi_routes:
+  jsr route_blocked
   sta BI_LIMIT
   beq @done
   ; Short reactions and late starts still need the whole search now.
@@ -2380,7 +2428,8 @@ ev_copy:
   .endrepeat
   dex
   bpl @l
-  rts
+  ldx #>AI_SCR
+  jmp ::P1::column_tops
 
 ; A board copy survives between frames. Run counters are only live
 ; during one candidate, after bi_cell has finished with bi_k (pl_k).
@@ -2650,7 +2699,6 @@ bi_think:
   ldx #PLAYER_OFFSET
   ldy #>AI_SCR
   jsr ::P1::landing_deadlines
-  sty BI_TAPS
   lda bi_n
   bne @copied
   jsr ev_copy
@@ -2693,18 +2741,28 @@ bi_think:
 
 ; If the pair has not descended, the forward search that admitted
 ; the selected landing still holds. The opponent uses the same work
-; page, so restore this side's rows before backtracking. Late starts
+; page, so restore this side's rows before backtracking. Blocked late starts
 ; and intentional mistakes need the general route planner.
 bi_plan:
-  lda py
-  bne @fresh
   lda pflags
   and #4
   bne @fresh
   lda bi_best
   beq @fresh
+  ldx py
+  beq :+
+  jsr build_row
+  ldx py
+  lda PL_LV,x
+  eor #$FF
+  ldx ai_fin
+  and ::P1::landing_span,x
+  bne @fresh
+  beq @open
+:
   lda BI_LIMIT
   bne @obstructed
+@open:
   ; An open spawn lane connects the starting pose to every
   ; legal straight descent. The scorer already checked the drop.
   ; Backtracking would choose the same pose on every row.
@@ -2753,12 +2811,8 @@ bi_cand:
 :
   jsr landing_row
   stx bi_y
-  lda py
-  bne @timing
-  lda BI_TAPS
-  cmp #5
-  bcs @geometry
-@timing:
+  lda BI_FIRST+5          ; all five presses fit above the first fall if zero
+  beq @geometry
   ldy lx
   lda ::P1::landing_shifts,y
   ldy lo_
@@ -2768,8 +2822,7 @@ bi_cand:
   txa
   cmp BI_FIRST,y
   bcc @reject
-  lda py
-  bne @geometry
+  ; Descent during scoring does not erase a missed crossing deadline.
   jsr ::P1::can_cross
   bcs @geometry
 @reject:

@@ -1533,7 +1533,7 @@ def main():
     assert r.nes[0x7813] == 16 and 72 <= r.nes[0x7815] < 90
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # High Wire
     assert r.nes[0x7813] == 16 and 90 <= r.nes[0x7815] < 108
-    for start in (108,126,144,162,180,198):
+    for start in (108,126,144,162,180,198,216):
         r.press(BTN_RIGHT, gap=10)
         assert r.nes[0x7813] == 16 and start <= r.nes[0x7815] < start+18
     r.step(0, 6); r.press(BTN_RIGHT, hold=1, gap=4)  # Random
