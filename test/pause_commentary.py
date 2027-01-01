@@ -460,6 +460,60 @@ def test_trapped_colors():
     print("PASS pause chart checks the lower color inside a narrow shaft")
 
 
+def test_tucked_pairs():
+    # Two red halves clear the buried pair only if both fit below
+    # the roof. Check the forecast against a real sideways tap.
+    for mode, side in ((0,0), (2,0), (2,1)):
+        r = boot(mode,9)
+        p = f"P{side+1}::"
+        assert (r.r(p+"cur_a"),r.r(p+"cur_b")) == (RED,RED)
+        initial = r.nes.save()
+        def tap(key):
+            r.step(0 if side else key, btn2=key if side else 0)
+        for col, direction in ((4,1),(2,2)):
+            for roof in (11,12):
+                r.nes.load(initial)
+                b = Board().column(col,[V(RED)]*2).put(roof,col,V(BLUE))
+                install(r,side,b)
+                if mode:
+                    install(r,1-side,clean())
+                if roof == 11 and mode == 0:
+                    # An open pair takes priority over a harder slide.
+                    saved = r.nes.save()
+                    edge = 0 if col == 4 else 7
+                    install(r,side,b.column(edge,[V(RED)]*2))
+                    pause(r)
+                    wait_done(r)
+                    assert text(r)[13] == f"STACK RED PAIR IN COL {edge+1}", text(r)[13]
+                    r.nes.load(saved)
+                tap(0x80)
+                for _ in range(40):
+                    if r.r(p+"py")==13:
+                        break
+                    tap(4)
+                assert r.r(p+"py")==13 and r.r(p+"po")&1
+                before = gameplay(r)
+                pause(r,p2=bool(side))
+                wait_done(r)
+                rows = text(r)
+                pause(r)
+                assert gameplay(r)==before
+                tap(direction)
+                clear = roof==11
+                assert r.r(p+"px")== (col if clear else 3)
+                for _ in range(10):
+                    tap(4)
+                    if r.r(p+"state") != 1:
+                        break
+                tap(0)
+                tap(0)
+                assert r.r(p+"vcount")== (1 if clear else 3)
+                expected = f"TUCK: STACK RED IN COL {col+1}"
+                assert (rows[13+6*side]==expected) == clear, rows
+                assert (rows[22]==f"RX: P{side+1} CLEAR SETUP") == clear, rows
+    print("PASS upright tucks below two-cell roofs, one-cell slit blocks entry")
+
+
 def test_same_color_clears():
     from puzzle_mode import steer_and_drop
     r = boot(seed_hi=9)
@@ -1368,6 +1422,7 @@ if __name__ == "__main__":
         test_live_paths()
         test_trapped_colors()
         test_tunnel_stack()
+        test_tucked_pairs()
         test_same_color_clears()
         test_upright_forecast()
         test_adjacent_stacks()

@@ -1138,6 +1138,9 @@ When you pause during a clear or junk delivery in solo or VS, the chart
 shows live germ counts and the lines cleared so far. It waits for pieces
 to settle before judging stack height or suggesting a move for that
 bottle. The other bottle still gets its own analysis if it is ready.
+For a matching pair, TUCK: STACK RED IN COL 5 means to stand the pair
+upright and slide under the roof into column 5. The chart favors an
+open clear when one is available.
 If both necks are crowded, the chart flags the blocked one first,
 then the taller stack. When both players have incoming junk, the chart
 reports the larger batch. Ties go to P1.

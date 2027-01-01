@@ -57,6 +57,7 @@ F_WTYPE  = 7                ; 0 stable, 1 buried, 2 choked, 3 neck danger, 4 nec
 F_WDEPTH = 8
 F_COMBO  = 9                ; 0 none, 1 pair, 2 row, 3 stack, 4 cross, 5 chain
                           ; $80/$81 flat/upright pair clear, $82..85 live pattern, $86/$87 upright double/chain, $7F tuck
+PC_TUCK_PAIR = $7E
 PC_TUCK = $7F              ; reachable but below every open clear
 F_CC     = 10
 F_CCOL   = 11
@@ -1093,31 +1094,13 @@ pc_pairs:
   bcs @flat
   cmp pc_pair_min
   bcc @flat
-  tay
-  lda pc_access,y
-  and pc_path_bit,x
-  beq @flat
-  jsr @index
-  tya
-  clc
-  adc #8
-  tay
-  lda (ptr),y
-  and #3
-  cmp pc_pair_color
-  bne @flat
-  tya
-  adc #7                     ; equal compare set carry
-  tay
-  lda (ptr),y
-  and #3
-  cmp pc_pair_color
-  bne @flat
+  jsr @upright
+  bcc @flat
   lda #$81
   bne @found
 @flat:
   cpx #7
-  beq @done
+  beq @roof
   ; The taller of the two columns stops a flat pair.
   lda pc_h,x
   cmp pc_h+1,x
@@ -1180,6 +1163,69 @@ pc_pairs:
 @next:
   inx
   jmp @column
+; The skyline scan above only sees the roof. If no easier clear
+; was found, look below it for an upright landing on two matches.
+; pc_access holds reachable upright anchors from the current row
+; down. The upper half must also be inside the bottle.
+@roof:
+  ldy pc_base
+  lda pc_rec+F_COMBO,y
+  bne @done
+  ldx #7
+@shaft:
+  lda pc_h,x
+  cmp #5                    ; roof, two open cells, two supports
+  bcc @prev
+  lda #18                   ; first anchor two rows below the roof
+  sec
+  sbc pc_h,x
+  cmp pc_pair_min
+  bcs @row
+  lda pc_pair_min
+@row:
+  cmp #14
+  bcs @prev
+  sta pc_pair_base
+  jsr @upright
+  bcc @lower
+  lda #PC_TUCK_PAIR
+  jmp @found
+@lower:
+  lda pc_pair_base
+  clc
+  adc #1
+  bne @row
+@prev:
+  dex
+  bpl @shaft
+  rts
+
+; A = anchor row, X = column. Carry set for a reachable upright clear.
+@upright:
+  tay
+  lda pc_access,y
+  and pc_path_bit,x
+  beq @miss
+  jsr @index
+  tya
+  clc
+  adc #8
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @miss
+  tya
+  adc #7                     ; equal compare set carry
+  tay
+  lda (ptr),y
+  and #3
+  cmp pc_pair_color
+  bne @miss
+  rts                       ; equal compare set carry
+@miss:
+  clc
+  rts
 @index:
   stx pc_pair_x
   tya
@@ -2018,6 +2064,11 @@ pc_combo_text:
   jmp pc_emit_done
 :
   lda pc_rec+F_COMBO,x
+  cmp #PC_TUCK_PAIR
+  bne :+
+  lda #S_TUCK_PAIR
+  jmp pc_emit_done
+:
   cmp #PC_TUCK
   bne :+
   lda #S_TUCK
@@ -2260,7 +2311,7 @@ pc_advice:
   beq @chain
   cmp #$87
   beq @chain
-  cmp #PC_TUCK
+  cmp #PC_TUCK_PAIR
   bcs @clear
   cmp #2
   bcc :+
