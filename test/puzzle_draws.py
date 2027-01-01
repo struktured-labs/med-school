@@ -6,7 +6,7 @@ from puzzle_mode import timed_grade, Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, 
 def launch(seed, category, difficulty=0):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*((20-category if category < 14 else 16-category) % 20):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*((21-category if category < 14 else 16-category) % 21):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     if difficulty:
@@ -267,7 +267,7 @@ def check_tutor_clearance():
         r.press(key, gap=12)
     # Nametable text can be correct while the tutor hides its last digits.
     # Check every background tile intersected by each of the six sprites.
-    for category in range(20):
+    for category in range(21):
         screen = nt(r, NT0)
         check_tutor(r, 216, 56)
         for i in range(6):
@@ -695,7 +695,7 @@ def check_last_case():
     r = boot(old.ram(0x6000,0x1800))
     r.press(BTN_UP|BTN_SEL,gap=8)
     assert b"#01 (\xf4)" in nt(r,NT0)
-    for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
+    for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
         r.press(key,gap=10)
     assert b"#252 (-)" in nt(r,NT0)
     before = r.ram(0x6000,0x1800)

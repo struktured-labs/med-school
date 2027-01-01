@@ -13,7 +13,7 @@ def replay(search, cases, times, mode):
     r = picker()
     if mode:
         r.press(BTN_START, gap=18)
-    for _ in range(6):
+    for _ in range(7):
         r.press(BTN_LEFT, gap=12)
     for i, case in enumerate(cases):
         r.press(BTN_RIGHT if i else BTN_A, gap=12)
@@ -43,14 +43,14 @@ def replay(search, cases, times, mode):
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
             else:
-                value = r.nes[active_slot_base(r)+0xc0+mode*0x900+i-36+72*(i>=54)]
+                value = r.nes[active_slot_base(r)+0xc0+mode*0x900+i-36+72*(i>=54)+72*(i>=72)]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 324 and wrap SELECT within the completed file.
+    # Cold boot on case 342 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x1800))
-    assert r.ram(0x7813,4) == [16,2,71,5]
+    assert r.ram(0x7813,4) == [16,2,89,5]
     screen = nt(r,NT0)
-    assert b'#324' in screen and b'72/324' in screen
+    assert b'#342' in screen and b'90/342' in screen
     r.press(BTN_SEL,gap=12)
     assert b'ALL SOLVED' in nt(r,NT0)
     r.press(BTN_RIGHT,gap=10)

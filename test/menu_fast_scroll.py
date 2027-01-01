@@ -417,6 +417,8 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="FORKED PATH ",rowtext(8))
   tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="SPLIT SHIFT ",rowtext(8))
+  tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   rule(6)
@@ -438,6 +440,8 @@ local function main()
   end
   tap("up"); idle(4)
   tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="SPLIT SHIFT ",rowtext(8))
+  tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="FORKED PATH ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="PINCH POINT ",rowtext(8))
@@ -452,6 +456,7 @@ local function main()
 
   -- Start in RANDOM with an almost complete file. The first open case
   -- is beyond the SRAM page boundary. The second is the last record.
+  tap("right"); idle(4)
   tap("right"); idle(4)
   tap("right"); idle(4)
   tap("right"); idle(4)
@@ -515,7 +520,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/324 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/342 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")
@@ -809,11 +814,15 @@ local function main()
     tap("start")
     check(rd(0xff)==0,"resume failed")
   end
+  log("Completed controller script at frame "..f)
   check(restored==10,"expected ten play palette uploads, got "..restored)
   check(not badRestore,"late palette restore "..tostring(badRestore))
   log("OK pause restores through line "..math.floor(latestRestore/341).." dot "..latestRestore%341)
 end
 
+-- Beyond the original four expansion sets, each new category adds
+-- three explicit 5-frame taps and 3 + 4 + 4 idle frames to this script.
+local catalogFrames = 1*(5+3 + 5+4 + 5+4)
 local co=coroutine.create(main)
 emu.addEventCallback(function()
   f=f+1
@@ -822,8 +831,8 @@ emu.addEventCallback(function()
     finish(false,tostring(err))
   elseif coroutine.status(co)=="dead" then
     finish(true,"menu fast scroll")
-  elseif f>5000 + 252*5 + 85*13 + 200 then  -- puzzle taps and one full lesson sweep
-    finish(false,"test timed out")
+  elseif f>5000 + 252*5 + 85*13 + 200 + catalogFrames then  -- puzzle taps and one full lesson sweep
+    finish(false,"test timed out at frame "..f)
   end
 end,emu.eventType.endFrame)
 """

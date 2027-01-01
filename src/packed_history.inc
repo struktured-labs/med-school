@@ -4,7 +4,11 @@
 ; are identical to the two other expansion sets after unpacking.
 .segment "BANK2"
 .assert PACK_START <= SV_PUZ_BASE, error, "packed grade bias"
-.assert (FIELD_COUNT-PACK_START)*5 <= PUZ_COUNT, error, "packed save capacity"
+; From case 325 on, one reserved grade nibble per case. Each clock
+; occupies four high nibbles of the corresponding Training record.
+PACK_USED = (SPLIT_START-PACK_START)*5
+.assert FIELD_COUNT-SPLIT_START <= PUZ_COUNT-PACK_USED, error, "packed grade capacity"
+.assert FIELD_COUNT-SPLIT_START <= TRN_LESSONS, error, "packed time capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -40,6 +44,13 @@ packed_ptr:
   sta exp_ui_ptr+1
   ; Index Y is local to the whole expansion. The second packed set
   ; starts 90 bytes later while its logical index advances only 18.
+  cpy #SPLIT_START
+  bcc :+
+  inc exp_ui_ptr+1
+  lda #<(SV_PUZ_BASE+PACK_USED-SPLIT_START)
+  sta exp_ui_ptr
+  rts
+:
   cpy #FORK_START
   lda #SV_PUZ_BASE-PACK_START
   bcc :+
@@ -97,9 +108,93 @@ packed_put:
 puz_high:
   jsr packed_case
   bcc :+
+  cpy #SPLIT_START
+  bcs split_high
   jsr packed_active
   jsr packed_step
   jmp packed_byte
 :
   jsr puz_attempt_page
   jmp b2_page_keep_x
+
+; Keep X intact for the six-grade strip. Select the side from FALL,
+; independent of the last Training session. Only the inactive slot
+; is ever written. The four low nibbles still belong to Training.
+split_high:
+  lda sram_slot_ptr+1
+  jsr split_pointer
+  jmp split_read
+
+split_target:
+  lda sram_target_ptr+1
+split_pointer:
+  sta exp_ui_ptr+1
+  txa
+  pha
+  tya
+  sec
+  sbc #SPLIT_START
+  tax
+  lda exp_ui_ptr+1
+  ldy puz_page
+  beq :+
+  clc
+  adc #TRN_MIRROR_PAGE
+:
+  cpx #TRN_FIRST_PAGE
+  adc #0
+  jsr trn_record_page
+  pla
+  tax
+  rts
+
+; High time byte comes first (0 unseen, 1 tried, 2+ timed).
+; Each helper leaves Y on the second nibble.
+split_read:
+  lda (exp_ui_ptr),y
+  and #$F0
+  sta exp_tmp2
+  iny
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  ora exp_tmp2
+  rts
+
+split_store:
+  pha
+  jsr split_put
+  iny
+  pla
+  asl
+  asl
+  asl
+  asl
+split_put:
+  eor (exp_ui_ptr),y
+  and #$F0
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  rts
+
+split_attempt:
+  jsr split_target
+  jsr split_read
+  bne :+
+  dey
+  lda #1
+  jsr split_store
+:
+  jmp sram_commit_save
+
+split_save_time:
+  jsr split_target
+  lda gframe+1
+  clc
+  adc #2
+  jsr split_store
+  iny
+  lda gframe
+  jmp split_store

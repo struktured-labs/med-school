@@ -11,7 +11,8 @@ def verify():
     cases += json.loads(Path("test/late_cases.json").read_text())
     cases += json.loads(Path("test/pinch_cases.json").read_text())
     cases += json.loads(Path("test/fork_cases.json").read_text())
-    assert len(cases) == 72
+    cases += json.loads(Path("test/split_cases.json").read_text())
+    assert len(cases) == 90
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -34,18 +35,21 @@ def verify():
             route = [(k//4%8, k//32, k%4) for k in codes]
             assert len(route) == len(q), (i, "shortcut", route)
             c = b
-            peak = 0
+            peak = clearing_drops = 0
             tucked = False
             for p, pose in zip(q, route):
                 assert pose in gp.reachable_locks(c)
                 tucked |= not gp.is_straight_drop_reachable(c, *pose)
                 c, waves, _ = gp.lock_capsule(c, p, *pose)
+                clearing_drops += bool(waves)
                 peak = max(peak, waves)
             assert not gp.count_viruses(c)
             if i < 36:
                 assert peak >= 2
             elif i < 54:
                 assert tucked
+            elif i >= 72:
+                assert clearing_drops >= 2
             if 18 <= i < 36:
                 # A setup is a property of the board, never an added goal.
                 assert gp.lock_capsule(b,q[0],*route[0])[1] == 0
@@ -53,11 +57,12 @@ def verify():
         assert len({r[0][0] for r in wins}) >= 2
         assert len(legal - {r[0] for r in wins}) >= 3
         if i >= 54:
-            # All three options must exist on the same starting board.
+            # Both sets include plausible clears that cannot finish in par.
             openings = {r[0] for r in wins}
             def clears(pose):
                 return bool(gp.lock_capsule(b,q[0],*pose)[1])
-            assert {clears(pose) for pose in openings} == {False,True}
+            if i < 72:
+                assert {clears(pose) for pose in openings} == {False,True}
             assert any(clears(pose) for pose in legal-openings)
         reference = list(map(tuple, case['route']))
         assert reference in wins

@@ -197,7 +197,9 @@ PUZ_FIELD = 16
 FIELD_SET = 18
 PACK_START = 36
 FORK_START = 54
-FIELD_COUNT = 72
+SPLIT_START = 72
+FIELD_COUNT = 90
+PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the
 ; tail after lesson 85, plus 14 bytes following the revised clocks.

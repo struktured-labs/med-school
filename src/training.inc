@@ -500,6 +500,7 @@ trn_picker_draw:
   iny
   iny
   lda (exp_ui_ptr),y        ; stars are two bytes beyond the grade
+  and #15
   clc
   adc exp_tmp5
   sta exp_tmp5
@@ -785,6 +786,7 @@ trn_grade:
   jsr trn_record_address
   iny                       ; grade follows the completion byte
   lda (exp_ui_ptr),y
+  and #15
   rts
 
 ; RIGHT finds the next ungraded lesson. LEFT finds a completed drill
@@ -1241,6 +1243,7 @@ trn_progress:
   iny
   iny
   lda (exp_ui_ptr),y
+  and #15
 @stars:
   ldx #'3'
   jmp ui_ratio
@@ -2474,6 +2477,7 @@ trn_record_clear:
   bcc @save
   iny
   lda (exp_ui_ptr),y
+  and #15
   beq @save                 ; older profile missing a capsule count
   cmp exp_caps_used
   beq @stars
@@ -2481,6 +2485,7 @@ trn_record_clear:
 @stars:
   iny
   lda (exp_ui_ptr),y
+  and #15
   cmp exp_stars
   bcc @save
   rts

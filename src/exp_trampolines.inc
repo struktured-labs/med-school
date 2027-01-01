@@ -166,6 +166,7 @@ call_enter_menu:
 trn_record_address:
   cpx #TRN_FIRST_PAGE
   adc trn_mirror             ; carry skips the puzzle page
+trn_record_page:
   sta exp_ui_ptr+1
   lda #0                     ; both slots are page aligned
   sta exp_ui_ptr

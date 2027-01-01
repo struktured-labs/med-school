@@ -113,7 +113,7 @@ def check(core_path, old, new, folder, *, packed=False):
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*3+[8]:
+            for key in [6]*4+[8]:
                 tap(key)
             run(42)
             for key in [7]*3+[2]:
@@ -133,7 +133,27 @@ def check(core_path, old, new, folder, *, packed=False):
             core.retro_unload_game()
             data, buf = boot(new, saved)
             assert snapshot(data)[1] == expanded
-            print("PASS packed case 307, both case 1 records and reload")
+            # Cross to the next category. In STILL the rotations, shifts
+            # and locks are separate button taps on the same controller.
+            tap(7)
+            tap(8)
+            run(50)
+            for shifts in (4,3):
+                for key in [0]+[7]*shifts+[2]:
+                    tap(key)
+                run(400)
+            saved, split = snapshot(data)
+            assert split[0x1b] == 73 and split[0x91d] == 2, (split[0x1b],split[0x91d])
+            assert split[0x9c0+180] == 13<<3
+            assert [split[0x9c0+90+18*i] for i in range(5)] == values
+            a,b,d,e = split[0x480:0x484]
+            assert (a|b|d|e)&15 == 0
+            ticks = ((a+(b>>4)-2)<<8)+d+(e>>4)
+            assert ticks == 745, ticks
+            core.retro_unload_game()
+            data, buf = boot(new, saved)
+            assert snapshot(data)[1] == split
+            print("PASS packed cases 307 and 325, both case 1 records and reload",ticks)
         core.retro_unload_game()
         print("PASS boot, two controller solves and both save reloads")
     finally:
