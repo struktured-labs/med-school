@@ -325,6 +325,51 @@ def test_live_paths():
     print("PASS chart distinguishes an open slide from a sealed wall on both ports")
 
 
+def test_trapped_colors():
+    # The shaft admits either upright pose but is too narrow to
+    # reverse the two colors once the capsule is below the rim.
+    for mode,side in ((0,0),(2,0),(2,1)):
+        r = boot(mode)
+        initial = r.nes.save()
+        p = f"P{side+1}::"
+        def tap(key):
+            r.step(0 if side else key,btn2=key if side else 0)
+
+        for key,clear in ((0x80,False),(0x40,True)):
+            r.nes.load(initial)
+            b = Board().column(3,[V(BLUE)]*3)
+            for y in range(7,16):
+                for x in (2,4):
+                    b.put(y,x,V(1+y%2))
+            install(r,side,b)
+            if mode:
+                install(r,1-side,clean())
+            tap(key)
+            for _ in range(20):
+                if r.r(p+"py")==8:
+                    break
+                tap(4)
+            assert r.r(p+"py")==8 and r.r(p+"po")== (1 if clear else 3)
+            before = gameplay(r)
+            pause(r,p2=bool(side))
+            wait_done(r)
+            rows = text(r)
+            assert rows[13+6*side] == "BLUE 3-STACK: COL 4", rows
+            advice = "CLEAR SETUP" if clear else "PLAN FOR LATER"
+            assert rows[22] == f"RX: P{side+1} {advice}", rows
+            pause(r,p2=bool(side))
+            assert gameplay(r) == before
+            # Both rotations and a sideways move are blocked.
+            for button in (0x80,0,0x40,0,1,0):
+                tap(button)
+            assert r.r(p+"po")== (1 if clear else 3) and r.r(p+"px")==3
+            for _ in range(18):
+                tap(4)
+            assert r.r(p+"lines")==int(clear)
+            assert r.r(p+"vcount")== (18 if clear else 21)
+    print("PASS pause chart checks the lower color inside a narrow shaft")
+
+
 def test_same_color_clears():
     from puzzle_mode import steer_and_drop
     r = boot(seed_hi=9)
@@ -1059,6 +1104,7 @@ if __name__ == "__main__":
         test_competing_warnings()
         test_live_pair()
         test_live_paths()
+        test_trapped_colors()
         test_same_color_clears()
         test_released_halves()
         test_tall_release_inputs()

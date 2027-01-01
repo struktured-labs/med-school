@@ -92,8 +92,8 @@ level, showing OVER 489 once the speed counter stops advancing.
 The chart favors openings that match either color and that the current
 pair can reach by sliding, turning and dropping. PLAN FOR LATER marks
 a setup above the pair, behind a wall or missing a color. The chart
-checks space for both halves. You still need to line up the right color
-and make the moves before the pair locks. When both halves have the
+checks which end can reach the opening, even in a shaft too narrow
+to turn. You still need to make the moves before the pair locks. When both halves have the
 same color, the chart can also suggest stacking them on two matching
 pieces or laying them across two columns to finish a row.
 The chart can spot a chain when a horizontal clear cuts the bottom

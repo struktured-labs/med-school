@@ -68,8 +68,10 @@ pc_h     = PC+69            ; [8] current player's column heights
 pc_buf   = PC+77            ; [28] composed line
 pc_quit_port = PC+105       ; 0 idle, 1 or 2 asks to leave a regular game
 pc_motion = PC+106          ; [2] status label, zero for stable bottles
-pc_access = PC+108          ; [16] reachable landing cells by row
-PC_USED  = 124
+pc_access = PC+108          ; [16] reachable upright anchors by row
+pc_live_a = PC+124          ; exposed columns reachable with the first color
+pc_live_b = PC+125          ; likewise for the second color
+PC_USED  = 126
 .assert PC_USED <= PC_SIZE, error, "pause commentary scratch overflow"
 
 PC_WIDTH = 28
@@ -598,17 +600,38 @@ pc_columns:
 
 .pushseg
 .segment "BANK3"
-; Track anchor columns as bits, with separate masks for flat and
-; upright pairs. A color match alone cannot cross a wall. This is
-; a geometry check, independent of timing and which end leads.
+; One bit per anchor column, one mask per orientation. The two
+; upright poses are distinct when the shaft is too narrow to turn.
 pc_above = pc_t0
 pc_open = pc_t1
 pc_flat = pc_t2
 pc_up = pc_t3
-pc_reach_h = pc_t4
-pc_reach_v = pc_t5
+pc_turns = pc_t4
+pc_changed = pc_t5
 pc_bits = pc_t6
 pc_depth = pc_t7
+pc_pose = pc_left           ; [4] reuses the later row scan's bounds and counts
+.assert pc_vert = pc_pose+3, error, "chart pose masks"
+
+; One lateral step either way, or a turn from either perpendicular
+; pose. Only keep anchors where the whole pair fits.
+.macro pc_expand turn, legal
+  lda pc_pose+turn
+  asl
+  sta pc_bits
+  lda pc_pose+turn
+  lsr
+  ora pc_bits
+  ora pc_turns
+  ora pc_pose+turn
+  and legal
+  cmp pc_pose+turn
+  beq :+
+  sta pc_pose+turn
+  inc pc_changed
+:
+.endmacro
+
 pc_paths:
   lda pc_pl
   beq :+
@@ -620,20 +643,41 @@ pc_paths:
   beq :+
   rts
 :
+  ; Index exposed landings by row. Once a row is processed, reuse
+  ; its byte for flat anchors in the matching-pair check.
+  lda #0
+  sta pc_live_a
+  sta pc_live_b
+  ldx #15
+:
+  sta pc_buf,x
+  dex
+  bpl :-
+  ldx #3
+:
+  sta pc_pose,x
+  dex
+  bpl :-
+  sty pc_depth
+  ldx #7
+@tops:
+  lda pc_h,x
+  cmp #16
+  bcs :+
+  eor #15
+  tay
+  lda pc_buf,y
+  ora pc_path_bit,x
+  sta pc_buf,y
+:
+  dex
+  bpl @tops
+  ldy pc_depth
   lda P1::px,y
   tax
-  lda #0
-  sta pc_reach_h                 ; reachable flat anchors
-  sta pc_reach_v                 ; reachable upright anchors
-  lda P1::po,y
-  lsr
   lda pc_path_bit,x
-  bcs @upright
-  sta pc_reach_h
-  bcc @start
-@upright:
-  sta pc_reach_v
-@start:
+  ldx P1::po,y
+  sta pc_pose,x
   lda P1::py,y
   sta pc_depth
   asl
@@ -653,51 +697,59 @@ pc_paths:
   jsr pc_empty_row
   sta pc_open
   and pc_above
-  sta pc_up                 ; legal upright anchors
-  and pc_reach_v
-  sta pc_reach_v
+  sta pc_up
   lda pc_open
   lsr
   and pc_open
-  sta pc_flat                 ; legal flat anchors
-  and pc_reach_h
-  sta pc_reach_h
-  ; Expand both ways and turn at the same anchor. From upright
-  ; include x-1 too: either a left kick, or a turn then a slide.
+  sta pc_flat
+  .repeat 4, i
+    lda pc_pose+i
+    and pc_flat+(i & 1)
+    sta pc_pose+i
+  .endrepeat
 @spread:
-  lda pc_reach_h
-  asl
-  sta pc_bits
-  lda pc_reach_h
-  ora pc_reach_v
+  lda #0
+  sta pc_changed
+  ; Include x-1 from upright: a left kick, or a turn then a slide.
+  lda pc_pose+1
+  ora pc_pose+3
+  sta pc_turns
   lsr
-  ora pc_reach_h
-  ora pc_reach_v
-  ora pc_bits
-  and pc_flat
-  tax
-  lda pc_reach_v
-  asl
-  sta pc_bits
-  lda pc_reach_v
-  lsr
-  ora pc_reach_v
-  ora pc_reach_h
-  ora pc_bits
-  and pc_up
-  cmp pc_reach_v
-  sta pc_reach_v
-  bne @changed
-  cpx pc_reach_h
+  ora pc_turns
+  sta pc_turns
+  pc_expand 0, pc_flat
+  pc_expand 2, pc_flat
+  lda pc_pose
+  ora pc_pose+2
+  sta pc_turns
+  pc_expand 1, pc_up
+  pc_expand 3, pc_up
+  lda pc_changed
   beq @save
-@changed:
-  stx pc_reach_h
   jmp @spread
 @save:
-  txa
+  ; In poses 0 and 1 the anchor holds A. In 2 and 3 it holds B.
+  ; A flat pair also reaches one column to the right of its anchor.
   ldx pc_depth
+  lda pc_pose+2
+  asl
+  ora pc_pose
+  ora pc_pose+1
+  and pc_buf,x
+  ora pc_live_a
+  sta pc_live_a
+  lda pc_pose
+  asl
+  ora pc_pose+2
+  ora pc_pose+3
+  and pc_buf,x
+  ora pc_live_b
+  sta pc_live_b
+  lda pc_pose
+  ora pc_pose+2
   sta pc_buf,x
-  lda pc_reach_v
+  lda pc_pose+1
+  ora pc_pose+3
   sta pc_access,x
   inc pc_depth
   lda pc_open
@@ -705,18 +757,8 @@ pc_paths:
   bcs :+
   jmp @row
 :
-  jsr pc_pairs
-  ; A one-cell setup may use either end of a flat pair.
-  ldx #15
-@merge:
-  lda pc_buf,x
-  asl
-  ora pc_buf,x
-  ora pc_access,x
-  sta pc_access,x
-  dex
-  bpl @merge
-  rts
+  jmp pc_pairs
+.delmacro pc_expand
 pc_path_bit: .byte 1,2,4,8,16,32,64,128
 
 ; Y advances to the next row. After eight shifts bit 0 is column 0.
@@ -994,20 +1036,21 @@ pc_combo_commit:
   lda P1::state,y
   cmp #ST_FALL
   bne @later
-  lda pc_row
-  cmp P1::py,y
-  bcc @later
+  ldx pc_col
   lda pc_c
   cmp P1::cur_a,y
-  beq @live
+  bne @second
+  lda pc_live_a
+  and pc_bit,x
+  bne @live
+@second:
+  lda pc_c
   cmp P1::cur_b,y
   bne @later
-@live:
-  ldx pc_row
-  ldy pc_col
-  lda pc_access,x
-  and pc_bit,y
+  lda pc_live_b
+  and pc_bit,x
   beq @later
+@live:
   lda pc_type
   ora #$80
   bne @rank
