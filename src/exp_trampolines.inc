@@ -23,6 +23,17 @@ SOLO_RANK_VECTOR = * - bank_targets
 SOLO_LINE_VECTOR = * - bank_targets
   .word solo_line-1
 
+REVIEW_LOCK_VECTOR = * - bank_targets
+  .word review_lock-1
+REVIEW_AFTER_VECTOR = * - bank_targets
+  .word review_after-1
+REVIEW_READ_LOCK_VECTOR = * - bank_targets
+  .word review_read_lock-1
+REVIEW_READ_AFTER_VECTOR = * - bank_targets
+  .word review_read_after-1
+REVIEW_READ_COMPARE_VECTOR = * - bank_targets
+  .word review_read_compare-1
+
 exp_init_ram:
   lda #0
   ldx #$3F

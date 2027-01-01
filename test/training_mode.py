@@ -24,6 +24,19 @@ BTN_A, BTN_B, BTN_SEL, BTN_START = 0x80, 0x40, 0x20, 0x10
 BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT = 0x08, 0x04, 0x02, 0x01
 TRN_LESSONS = 85
 
+def first_after(r):
+    """Read the first resolved review board, inferring partners from anchors."""
+    board = []
+    for pair in r.ram(0x7d40,64):
+        for code in (pair & 15, pair >> 4):
+            if code < 13:
+                board.append((0,1,2,3,5,6,7,17,18,19,65,66,67)[code])
+            else:
+                left = len(board) % 8 and board[-1] >= 0x40
+                board.append((0x30 if left else 0x20) + code - 12)
+    return board
+
+
 def to_menu(r):
     r.step(0, 40)
     r.step(0, 6); r.press(BTN_START, hold=2, gap=10)
@@ -447,14 +460,14 @@ def main():
             # The flat yellow releases blue but covers it. The right
             # wall leaves it hanging. Neither lets wave three fire.
             assert r.ram(0x7858,4) == [1,0,0,2] and r.r("P1::vcount") == 1
-            assert r.nes[0x7A80+12*8+1] == 2
+            assert first_after(r)[12*8+1] == 2
         retry_from_result(r)
         if idx == 15:
             for move in [(7,1)] + solution[1:]:
                 play(r, *move)
             assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
             assert r.ram(0x7858,4) == [1,0,0,2]
-            assert r.nes[0x7A80+11*8+1] == 0x33
+            assert first_after(r)[11*8+1] == 0x33
             retry_from_result(r)
         if idx == 14:
             # The old straight drop leaves the yellow tower intact.
@@ -471,13 +484,13 @@ def main():
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
         if idx == 15:
             assert r.ram(0x7858,4) == [1,0,0,3]
-            assert r.nes[0x7A80+12*8+1] == 0 and r.nes[0x7A80+13*8+1] == 3
+            assert first_after(r)[12*8+1] == 0 and first_after(r)[13*8+1] == 3
         if idx in (9,10,11):
             expected_lines = {9:[2,2], 10:[1,2], 11:[2,1]}
             assert r.ram(0x7860,2) == expected_lines[idx], idx
         if idx == 11:
             # The first resolved snapshot now has a two-wide gap.
-            assert r.ram(0x7A80+13*8,6) == [7,3,0,0,3,7]
+            assert first_after(r)[13*8:13*8+6] == [7,3,0,0,3,7]
             assert r.ram(0x400+13*8,6) == [0]*6
         if idx == 9:
             assert r.ram(0x7870,2) == [9,9]

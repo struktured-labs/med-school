@@ -3,16 +3,20 @@
 ;  Layout (puzzle-and-scoring-design.md Section 7.2 & 7.3):
 ;    $6000-$6BFF (3,072 B): Persistent save slot A
 ;    $6C00-$77FF (3,072 B): Persistent save slot B
-;    $7800-$7FFF (2,048 B): Volatile working state
+;    $7800-$78FF: Volatile driver, mode state and last lock
+;    $7900-$7AFF: Slot A extension (v2 only)
+;    $7B00-$7CFF: Slot B extension (v2 only)
+;    $7D00-$7FFF: Volatile review or CPU scratch
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1)
+;    +$04:       Format version (1 or 2)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 = 3,056 bytes)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
-;                over header +$00..+$09 and payload +$10..+$BFF
+;                over header +$00..+$09 and payload +$10..+$BFF,
+;                followed in v2 by the same slot's two extension pages
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -23,13 +27,17 @@ SRAM_SLOT_SIZE   = $0C00       ; 3,072 bytes
 SRAM_HDR_SIZE    = $0010       ; 16 bytes
 SRAM_PAYLOAD_LEN = $0BF0       ; 3,056 bytes (+$10..+$BFF)
 SRAM_VERSION     = 1
+SRAM_EXT_VERSION = 2
+SRAM_EXT_A       = $7900
+SRAM_EXT_B       = $7B00
+SRAM_EXT_SIZE    = $200
 SRAM_DST_ZP      = $FD         ; [2] ZP copy dst (shares $FD/$FE with pc_ptr; never overlaps)
 
-; Volatile SRAM driver state in $7800-$780F ($7810-$7FFF free for modes/buffers)
+; Volatile SRAM driver state in $7800-$780F ($7810-$78FF used by modes)
 sram_status      = $7800       ; bit7=present, bit2=inited, bit1=B valid, bit0=A valid
 sram_active      = $7801       ; 0 = Slot A active, 1 = Slot B active
 sram_gen         = $7802       ; [2] active generation counter (LE)
-; $7804..$7807 reserved
+sram_target_version = $7804 ; inherited at begin, promoted only by extension writes
 sram_valid_a     = $7808       ; 0 or 1
 sram_valid_b     = $7809       ; 0 or 1
 sram_slot_ptr    = $780A       ; [2] active slot base ($6000 or $6C00)
@@ -53,13 +61,18 @@ sram_set_ptr_slot:
 ; byte during the page walk. Return ptr restored, Y at the CRC field
 ; and the CCITT-FALSE result in tmp0:tmp1 (low, high).
 sram_compute_slot_crc:
-  lda mmc1_bank            ; CRC tables live in bank 1 (fixed bank holds music data)
+  lda mmc1_bank            ; CRC tables live in bank 4 (fixed bank holds music data)
   pha
+  lda #4
+  jsr mmc1_set_bank
+  jsr sram_hash
+  pla
+  jmp mmc1_set_bank
+
+.segment "BANK4"
+sram_hash:
   lda ptr+1
   pha
-  lda #1
-  jsr mmc1_set_bank
-  jsr sram_expand_crc
   lda #$FF
   sta tmp0                 ; crc_lo
   sta tmp1                 ; crc_hi
@@ -81,6 +94,32 @@ sram_compute_slot_crc:
   ldy #SRAM_HDR_SIZE
   lda #>SRAM_SLOT_SIZE
   sta tmp2
+  jsr @pages
+  pla
+  sta ptr+1
+  ldy #4
+  lda (ptr),y
+  cmp #SRAM_EXT_VERSION
+  bne @done
+  lda ptr+1
+  pha
+  ldx #0
+  cmp #>SRAM_SLOT_A
+  beq :+
+  inx
+:
+  lda sram_ext_pages,x
+  sta ptr+1
+  ldy #0
+  lda #>SRAM_EXT_SIZE
+  sta tmp2
+  jsr @pages
+  pla
+  sta ptr+1
+@done:
+  ldy #$0A
+  rts
+@pages:
   ; Keep the high byte in A. Alternate low-byte storage so each
   ; pair ends with the low byte back in tmp0, including at page wrap.
   .assert tmp1 = tmp0 + 1, error, "CRC needs consecutive temporaries"
@@ -103,11 +142,10 @@ sram_compute_slot_crc:
   dec tmp2
   bne @pl
   sta tmp1
-  pla
-  sta ptr+1
-  ldy #$0A
-  pla
-  jmp mmc1_set_bank
+  rts
+sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
+
+.segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
 sram_validate_slot:
@@ -119,16 +157,24 @@ sram_validate_slot:
   cmp sram_magic,y
   bne @bad
   iny
-  cpy #5
+  cpy #4
   bne @mag
-  ; Check payload length (+$08..+$09) == $0BF0
+  lda (ptr),y
+  ldx #>SRAM_PAYLOAD_LEN
+  cmp #SRAM_VERSION
+  beq :+
+  cmp #SRAM_EXT_VERSION
+  bne @bad
+  ldx #>(SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE)
+:
+  stx tmp0
   ldy #8
   lda (ptr),y
   cmp #<SRAM_PAYLOAD_LEN
   bne @bad
   iny
   lda (ptr),y
-  cmp #>SRAM_PAYLOAD_LEN
+  cmp tmp0
   bne @bad
   ; Check commit marker "OK!\0" (+$0C..+$0F)
   ldy #$0C
@@ -173,6 +219,16 @@ sram_zero_slot_payload:
 
 ; Copy active slot payload (+$10..+$BFF) to inactive slot (sram_target).
 sram_copy_active_to_target:
+  lda mmc1_bank
+  pha
+  lda #4
+  jsr mmc1_set_bank
+  jsr sram_clone
+  pla
+  jmp mmc1_set_bank
+
+.segment "BANK4"
+sram_clone:
   lda sram_active
   jsr sram_set_ptr_slot
   lda #0
@@ -182,6 +238,23 @@ sram_copy_active_to_target:
   ; Skip the slot header. INY wraps to zero for every full page.
   ldy #SRAM_HDR_SIZE
   ldx #>SRAM_SLOT_SIZE
+  jsr @copy
+  ldx sram_active
+  lda sram_slot_ptr+1
+  sta ptr+1
+  ldy #4
+  lda (ptr),y
+  sta sram_target_version
+  cmp #SRAM_EXT_VERSION
+  bne @done
+  lda sram_ext_pages,x
+  sta ptr+1
+  ldx sram_target
+  lda sram_ext_pages,x
+  sta SRAM_DST_ZP+1
+  ldy #0
+  ldx #>SRAM_EXT_SIZE
+@copy:
   ; A launch bookmark shares its frame budget with the board load.
   ; Copy eight bytes per branch. No group crosses the end of a page.
   .assert SRAM_HDR_SIZE .mod 8 = 0, error, "unaligned save payload"
@@ -196,8 +269,38 @@ sram_copy_active_to_target:
   inc SRAM_DST_ZP+1
   dex
   bne @pl
+@done:
   rts
 
+; Bank 4 writers call after begin, before the first extension edit.
+; Never trust the old scratch contents. The active v1 slot remains
+; valid until commit, including if power fails during this clear.
+; Returns the start of the private target extension in ptr.
+sram_extend_target:
+  ldx sram_target
+  lda sram_ext_pages,x
+  sta ptr+1
+  ldy #0
+  sty ptr
+  lda sram_target_version
+  cmp #SRAM_EXT_VERSION
+  beq @ready
+  lda #0
+  ldx #>SRAM_EXT_SIZE
+@clear:
+  sta (ptr),y
+  iny
+  bne @clear
+  inc ptr+1
+  dex
+  bne @clear
+  lda #SRAM_EXT_VERSION
+  sta sram_target_version
+  jmp sram_extend_target
+@ready:
+  rts
+
+.segment "CODE"
 ; Write header (+$00..+$09), compute & store CRC (+$0A..+$0B), and write commit marker (+$0C..+$0F) LAST.
 ; Input: A = slot (0=A, 1=B), sram_gen = generation to write.
 sram_finalize_slot:
@@ -207,8 +310,14 @@ sram_finalize_slot:
   lda sram_magic,y
   sta (ptr),y
   iny
-  cpy #6                   ; write magic, version and zero flags
+  cpy #4
   bne @mag
+  lda sram_target_version
+  sta (ptr),y
+  iny
+  lda #0
+  sta (ptr),y
+  iny
   lda sram_gen
   sta (ptr),y              ; +$06
   iny
@@ -218,7 +327,12 @@ sram_finalize_slot:
   lda #<SRAM_PAYLOAD_LEN
   sta (ptr),y              ; +$08
   iny
+  lda sram_target_version
+  cmp #SRAM_EXT_VERSION
   lda #>SRAM_PAYLOAD_LEN
+  bcc :+
+  lda #>(SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE)
+:
   sta (ptr),y              ; +$09
   jsr sram_compute_slot_crc
   lda tmp0
@@ -308,6 +422,7 @@ sram_boot:
   jsr sram_zero_slot_payload
   lda #1
   sta sram_gen
+  sta sram_target_version
   lda #0
   sta sram_gen+1
   lda #0
@@ -379,37 +494,16 @@ sram_commit_save:
   rts
 
 .segment "RODATA"
-sram_magic:      .byte "MSAV", SRAM_VERSION, 0
+sram_magic:      .byte "MSAV"
 sram_commit_tag: .byte "OK!", $00
-.segment "BANK1_RO"
-; CRC-16/CCITT-FALSE tables, read only by sram_compute_slot_crc with bank 1 mapped.
-; The low byte of the CCITT table for X is the low byte of
-; T XOR (T << 5), where T = X XOR (X >> 4). Rebuild on every
-; call so prior contents of the volatile work page never matter.
-sram_crc_lo = SRAM_WORK+$100
-sram_expand_crc:
-  ; Expand all 16 rows for one low nibble at a time. Moving to
-  ; the next row changes only the high nibble of the index, so
-  ; every column uses the same precomputed XOR. This keeps the
-  ; launch bookmark short even with the setup music running.
-  ldx #15
-sram_crc_column:
-  lda sram_crc_first,x
-  sta sram_crc_lo,x
-  .repeat 15, row
+.segment "BANK4_RO"
+; Keep both CCITT tables in ROM. No work page is needed during a save.
+sram_crc_lo:
+  .repeat 256,i
     .scope
-      delta = row ^ (row + 1)
-      folded = (delta << 4) ^ delta
-      eor #.lobyte(folded ^ (folded << 5))
-      sta sram_crc_lo + 16 * (row + 1),x
+      folded = i ^ (i >> 4)
+      .byte .lobyte(folded ^ (folded << 5))
     .endscope
-  .endrepeat
-  dex
-  bpl sram_crc_column
-  rts
-sram_crc_first:
-  .repeat 16, col
-    .byte .lobyte(col ^ (col << 5))
   .endrepeat
 sram_crc_hi:
   .byte $00, $10, $20, $30, $40, $50, $60, $70, $81, $91, $A1, $B1, $C1, $D1, $E1, $F1

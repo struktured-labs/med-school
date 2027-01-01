@@ -1157,7 +1157,27 @@ offset into `bank_targets` in X and call `bank_call_y`. It restores the
 previous mapping before returning. The NMI stress cartridge checks a
 distinct signature at the same address in each added bank.
 
-The existing dual-slot format and offsets are unchanged. Use the same
+The first 450 cases still use version 1. All existing record offsets,
+including both sets of Training clocks and all 900 case times, stay in
+place. Bank 4 holds the save routines, CRC tables and drop review codec.
+Each pair of LOCKED and AFTER snapshots takes 128 bytes. Each cell uses
+four bits. A partner following a left half is a right half, otherwise
+it is an upper half. Drop seven keeps its own full lock and live result.
+
+A future record can opt into version 2 by calling `sram_extend_target`
+in bank 4 between begin and commit. This reserves $7900–$7AFF for slot A
+and $7B00–$7CFF for slot B. The first write clears only the inactive
+extension. Later saves copy the active extension along with the original
+payload. The header length becomes $0DF0 and the CRC covers the header
+prefix, original payload and 512 extra bytes in that order. The commit
+marker still goes last. Reading a v1 save never promotes it. Back up
+before downgrading since older builds cannot read version 2.
+
+Run `python test/extended_sram.py` for promotion, power loss, generation
+wrap, CRC recovery and review isolation. Add `--extended` to the Mesen
+test below to exercise a full extension through controller saves.
+
+Use the same
 ROM basename to keep the frontend's save association. To check a local
 Mesen libretro core with the last 64 KiB release and the new cartridge,
 run `python test/libretro_saves.py CORE OLD_ROM NEW_ROM`. The test uses

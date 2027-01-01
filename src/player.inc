@@ -909,26 +909,9 @@ lock_pill:
   lda exp_cells
   adc #1
   sta exp_cells
-  ldx exp_caps_used
-  cpx #6
-  bcs @last
-  txa
-  adc #>TRN_HISTORY        ; carry clear from comparison
-  sta exp_ui_ptr+1
-  lda #0
-  beq @save
-@last:
-  lda #>TRN_LAST
-  sta exp_ui_ptr+1
-  lda #<TRN_LAST
-@save:
-  sta exp_ui_ptr
-  ldy #127
-@copy:
-  lda board,y
-  sta (exp_ui_ptr),y
-  dey
-  bpl @copy
+  ldy #4
+  ldx #REVIEW_LOCK_VECTOR
+  jsr bank_call_y
   ldx #0
 @skip_review:
   inc locked,x

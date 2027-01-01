@@ -1,0 +1,170 @@
+"""Exercise the actual slot driver across promotion, power loss and CRC fallback."""
+from binascii import crc_hqx
+from pathlib import Path
+import subprocess
+import tempfile
+
+from emu import Rom
+from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, read_sram, write_sram
+
+# A test reset vector calls the shipping driver. Stop before committing so
+# the host can simulate a power cut and fill the extension with records.
+HARNESS = """
+.segment "CODE"
+extension_reset:
+  sei
+  cld
+  ldx #$ff
+  txs
+  jsr mmc1_init
+  jsr sram_boot
+  lda #4
+  jsr mmc1_set_bank
+  jmp extension_loop
+
+.segment "BANK4"
+extension_loop:
+  lda #0
+  sta $7807
+@wait:
+  lda $7807
+  beq @wait
+  cmp #4
+  beq @store
+  cmp #5
+  beq @load
+  cmp #3
+  beq @commit
+  jsr sram_begin_save
+  lda $7807
+  cmp #2
+  bne extension_loop
+  jsr sram_extend_target
+  jmp extension_loop
+@store:
+  ldx $7806
+  jsr review_encode
+  jmp extension_loop
+@load:
+  ldx $7806
+  jsr review_decode
+  jmp extension_loop
+@commit:
+  jsr sram_commit_save
+  jmp extension_loop
+"""
+SLOTS = SLOT_A, SLOT_B
+EXT = 0x7900, 0x7b00
+
+
+def driver(tmp):
+    src = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
+                                                 ".word nmi, extension_reset, irq")
+    (tmp/"driver.s").write_text(src+HARNESS)
+    subprocess.run(["ca65","-g","-I","src","-I",".","-D","PASTEL=0","-D","AUDIO=1",
+                    tmp/"driver.s","-o",tmp/"driver.o"],check=True)
+    subprocess.run(["ld65","-C","src/mmc1.cfg",tmp/"driver.o","build/audio.o",
+                    "-o",tmp/"driver.nes","-Ln",tmp/"driver.labels"],check=True)
+    return Rom(str(tmp/"driver.nes"), str(tmp/"driver.labels"))
+
+
+def command(r, n):
+    r.w(0x7807,n)
+    for _ in range(12):
+        r.step()
+        if r.nes[0x7807] == 0:
+            return
+    raise AssertionError(("driver hung", n))
+
+
+def image(gen, body, extension=b""):
+    data = body + extension
+    header = (b"MSAV" + bytes([2 if extension else 1, 0]) +
+              gen.to_bytes(2,"little") + len(data).to_bytes(2,"little"))
+    return header + crc_hqx(header+data, 65535).to_bytes(2,"little") + b"OK!\0" + body
+
+
+def boot(r, active, status):
+    r.nes.reset()
+    r.step(0,25)
+    assert r.ram(0x7800,2) == [status,active], (r.ram(0x7800,2),status,active)
+    assert r.ram(0x780a,2) == [0,SLOTS[active]>>8]
+
+
+def exercise(r, a):
+    b = 1-a
+    body = bytes((i*17+i//256)&255 for i in range(SLOT_SIZE-16))
+    old = image(65535,body)
+    write_sram(r,SLOTS[a],old)
+    write_sram(r,SLOTS[b],image(65534,body[::-1]))
+    write_sram(r,EXT[0],b'\x55'*1024)
+    boot(r,a,0x83)
+    for attempt in range(2):
+        command(r,2)
+        assert read_sram(r,EXT[b],512) == bytes(512)
+        assert read_sram(r,EXT[a],512) == b'\x55'*512
+        assert read_sram(r,SLOTS[a],SLOT_SIZE) == old
+        assert read_sram(r,SLOTS[b]+12,4) == bytes(4)
+        blob = bytes((i*31+i//256)&255 for i in range(512))
+        write_sram(r,EXT[b],blob)
+        if not attempt:
+            boot(r,a,0x80 | (1<<a))
+    command(r,3)
+    migrated = image(0,body,blob)
+    assert read_sram(r,SLOTS[b],SLOT_SIZE) == migrated
+    assert read_sram(r,SLOTS[a],SLOT_SIZE) == old
+    boot(r,b,0x83)
+    for offset in (0,255,256,511):
+        r.w(EXT[b]+offset,blob[offset]^1)
+        boot(r,a,0x80 | (1<<a))
+        r.w(EXT[b]+offset,blob[offset])
+    boot(r,b,0x83)
+    # An ordinary save must clone both pages even without requesting extension access.
+    command(r,1)
+    assert read_sram(r,EXT[a],512) == blob
+    r.w(SLOTS[a]+16,71)
+    command(r,3)
+    assert read_sram(r,SLOTS[a],SLOT_SIZE) == image(1,b'G'+body[1:],blob)
+    boot(r,a,0x83)
+    r.w(EXT[a]+511,blob[511]^1)
+    boot(r,b,0x80 | (1<<b))
+    assert read_sram(r,SLOTS[b],SLOT_SIZE) == migrated
+    assert read_sram(r,EXT[b],512) == blob
+    print("PASS promotion from slot",a,"power cut, generation wrap, CRC and fallback")
+
+
+def review(r):
+    # Every color of every link type, including partners at both page
+    # edges, adjacent to other links and across packed byte boundaries.
+    r.step(0,25)
+    protected = bytes((i*37+i//256)&255 for i in range(1024))
+    write_sram(r,EXT[0],protected)
+    boards = {}
+    for i in range(12):
+        cells = []
+        for row in range(8):
+            a,b,c = (1+(row+i+j)%3 for j in range(3))
+            cells.extend([32+a,64+c,48+a,0,4+b,c,64+a,48+b,
+                          16+b,4+c,a,64+b,48+c,0,4+a,b])
+        cells[3] = i//4
+        cells[13] = i%4
+        slot = i//2 | ((i%2)<<7)
+        boards[slot] = bytes(cells)
+        write_sram(r,0x400,boards[slot])
+        r.w(0x7806,slot)
+        command(r,4)
+    write_sram(r,0x400,bytes(128))
+    for slot, expected in boards.items():
+        write_sram(r,0x500,b'\xff'*128)
+        r.w(0x7806,slot)
+        command(r,5)
+        assert read_sram(r,0x500,128) == expected, slot
+    assert read_sram(r,EXT[0],1024) == protected
+    print("PASS 12 independent snapshots, all colors and links, both extensions untouched")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        review(driver(Path(folder)))
+        for side in range(2):
+            exercise(driver(Path(folder)),side)

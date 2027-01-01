@@ -186,13 +186,13 @@ def test_live_rom_sram_and_banking():
     verify_slot(r, SLOT_B, expect_gen=1)
     print("OK  both-slots-corrupt auto-recovery")
 
-    # 8. Working RAM ($7810-$7FFF) read/write without touching persistent slots
+    # 8. Working RAM ($7810 and $7FFF) read/write without touching persistent slots
     r.nes[0x7810] = 0xDE
     r.nes[0x7FFF] = 0xAD
     assert r.nes[0x7810] == 0xDE and r.nes[0x7FFF] == 0xAD
     verify_slot(r, SLOT_A, expect_gen=1)
     verify_slot(r, SLOT_B, expect_gen=1)
-    print("OK  working RAM ($7810-$7FFF) isolated from persistent slots")
+    print("OK  working RAM ($7810 and $7FFF) isolated from persistent slots")
 
 def test_nmi_stress_and_save_driver_6502():
     """Assemble a standalone 6502 stress ROM that directly includes src/mmc1.inc, src/sram.inc,
@@ -389,12 +389,11 @@ reset:
   ldy #$FF
   lda #$C3
   sta (ptr),y
-  ; Erase scratch after validation. A commit must be independent
-  ; of any bytes still there from boot or a previous save.
+  ; Poison the old CRC scratch. Version 1 must leave this page alone.
   ldx #0
   lda #$55
 @dirty:
-  sta sram_crc_lo,x
+  sta $7900,x
   inx
   bne @dirty
   jsr sram_commit_save
@@ -531,7 +530,10 @@ irq:
         assert r.nes[SLOT_B + 0xBFF] == 0xC3
         # FF cancels the initial high byte, leaving each table index.
         expected_lo = bytes(crc16_ccitt_false(bytes([x ^ 0xff])) & 255 for x in range(256))
-        assert read_sram(r, 0x7900, 256) == expected_lo
+        with open(nes_path, "rb") as f:
+            f.seek(16 + 4*16384 + (r.L["sram_crc_lo"] & 0x3fff))
+            assert f.read(256) == expected_lo
+        assert read_sram(r, 0x7900, 256) == bytes([0x55])*256
         # Make every page distinct. A copy that skips a page can still
         # produce a valid CRC on the destination, especially on a blank save.
         pattern = bytes((i*17 + i//256) & 255 for i in range(0x14,0xBFF))

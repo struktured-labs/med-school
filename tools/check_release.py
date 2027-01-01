@@ -18,7 +18,7 @@ study_board endurance pulse on_call chief_rounds drop_review
 fellowship overtime zero_waste pause_commentary puzzle_draws
 training_mode menu_music menu_fast_scroll preset_status coach_compare
 attract_demo link_lab lv20_cutscene finals skill_paths personal_best variant_saves
-mmc1_sram menu_cursor menu_sfx pause_music democheck smoke
+extended_sram mmc1_sram menu_cursor menu_sfx pause_music democheck smoke
 leaderboards solo_run puzzle_lines spawn_input ramrand lock_visible trophy_lag menu_mode_keep
 """.split()
 

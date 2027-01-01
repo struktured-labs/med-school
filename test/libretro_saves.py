@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder, *, packed=False):
+def check(core_path, old, new, folder, *, packed=False, extended=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -73,13 +73,21 @@ def check(core_path, old, new, folder, *, packed=False):
             tap(key)
         return data, buf
 
+    extension = bytes((i*13+i//256)&255 for i in range(512))
+    promoted = False
+
     def snapshot(data):
         ram = c.string_at(data,8192)
         i = ram[0x1801]
         assert i in (0,1)
         slot = ram[3072*i:3072*(i+1)]
         assert slot[:4] == b"MSAV" and slot[12:16] == b"OK!\0"
-        assert binascii.crc_hqx(slot[:10]+slot[16:],65535) == int.from_bytes(slot[10:12],"little")
+        tail = b""
+        if promoted:
+            start = 0x1900+i*512
+            tail = ram[start:start+512]
+            assert slot[4] == 2 and slot[8:10] == b"\xf0\x0d" and tail == extension
+        assert binascii.crc_hqx(slot[:10]+slot[16:]+tail,65535) == int.from_bytes(slot[10:12],"little")
         return ram, slot
 
     try:
@@ -94,6 +102,21 @@ def check(core_path, old, new, folder, *, packed=False):
         ram, slot = snapshot(data)
         assert slot[0x9c0] in (133,134)
         core.retro_unload_game()
+        if extended:
+            # Model a profile with every byte of the new storage in use.
+            # The driver's own v1 promotion is tested by extended_sram.py.
+            i = ram[0x1801]
+            start = 0x1900+i*512
+            ram = bytearray(ram)
+            slot = bytearray(slot)
+            slot[4] = 2
+            slot[9] = 13
+            crc = binascii.crc_hqx(slot[:10]+slot[16:]+extension,65535)
+            slot[10:12] = crc.to_bytes(2,"little")
+            ram[3072*i:3072*(i+1)] = slot
+            ram[start:start+512] = extension
+            ram = bytes(ram)
+            promoted = True
         data, buf = boot(new, ram)
         assert snapshot(data)[1] == slot
         tap(3)  # NORMAL
@@ -155,6 +178,8 @@ def check(core_path, old, new, folder, *, packed=False):
             assert snapshot(data)[1] == split
             print("PASS packed cases 307 and 325, both case 1 records and reload",ticks)
         core.retro_unload_game()
+        if promoted:
+            print("PASS v2 extension intact across controller saves and reloads")
         print("PASS boot, two controller solves and both save reloads")
     finally:
         core.retro_deinit()
@@ -162,4 +187,5 @@ def check(core_path, old, new, folder, *, packed=False):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
-        check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:])
+        check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:],
+              extended="--extended" in sys.argv[4:])

@@ -2016,17 +2016,20 @@ trn_study:
   dex
   cpx #6
   beq @last_drop
-  txa
-  adc #>TRN_HISTORY
-  sta exp_ui_ptr+1
-  lda #0
-  sta exp_ui_ptr
+  ldy #4
+  ldx #REVIEW_READ_LOCK_VECTOR
+  jsr bank_call_y
   jsr @player_lock
-  lda #128
-  sta exp_ui_ptr
   lda exp_arm
   cmp #4
-  bne @right
+  beq @coach_board
+  ldy #4
+  ldx #REVIEW_READ_AFTER_VECTOR
+  jsr bank_call_y
+  jmp @right
+@coach_board:
+  lda #<mask1
+  sta exp_ui_ptr
   lda #>mask1
   sta exp_ui_ptr+1
   ldy hint_turn
@@ -2318,20 +2321,9 @@ record_drop:
   clc
   adc #1
   sta trn_row,x
-  cpx #6
-  bcs @saved
-  txa
-  adc #>TRN_HISTORY
-  sta exp_ui_ptr+1
-  lda #128
-  sta exp_ui_ptr
-  ldy #127
-@copy:
-  lda board1,y
-  sta (exp_ui_ptr),y
-  dey
-  bpl @copy
-@saved:
+  ldy #4
+  ldx #REVIEW_AFTER_VECTOR
+  jsr bank_call_y
   ; Both modes are still in Bank 1 here. Collect the stats once,
   ; before the evaluator advances exp_caps_used or checks the goal.
   ; X is still the lock index. Keep the verdict alongside the snapshot.
