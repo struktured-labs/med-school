@@ -545,6 +545,7 @@ puz_picker_draw:
   bne @still
   b2_text 4, 4, str_fall_normal
   b2_text 18, 4, str_fall_help
+  b2_text 19, 4, str_move_cost
   jsr ui_strip
   .byte $E0, $2A,$5A,$1A,$0A,$0A,$0A,$0A,$8A
   ldy #0
@@ -1692,6 +1693,7 @@ apply_preset_b2:
   sta hint_turn
   sta first_miss
   sta puz_pauses
+  sta puz_moves
   rts
 @offset: .byte 16, 1, 32, 0
 
@@ -1908,8 +1910,9 @@ puz_result_grade:
   jsr ui_put2d
 :
   lda puz_pauses
+  ora puz_moves
   beq :+
-  ui_position 15, 5
+  ui_position 15, 3
   jsr puzzle_receipt
 :
   b2_text 16, 5, str_puz_rstrk

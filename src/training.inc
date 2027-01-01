@@ -1720,9 +1720,8 @@ trn_study:
   jmp @review_actions
 :
   lda puz_pauses
+  ora puz_moves
   beq :+
-  jsr preset_put_caps
-  jsr ui_space
   jsr puzzle_receipt
   jsr ui_space
   lda exp_grade

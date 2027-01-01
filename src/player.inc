@@ -705,6 +705,7 @@ fall_tick:
   sta pcnt,x
   beq fall_input
 @lock:
+  jsr movement_masks
   .assert <board1 = 0 .and <board2 = 0, error, "page-aligned boards"
   lda #>board1
   cpx #0
@@ -775,6 +776,7 @@ fall_input:
   lda #15
   bne @reset
 @moved:
+  jsr count_move
   lda lx
   sta px,x
   stx tmp1
@@ -818,11 +820,20 @@ fall_input:
   bcc @done
   dec px,x
 @commit:
+  jsr count_move
   lda lo_
   sta po,x
   lda #0
   jmp audio_sfx
 @done:
+  rts
+
+count_move:
+  lda puz_moves
+  cmp #120
+  bcs :+
+  inc puz_moves
+:
   rts
 
 ; A selects the board page, X the player's zero-page block. Shift
@@ -980,6 +991,7 @@ st_check:
   lda from_lock
   beq @nosend
 .if PNUM = 0
+  jsr minimum_moves
   lda #1
   sta exp_lock_flag
 .endif

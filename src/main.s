@@ -169,7 +169,7 @@ pl_chg: .res 1
 pl_want: .res 1
 pl_cur: .res 1
 pl_row: .res 1
-  .res 1                 ; spare, keep subsequent player state addresses stable
+puz_moves: .res 1         ; successful NORMAL shifts and turns less minimum cost
 
 .segment "BANK0"
 ; 16-bit LFSR. Inlined for the two draws per placement attempt.
@@ -3441,39 +3441,60 @@ format_score:
 ; A fresh solve starts at 100, a retry at 90. Each pause costs
 ; two points, capped at 40. Grade cutoffs are 95, 85, 75 and 65.
 puzzle_cost:
+  jsr pause_cost
+  sta tmp0
+  lda puz_moves
+  jsr cap_cost
+  clc
+  adc tmp0
+  rts
+pause_cost:
   lda puz_pauses
+  jsr cap_cost
+  asl
+  rts
+cap_cost:
   cmp #20
   bcc :+
   lda #20
 :
-  asl
   rts
 
-; Result and drop review display the same attempt and deduction.
+; PAUSE 02 -04 EXTRA 02 -02
 puzzle_receipt:
   ldx #0
+  lda puz_pauses
+  jsr @text
+  jsr pause_cost
+  jsr @finish
+  jsr ui_space
+  ldx #6
+  lda puz_moves
+  cmp #100
+  bcc :+
+  lda #99
+:
+  jsr @text
+  lda puz_moves
+  jsr cap_cost
+@finish:
+  jmp ui_put2d
 @text:
+  pha
+  ldy #6
+:
   lda @label,x
   sta PPUDATA
   inx
-  cpx #8
-  bne @text
-  lda puz_pauses
+  dey
+  bne :-
+  pla
   jsr ui_put2d
   jsr ui_space
   lda #'-'
   sta PPUDATA
-  jsr puzzle_cost
-  jsr ui_put2d
-  jsr ui_space
-  lda #'P'
-  sta PPUDATA
-  lda #'T'
-  sta PPUDATA
-  lda #'S'
-  sta PPUDATA
   rts
-@label: .byte "PAUSED X"
+@label: .byte "PAUSE EXTRA "
 
 ; Keep each bottle's last danger reading during its own gravity.
 ; A long junk delivery must not mask a lock or rescue on the other side.
@@ -3959,7 +3980,7 @@ close_fwd:
   jmp @loop
 
 ; one backward layer at row Y: pl_sa |= predecessors(pl_sa); pl_chg = changed
-pred_step:
+pred_layer:
   ldx #0
 @o:
   lda pl_sa,x
@@ -3996,6 +4017,9 @@ pred_step:
   inx
   cpx #4
   bne @o
+  rts
+pred_step:
+  jsr pred_layer
   lda #0
   sta pl_chg
   ldx #3
@@ -4009,6 +4033,91 @@ pred_step:
   dex
   bpl @c
   rts
+
+; Find the fewest shifts and turns to this lock. Start at the target,
+; close upward for free gravity, then add one legal predecessor at each
+; row. PL_RCH holds one byte per orientation and row. Every bit is a
+; column. Reuse the CPU's collision masks and asymmetric kick rule.
+.pushseg
+.segment "CODE"
+movement_masks:
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @skip
+  lda puz_page
+  beq @normal
+  lda #0
+  sta puz_moves
+@skip:
+  rts
+@normal:
+  lda P1::py
+  clc
+  adc #1
+  jsr P1::mask_range
+  ldx #0
+  rts
+minimum_moves:
+  lda exp_mode
+  cmp #EXP_PUZZLE
+  bne @skip
+  lda puz_moves
+  beq @skip
+  ldx #63
+  lda #0
+:
+  sta PL_RCH,x
+  dex
+  bpl :-
+  lda P1::po
+  asl
+  asl
+  asl
+  ora P1::px
+  sta pl_want
+@next:
+  lda pl_want
+  jsr set_single
+  lda P1::cur_a
+  cmp P1::cur_b
+  bne :+
+  ; A monochrome pair has the same placement after a half-turn.
+  txa
+  eor #2
+  tay
+  lda pl_sa,x
+  sta pl_sa,y
+:
+  ldy P1::py
+@row:
+  .repeat 4, o
+    lda pl_sa+o
+    .if o .mod 2
+      and PL_LV,y
+    .else
+      and PL_LH,y
+    .endif
+    ora PL_RCH+16*o,y
+    sta pl_sa+o
+  .endrepeat
+  jsr pred_layer
+  .repeat 4, o
+    lda pl_sb+o
+    sta PL_RCH+16*o,y
+  .endrepeat
+  dey
+  bpl @row
+  ldx #0
+  lda pl_sa
+  and #8
+  bne @skip
+  dec puz_moves
+  lda pl_sb
+  and #8
+  beq @next
+@skip:
+  rts
+.popseg
 
 .include "menu_ui.inc"
 .segment "BANK0"

@@ -10,8 +10,11 @@
 struct Node {
     int x, y, o, gravity, das, prev, estimate;
     std::string path;
+    int moves = 0;
     bool operator<(const Node& other) const {
         if (estimate != other.estimate) return estimate > other.estimate;
+        // Break frame ties in favor of fewer successful shifts and turns.
+        if (moves != other.moves) return moves > other.moves;
         return path.size() < other.path.size();
     }
 };
@@ -65,6 +68,7 @@ int main() {
                     if (!held || ++q.das==16) {
                         int x=p.x+(d==1?1:-1);
                         if (legal(x,q.y,p.o)) {
+                            ++q.moves;
                             q.x=x;
                             if (held) q.das=10;
                         } else if (held) q.das=15;
@@ -75,6 +79,7 @@ int main() {
                     if (legal(q.x,q.y,o)) q.o=o;
                     else if (!(o&1) && legal(q.x-1,q.y,o)) { --q.x; q.o=o; }
                 }
+                q.moves += q.o != p.o;
                 q.path.push_back(char(pad));
                 // A natural drop can be immediately followed by DOWN.
                 // After those two, drops cost at least two ticks each.

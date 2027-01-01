@@ -34,7 +34,18 @@ B to leave for the list (ending a Daily Dose run), or SELECT to retry.
 Each pause costs two points up to a total of 40. A fresh solve starts
 at 100 and a retry starts at 90. S, A, B and C require 95, 85, 75
 and 65 points respectively. Other solves earn D. The result and drop
-review show the deduction. Retrying resets it. Your best grade stays saved.
+review show the deductions. Retrying resets them. Your best grade stays saved.
+
+In NORMAL, each extra move costs one point, up to 20 per attempt.
+A move is a successful turn or one column of horizontal travel,
+including a repeat while holding a direction. Gravity, DOWN and blocked
+moves are free. The game compares each lock with the shortest legal
+route on that bottle, including wall kicks, tucks and slides. Three A
+turns instead of one B cost two points. Flipping a pair of the same
+color has no effect on its destination. The receipt shows up to 99
+extra moves. STILL keeps movement free so that you can explore a route
+at your own pace with touch controls. The same pause and retry rules
+apply in both settings. A valid clear always earns a grade.
 
 Gold S+ is an S completed at 90% of perfect controller speed or faster.
 The cutoff is specific to the case and fall setting. For example, STILL

@@ -450,7 +450,7 @@ def check_five_pairs():
         r.press(key, gap=18)
     solution = json.loads(Path("test/puzzle_solutions.json").read_text())[210]
     play(r, 210, puzzle_records()[210], solution["solution"], grade=4, pause_plan=True)
-    assert b"PAUSED X05 -10 PTS" in nt(r, NT0)
+    assert b"PAUSE 05 -10 EXTRA 00 -00" in nt(r, NT0)
 
 
 def check_controls():
@@ -570,9 +570,9 @@ def check_daily():
         check_hud(r, pid)
     moves = json.loads(Path("test/puzzle_solutions.json").read_text())[pid]["solution"]
     play(r, pid, puzzle_records()[pid], moves, grade=4)
-    assert b"PAUSED X03 -06 PTS" in nt(r, NT0)
+    assert b"PAUSE 03 -06 EXTRA 00 -00" in nt(r, NT0)
     r.press(BTN_LEFT, gap=16)
-    assert b"PAUSED X03 -06 PTS A" in nt(r, NT0)
+    assert b"PAUSE 03 -06 EXTRA 00 -00 A" in nt(r, NT0)
     base = active_slot_base(r)
     verify_slot(r, base)
     assert r.ram(base+0x911, 4) == [1, 1, 1, 1]
