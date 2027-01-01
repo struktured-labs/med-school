@@ -2689,7 +2689,10 @@ solo_clear_status:
   lda P1::lines
   beq @done
   cmp #2
-  bcc solo_line
+  bcs :+
+  ldx #SOLO_LINE_VECTOR
+  jmp bank_call
+:
   ldy #0
   lda exp_cur_waves
   cmp #2
@@ -2729,6 +2732,8 @@ solo_clear_status:
 
 ; A single line can take several germs. Show the actual point gain,
 ; including partial credit at the score cap, through the next throw.
+.pushseg
+.segment "BANK2"
 solo_line:
   lda P1::chain_v
   beq @done
@@ -2781,6 +2786,7 @@ solo_line:
   rts
 @germs: .byte " GERMS"
 @pts:   .byte "PTS"
+.popseg
 
 preset_status:
   lda exp_caps_par

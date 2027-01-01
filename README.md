@@ -1049,9 +1049,12 @@ Tests: `test/vs.py N workers modes latency` (frame-exact vs `ref/medsim.py` MedM
   the CPU soft-drops to just above that row, releases DOWN, then taps the move. The soft-drop-to-just-above-the-tuck driver (`k_sdt` bit0) was re-tested under NES order rather than assumed: CPU vs CPU, same avatar both sides, paired seeds, 480 matches at copro latency 3 frames, soft drop on beat off with a match score of 58.9% (95% CI 54.9-62.7, bootstrapped over matches), +0.79 viruses/min, 22% fewer frames per placement, and the same tuck success (98.2%). It stays on for MEDIUM/HARD (`k_sdt` = 1); EASY keeps it off.
   `test/tuck_ai.py` A/B-plays `k_sdt` 0 vs 1 per side; `test/sdt_ai.py` is the regression.
 - **Built-in CPU**: when a player has no copro window, VS CPU / CPU VS CPU use an on-6502
-  evaluator. It checks 32 straight drops, 4 per frame, then hands off to the row-plan driver.
+  evaluator. It scores one column per frame, then hands off to the row-plan driver.
+  It skips equivalent rotations of a same-color pair unless the CPU style
+  adds a separate random adjustment to each score.
   For each landing it checks whether the required shifts and turns can fit
-  before gravity locks the pair. A higher ledge gives the CPU fewer taps.
+  before gravity locks the pair. It also checks the time to cross each divider
+  along the way. A higher ledge gives the CPU fewer taps.
   Its reaction delay and minimum time between presses still apply.
 - **Copro build** `build/medschool_copro.nes` (`make copro`) uses the same
   PRG and CHR payload with mapper 100. The custom core must decode

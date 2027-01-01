@@ -508,6 +508,7 @@ st_spawn:
   ldx #PLAYER_OFFSET
   jsr ::P1::init_capsule
   sta bi_c
+  sta bi_n
   sta bi_best
   sta H_VT
   sta H_VPY
@@ -2187,7 +2188,7 @@ AI_SCR  = $7D00 + PNUM * $100   ; [128] board copy
 BI_ROUTES = AI_SCR+128
 BI_LIMIT = BI_ROUTES+64
 BI_TAPS = BI_LIMIT+1
-BI_FIRST = BI_TAPS+1     ; earliest anchor row for zero to five presses
+BI_FIRST = BI_LIMIT+8     ; earliest anchor row for zero to five presses
 .if PNUM = 0
 ; The eight scoring ticks and handoff can run inside the throw.
 ; The first press is one tick later. Gravity precedes input, so a
@@ -2241,62 +2242,74 @@ landing_deadlines:
   bcc @tap
   ldy tmp3
   rts
-.pushseg
-.segment "RODATA"
 landing_shifts: .byte 3,2,1,0,1,2,3,4
 landing_turns:  .byte 0,1,2,1
-.popseg
-; A straight descent beyond a divider must clear every intervening
-; column before gravity reaches row one. A holds the taps available
-; (0..4), Y the board page. Preserve the landing row in X.
+; Check intervening columns from the far edge back toward spawn.
+; The board copy and the earliest tap rows share the page in ptr.
+; Moving left, a turn can free the trailing column just like a shift.
 can_cross:
-  sty tmp1
-  ldy #0
-  sty tmp0
-  ldy lx
-  cpy #4
+  lda lx
+  cmp #4
   bcs @right
-  ; Going left, after t shifts column 4-t is still occupied.
-  ; An upright target must also turn to free the trailing half.
-  eor #$FF
-  clc
-  adc #14                  ; exclusive stop at board index 13-t
-  sta tmp2
   lda lo_
+  and #1
   eor #1
-  lsr
-  tya
-  adc #9                   ; first column beyond this pair
-  tay
+  adc lx                   ; carry clear, right edge of the destination
+  sta tmp0
 @left:
-  cpy tmp2
-  bcs @ok
-  lda (tmp0),y
+  inc tmp0
+  lda #5
+  sec
+  sbc tmp0
+  beq @ok
+  jsr @column
+  beq @left
   bne @blocked
-  iny
-  bne @left
 @right:
-  adc #10                  ; carry set: leftmost possible anchor 3+t
-  sta tmp2
-  tya
-  clc
-  adc #7
-  tay
-  cpy #14                  ; column seven requires a turn plus four shifts
-  beq @test
+  sta tmp0
 @back:
-  cpy tmp2
-  bcc @ok
-@test:
-  lda (tmp0),y
-  bne @blocked
-  dey
-  bne @back
+  dec tmp0
+  lda tmp0
+  sec
+  sbc #2
+  beq @ok
+  cmp #4
+  bne :+
+  lda #5                   ; column seven requires a turn as well
+:
+  jsr @column
+  beq @back
+@blocked:
+  clc
+  rts
 @ok:
   sec
   rts
-@blocked:
-  clc
+; A = number of presses to leave this column. A solid divider must
+; be cleared before the first drop onto it, including on the tap tick.
+; The landing test already bounded this tap by the target row.
+@column:
+  .assert (BI_FIRST & 7) = 0, error, "tap table alignment"
+  ora #<BI_FIRST
+  tay
+  lda (ptr),y
+  beq @done
+  asl
+  asl
+  asl
+  ora tmp0
+  tay
+@scan:
+  lda (ptr),y
+  bne @done
+  tya
+  sec
+  sbc #8
+  tay
+  cpy #8
+  bcs @scan
+  lda #0
+@done:
   rts
 .endif
 bi_routes:
@@ -2655,7 +2668,10 @@ bi_think:
   ldy #>AI_SCR
   jsr ::P1::landing_deadlines
   sty BI_TAPS
+  lda bi_n
+  bne @copied
   jsr ev_copy
+@copied:
   lda BI_LIMIT
   asl                       ; recheck open lanes or an interrupted half-search
   bne :+
@@ -2666,13 +2682,30 @@ bi_think:
   sta ptr
   lda #>AI_SCR
   sta ptr+1
+  ; Equal colors make the swapped poses redundant unless this
+  ; style adds independent noise to each score. Keep one column
+  ; per tick and the same handoff time in either case.
+  lda k_nz
+  bne @four
+  lda cur_a
+  cmp cur_b
+  bne @four
+  lda #2
+  bne @count
+@four:
   lda #4
+@count:
   sta bi_n
 @loop:
   jsr bi_cand
   inc bi_c
   dec bi_n
   bne @loop
+  lda bi_c
+  clc
+  adc #2
+  and #$FC
+  sta bi_c
   rts
 
 ; If the pair has not descended, the forward search that admitted
@@ -2742,11 +2775,6 @@ bi_cand:
   lda BI_TAPS
   cmp #5
   bcs @geometry
-  cpx #0
-  beq @timing
-  ldy #>board
-  jsr ::P1::can_cross
-  bcc @reject
 @timing:
   ldy lx
   lda ::P1::landing_shifts,y
@@ -2756,6 +2784,10 @@ bi_cand:
   tay
   txa
   cmp BI_FIRST,y
+  bcc @reject
+  lda py
+  bne @geometry
+  jsr ::P1::can_cross
   bcs @geometry
 @reject:
   rts
@@ -2779,12 +2811,13 @@ bi_cand:
   asl
   ora lx
   sta bi_p
+  ; The depth weight is 0..3. Add the row that many times.
   lda #20
-  cpx #0
+  ldx k_wr
   beq @b0
 @bm:
   clc
-  adc k_wr
+  adc bi_y
   dex
   bne @bm
 @b0:
@@ -3231,6 +3264,10 @@ drive_core:
   and #(1 << PNUM)
   bne @wait
 @prepare:
+  ; Snapshot on the staggered reaction tick. The bottle stays frozen
+  ; until this capsule locks. bi_n is idle until scoring starts.
+  jsr ev_copy
+  stx bi_n                    ; $FF marks a completed copy
   jmp bi_routes
 @wait:
   rts

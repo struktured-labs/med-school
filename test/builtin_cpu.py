@@ -108,7 +108,7 @@ def check_row_masks():
     print("PASS all row masks and grounded landings on both boards")
 
 
-def plan_pair(r, a, b, germs, *, neutral=False, reaction=0):
+def plan_pair(r, a, b, germs, *, neutral=False, reaction=0, uninterrupted=False):
     sides = ("P1::","P2::")
     for _ in range(80):
         r.step(0)
@@ -120,9 +120,14 @@ def plan_pair(r, a, b, germs, *, neutral=False, reaction=0):
                 r.w(r.L[p+key],0)
         for key, value in (("vcount",germs),("cur_a",a),("cur_b",b),("pflags",3),("react_t",reaction)):
             r.w(r.L[p+key],value)
-    for _ in range(80):
+    for tick in range(80):
+        before = r.r("ticks")
         r.step(0)
+        if uninterrupted:
+            assert r.r("ticks") == (before+1)%256, ("simultaneous planning",tick)
         if all(r.r(p+"ai_have") == 2 for p in sides):
+            if uninterrupted:
+                assert tick+1 == reaction+9, ("handoff",tick+1)
             break
 
 
@@ -299,26 +304,26 @@ def check_planned_locks(r,expected,case):
 
 
 def check_divider_deadline():
-    # Two outside stacks offer a double. A full-height divider leaves
-    # one row to get past it. The third horizontal tap needs tick nine.
-    # When gravity wins that race, a single is still available inside.
+    # The outside double needs three shifts. Press three arrives on
+    # tick nine. A drop onto the divider on that tick wins the race.
+    # The inner single stays available on both sides of the deadline.
     r = Rom(ROM, LAB)
     r.start_game(0,2,27,37,mode=3,speed2=2,boards=0,nocopro=True)
-    players = ("P1::","P2::")
-    for side in range(2):
-        for i in range(128):
-            y,x = divmod(i,8)
-            cell = 2+y%2 if x == 5 and y else 0
-            if x in (3,6,7) and y >= 13:
-                cell = 5
-            r.w(0x400+256*side+(i^(7*side)),cell)
     start = r.nes.save()
-    for gear,remaining in ((5,3),(6,6)):
-        r.nes.load(start)
-        for p in players:
-            r.w(r.L[p+"speedups"],gear)
-        plan_pair(r,1,1,9,reaction=12)
-        check_planned_locks(r,[remaining]*2,("divider",gear))
+    # First occupied row, last speed step that fits, first that misses.
+    for row, slow, fast in ((1,5,6), (2,28,29), (3,33,34), (4,38,39)):
+        for gear,remaining in ((slow,3),(fast,6)):
+            r.nes.load(start)
+            for side,p in enumerate(("P1::","P2::")):
+                for i in range(128):
+                    y,x = divmod(i,8)
+                    cell = 2+y%2 if x == 5 and y >= row else 0
+                    if x in (3,6,7) and y >= 13:
+                        cell = 5
+                    r.w(0x400+256*side+(i^(7*side)),cell)
+                r.w(r.L[p+"speedups"],gear)
+            plan_pair(r,1,1,9,reaction=12,uninterrupted=True)
+            check_planned_locks(r,[remaining]*2,("divider",row,gear))
     print("PASS both CPUs cross the divider only when three shifts fit")
 
 

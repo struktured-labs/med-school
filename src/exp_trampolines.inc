@@ -20,6 +20,9 @@ PLAN_VECTOR = * - bank_targets
 SOLO_RANK_VECTOR = * - bank_targets
   .word solo_rank_card-1
 
+SOLO_LINE_VECTOR = * - bank_targets
+  .word solo_line-1
+
 exp_init_ram:
   lda #0
   ldx #$3F
