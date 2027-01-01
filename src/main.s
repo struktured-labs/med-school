@@ -3413,47 +3413,48 @@ puzzle_receipt:
   rts
 @label: .byte "PAUSED X"
 
-; danger song when anything settled sits in rows 0-3 of columns 2-5 (any bottle).
-; Only settled cells count: while a bottle is in ST_GRAV (garbage drop or chain
-; gravity) the previous calm/danger choice is kept, then we re-evaluate once
-; every loose piece has landed. Falling capsules in ST_FALL are sprites and are
-; not written to the board, so they never tripped this check.
+; Keep each bottle's last danger reading during its own gravity.
+; A long junk delivery must not mask a lock or rescue on the other side.
+.pushseg
+.segment "ZEROPAGE"
+stack_danger: .res 2
+.popseg
 music_logic:
   lda mstate
+  ora pc_view              ; restoring the paused frame is not a gameplay tick
   bne @r
-  lda P1::state
-  cmp #ST_WIN
-  bcs @r
-  cmp #ST_GRAV
-  beq @r
-  lda vs_mode
-  beq @go
-  lda P2::state
-  cmp #ST_WIN
-  bcs @r
-  cmp #ST_GRAV
-  beq @r
-@go:
-  ldx #0
-  ldy #0
-@l:
-  lda board1+2,x
-  ora board1+3,x
-  ora board1+4,x
-  ora board1+5,x
-  ora board2+2,x
-  ora board2+3,x
-  ora board2+4,x
-  ora board2+5,x
-  beq @e
-  iny
-@e:
-  txa
-  clc
-  adc #8
-  tax
-  cpx #32
-  bne @l
+  .repeat 2, side
+    .if side = 1
+      lda vs_mode
+      beq @solo
+      lda P2::state
+    .else
+      lda P1::state
+    .endif
+    cmp #ST_WIN
+    bcs @r
+    cmp #ST_GRAV
+    beq :+
+    ; Reuse the mascot's rows 2-3 test and include the top two rows.
+    .if side = 0
+      jsr P1::shake_cells
+    .else
+      jsr P2::shake_cells
+    .endif
+    .repeat 2, row
+      .repeat 4, col
+        ora board1+side*(board2-board1)+row*8+2+col
+      .endrepeat
+    .endrepeat
+    sta stack_danger+side
+:
+  .endrepeat
+  lda stack_danger+1
+  bne @select
+@solo:
+  lda stack_danger
+@select:
+  tay
   ldx cfg_music
   cpx #MUSIC_RANDOM
   bne @fixed_music

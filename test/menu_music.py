@@ -106,7 +106,54 @@ def check_danger(r, choice):
     if choice != 3:
         assert r.r("song_pend") == CALM[track] or r.r("song_cur") == CALM[track]
 
+def check_parallel_gravity():
+    # A human locks into row 3 while the opposite volley still has
+    # several bars to fall. Only the locked stack should change tempo.
+    r = Rom(ROM, LAB)
+    r.step(0,5)
+    r.w(CFG_MUSIC,0)
+    r.start_game(0,0,27,37,mode=2,level2=0,speed2=0)
+    r.step(0,36)
+    for base in (0x400,0x500):
+        for i in range(128):
+            r.w(base+i,5 if i == 120 else 0)
+    for p in ("P1::","P2::"):
+        r.w(r.L[p+"vcount"],1)
+    initial = r.nes.save()
+    for side in (0,1):
+        r.nes.load(initial)
+        other = 1-side
+        base = 0x400+256*side
+        falling = f"P{other+1}::"
+        for y in range(4,16):
+            r.w(base+y*8+3,1+y%2)
+        r.w(r.L[falling+"state"],0)
+        r.w(0x390+other,2)
+        for i,x in enumerate((3,7)):
+            r.w(0x392+4*other+i,x)
+            r.w(0x39a+4*other+i,3)
+        r.step(0,3)
+        assert r.r(falling+"state") == 4 and r.r("song_pend") == 255
+        assert r.r("song_cur") == CALM[0]
+        for _ in range(12):
+            r.step(0 if side else 4, btn2=4 if side else 0)
+            if r.nes[base+27]:
+                break
+        assert r.nes[base+27] and r.r(falling+"state") == 4
+        assert r.r("song_pend") == DANGER[0], (side,r.r("song_pend"))
+        r.step(0,96)
+        assert r.r(falling+"state") == 4 and r.r("song_cur") == DANGER[0]
+        # Removing the stack should restore calm on the next bar,
+        # without having to wait for the other bottle to settle.
+        r.w(base+27,0)
+        r.w(base+28,0)
+        r.step(0,80)
+        assert r.r(falling+"state") == 4 and r.r("song_cur") == CALM[0]
+    print("PASS each VS stack updates danger during the other side's gravity")
+
+
 def main():
+    check_parallel_gravity()
     r = menu()
     assert r.nes[CFG_MUSIC] == 4
     goto_music(r)

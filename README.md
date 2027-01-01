@@ -926,6 +926,9 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   Songs 8 and 9 reuse the data of 2 and 7 and play 1.2x faster (header tempo flag, added by music/fastvar.py).
   Stored in cfg_music ($03E2); kept across games until power-off or soft reset. Jingles still play when OFF.
   RANDOM chooses ROUNDS, PULSE or VITALS at the start of each round, never repeating the previous random track.
+  A high stack on either side switches to the danger tempo at the next bar.
+  While junk or loose pieces fall, only that bottle keeps its previous
+  reading. The other side can still trigger danger or return to calm.
   Danger variants follow the chosen track. Stored IDs: 0 ROUNDS, 1 PULSE, 2 VITALS, 3 OFF, 4 RANDOM.
 - Garbage and post-clear gravity: 16 frames per row (GRAV_FRAMES). Garbage waits 24 frames before its first row
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec.
