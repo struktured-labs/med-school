@@ -113,15 +113,20 @@ saved_case:
   bcc @done
   cmp #MORE_FIRST+1
   bcs @new
-  adc #2*FIELD_SET
+  adc #3*FIELD_SET
   rts
 @new:
   cmp #THREE_FIRST+1
   bcs :+
-  sbc #2*FIELD_SET-1
+  sbc #FIELD_SET-1
   rts
 :
-  sbc #4*FIELD_SET
+  cmp #FLIP_FIRST+1
+  bcs :+
+  sbc #3*FIELD_SET-1
+  rts
+:
+  sbc #5*FIELD_SET
 @done:
   rts
 
@@ -132,15 +137,20 @@ plus_decode:
   bcs @old
   cmp #181
   bcc :+
-  adc #2*FIELD_SET-1
+  adc #FIELD_SET-1
   rts
 :
   cmp #163
+  bcc :+
+  adc #3*FIELD_SET-1
+  rts
+:
+  cmp #145
   bcc @done
-  adc #4*FIELD_SET-1
+  adc #5*FIELD_SET-1
   rts
 @old:
-  sbc #2*FIELD_SET
+  sbc #3*FIELD_SET
 @done:
   rts
 
@@ -164,8 +174,8 @@ b2_solved_streak:
   jsr puz_count_total
   lda #'/'
   sta PPUDATA
-  lda #PUZ_TOTAL-500
-  ldx #'5'
+  lda #PUZ_TOTAL-600
+  ldx #'6'
   jsr ui_hundreds
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
@@ -184,33 +194,47 @@ puz_count_total:
   ; must redraw the picker before the very next controller sample.
   txa
   and #7
-  ora #8
+  bne :+
+  lda #1
+:
+  ldx #7
+  ldy puz_page
+  beq :+
+  asl
+  asl
+  asl
+  asl
+  ldx #$70
+:
+  stx exp_tmp0
   sta exp_tmp1
   lda exp_puz_cat
   pha
   lda #PUZ_PLUS
   sta exp_puz_cat
   ldy #PLUS_FIRST
-  jsr packed_active
   ldx #0
-@loop:
-  jsr ext_grade
-  cmp exp_tmp1
-  bcc :+
-  inx
-:
-  iny
-  cpy #END_FIRST
-  beq @block
-  cpy #MORE_FIRST
-  beq @block
-  cpy #THREE_FIRST
-  bne :+
-@block:
-  jsr packed_active
-:
-  cpy #PLUS_END
-  bcc @loop
+  ; Resolve each block once. Mask out shared clock bits in place.
+  .macro count_marks stop
+    .local scan,skip
+    jsr packed_active
+scan:
+    lda (exp_ui_ptr),y
+    and exp_tmp0
+    cmp exp_tmp1
+    bcc skip
+    inx
+skip:
+    iny
+    cpy #stop
+    bcc scan
+  .endmacro
+  count_marks END_FIRST
+  count_marks MORE_FIRST
+  count_marks THREE_FIRST
+  count_marks FLIP_FIRST
+  count_marks PLUS_END
+  .delmacro count_marks
   stx exp_tmp0
   pla
   sta exp_puz_cat
@@ -630,8 +654,9 @@ puz_read_best:
   cmp #PUZ_FIELD
   bcc @other
   cmp #PUZ_PLUS
-  lda exp_puz_idx
+  lda #PAIR_START
   bcs @split
+  lda exp_puz_idx
   cmp #SPLIT_START
   bcc @other
   cmp #CROSS_START
@@ -932,12 +957,14 @@ exp_save_puzzle_b2:
   bcs @keepPacked
   lda exp_grade
 @keepPacked:
-  ora #8
-  jsr packed_put
+  jsr store_packed_grade
   jmp @count
 @earlyField:
   lda sram_target_ptr+1
   jsr field_grade_ptr
+  lda sram_target_version
+  cmp #SRAM_FLIP
+  bcs @compact
   jmp @write
 :
   ; Update puzzle byte at slot + $C0 + exp_puz_idx
@@ -947,6 +974,7 @@ exp_save_puzzle_b2:
   lda sram_target_version
   cmp #SRAM_COMPACT
   bcc @write
+@compact:
   ; Preserve the new clock bit and the earlier packed grade.
   ldy exp_puz_idx
   jsr classic_read
@@ -1182,8 +1210,8 @@ records_totals:
   ldx #0
 @count:
   jsr classic_read
-  and #$87
-  cmp #$86
+  and #7
+  cmp #6
   bne :+
   inx
 :
@@ -1235,8 +1263,8 @@ field_count:
   ldx #0
 @grade:
   lda (exp_ui_ptr),y
-  and #$87
-  cmp #$86
+  and #7
+  cmp #6
   bne :+
   inx
 :
@@ -1247,8 +1275,8 @@ field_count:
   jsr field_grade_ptr
 @lateGrade:
   lda (exp_ui_ptr),y
-  and #$87
-  cmp #$86
+  and #7
+  cmp #6
   bne :+
   inx
 :

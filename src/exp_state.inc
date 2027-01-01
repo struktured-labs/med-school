@@ -212,12 +212,13 @@ FIELD_COUNT = 252
 ; A second expansion page reuses local indices starting at case 451.
 ; The file selector distinguishes the pages. Old IDs never change.
 PUZ_PLUS = PUZ_FIELD+1
-PLUS_FIRST = 162
-PLUS_COUNT = 5*FIELD_SET
+PLUS_FIRST = 144
+PLUS_COUNT = 6*FIELD_SET
 PLUS_END = PLUS_FIRST+PLUS_COUNT
 PLUS_BIAS = FIELD_COUNT-PLUS_FIRST
 MORE_FIRST = PLUS_FIRST+3*FIELD_SET
 THREE_FIRST = MORE_FIRST+FIELD_SET
+FLIP_FIRST = THREE_FIRST+FIELD_SET
 PLUS_MARK = FIELD_COUNT+1
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"

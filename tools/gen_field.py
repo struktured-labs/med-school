@@ -52,7 +52,8 @@ def verify():
     cases += json.loads(Path("test/finish_cases.json").read_text())
     cases += json.loads(Path("test/height_cases.json").read_text())
     cases += json.loads(Path("test/three_cases.json").read_text())
-    assert len(cases) == 342
+    cases += json.loads(Path("test/flip_cases.json").read_text())
+    assert len(cases) == 360
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -132,7 +133,13 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 324:
+        if i >= 342:
+            assert gp.PILL_A[q[0]] != gp.PILL_B[q[0]]
+            losses = legal - {r[0] for r in wins}
+            assert len({x for (x,y,o),*_ in wins if y and (x,y,o^2) in losses}) >= 2
+            x,y,o = case["route"][0]
+            assert (x,y,o^2) in losses and sum(map(bool,b))>=42
+        elif i >= 324:
             assert len({r[0][0] for r in wins}) >= 3
             assert sum(map(bool,b)) >= 42
         elif i >= 306:

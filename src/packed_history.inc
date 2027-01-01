@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert THREE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert FLIP_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -70,6 +70,13 @@ packed_grade:
   jsr packed_active
 packed_read_grade:
   jsr packed_nibble
+  pha
+  lda sram_active_version
+  cmp #SRAM_FLIP
+  pla
+  bcc :+
+  jmp compact_mark
+:
   cmp #8
   bcc :+
   and #7
@@ -92,7 +99,9 @@ ext_grade_ptr:
   sbc #THREE_FIRST-90
 @grade:
   sta exp_ui_ptr
+  bcs :+
   dec exp_ui_ptr+1
+:
   rts
 @old:
   jsr tail_slot
@@ -130,6 +139,10 @@ packed_active:
   cmp #PUZ_PLUS
   bcc ext_active
   lda sram_active_version
+  cmp #SRAM_FLIP
+  bcs ext_active
+  cpy #FLIP_FIRST
+  bcs blank_grades
   cmp #SRAM_COMPACT
   bcs ext_active
   cmp #SRAM_MORE_VERSION
@@ -815,6 +828,10 @@ ext_high:
   cmp #PUZ_PLUS
   bcc @old
   lda sram_active_version
+  cmp #SRAM_FLIP
+  bcs @old
+  cpy #FLIP_FIRST
+  bcs @empty
   cmp #SRAM_COMPACT
   bcs @old
   cmp #SRAM_MORE_VERSION
@@ -1006,10 +1023,13 @@ compact_flush:
   asl exp_tmp3
   rol exp_tmp2
   lda (exp_ui_ptr),y
-  and #$7f
   bcc :+
-  ora #$80
+  ora tmp5
+  bne @write
 :
+  ora tmp5
+  eor tmp5
+@write:
   sta (exp_ui_ptr),y
   iny
   dex
@@ -1022,7 +1042,13 @@ compact_flush:
 compact_clock:
   cpy #THREE_FIRST+14
   bcc @bits
+  cpy #FLIP_FIRST
+  bcs @bits
+  lda sram_active_version
+  cmp #SRAM_FLIP
+  bcs @bits
   tya
+  sec
   sbc #THREE_FIRST+14
   asl
   adc #108
@@ -1040,10 +1066,13 @@ compact_clock:
   lda #0
   rol
   jsr compact_base
+  lda tmp5
+  beq @direct
   ldx #16
 @bit:
   lda (exp_ui_ptr),y
-  asl
+  and tmp5
+  cmp #1
   rol exp_tmp3
   rol exp_tmp2
   iny
@@ -1054,12 +1083,19 @@ compact_clock:
   lda #>exp_tmp2
   sta exp_ui_ptr+1
   ldy #0
+@direct:
   pla
   tax
   rts
 
 compact_base:
+  cpy #THREE_FIRST+14
+  bcc :+
+  jmp flip_base
+:
   tax
+  lda #$80
+  sta tmp5
   lda @slots,x
   clc
   adc puz_page
@@ -1075,3 +1111,92 @@ compact_base:
   tay
   rts
 @slots: .hibytes SRAM_SLOT_A,SRAM_SLOT_B
+
+; V5 clocks share one bit per byte across sixteen earlier marks.
+; A = slot, Y = local case. The three whole-byte clocks on each
+; side return with a zero mask so callers can access them directly.
+flip_base:
+  tax
+  tya
+  sec
+  sbc #THREE_FIRST+14
+  cpx #0
+  beq :+
+  adc #43
+:
+  ldx puz_page
+  beq :+
+  clc
+  adc #22
+:
+  tax
+  lda flip_l,x
+  sta exp_ui_ptr
+  lda flip_h,x
+  sta exp_ui_ptr+1
+  ldy #0
+  lda flip_masks,x
+  sta tmp5
+  rts
+
+  .macro flip_set base,ext,more,side
+    .local early,late,classic
+    early = base + $3d4 + side*$400
+    late = base + LATE_GRADES + side*FIELD_SET
+    classic = base + SV_PUZ_BASE + side*STILL_PAGE*$100
+    flip_emit base+$78+4*side,base+$7a+4*side,classic+224
+    .if side
+      flip_emit more+126
+    .else
+      flip_emit ext+510
+    .endif
+    flip_emit early,late,classic,classic+90
+    flip_emit classic+180,classic+196,classic+212,classic+228
+    flip_emit early,late,ext,ext+16,ext+32,ext+48,ext+64,ext+80,more,more+90
+  .endmacro
+flip_l:
+  .repeat 2,k
+    .if k = 0
+      .define flip_emit .lobytes
+    .else
+flip_h:
+      .define flip_emit .hibytes
+    .endif
+    .repeat 2,m
+      flip_set SRAM_SLOT_A,SRAM_EXT_A,SRAM_MORE_A,m
+    .endrepeat
+    .repeat 2,m
+      flip_set SRAM_SLOT_B,SRAM_EXT_B,SRAM_MORE_B,m
+    .endrepeat
+    .undefine flip_emit
+  .endrepeat
+  .delmacro flip_set
+flip_masks:
+  .repeat 4,i
+    .byte 0,0,$80,0,$80,$80,$40,$40,$40,$40,$40,$40,$40,$40
+    .repeat 8
+      .byte 8 << (4*(i & 1))
+    .endrepeat
+  .endrepeat
+
+; Keep clock bits shared with older records. Cross Talk needs its
+; original solved marker for its fast picker scan.
+store_packed_grade:
+  pha
+  lda sram_target_version
+  cmp #SRAM_FLIP
+  bcc @mark
+  jsr is_extension
+  bcs @shared
+  cpy #CROSS_START
+  bcs @mark
+@shared:
+  jsr packed_nibble
+  and #8
+  bne @mark
+  pla
+  jmp packed_put
+@mark:
+  pla
+  ora #8
+  jmp packed_put

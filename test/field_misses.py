@@ -39,9 +39,16 @@ def miss(r, case, index, still, decoy=False):
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
-        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-90)
+        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index if index < 252 else index-108)
         goal = tuple(placement)
-        if decoy:
+        if decoy and index >=342:
+            if turn:
+                goal = near_miss(board, pill)
+            else:
+                x,y,o=goal
+                goal=(x,y,o^2)
+                assert goal in gp.reachable_locks(board) and all(route[0]!=goal for route in case['wins'])
+        elif decoy:
             # Take the attractive clear, then try to save the position
             # by removing as many germs as possible on each later drop.
             goal = near_miss(board, pill) if turn else tempting_opening(case)
@@ -84,7 +91,7 @@ def check(cases, still, offset=0):
         if index % 6 == 0:
             tap(BTN_DOWN)
         start = r.nes.save()
-        if 270 <= index < 288:
+        if 270 <= index < 288 or index >=342:
             miss(r,case,index,still,decoy=True)
             r.nes.load(start)
         singles += miss(r,case,index,still) == 1

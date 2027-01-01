@@ -39,7 +39,7 @@ def cpu_scratch():
     write_sram(r,0x6000,image)
     r.start_game(12,1,27,37,mode=3,level2=12,speed2=1,boards=0,nocopro=True)
     base = active_slot_base(r)
-    verify_slot(r,base,version=4)
+    verify_slot(r,base,version=5)
     r.step(0,900)
     for i in range(2):
         assert r.r(f'P{i+1}::pidx') >= 3
@@ -48,8 +48,8 @@ def cpu_scratch():
     assert read_sram(r,0x7f00,256) == image[0x1f00:]
     cold = picker(profile(r))
     assert active_slot_base(cold)==base
-    verify_slot(cold,base,version=4)
-    assert b"594/594" in nt(cold,NT0)
+    verify_slot(cold,base,version=5)
+    assert b"612/612" in nt(cold,NT0)
     print('PASS both CPU planner pages and v3 cold reload')
 
 

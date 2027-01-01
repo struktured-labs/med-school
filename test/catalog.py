@@ -52,6 +52,28 @@ def cross_record(r,base,mode,index):
                for a,mask,n,shift in cross_cells(mode,index))
 
 
+def flip_cells(mode, index):
+    early,late = 0x3d4+0x400*mode,0xabc+18*mode
+    if index < 2:
+        return (early,late)[index],7
+    if index < 8:
+        return 0xc0+mode*0x900+(0,90,180,196,212,228)[index-2],6
+    if index < 10:
+        return (early,late)[index-8],6
+    if index < 16:
+        return 3072+16*(index-10),3+mode*4
+    return 3584+90*(index-16),3+mode*4
+
+
+def flip_address(r, base, offset):
+    slot = (base-0x6000)//3072
+    if offset < 3072:
+        return base+offset
+    if offset < 3584:
+        return 0x7900+512*slot+offset-3072
+    return 0x7f00+128*slot+offset-3584
+
+
 def fixture(total=TOTAL):
     r = picker()
     if total > 450:
@@ -90,6 +112,8 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 594:
+                break
             elif i >= 576:
                 j = i-576
                 r.w(more+90+j,r.nes[more+90+j] | ((8+mark) << (4*mode)))
@@ -139,6 +163,34 @@ def fixture(total=TOTAL):
     if total>558:
         r.w(base+4,4 if total>576 else 3)
         write_sram(r,base+8,bytes([0x70,14]))
+    if total>594:
+        r.w(base+4,5)
+        write_sram(r,more+108,bytes(20))
+        for mode in (0,1):
+            page=base+mode*0x900
+            for j in range(4):
+                n=frames(590+j,mode)+512
+                if j<2:
+                    write_sram(r,base+0x78+4*mode+2*j,n.to_bytes(2,"big"))
+                elif j==2:
+                    for k in range(16):
+                        pos=page+0xc0+224+k
+                        r.w(pos,(r.nes[pos]&127)|(((n>>(15-k))&1)<<7))
+                else:
+                    pos=flip_address(r,base,3710 if mode else 3582)
+                    write_sram(r,pos,n.to_bytes(2,"big"))
+            for j in range(18):
+                n=0
+                if 594+j<total:
+                    n=frames(594+j,mode)+512
+                    pos=more+108+j
+                    r.w(pos,r.nes[pos] | grade(594+j,mode) << (mode*4))
+                offset,bit=flip_cells(mode,j)
+                start=flip_address(r,base,offset)
+                size=18 if j in (0,1,2,3,8,9,16,17) else 24 if j==7 else 22 if j==15 else 16
+                for k in range(size):
+                    val=(n>>(15-k))&1 if k<16 else 0
+                    r.w(start+k,(r.nes[start+k]&~(1<<bit)) | val<<bit)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return read_sram(r,0x6000,0x2000)
 
@@ -165,7 +217,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-342), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-360), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

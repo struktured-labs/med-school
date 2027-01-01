@@ -7,14 +7,14 @@
 ;    $7900-$7AFF: Slot A extension (v2 only)
 ;    $7B00-$7CFF: Slot B extension (v2 only)
 ;    $7D00-$7EFF: Volatile review or CPU scratch
-;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 only)
+;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 and later)
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–4)
+;    +$04:       Format version (1–5)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3/v4)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
@@ -32,6 +32,7 @@ SRAM_VERSION     = 1
 SRAM_EXT_VERSION = 2
 SRAM_MORE_VERSION = 3
 SRAM_COMPACT = 4
+SRAM_FLIP = 5
 SRAM_MORE_A = $7F00
 SRAM_MORE_B = $7F80
 SRAM_MORE_SIZE = 128
@@ -181,8 +182,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -197,7 +198,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_COMPACT+1
+  cpx #SRAM_FLIP+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -381,11 +382,232 @@ sram_compact_target:
   bcc @next
   rts
 
+; Convert the inactive slot only. Cases 591–594 used to occupy the
+; last sixteen contiguous clock bytes. Move them before clearing the
+; grade table for 595–612. Never access the other slot's extension.
+sram_flip_target:
+  jsr sram_compact_target
+  lda sram_target_version
+  cmp #SRAM_FLIP
+  bcc :+
+  rts
+:
+  ldx sram_target
+  lda @extra,x
+  sta ptr
+  lda #>SRAM_MORE_A
+  sta ptr+1
+  ; Preserve 591 and 592 in the eight bytes after the T6 tag.
+  lda sram_target_ptr+1
+  sta SRAM_DST_ZP+1
+  lda #$78
+  sta SRAM_DST_ZP
+  ldy #3
+@times:
+  lda (ptr),y
+  sta (SRAM_DST_ZP),y
+  dey
+  bpl @times
+  lda #$7c-8
+  sta SRAM_DST_ZP
+  ldy #11
+@still:
+  lda (ptr),y
+  sta (SRAM_DST_ZP),y
+  dey
+  cpy #8
+  bcs @still
+  ; 593 uses classic sign bits 224..239 after the Three Ways clocks.
+  lda #SV_PUZ_BASE+224-256
+  sta SRAM_DST_ZP
+  inc SRAM_DST_ZP+1
+  ldy #4
+  jsr @bits
+  lda SRAM_DST_ZP+1
+  clc
+  adc #STILL_PAGE
+  sta SRAM_DST_ZP+1
+  ldy #12
+  jsr @bits
+  ; Last pair of bytes in the 512-byte extension and the 128-byte page.
+  lda sram_ext_pages,x
+  sta SRAM_DST_ZP+1
+  lda #248
+  sta SRAM_DST_ZP
+  inc SRAM_DST_ZP+1
+  ldy #6
+  lda (ptr),y
+  sta (SRAM_DST_ZP),y
+  iny
+  lda (ptr),y
+  sta (SRAM_DST_ZP),y
+  ldy #14
+  lda (ptr),y
+  ldy #18
+  sta (ptr),y
+  ldy #15
+  lda (ptr),y
+  ldy #19
+  sta (ptr),y
+  ldy #17
+  lda #0
+@clear:
+  sta (ptr),y
+  dey
+  bpl @clear
+
+  ; Recode the solved flags in the remaining expansion grades.
+  ; Seven preserves a historic clear with no grade.
+  lda sram_target_ptr+1
+  jsr @early
+  lda sram_target_ptr+1
+  clc
+  adc #STILL_PAGE
+  jsr @early
+  lda #<LATE_GRADES
+  sta ptr
+  lda sram_target_ptr+1
+  clc
+  adc #>LATE_GRADES
+  sta ptr+1
+  ldy #35
+  jsr @both
+  ldx sram_target
+  lda sram_ext_pages,x
+  sta ptr+1
+  lda #0
+  sta ptr
+  ldy #101
+  jsr @pair
+  ldx sram_target
+  lda @extra,x
+  sec
+  sbc #108
+  sta ptr
+  lda #>SRAM_MORE_A
+  sta ptr+1
+  ldy #17
+  jsr @pair
+  ldy #107
+@last:
+  lda (ptr),y
+  tax
+  lda @two,x
+  sta (ptr),y
+  dey
+  cpy #90
+  bcs @last
+  lda #SRAM_FLIP
+  sta sram_target_version
+  rts
+@extra: .byte 108,236
+@bits:
+  lda (ptr),y
+  pha
+  iny
+  lda (ptr),y
+  sta exp_tmp3
+  pla
+  sta exp_tmp2
+  ldy #0
+@next:
+  asl exp_tmp3
+  rol exp_tmp2
+  lda (SRAM_DST_ZP),y
+  and #$7f
+  bcc :+
+  ora #$80
+:
+  sta (SRAM_DST_ZP),y
+  iny
+  cpy #16
+  bcc @next
+  rts
+@early:
+  sta ptr+1
+  lda #SV_PUZ_BASE
+  sta ptr
+  ldy #17
+  jsr @middle
+  lda #SV_PUZ_BASE+90-256
+  inc ptr+1
+  sta ptr
+  ldy #17
+  jsr @middle
+  lda #SV_PUZ_BASE+180-256
+  sta ptr
+  ldy #71
+  jsr @middle
+  lda ptr+1
+  sec
+  sbc sram_target_ptr+1
+  cmp #2
+  lda #3
+  bcc :+
+  lda #7
+:
+  clc
+  adc sram_target_ptr+1
+  sta ptr+1
+  lda #FIELD_GRADE
+  sta ptr
+  ldy #17
+@both:
+  lda (ptr),y
+  tax
+  lda @first,x
+  sta (ptr),y
+  dey
+  bpl @both
+  rts
+@middle:
+  lda (ptr),y
+  tax
+  lda @shared,x
+  sta (ptr),y
+  dey
+  bpl @middle
+  rts
+@pair:
+  lda (ptr),y
+  tax
+  lda @two,x
+  sta (ptr),y
+  dey
+  bpl @pair
+  rts
+
+  ; The first two files share each byte with another grade. A classic
+  ; byte keeps its clock flag and low grade. Later files share a pair
+  ; of nibbles between settings. Each table clears only solved flags.
+  .repeat 3,kind
+    .if kind = 0
+@first:
+    .elseif kind = 1
+@shared:
+    .else
+@two:
+    .endif
+    .repeat 256,i
+      .if kind = 0
+        .byte ((i & 7) + 7*((i & $87) = $80)) | ((i & $38) + 56*((i & $78) = $40))
+      .elseif kind = 1
+        .byte (i & $bf) + 56*((i & $78) = $40)
+      .else
+        .byte (i & $77) + 7*((i & $f) = 8) + 112*((i & $f0) = $80)
+      .endif
+    .endrepeat
+  .endrepeat
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #FLIP_FIRST
+  bcc :+
+  jmp sram_flip_target
+:
   cmp #THREE_FIRST
   bcc :+
   jmp sram_compact_target

@@ -37,6 +37,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #8
+  bne :+
+  jsr sram_flip_target
+  jmp extension_loop
+:
   cmp #7
   bne :+
   jsr sram_compact_target
@@ -228,6 +233,59 @@ def compact(r,a,version):
     print('PASS compact migration and interruption',a,version)
 
 
+def flip_migration(r, a, total):
+    """Compare all stored bytes with a separately encoded 612-case fixture."""
+    from catalog import fixture, flip_cells
+    b = 1-a
+    battery = fixture(total)
+    s = battery[0x1801]
+
+    def part(offset, n):
+        return battery[offset+n*s:offset+n*(1+s)]
+
+    version = {450:1,552:2,576:3,594:4}[total]
+    data = part(0,3072)
+    extension = part(0x1900,512) if version>=2 else b""
+    more = part(0x1f00,128) if version>=3 else b""
+    old = image(65535,data[16:],extension+more,version)
+    write_sram(r,SLOTS[a],old)
+    write_sram(r,EXT[a],extension)
+    write_sram(r,0x7f00+a*128,more)
+    expected = bytearray(data+extension.ljust(512,b'\0')+more.ljust(128,b'\0'))
+    for mode in (0,1):
+        page = 0x900*mode
+        for k in range(252 if version<4 else 0):
+            expected[page+0xc0+k] &= 127
+        for index in range(18):
+            pos,bit = flip_cells(mode,index)
+            size = 18 if index in (0,1,2,3,8,9,16,17) else 24 if index==7 else 22 if index==15 else 16
+            for j in range(size):
+                expected[pos+j] &= ~(1<<bit)
+        start=3584+108+mode*8
+        expected[0x78+4*mode:0x7c+4*mode] = expected[start:start+4]
+        ticks=int.from_bytes(expected[start+4:start+6],"big")
+        for k in range(16):
+            pos=page+0xc0+224+k
+            expected[pos]=(expected[pos]&127)|(((ticks>>(15-k))&1)<<7)
+        pos=3710 if mode else 3582
+        expected[pos:pos+2]=expected[start+6:start+8]
+    expected[3692:3710]=bytes(18)
+    for _ in range(2):
+        boot(r,a,0x80|(1<<a))
+        command(r,8)
+        assert read_sram(r,SLOTS[a],3072)==old
+        assert read_sram(r,SLOTS[b]+12,4)==bytes(4)
+        assert read_sram(r,SLOTS[b]+16,3056)==expected[16:3072]
+        assert read_sram(r,EXT[b],512)==expected[3072:3584]
+        assert read_sram(r,0x7f00+128*b,128)==expected[3584:]
+    command(r,3)
+    boot(r,b,0x83)
+    assert read_sram(r,SLOTS[b],3072)==image(0,expected[16:3072],expected[3072:],5)
+    r.w(SLOTS[b]+0x78,r.nes[SLOTS[b]+0x78]^1)
+    boot(r,a,0x80|(1<<a))
+    print('PASS interrupted upgrade to v5 and CRC fallback',a,version)
+
+
 def review(r):
     # Every color of every link type, including partners at both page
     # edges, adjacent to other links and across packed byte boundaries.
@@ -265,6 +323,8 @@ if __name__ == "__main__":
         review(driver(Path(folder)))
         for side in range(2):
             exercise(driver(Path(folder)),side)
+            for total in (450,552,576,594):
+                flip_migration(driver(Path(folder)),side,total)
             for version in (1,2,3):
                 compact(driver(Path(folder)),side,version)
             for version in (1,2):

@@ -173,7 +173,10 @@ puz_grade_at_y:
 :
   lda sram_slot_ptr+1
   jsr field_grade_ptr
+  lda sram_active_version
+  cmp #SRAM_FLIP
   lda (exp_ui_ptr),y
+  bcs compact_mark
   and #$87
   rts
 field_grade_ptr:
@@ -219,7 +222,9 @@ classic_read:
   lda sram_active_version
   cmp #SRAM_COMPACT
   lda (exp_ui_ptr),y
-  bcc @done
+  bcs compact_mark
+  rts
+compact_mark:
   and #7
   beq @done
   cmp #7
@@ -660,8 +665,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -675,6 +680,7 @@ puz_label:
 @cross: .byte "CROSS TALK  ",0
 @flank: .byte "WIDE OPEN   ",0
 @order: .byte "TRADE PLACES",0
+@flip: .byte "COLOR FLIP  ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1263,14 +1269,18 @@ puz_search_pages:
 ; The caller bounds each run to the current page. Only the
 ; grade block boundary needs a fresh pointer within that page.
 .macro next_ext loop
-  dec exp_tmp4
-  beq @shortExit
   iny
+  cpy exp_tmp4
+  beq @shortExit
   cpy exp_tmp0
   bne loop
   jmp @extension
 .endmacro
 puz_search_run:
+  sta exp_tmp4
+  tya
+  clc
+  adc exp_tmp4
   sta exp_tmp4
   lda exp_puz_cat
   cmp #PUZ_PLUS
@@ -1304,25 +1314,24 @@ puz_search_run:
   bne @read
 @open:
   lda (exp_ui_ptr),y
-  and #$40
+  and #$38
   beq @direct
-  dec exp_tmp4
-  beq @none
   iny
+  cpy exp_tmp4
+  beq @none
   cpy exp_tmp0
   bcc @open
   bcs @segment
 @read:
   lda (exp_ui_ptr),y
-  and #$78
-  cmp #$48
-  bcc @skip
-  cmp #$40+GR_S*8
+  and #$38
+  beq @skip
+  cmp #GR_S*8
   bcc @direct
 @skip:
-  dec exp_tmp4
-  beq @none
   iny
+  cpy exp_tmp4
+  beq @none
   cpy exp_tmp0
   bcc @read
   bcs @segment
@@ -1342,31 +1351,33 @@ puz_search_run:
   stx exp_tmp0
   ldx exp_tmp5
   bne @plainRead
+  lda #$80
+  ldx sram_active_version
+  cpx #SRAM_FLIP
+  bcc :+
+  lda #7
+:
+  sta exp_tmp1
 @openPlain:
   lda (exp_ui_ptr),y
-  bmi :+
-  jmp puz_search_found
-:
-  dec exp_tmp4
-  beq @none
+  and exp_tmp1
+  beq @direct
   iny
+  cpy exp_tmp4
+  beq @none
   cpy exp_tmp0
   bcc @openPlain
   jmp @segment
 @plainRead:
   lda (exp_ui_ptr),y
-  jmp @lower
-@lower:
-  cmp #128
-  bcc @next
   and #7
   beq @next
   cmp #GR_S
-  bcc @found
+  bcc @direct
 @next:
-  dec exp_tmp4
-  beq @empty
   iny
+  cpy exp_tmp4
+  beq @empty
   cpy exp_tmp0
   bcc @plainRead
   jmp @segment
@@ -1410,9 +1421,9 @@ puz_search_run:
   cmp #8+GR_S
   bcc @found
 @skipCross:
-  dec exp_tmp4
-  beq @empty
   iny
+  cpy exp_tmp4
+  beq @empty
   cpy #EXT_START
   bcc @crossRead
   bcs @extension
@@ -1432,6 +1443,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #FLIP_FIRST
+  bcs @boundarySet
+  ldx #FLIP_FIRST
   cpy #THREE_FIRST
   bcs @boundarySet
   ldx #THREE_FIRST
@@ -1452,16 +1466,14 @@ puz_search_run:
   bne @lowBetter
 @lowNew:
   lda (exp_ui_ptr),y
-  and #15
-  cmp #8
-  bcc @found
+  and #7
+  beq @found
   next_ext @lowNew
 @lowBetter:
   lda (exp_ui_ptr),y
-  and #15
-  cmp #9
-  bcc :+
-  cmp #8+GR_S
+  and #7
+  beq :+
+  cmp #GR_S
   bcc @found
 :
   next_ext @lowBetter
@@ -1470,13 +1482,14 @@ puz_search_run:
   bne @highBetter
 @highNew:
   lda (exp_ui_ptr),y
-  bpl @found
+  and #$70
+  beq @found
   next_ext @highNew
 @highBetter:
   lda (exp_ui_ptr),y
-  cmp #$90
-  bcc :+
-  cmp #(8+GR_S)*16
+  and #$70
+  beq :+
+  cmp #GR_S*16
   bcc @lastMatch
 :
   next_ext @highBetter
