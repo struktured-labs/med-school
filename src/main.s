@@ -3146,31 +3146,28 @@ vs_banner:
   lda gq_n,y
   bne @attack
   cpy #0
-  bne :+
-  lda P1::junk_warning
-  bmi @delivery
-  lda P1::speed_notice
-  jmp @notice
-:
-  lda P2::junk_warning
-  bmi @delivery
-  lda P2::speed_notice
-@notice:
-  beq @combo
-  ldy #(speed_up_text-vs_msgs)
-  bne @write
-@combo:
-  ; Count lines through the current lock, including later waves.
-  ; End at settlement so this never implies a pending attack.
-  cpy #0
   beq :+
   ldy #CPU_STRIDE
 :
+  lda P1::junk_warning,y
+  bmi @delivery
+  ; Count every wave through settlement. A speed change on the
+  ; same lock can wait until the combo has finished sending.
   lda P1::from_lock,y
-  beq @blank
+  beq @notice
   lda P1::lines,y
   cmp #2
   bcs @total
+  bcc @blank
+@notice:
+  cpy #0
+  beq :+
+  ldy #(P2::speed_notice-P1::speed_notice)
+:
+  lda P1::speed_notice,y
+  beq @blank
+  ldy #(speed_up_text-vs_msgs)
+  bne @write
 @blank:
   ldy #0
   beq @write

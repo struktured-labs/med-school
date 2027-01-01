@@ -44,12 +44,15 @@ def check_incoming():
     # One human soft-drops into two columns while the other waits.
     # Add a crossing and then a delayed fourth line to grow the volley.
     for sender in (0,1):
-        for count in (2,3,4):
+        for count, speed_up in ((2, False), (3, False), (4, False), (4, True)):
             game = Rom(ROM, LAB)
             game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
             game.step(0, 36)
             side = f"P{sender+1}::"
             setup_combo(game, sender+1, count)
+            if speed_up:
+                # On the tenth lock show both waves before SPEED UP.
+                game.w(game.L[side+"locked"], 9)
             recv = 1-sender
             queue = 0x390+recv
             base = 0x400+256*recv
@@ -73,6 +76,9 @@ def check_incoming():
             colors = game.ram(0x39a+4*recv, count)
             assert len(set(cols)) == count and all(1 <= v <= 3 for v in colors)
             expected = [b" "*8]*2
+            if speed_up:
+                assert game.r(side+"speedups") == 1
+                expected[sender] = b"SPEED UP"
             expected[recv] = f"JUNK   {count}".encode()
             game.step(0, 3)
             assert banners(game) == expected, (sender,count,banners(game))
@@ -144,10 +150,16 @@ def check_immediate_delivery():
 def check_interrupted_speed_notice():
     # A tenth lock starts SPEED UP. The other player's double
     # interrupts it partway through the next controllable capsule.
-    for receiver in (0, 1):
+    for receiver, start in ((0, 39), (1, 39), (0, 40), (1, 40)):
         game = Rom(ROM, LAB)
         game.start_game(0, 0, 27, 37, mode=2, level2=0, speed2=0)
-        game.step(0, 42)
+        # Setup can span a different number of video frames. Align on
+        # gameplay ticks and exercise both phases of alternate-tick DOWN.
+        for _ in range(50):
+            if game.r("gframe") == start:
+                break
+            game.step()
+        assert game.r("gframe") == start
         setup_combo(game, 2-receiver, 2)
         player = f"P{receiver+1}::"
         for i in range(128):
@@ -156,7 +168,14 @@ def check_interrupted_speed_notice():
             game.w(game.L[player+key], value)
         game.step(4*receiver, 28, 4*(1-receiver))
         assert banners(game)[receiver] == b"SPEED UP"
-        game.step(0, 100)
+        # The first throw ends on tick 27. With DOWN starting on
+        # even parity the sender locks one tick later.
+        arrival = 59 if start == 39 else 60
+        game.step(0, arrival-29)
+        assert game.nes[0x390+receiver] == 0
+        game.step()
+        assert game.nes[0x390+receiver] == 2
+        game.step(0, 128-arrival)
         assert banners(game)[receiver] == b"JUNK   2"
         game.step(4*(1-receiver), 40, 4*receiver)
         assert game.r(player+"state") == 4  # junk in flight
@@ -166,10 +185,9 @@ def check_interrupted_speed_notice():
                 break
             game.step()
         assert game.r(player+"state") == 1 and not game.r(player+"throw_t")
-        # The first throw ended on frame 26, the attack arrived on
-        # frame 58. Exactly 32 of 60 controllable ticks were spent
-        # with SPEED UP visible, whichever side sent the attack.
-        game.step(0, 28)
+        # The arrival tick still displayed SPEED UP. After delivery
+        # the receiver gets the balance of 60 controllable ticks.
+        game.step(0, 60-(arrival-27))
         assert banners(game)[receiver] == b"SPEED UP"
         game.step()
         assert banners(game)[receiver] == b" "*8, receiver
