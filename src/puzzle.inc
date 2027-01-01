@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (432 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (450 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -93,7 +93,7 @@ puz_bucket:
   clc
   adc exp_puz_diff
   rts
-@base: .byte 0,3,6,9,12,15,18,21,24,27
+@base: .byte 0,3,6,9,12,15,18,21,24,27,30
 field_category:
   ldx #0
 @next:
@@ -617,8 +617,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -629,6 +629,7 @@ puz_label:
 @echo:  .byte "DOUBLE ECHO ",0
 @fuse:  .byte "LONG FUSE   ",0
 @anchor:.byte "ANCHOR POINT",0
+@cross: .byte "CROSS TALK  ",0
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1151,27 +1152,22 @@ puz_field_search:
   sec
   sbc #PUZ_COUNT-FIELD_COUNT
   sta exp_tmp4
-  lda #0
-  sta exp_tmp0
-@find:
   iny
+@segment:
   cpy #FIELD_COUNT
   bcc :+
   ldy #0
-  sty exp_tmp0
 :
-  ; Search packed marks in place. Expanding each one into a
-  ; classic grade can lose the next frame's START on a long scan.
   cpy #PACK_START
-  bcc @original
-  ; All grades up to the next segment boundary share one base.
-  ; The initial zero also forces a reload after the search wraps.
-  cpy exp_tmp0
-  bcc @read
+  bcc @plain
+  cpy #CROSS_START
+  bcs @cross
+  ; Resolve the storage base once per contiguous run. This keeps
+  ; wraparound searches with a long PB inside one controller frame.
   jsr packed_active
   ldx #0
-@boundary:
   tya
+@boundary:
   cmp @end,x
   bcc :+
   inx
@@ -1179,39 +1175,70 @@ puz_field_search:
 :
   lda @end,x
   sta exp_tmp0
+  ldx exp_tmp5
 @read:
   lda (exp_ui_ptr),y
   and #$78
-  ldx exp_tmp5
-  bne @packedImprove
+  cpx #0
+  bne @improve
   cmp #$40
   bcc puz_search_found
   bcs @skip
-@packedImprove:
+@improve:
   cmp #$48
   bcc @skip
   cmp #$40+GR_S*8
   bcc puz_search_found
-  bcs @skip
-@original:
-  jsr puz_grade_at_y
-  ldx exp_tmp5
-  bne @improve
-  cmp #128
-  bcc puz_search_found
-  bcs @skip
-@improve:
-  cmp #128
-  bcc @skip
-  and #7
-  beq @skip
-  cmp #GR_S
-  bcc puz_search_found
 @skip:
   dec exp_tmp4
-  bne @find
   beq puz_search_empty
-@end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,FIELD_COUNT
+  iny
+  cpy exp_tmp0
+  bcc @read
+  bcs @segment
+@plain:
+  lda sram_slot_ptr+1
+  jsr field_grade_ptr
+  ldx #FIELD_SET
+  cpy #FIELD_SET
+  bcc :+
+  ldx #PACK_START
+:
+  stx exp_tmp0
+@plainRead:
+  lda (exp_ui_ptr),y
+  jmp @check
+@cross:
+  jsr packed_grade
+@check:
+  ldx exp_tmp5
+  bne @lower
+  cmp #128
+  bcc @found
+  bcs @next
+@lower:
+  cmp #128
+  bcc @next
+  and #7
+  beq @next
+  cmp #GR_S
+  bcc @found
+@next:
+  dec exp_tmp4
+  beq @empty
+  iny
+  cpy #PACK_START
+  bcs @restart
+  cpy exp_tmp0
+  bcc @plainRead
+@restart:
+  jmp @segment
+@found:
+  jmp puz_search_found
+@empty:
+  clc
+  rts
+@end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 
 puz_choose_case:
   sty exp_puz_cat
@@ -1409,9 +1436,9 @@ puz_adjust:
 @original:
   sta exp_puz_cat
   jmp @ok
-@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,25,14
-@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,25,14,13,16,17,18,19,20,21,22,23,24
-@start:   .byte 0,18,36,54,72,90,108,126,144,162
+@forward: .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0,17,18,19,20,21,22,23,24,25,26,14
+@back:    .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,26,14,13,16,17,18,19,20,21,22,23,24,25
+@start:   .byte 0,18,36,54,72,90,108,126,144,162,180
 @normal:
   plp
   ldx @field,y

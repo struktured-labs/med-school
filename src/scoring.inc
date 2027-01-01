@@ -94,7 +94,7 @@ b2_put_streak:
   jsr b2_puzzle_byte
   jmp ui_put_count
 
-; A plus carry * 256. An overflow is always in 256..432.
+; A plus carry * 256. An overflow is always in 256..450.
 puz_count_total:
   bcc :+
   ldx #'2'
@@ -328,11 +328,12 @@ exp_save_training_b2:
   ora #1
   sta (exp_ui_ptr),y
   iny
+  ldx #7
   lda exp_grade
   jsr trn_keep_max
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #7
   beq @caps
   cmp exp_caps_used
   bcc @keep
@@ -341,6 +342,7 @@ exp_save_training_b2:
   jsr trn_put_low
 @keep:
   iny
+  ldx #3
   lda exp_stars
   jsr trn_keep_max
   ; Recompute SV_RES_CLEARED and SV_RES_STARS across all lessons
@@ -359,7 +361,7 @@ exp_save_training_b2:
   iny
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #3
   clc
   adc exp_tmp1
   sta exp_tmp1
@@ -380,15 +382,16 @@ exp_save_training_b2:
   jmp sram_commit_save
 
 trn_keep_max:
+  stx exp_tmp1
   sta exp_tmp0
   lda (exp_ui_ptr),y
-  and #15
+  and exp_tmp1
   cmp exp_tmp0
   bcs :+
   lda exp_tmp0
 trn_put_low:
   eor (exp_ui_ptr),y
-  and #15
+  and exp_tmp1
   eor (exp_ui_ptr),y
   sta (exp_ui_ptr),y
 :
@@ -466,6 +469,14 @@ puz_read_best:
   lda exp_puz_idx
   cmp #SPLIT_START
   bcc @other
+  cmp #CROSS_START
+  bcc :+
+  cmp #CROSS_LAST
+  bcs @split
+  tay
+  jsr cross_low
+  jmp @low
+:
   cmp #FLAG_START
   bcc @split
   cmp #TAIL_START
@@ -946,7 +957,7 @@ records_totals:
   jsr trn_record_address
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #7
   jsr ui_put_grade
   jsr ui_space
   inc exp_tmp6
@@ -954,7 +965,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/432 STREAK: XXX
+  ; Row 24: SOLVED: XXX/450 STREAK: XXX
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 

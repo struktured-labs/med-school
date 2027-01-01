@@ -43,7 +43,8 @@ def verify():
     cases += json.loads(Path("test/echo_cases.json").read_text())
     cases += json.loads(Path("test/fuse_cases.json").read_text())
     cases += json.loads(Path("test/anchor_cases.json").read_text())
-    assert len(cases) == 180
+    cases += json.loads(Path("test/cross_cases.json").read_text())
+    assert len(cases) == 198
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -68,11 +69,13 @@ def verify():
             assert len(route) == len(q), (i, "shortcut", route)
             c = b
             peak = clearing_drops = cascades = 0
+            simultaneous = False
             tucked = False
             for p, pose in zip(q, route):
                 assert pose in gp.reachable_locks(c)
                 tucked |= not gp.is_straight_drop_reachable(c, *pose)
-                c, waves, _ = gp.lock_capsule(c, p, *pose)
+                c, waves, line_count = gp.lock_capsule(c, p, *pose)
+                simultaneous |= line_count > waves
                 clearing_drops += bool(waves)
                 cascades += waves >= 2
                 peak = max(peak, waves)
@@ -91,6 +94,11 @@ def verify():
                 approaches.add(tucked)
             elif 126 <= i < 144:
                 assert cascades >= 2
+            elif i >= 180:
+                if simultaneous:
+                    approaches.add("together")
+                elif peak > 1:
+                    approaches.add("cascade")
             elif i >= 162:
                 if gp.lock_capsule(b,q[0],*route[0])[1]:
                     approaches.add("clear")
@@ -111,7 +119,9 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 144:
+        if i >= 180:
+            assert approaches == {"together", "cascade"}, i
+        elif i >= 144:
             assert approaches == {"clear", "setup"}, i
         if 54 <= i < 108:
             # These sets include plausible clears that cannot finish in par.

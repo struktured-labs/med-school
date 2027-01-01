@@ -12,7 +12,9 @@ PAIR_START = SPLIT_START + TRN_LESSONS
 FLAG_START = SHARED_START + FIELD_SET
 TAIL_START = FLAG_START + 14
 .assert FLAG_START = PAIR_START+5, error, "paired clock boundary"
-.assert FIELD_COUNT <= TAIL_START+4, error, "packed clock capacity"
+CROSS_START = TAIL_START+4
+CROSS_LAST = CROSS_START+17
+.assert FIELD_COUNT <= CROSS_LAST+1, error, "packed clock capacity"
 
 ; Test the file before interpreting a local case number in Y.
 packed_case:
@@ -43,6 +45,10 @@ packed_active:
 packed_target:
   lda sram_target_ptr+1
 packed_ptr:
+  cpy #CROSS_START
+  bcc :+
+  jmp cross_grade_ptr
+:
   ; When the original 252 grade nibbles are full, use the same
   ; reserved bits of the first 36 expansion grades.
   cpy #FLAG_START
@@ -105,6 +111,12 @@ packed_byte:
   ora exp_tmp2
   rts
 packed_nibble:
+  cpy #CROSS_START
+  bcc :+
+  cpy #CROSS_LAST
+  bcs :+
+  jmp cross_get
+:
   lda (exp_ui_ptr),y
   and #$78
   lsr
@@ -122,6 +134,12 @@ packed_store:
   lsr
   lsr
 packed_put:
+  cpy #CROSS_START
+  bcc :+
+  cpy #CROSS_LAST
+  bcs :+
+  jmp cross_put
+:
   asl
   asl
   asl
@@ -148,6 +166,12 @@ puz_high:
 ; independent of the last Training session. Only the inactive slot
 ; is ever written. The four low nibbles still belong to Training.
 split_high:
+  cpy #CROSS_START
+  bcc :+
+  cpy #CROSS_LAST
+  bcs :+
+  jmp cross_high
+:
   cpy #FLAG_START
   bcc :+
   cpy #TAIL_START
@@ -170,6 +194,14 @@ split_pointer:
   sta exp_ui_ptr+1
   cpy #PAIR_START
   bcc @training
+  cpy #CROSS_LAST
+  bcc :+
+  ldy #PAIR_START+18
+  lda puz_page
+  beq @pair
+  iny
+  bne @pair
+:
   cpy #TAIL_START
   bcc @old
   tya
@@ -199,8 +231,8 @@ split_pointer:
   ldy #0
   sec
   rts
-@lo: .lobytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE
-@hi: .hibytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE
+@lo: .lobytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE, $915,$919
+@hi: .hibytes $40E,$410,$412,$417,$419, $41B,$41D,$5BC,$5BE,$7FC, $01E,$7FE,$9BC,$9BE, $90E,$91E,$BFC,$BFE, $915,$919
 @training:
   txa
   pha
@@ -254,6 +286,12 @@ split_put:
   rts
 
 split_attempt:
+  cpy #CROSS_START
+  bcc :+
+  cpy #CROSS_LAST
+  bcs :+
+  jmp cross_attempt
+:
   cpy #FLAG_START
   bcc :+
   cpy #TAIL_START
@@ -277,6 +315,12 @@ split_attempt:
   jmp sram_commit_save
 
 split_save_time:
+  cpy #CROSS_START
+  bcc :+
+  cpy #CROSS_LAST
+  bcs :+
+  jmp cross_save_time
+:
   cpy #FLAG_START
   bcc :+
   cpy #TAIL_START
@@ -423,3 +467,179 @@ flag_three:
   lsr
   lsr
   rts
+
+; Cases 433..449. Five stripes of 17 Training entries hold grade,
+; low clock nibbles and high clock nibbles. One bit each in grade and
+; budget, plus two in stars. The completion flag is already spoken for.
+; Case 450 uses the free bytes following the STILL profile counters.
+cross_grade_ptr:
+  cpy #CROSS_LAST
+  bcc @shared
+  adc #7                      ; carry set, page 8 plus indexed carry
+  sta exp_ui_ptr+1
+  lda puz_page
+  beq :+
+  lda #4
+:
+  clc
+  adc #<($917-CROSS_LAST)
+  sta exp_ui_ptr
+  rts
+@shared:
+  sta exp_ui_ptr+1
+  lda puz_page
+  beq :+
+  lda exp_ui_ptr+1
+  clc
+  adc #TRN_MIRROR_PAGE
+  sta exp_ui_ptr+1
+:
+  ; Subtract Y from the address so grade loops can keep X and Y.
+  cpy #CROSS_START+16
+  bcs :+
+  dec exp_ui_ptr+1
+:
+  lda @offset-CROSS_START,y
+  sta exp_ui_ptr
+  rts
+@offset:
+  .repeat 17,i
+    .byte <(SV_TRN_BASE+1+4*i-CROSS_START-i)
+  .endrepeat
+
+cross_get:
+  lda (exp_ui_ptr),y
+  and #8
+  lsr
+  lsr
+  lsr
+  sta exp_tmp3
+  iny
+  lda (exp_ui_ptr),y
+  and #8
+  lsr
+  lsr
+  ora exp_tmp3
+  sta exp_tmp3
+  iny
+  lda (exp_ui_ptr),y
+  and #12
+  ora exp_tmp3
+  dey
+  dey
+  rts
+
+cross_put:
+  sta exp_tmp3
+  asl
+  asl
+  asl
+  jsr cross_one
+  iny
+  lda exp_tmp3
+  asl
+  asl
+  jsr cross_one
+  iny
+  lda exp_tmp3
+  eor (exp_ui_ptr),y
+  and #12
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  dey
+  dey
+  rts
+cross_one:
+  eor (exp_ui_ptr),y
+  and #8
+  eor (exp_ui_ptr),y
+  sta (exp_ui_ptr),y
+  rts
+
+cross_base:
+  jsr flag_base
+  txa
+  sec
+  sbc #CROSS_START-FLAG_START
+  tax
+  rts
+cross_next:
+  txa
+  clc
+  adc #17
+  tax
+  jsr flag_address
+  iny
+  rts
+cross_upper:
+  jsr cross_base
+  txa
+  clc
+  adc #34
+  tax
+  rts
+
+cross_high:
+  txa
+  pha
+  lda sram_slot_ptr+1
+  jsr cross_upper
+  jmp cross_read
+cross_low:
+  txa
+  pha
+  lda sram_slot_ptr+1
+  jsr cross_base
+cross_read:
+  jsr cross_next
+  jsr cross_get
+  pha
+  jsr cross_next
+  jsr cross_get
+  asl
+  asl
+  asl
+  asl
+  sta exp_tmp3
+  pla
+  ora exp_tmp3
+  sta exp_tmp3
+  pla
+  tax
+  lda exp_tmp3
+  rts
+
+cross_attempt:
+  jsr cross_high
+  bne :+
+  ldy exp_puz_idx
+  lda sram_target_ptr+1
+  jsr cross_upper
+  jsr cross_next
+  lda (exp_ui_ptr),y
+  ora #8
+  sta (exp_ui_ptr),y
+:
+  jmp sram_commit_save
+
+cross_save_time:
+  lda sram_target_ptr+1
+  jsr cross_base
+  lda gframe
+  jsr cross_write
+  lda gframe+1
+  clc
+  adc #2
+cross_write:
+  pha
+  jsr cross_next
+  pla
+  pha
+  jsr cross_put
+  jsr cross_next
+  pla
+  lsr
+  lsr
+  lsr
+  lsr
+  jmp cross_put

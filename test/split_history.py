@@ -52,9 +52,9 @@ def upgrade(mode, bot):
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,'little'))
     expected = bytearray(read_sram(r,base,0xc00))
     r = picker(read_sram(r,0x6000,0x1800))
-    for _ in range(8):
+    for _ in range(9):
         r.press(BTN_LEFT,gap=12)
-    assert b"324/432" in nt(r,NT0) and b"#325 (-)" in nt(r,NT0)
+    assert b"324/450" in nt(r,NT0) and b"#325 (-)" in nt(r,NT0)
     case = json.loads(Path("test/split_cases.json").read_text())[0]
     ticks, grade = solve(r,bot,mode,0,case["queue"],case["route"])
     expected[0x1b] = 73
@@ -71,7 +71,7 @@ def upgrade(mode, bot):
     actual = read_sram(cold,base,0xc00)
     assert actual[16:] == expected[16:], [(hex(i),actual[i],expected[i])
         for i in range(16,0xc00) if actual[i]!=expected[i]]
-    assert b"325/432" in nt(cold,NT0)
+    assert b"325/450" in nt(cold,NT0)
 
 
 def check(mode, bot):
@@ -89,7 +89,7 @@ def check(mode, bot):
         write_sram(r,base+offset+0x15,bytes([1,1]))
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,'little'))
     r = picker(read_sram(r,0x6000,0x1800))
-    for _ in range(8):
+    for _ in range(9):
         r.press(BTN_LEFT,gap=12)
     assert b"#325 (-)" in nt(r,NT0)
     ticks, grade = solve(r,bot,mode,0,case["queue"],case["route"])

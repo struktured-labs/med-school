@@ -36,9 +36,16 @@ field_threshold:
   tax
   ; Four bytes per case. BIT tests page 2 via the original bit 7
   ; and keeps the second ASL carry (bit 6) for the first two pages.
-  .assert FIELD_COUNT <= 192, error, "field timing table exceeds three pages"
+  .assert FIELD_COUNT <= 256, error, "field timing table exceeds four pages"
   bit exp_puz_idx
   bpl @first_two
+  bcc @third
+  lda field_times+$300,x
+  sta trn_best
+  lda field_times+$301,x
+  sta trn_best+1
+  rts
+@third:
   lda field_times+$200,x
   sta trn_best
   lda field_times+$201,x
@@ -509,7 +516,7 @@ trn_picker_draw:
   iny
   iny
   lda (exp_ui_ptr),y        ; stars are two bytes beyond the grade
-  and #15
+  and #3
   clc
   adc exp_tmp5
   sta exp_tmp5
@@ -795,7 +802,7 @@ trn_grade:
   jsr trn_record_address
   iny                       ; grade follows the completion byte
   lda (exp_ui_ptr),y
-  and #15
+  and #7
   rts
 
 ; RIGHT finds the next ungraded lesson. LEFT finds a completed drill
@@ -1252,7 +1259,7 @@ trn_progress:
   iny
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #3
 @stars:
   ldx #'3'
   jmp ui_ratio
@@ -2486,7 +2493,7 @@ trn_record_clear:
   bcc @save
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #7
   beq @save                 ; older profile missing a capsule count
   cmp exp_caps_used
   beq @stars
@@ -2494,7 +2501,7 @@ trn_record_clear:
 @stars:
   iny
   lda (exp_ui_ptr),y
-  and #15
+  and #3
   cmp exp_stars
   bcc @save
   rts

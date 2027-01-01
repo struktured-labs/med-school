@@ -31,6 +31,27 @@ def anchor_cells(mode, index):
         yield mode*0x400+page*256+0x80+4*lesson, (6 if k%3==2 else 14), 1, shift
 
 
+def cross_cells(mode,index):
+    """Bits 0..15 are clock, 16..19 are solved and grade."""
+    if index==17:
+        addr = 0x915+4*mode
+        yield addr,255,0,8
+        yield addr+1,255,0,0
+        yield addr+2,0x78,3,16
+        return
+    for k,shift in enumerate((16,0,4,8,12)):
+        j = 17*k+index
+        pos = 0x80+4*j+mode*0x400+256*((j>=16)+(j>=64))
+        yield pos+1,8,3,shift
+        yield pos+2,8,3,shift+1
+        yield pos+3,12,2,shift+2
+
+
+def cross_record(r,base,mode,index):
+    return sum(((r.nes[base+a]&mask)>>n)<<shift
+               for a,mask,n,shift in cross_cells(mode,index))
+
+
 def fixture(total=TOTAL):
     r = picker()
     base = active_slot_base(r)
@@ -64,6 +85,10 @@ def fixture(total=TOTAL):
                 for n in (8+mark,hi%16,hi//16,lo%16,lo//16):
                     r.w(pos,r.nes[pos] | n<<3)
                     pos += 18
+            elif i >= 432:
+                value = ((8+mark)<<16) | (clock+512)
+                for a,mask,n,shift in cross_cells(mode,i-432):
+                    r.w(base+a,r.nes[base+a] | ((value>>shift)<<n & mask))
             elif i >= 414:
                 pos = base+0xabc+mode*18+i-414
                 r.w(pos,r.nes[pos] | (8+mark)<<3)

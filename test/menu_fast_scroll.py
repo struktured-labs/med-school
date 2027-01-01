@@ -428,9 +428,20 @@ local function main()
   check(rowtext(8):sub(13,24)=="LONG FUSE   ",rowtext(8))
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="ANCHOR POINT",rowtext(8))
+  tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="CROSS TALK  ",rowtext(8))
   do
     local base=(rd(0x7801)==1 and 0x6C00 or 0x6000)
     local old={}
+    for j=0,16 do
+      local addr=base+(j<16 and 0x80 or 0x180)+4*j
+      for k=1,3 do old[addr+k]=rd(addr+k) end
+      wr(addr+1,8)
+      wr(addr+2,0)
+      wr(addr+3,12)
+    end
+    old[base+0x917]=rd(base+0x917)
+    wr(base+0x917,0x68)
     for _,start in ipairs({0x3d4,0xabc,0xc0,0xc0+90,0xc0+180,0xc0+198,0xc0+216,0xc0+234}) do
       for j=0,17 do
         local addr=base+start+j
@@ -445,7 +456,7 @@ local function main()
     check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
     check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
     for addr,v in pairs(old) do wr(addr,v) end
-    log("OK 180 expansion grades searched on both shortcuts")
+    log("OK 198 expansion grades searched on both shortcuts")
   end
   tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
@@ -468,6 +479,8 @@ local function main()
     check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
+  tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="CROSS TALK  ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="ANCHOR POINT",rowtext(8))
   tap("left"); idle(4)
@@ -495,7 +508,7 @@ local function main()
 
   -- Start in RANDOM with an almost complete file. The first open case
   -- is beyond the SRAM page boundary. The second is the last record.
-  for i=1,11 do tap("right"); idle(4) end
+  for i=1,12 do tap("right"); idle(4) end
   local grades=(rd(0x7801)==1 and 0x6C00 or 0x6000)+0xC0
   for id=0,251 do wr(grades+id,0x85) end
   wr(grades+61,0x84)
@@ -556,7 +569,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/432 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/450 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")
@@ -858,7 +871,7 @@ end
 
 -- Beyond the original four expansion sets, each new category adds
 -- three explicit 5-frame taps and 3 + 4 + 4 idle frames to this script.
-local catalogFrames = 6*(5+3 + 5+4 + 5+4)
+local catalogFrames = 7*(5+3 + 5+4 + 5+4)
 local co=coroutine.create(main)
 emu.addEventCallback(function()
   f=f+1

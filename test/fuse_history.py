@@ -1,10 +1,10 @@
-"""Upgrade complete 396- and 414-case profiles, including the final shared clock."""
+"""Upgrade complete 396-, 414- and 432-case profiles, including the final shared clock."""
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 
-from catalog import fixture, anchor_cells
+from catalog import fixture, anchor_cells, cross_cells
 from mmc1_sram import read_sram, write_sram, slot_crc_python, verify_slot
 from packed_history import solve
 from still import active_slot_base, picker, nt, NT0
@@ -31,9 +31,17 @@ def check(bot, mode, j, old, total, pack):
     expected[profile+0x18] = 255
     expected[profile+0x1c:profile+0x1e] = bytes([start+j,start])
     grade_pos = 0xabc+mode*18 if pack=="anchor" else side+0x3d4
-    expected[grade_pos+j] |= (8+grade)<<3
+    if pack != "cross":
+        expected[grade_pos+j] |= (8+grade)<<3
     damage = 0x80
-    if pack=="anchor":
+    if pack=="cross":
+        value = ((8+grade)<<16) | (ticks+512)
+        for a,mask,n,shift in cross_cells(mode,j):
+            expected[a] |= (value>>shift)<<n & mask
+            if shift == 0:
+                pos = a
+                damage = mask & -mask
+    elif pack=="anchor":
         for pos,mask,n,shift in anchor_cells(mode,j):
             expected[pos] |= ((ticks+512)>>shift)<<n & mask
         damage = mask & -mask
@@ -51,7 +59,7 @@ def check(bot, mode, j, old, total, pack):
     actual = read_sram(cold,base,0xc00)
     assert actual[16:] == expected[16:], [(hex(i),actual[i],expected[i])
         for i in range(16,0xc00) if actual[i]!=expected[i]]
-    assert f'{total+1}/432'.encode() in nt(cold,NT0)
+    assert f'{total+1}/450'.encode() in nt(cold,NT0)
     assert f'PB {ticks/60:06.2f}S'.encode() in nt(cold,NT0)
     # Damage only the newest clock. The prior attempt must be recoverable.
     image[base-0x6000+pos] ^= damage
@@ -60,7 +68,7 @@ def check(bot, mode, j, old, total, pack):
     assert prior != base
     verify_slot(recovered,prior)
     assert number+b'(!)' in nt(recovered,NT0)
-    assert f'{total}/432'.encode() in nt(recovered,NT0)
+    assert f'{total}/450'.encode() in nt(recovered,NT0)
 
 
 if __name__ == '__main__':
@@ -68,10 +76,10 @@ if __name__ == '__main__':
         binary = Path(tmp)/'robot'
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
-            for total,pack in ((414,"anchor"),(396,"fuse")):
+            for total,pack in ((432,"cross"),(414,"anchor"),(396,"fuse")):
                 old = fixture(total)
                 for mode in (0,1):
                     for j in range(18):
                         check(bot,mode,j,old,total,pack)
             bot.stdin.close()
-    print('PASS 72 upgrades from 396 and 414 cases, complete payloads and CRC fallback')
+    print('PASS 108 upgrades from 396, 414 and 432 cases, complete payloads and CRC fallback')

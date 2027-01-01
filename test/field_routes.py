@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from field import gen_field
+from catalog import cross_record
 from fellowship import frames
 from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_LEFT,
                    BTN_RIGHT, BTN_A, BTN_B, BTN_SEL, nt, NT0, gp)
@@ -13,7 +14,7 @@ def replay(search, cases, times, mode):
     r = picker()
     if mode:
         r.press(BTN_START, gap=18)
-    for _ in range(12):
+    for _ in range(13):
         r.press(BTN_LEFT, gap=12)
     for i, case in enumerate(cases):
         r.press(BTN_RIGHT if i else BTN_A, gap=12)
@@ -42,6 +43,8 @@ def replay(search, cases, times, mode):
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
+            elif i>=180:
+                assert cross_record(r,active_slot_base(r),mode,i-180) >> 16 == grade+8
             else:
                 addr = (0xabc+mode*18+i-162 if i>=162 else
                         0x3d4+mode*0x400+i-144 if i>=144 else
@@ -49,11 +52,11 @@ def replay(search, cases, times, mode):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 432 and wrap SELECT within the completed file.
+    # Cold boot on case 450 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x1800))
-    assert r.ram(0x7813,4) == [16,2,179,5]
+    assert r.ram(0x7813,4) == [16,2,197,5]
     screen = nt(r,NT0)
-    assert b'#432' in screen and b'180/432' in screen
+    assert b'#450' in screen and b'198/450' in screen
     r.press(BTN_SEL,gap=12)
     assert b'ALL SOLVED' in nt(r,NT0)
     r.press(BTN_RIGHT,gap=10)
