@@ -15,6 +15,32 @@ def wait_mode(r, target, timeout):
     raise AssertionError((target, r.r("mode"), r.r("attract")))
 
 
+def check_parade(r):
+    # Follow the lead sprite of each mascot for a full trip across
+    # the screen. The old eight-bit clock jumped back at pixel 127.
+    seen = [set() for _ in range(5)]
+    last = None
+    hops = []
+    frames = 512
+    for tick in range(frames):
+        sprites = r.ram(0x240,80)
+        x = sprites[3::16]
+        if last is not None:
+            assert all((a-b)%256 <= 1 for a,b in zip(x,last)), (tick,last,x)
+        for i,pos in enumerate(x):
+            seen[i].add(pos)
+        last = x
+        airborne = [i for i,y in enumerate(sprites[::16]) if y < 183]
+        assert len(airborne) == 1, (tick,airborne)
+        if not hops or hops[-1][0] != airborne[0]:
+            hops.append((airborne[0],tick))
+        r.step()
+    assert all(len(xs) == 256 for xs in seen)
+    for (a,t),(b,u) in zip(hops,hops[1:]):
+        assert b == (a+1)%5 and (t == 0 or u-t == 16), hops
+    return frames
+
+
 def main():
     r = Rom("build/medschool.nes", "build/medschool.labels")
     r.step(0, 40)
@@ -28,7 +54,8 @@ def main():
             # Skip most of the title wait after exercising two natural cycles.
             r.w(r.L["title_idle"], 250)
             r.w(r.L["title_idle"] + 1, 3)
-        delay = wait_mode(r, 2, 1200)
+        elapsed = check_parade(r) if run == 0 else 0
+        delay = elapsed + wait_mode(r, 2, 1200)
         if run < 2:
             assert 960 <= delay < 1100, delay
         r.step(0, 15)

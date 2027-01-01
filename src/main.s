@@ -2021,19 +2021,24 @@ title_parade:
   asl a
   adc tmp2
   sta tmp2
-  lda nmi_count
+  ; Half speed needs nine clock bits for a 256-pixel trip.
+  lda title_idle+1
   lsr a
+  lda title_idle
+  ror a
   clc
   adc tmp2
   sta tmp2
   lda #0
   sta tmp3
   ldx #183
-  lda nmi_count            ; hop when (frame/16) mod 5 == i
+  lda title_idle           ; hop when (frame/16) mod 5 == i
   lsr a
   lsr a
   lsr a
   lsr a
+  clc
+  adc title_idle+1         ; 16 hop slots per page, 16 mod 5 = 1
 @m5:
   cmp #5
   bcc @m
