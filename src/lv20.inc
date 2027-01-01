@@ -40,7 +40,7 @@ lv20_menu_gate:
 lv20_match_gate:
   lda #0
   jsr mmc1_set_bank
-  jmp start_match
+  jmp exhibition_rematch
 
 .segment "BANK2"
 

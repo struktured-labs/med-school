@@ -86,6 +86,62 @@ def preview_tiles(r, slot):
     base = 0x200 + 64 + slot
     return [r.nes[base + 4 * i + 1] for i in range(4)]
 
+def check_auto_rematch():
+    # A spectator leaves the exhibition running. Accelerate only the
+    # result countdown. No START press or trip through setup between sets.
+    deals = {}
+    for picks in ((RANDOM,RANDOM),(2,RANDOM),(RANDOM,4),(3,0)):
+        r = menu(7,mode=3)
+        r.w(0x304,0xA5)
+        r.w(0x302,27)
+        r.w(0x303,37)
+        r.w(CHAR1,picks[0])
+        r.w(CHAR2,picks[1])
+        start(r)
+        seen = [set(),set()]
+        profiles = {}
+        for match in range(6):
+            # At the same round boundary and with no completed moves,
+            # changing the cast must leave both boards and queue alone.
+            if match:
+                deal = tuple(bytes(r.ram(a,128)) for a in (0x310,0x400,0x500))
+                assert deals.setdefault(match,deal) == deal, (picks,match)
+            pair = tuple(r.ram(PICK1,2))
+            assert tuple(r.ram(CHAR1,2)) == picks
+            for side,choice in enumerate(pair):
+                name = f'P{side+1}'
+                assert choice in range(5) and r.r(name+'::avatar') == choice
+                seen[side].add(choice)
+                assert profiles.setdefault(choice,knobs(r,name)) == knobs(r,name)
+            if match == 5:
+                break
+            for wins in range(1,4):
+                r.w(r.L['P1::state'],5)
+                for _ in range(12):
+                    r.step()
+                    if r.r('mstate'):
+                        break
+                assert r.r('mstate') == (2 if wins == 3 else 1)
+                assert r.r('P1::wins') == wins
+                r.w(r.L['mtimer'],198)
+                for _ in range(80):
+                    r.step()
+                    if r.r('mode') == 2 and r.r('mstate') == 0:
+                        break
+                r.step(0,8)
+                assert r.r('mode') == 2 and r.r('mstate') == 0
+                assert r.r('P1::wins') == wins%3
+                if wins<3:
+                    assert tuple(r.ram(PICK1,2)) == pair
+        for side,pick in enumerate(picks):
+            if pick == RANDOM:
+                assert len(seen[side])>1, (picks,seen)
+            else:
+                assert seen[side] == {pick}
+        assert len(set(profiles.values())) == len(profiles)
+    print('PASS exhibition rematches reroll only RANDOM slots between matches')
+
+
 def check_difficulty_profiles():
     # Pair unlike opponents so an offset error or using P1's difficulty for
     # both players cannot pass. Each side sees all 15 profiles.
@@ -153,6 +209,7 @@ def simultaneous_spawn():
 
 
 def main():
+    check_auto_rematch()
     simultaneous_spawn()
     check_difficulty_profiles()
     # 1. cold boot defaults

@@ -1180,7 +1180,9 @@ In human matches the footer names the side one win away from victory.
 At 2–2 it reads LAST ROUND.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
-advance automatically. Press START on either controller during a CPU
+advance automatically. Each RANDOM slot gets a new draw after a match.
+Mascots and their playing styles stay fixed between rounds of that match.
+Press START on either controller during a CPU
 round or match result to return to setup immediately. Each bottle shows who controls it, the starting level and
 its speed above the germ and win counts. JUNK under WINS tells you how
 many loose halves are waiting to fall into your bottle after this turn.

@@ -1634,6 +1634,14 @@ preset_wait_blank:
   bit PPUSTATUS
   rts
 
+.pushseg
+.segment "BANK0"
+; Setup has already rolled its picks. The title preview supplies a
+; curated pair. Only a new automatic exhibition needs another draw.
+exhibition_rematch:
+  jsr cpu_roll_match
+  jmp start_match
+.popseg
 start_match:
   lda #0
   sta P1::wins
