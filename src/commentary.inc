@@ -412,6 +412,11 @@ pc_colors:
   beq @clear                 ; a lock can hold warnings during ST_CHECK
   lda P1::junk_warning,y
   bpl @clear
+  and #$1C                   ; only halves that entered can fall
+  bne :+
+  lda #S_STOPPED
+  bne @moving
+:
   lda #S_FALLING
   bne @moving
 @clear:

@@ -1150,7 +1150,9 @@ round or match result to return to setup immediately. Each bottle shows who cont
 its speed above the germ and win counts. JUNK under WINS tells you how
 many loose halves are waiting to fall into your bottle after this turn.
 While they fall, 2 GOT IN means two halves entered the bottle. Blocked
-columns can reduce the count. A new queued attack takes priority.
+columns can reduce the count. If every target is blocked, the banner reads
+0 GOT IN and the pause chart reads JUNK BLOCKED until the landing check.
+A new queued attack takes priority.
 Both players can use the built-in CPU. Each side with a
 coprocessor window can use its own hardware planner.
 

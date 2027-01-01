@@ -129,7 +129,7 @@ def check_immediate_delivery():
             game.w(0x500+x, 7)
         game.step(0, 4)
         assert [game.nes[0x500+x] for x in cols] == [7]*blocked + game.ram(0x39e, 2)[blocked:]
-        expected = f"{2-blocked} GOT IN".encode() if blocked < 2 else b" "*8
+        expected = f"{2-blocked} GOT IN".encode()
         assert banners(game) == [b" "*8, expected], (blocked,banners(game))
         if not blocked:
             pause(game, p2=True)

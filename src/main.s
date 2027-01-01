@@ -3373,8 +3373,8 @@ vs_banner:
   beq @notice
   lda P1::lines,y
   cmp #2
-  bcs @total
   bcc @blank
+  jmp @total
 @notice:
   cpy #0
   beq :+
@@ -3391,7 +3391,10 @@ vs_banner:
   ; A volley can be sent and delivered on the same tick, with no
   ; queued count ever drawn. Only announce halves that got through.
   and #$1C
-  beq @blank
+  bne :+
+  lda P1::from_lock,y        ; a high lock also holds the warning bits
+  bne @blank
+:
   lsr
   lsr
   ora #'0'

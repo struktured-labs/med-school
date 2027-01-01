@@ -1243,6 +1243,40 @@ def test_quit():
     print("== confirmed exit, cancel, board view and resume on both ports OK")
 
 
+def test_blocked_volley():
+    # Both target columns are full but the spawn lanes are clear.
+    # The queue drains without changing a single board cell.
+    r = boot(2)
+    initial = r.nes.save()
+    for side in (0, 1):
+        r.nes.load(initial)
+        pile = colors(RED)
+        for col in (1, 5):
+            pile.column(col, [BLUE, YELLOW]*8)
+        install(r, side, pile)
+        p = f"P{side+1}::"
+        r.w(r.L[p+"state"], 0)
+        r.w(0x390+side, 2)
+        for i, col in enumerate((1, 5)):
+            r.w(0x392+4*side+i, col)
+            r.w(0x39a+4*side+i, RED)
+        r.step(0, 5)
+        assert r.r(p+"state") == 4 and not r.nes[0x390+side]
+        offset = 0xA4+16*side
+        message = nt(r, NT0)[offset:offset+8]
+        frozen = protected(r)
+        pause(r, p2=bool(side))
+        wait_done(r)
+        label = text(r)[12+6*side]
+        assert (message, label) == (b"0 GOT IN", "JUNK BLOCKED"), (side, message, label)
+        assert not diff(frozen, protected(r))
+        pause(r)
+        r.step(0, 35)
+        assert r.r(p+"state") == 1 and nt(r, NT0)[offset:offset+8] == b" "*8
+        assert r.ram(0x400+256*side,128) == pile.b
+    print("PASS fully blocked junk on both sides, pause, resume and expiry")
+
+
 def test_settling():
     from emu import setup_combo
     # Compare an empty landing lane with a neck-high stack rescued
@@ -1348,6 +1382,7 @@ if __name__ == "__main__":
         test_resume_edges()
         test_shared_resume()
         test_quit()
+        test_blocked_volley()
         test_settling()
         test_soft_reset()
     if failures:
