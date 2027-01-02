@@ -471,7 +471,7 @@ def check_launch_budget():
             else:
                 raise AssertionError(("late launch", stationary, pid+1, dark))
             assert r.r("mode") == 2 and r.nes[0x7815] == pid
-            assert bool(r.nes[0x786F]) == stationary
+            assert bool(r.nes[0xC6]) == stationary
             check_opening_bottle(frame, nt(r, NT0), records[pid]["cells"],
                                  colors, (stationary, pid+1))
         assert len(set(colors.values())) == 3, colors

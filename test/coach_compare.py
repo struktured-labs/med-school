@@ -216,7 +216,7 @@ def main():
         for key, index in ((BTN_LEFT, 0), (BTN_UP, rec["par"])):
             r.nes.load(state)
             page = tap(key)
-            assert r.nes[0x7857] == index and b"CASE REVIEW" in page
+            assert r.nes[0xAE] == index and b"CASE REVIEW" in page
             assert tap(BTN_LEFT) == result
         r.nes.load(state)
         if not rec["targets"][turn] & 128:
@@ -232,7 +232,7 @@ def main():
         label = joiner.join(words[target[i]&3] for i in cells)
         assert hint[22*32+4:22*32+29].rstrip() == label, (pid,label,hint[704:736])
         compare = tap(BTN_RIGHT)
-        assert r.nes[0x7857] == turn+1
+        assert r.nes[0xAE] == turn+1
         assert compare[4*32+5:4*32+26] == f"YOURS    #{pid+1:02}".ljust(16).encode()+b"COACH"
         approach = hint[19*32+4:19*32+29]
         heading = approach if approach.strip() else hint[21*32+4:21*32+29]

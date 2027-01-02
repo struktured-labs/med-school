@@ -156,19 +156,19 @@ def emulate(groups):
                     break
                 r.step()
             r.step(0, 12)
-            actual = list(zip(r.ram(0x7858, len(q)), r.ram(0x7860, len(q))))
+            actual = list(zip(r.ram(0xAF, len(q)), r.ram(0xB7, len(q))))
             assert actual == list(map(tuple, stats)), (i, path, stats, actual)
             if goal == 6 and r.r('gframe')+256*r.nes[r.L["gframe"]+1] > 60*n:
                 assert r.nes[0x781E] == 2
                 late += 1
                 continue
             assert r.ram(0x781E, 2) == [1, 5 if training else timed_grade(r)], (i, path, stats, r.ram(0x7817, 10))
-            assert not r.nes[0x787E] and b"MISSED DROP" not in nt(r, NT0), (i, path)
+            assert not r.nes[0xD5] and b"MISSED DROP" not in nt(r, NT0), (i, path)
             if goal == 9:
                 assert r.nes[0x783E] == sum(l for _, l in stats)
-                assert r.ram(0x7877, len(q)) == [int(l > 0) for _, l in stats]
+                assert r.ram(0xCE, len(q)) == [int(l > 0) for _, l in stats]
             if goal in (5, 7, 8):
-                assert r.ram(0x7877, len(q)) == [1]*len(q), (i, path)
+                assert r.ram(0xCE, len(q)) == [1]*len(q), (i, path)
             if training:
                 assert r.nes[0x7829] == 3
             else:
@@ -195,7 +195,7 @@ def emulate_still(groups):
         for path, stats in wins:
             r.nes.load(start)
             play(r, pid, records[pid], path)
-            actual = list(zip(r.ram(0x7858, len(path)), r.ram(0x7860, len(path))))
+            actual = list(zip(r.ram(0xAF, len(path)), r.ram(0xB7, len(path))))
             assert actual == list(map(tuple, stats)), (i, path, stats, actual)
             assert b"MISSED DROP" not in nt(r, NT0), (i, path)
             assert r.nes[active_slot_base(r)+0xC0+pid] == 0, (i, path)

@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert TRIAGE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert SWEEP_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -90,6 +90,13 @@ ext_active:
 ext_grade_ptr:
   jsr more_slot
   bcc @old
+  cpy #SWEEP_FIRST
+  bcc :+
+  jsr sweep_slot
+  sec
+  sbc #SWEEP_FIRST
+  jmp @grade
+:
   cpy #SPAN_FIRST
   bcc @earlier
   jsr span_slot
@@ -148,38 +155,8 @@ ext_grade_ptr:
 packed_active:
   jsr is_extension
   bcc :+
-  lda sram_active_version
-  cmp #SRAM_EXT_VERSION
+  jsr ext_present
   bcc blank_grades
-  cpy #MORE_FIRST
-  bcc ext_active
-  lda exp_puz_cat
-  cmp #PUZ_PLUS
-  bcc ext_active
-  lda sram_active_version
-  cmp #SRAM_TRIAGE
-  bcs @active
-  cpy #TRIAGE_FIRST
-  bcs blank_grades
-  cmp #SRAM_TURN
-  bcs @active
-  cpy #TURN_FIRST
-  bcs blank_grades
-  cmp #SRAM_SPAN
-  bcs @active
-  cpy #SPAN_FIRST
-  bcs blank_grades
-  cmp #SRAM_FLIP
-  bcs @active
-  cpy #FLIP_FIRST
-  bcs blank_grades
-  cmp #SRAM_COMPACT
-  bcs @active
-  cmp #SRAM_MORE_VERSION
-  bcc blank_grades
-  cpy #THREE_FIRST
-  bcs blank_grades
-@active:
   jmp ext_active
 blank_grades:
   ; Every scanner advances Y from its starting point to the next
@@ -861,38 +838,36 @@ ext_store_grade:
   sta (exp_ui_ptr),y
   rts
 
-ext_high:
-  cpy #MORE_FIRST
-  bcc @old
-  lda exp_puz_cat
-  cmp #PUZ_PLUS
-  bcc @old
-  lda sram_active_version
-  cmp #SRAM_TRIAGE
-  bcs @old
-  cpy #TRIAGE_FIRST
-  bcs @empty
-  cmp #SRAM_TURN
-  bcs @old
-  cpy #TURN_FIRST
-  bcs @empty
-  cmp #SRAM_SPAN
-  bcs @old
-  cpy #SPAN_FIRST
-  bcs @empty
-  cmp #SRAM_FLIP
-  bcs @old
-  cpy #FLIP_FIRST
-  bcs @empty
-  cmp #SRAM_COMPACT
-  bcs @old
-  cmp #SRAM_MORE_VERSION
-  bcc @empty
-  cpy #THREE_FIRST
-  bcs @empty
-@old:
+ ; Return carry if this slot includes the local case. Versions
+; 3 through 9 each append exactly one new file on the PLUS page.
+ext_present:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
+  bcc @done
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @yes
+  txa
+  pha
+  ldx sram_active_version
+  tya
+  cmp @end-SRAM_EXT_VERSION,x
+  pla
+  tax
+  bcs @no
+@yes:
+  sec
+@done:
+  rts
+@no:
+  clc
+  rts
+@end:
+  .byte MORE_FIRST,THREE_FIRST,FLIP_FIRST,SPAN_FIRST
+  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,PLUS_END
+
+ext_high:
+  jsr ext_present
   bcs :+
 @empty:
   lda #0
@@ -964,9 +939,39 @@ span_slot:
   sta exp_ui_ptr
   rts
 
+; The last STILL pair occupies the final two bytes of the v8 page.
+sweep_slot:
+  lda #>SRAM_SWEEP_A
+  sta exp_ui_ptr+1
+  lda exp_ui_ptr
+  bmi :+
+  lda #<SRAM_SWEEP_A
+  rts
+:
+  lda #<SRAM_SWEEP_B
+  rts
 ext_clock:
   jsr more_slot
   bcc @old
+  cpy #SWEEP_FIRST
+  bcc @earlier
+  cpy #PLUS_END-1
+  bne @ordinary
+  lda puz_page
+  beq @ordinary
+  jsr span_slot
+  lda #0
+  sta exp_ui_ptr
+  ldy #254
+  rts
+@ordinary:
+  jsr sweep_slot
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #SWEEP_FIRST
+  jmp @scale
+@earlier:
   cpy #TRIAGE_FIRST
   bcc :+
   jmp triage_clock
@@ -1098,6 +1103,9 @@ ext_save:
 compact_flush:
   lda exp_ui_ptr+1
   cmp #>exp_tmp2
+  bne @done
+  lda exp_ui_ptr
+  cmp #<exp_tmp2
   bne @done
   ldy exp_puz_idx
   lda sram_target

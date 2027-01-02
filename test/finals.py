@@ -92,16 +92,16 @@ def main():
         attempt(r,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
         if i == 0:
-            assert r.ram(0x7860,2) == [0,3]
-            assert r.ram(0x7858,2) == [0,1]
+            assert r.ram(0xB7,2) == [0,3]
+            assert r.ram(0xAF,2) == [0,1]
         if i == 1:
-            assert r.ram(0x7860,2) == [0,3]
-            assert r.ram(0x7858,2) == [0,2]
+            assert r.ram(0xB7,2) == [0,3]
+            assert r.ram(0xAF,2) == [0,2]
         if i == 2:
             assert r.ram(0x781B,2) == [2,3]  # red bridge then both blue stacks
         if i == 3:
             assert r.ram(0x781B,2) == [4,4]
-            assert r.ram(0x7858,2) == [0,4]
+            assert r.ram(0xAF,2) == [0,4]
         times.append(frames(r))
         assert r.ram(active_slot_base(r)+grade,4) == [1,5,len(route),3]
         r.step(0,10)

@@ -1,16 +1,15 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (558 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (684 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
 
 ; Volatile per-case hint state, outside the graduation cutscene work area.
-; Puzzles stop at five drops. The seventh Training snapshot is idle.
-hint_entry  = TRN_LAST
-hint_row    = TRN_LAST+5
-hint_prep   = TRN_LAST+10
+; The final fifteen bytes of the idle player hold the five coach poses.
+hint_entry  = PRESET_WORK+48
+hint_row    = PRESET_WORK+48+5
+hint_prep   = PRESET_WORK+48+10
 hint_high   = $7848     ; orientation of the fifth lock
-hint_target = $7852     ; five anchor cells, high bit for a blocked drop
 hint_turns  = $784C     ; remaining orientations packed low bits first
 hint_turn   = $784D     ; number of consecutive placements matching the route
 
@@ -665,8 +664,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -684,6 +683,7 @@ puz_label:
 @span: .byte "LONG REACH  ",0
 @turn: .byte "LATE TURN   ",0
 @triage: .byte "TRIAGE      ",0
+@sweep: .byte "BIG FINISH  ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1456,6 +1456,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #SWEEP_FIRST
+  bcs @boundarySet
+  ldx #SWEEP_FIRST
   cpy #TRIAGE_FIRST
   bcs @boundarySet
   ldx #TRIAGE_FIRST

@@ -42,6 +42,11 @@ extension_loop:
   beq @commit
   jsr sram_begin_save
   lda $7807
+  cmp #13
+  bne :+
+  jsr sram_sweep_target
+  jmp extension_loop
+:
   cmp #12
   bne :+
   jsr sram_triage_target
@@ -309,8 +314,9 @@ def flip_migration(r, a, total):
 def tail_migration(r, a, total, target):
     """Interrupt promotion from every earlier layout on each physical side."""
     from catalog import fixture
-    addr = {6:0x7da0,7:0x7d40,8:0x7d00}[target]
-    size = 64 if target == 8 else 96
+    addr = {6:0x7da0,7:0x7d40,8:0x7d00,9:0x7850}[target]
+    stride = 88 if target == 9 else 256
+    size = 88 if target == 9 else 64 if target == 8 else 96
     b = 1-a
     profile = fixture(total)
     side = profile[0x1801]
@@ -319,6 +325,8 @@ def tail_migration(r, a, total, target):
     ext = profile[0x1900+512*side:0x1b00+512*side] if version >= 2 else b""
     more = profile[0x1f00+128*side:0x1f80+128*side] if version >= 3 else b""
     span = profile[0x1da0+256*side:0x1e00+256*side] if version == 6 else b""
+    if version == 8:
+        span = profile[0x1d00+256*side:0x1e00+256*side]
     if version == 7:
         span = profile[0x1d40+256*side:0x1e00+256*side]
     write_sram(r,0x7e00-len(span)+256*a,span)
@@ -327,32 +335,32 @@ def tail_migration(r, a, total, target):
     write_sram(r,EXT[a],ext)
     write_sram(r,0x7f00+128*a,more)
     for i in (0,1):
-        write_sram(r,addr+256*i,b"\xa5"*size)
+        write_sram(r,addr+stride*i,b"\xa5"*size)
     for _ in range(2):
         boot(r,a,0x80|(1<<a))
-        command(r,{6:9,7:11,8:12}[target])
+        command(r,{6:9,7:11,8:12,9:13}[target])
         assert read_sram(r,SLOTS[a],3072) == old
         assert read_sram(r,SLOTS[b]+12,4) == bytes(4)
-        assert read_sram(r,addr+256*a,size) == b"\xa5"*size
-        assert read_sram(r,addr+256*b,size) == bytes(size)
+        assert read_sram(r,addr+stride*a,size) == b"\xa5"*size
+        assert read_sram(r,addr+stride*b,size) == bytes(size)
     new = bytes(range(size))
-    write_sram(r,addr+256*b,new)
+    write_sram(r,addr+stride*b,new)
     command(r,3)
     boot(r,b,0x83)
     assert r.nes[SLOTS[b]+4] == target
     if version == target-1:
-        assert read_sram(r,SLOTS[b],3072) == image(0,slot[16:],ext+more+new+span,target)
+        assert read_sram(r,SLOTS[b],3072) == image(0,slot[16:],ext+more+(span+new if target == 9 else new+span),target)
         assert read_sram(r,EXT[b],512) == ext
         assert read_sram(r,0x7f00+128*b,128) == more
     if span:
         assert read_sram(r,0x7e00-len(span)+256*b,len(span)) == span
     for k in (0,17,18,38,53,54,size-2,size-1):
-        r.w(addr+256*b+k,k^1)
+        r.w(addr+stride*b+k,k^1)
         boot(r,a,0x80|(1<<a))
-        r.w(addr+256*b+k,k)
+        r.w(addr+stride*b+k,k)
     boot(r,b,0x83)
     command(r,1)
-    assert read_sram(r,addr+256*a,size) == new
+    assert read_sram(r,addr+stride*a,size) == new
     command(r,3)
     boot(r,a,0x83)
     print(f"PASS v{target} interruption, fallback and clone",a,version)
@@ -385,8 +393,8 @@ def review(r):
             cells = [0]*128
             cells[123] = 1+i//2%3
             boards[0x80+i//2-1] = bytes(cells)
-            r.w(0x7868+i//2,1+offset%8)
-            r.w(0x7870+i//2,1+offset//8)
+            r.w(0xBF+i//2,1+offset%8)
+            r.w(0xC7+i//2,1+offset//8)
             if i == 8:
                 cells[8:10] = [65,51]
             elif i == 10:
@@ -398,18 +406,18 @@ def review(r):
         r.w(0x7806,slot)
         command(r,4)
         command(r,5)
-        assert read_sram(r,0x500,128) == boards[slot]
+        assert read_sram(r,0x700,128) == boards[slot]
     r.w(0x7817,7)
     write_sram(r,0x400,bytes(128))
     for slot, expected in boards.items():
-        write_sram(r,0x500,b'\xff'*128)
+        write_sram(r,0x700,b'\xff'*128)
         r.w(0x7806,slot)
         if slot >= 128:
-            r.w(0x7857,slot-127)
+            r.w(0xAE,slot-127)
             command(r,10)
         else:
             command(r,5)
-        assert read_sram(r,0x500,128) == expected, slot
+        assert read_sram(r,0x700,128) == expected, slot
     assert read_sram(r,EXT[0],1024) == protected[:1024]
     assert read_sram(r,0x7f00,256) == protected[-256:]
     for k in (0,1):
@@ -428,6 +436,8 @@ if __name__ == "__main__":
                 tail_migration(driver(Path(folder)),side,total,7)
             for total in (450,552,576,594,612,630,648):
                 tail_migration(driver(Path(folder)),side,total,8)
+            for total in (450,552,576,594,612,630,648,666):
+                tail_migration(driver(Path(folder)),side,total,9)
             for total in (450,552,576,594):
                 flip_migration(driver(Path(folder)),side,total)
             for version in (1,2,3):

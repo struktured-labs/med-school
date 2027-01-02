@@ -101,7 +101,7 @@ def main():
             for first,last,remaining in ((2,6,121),(1,5,126)):
                 attempt(r,[(first,1),(last,1)])
                 assert r.nes[0x781E] == 2 and frames(r) < limit
-                assert r.ram(0x7860,2) == [1,1] and r.r("P1::vcount") == 1
+                assert r.ram(0xB7,2) == [1,1] and r.r("P1::vcount") == 1
                 assert r.nes[0x400+remaining] & 4
                 assert not r.nes[active_slot_base(r)+grade]
                 r.nes.load(start)
@@ -121,7 +121,7 @@ def main():
                 assert r.nes[0x781E] == 2
                 if lines == 2:
                     assert frames(r) < limit
-                assert r.ram(0x7860,2) == [lines,lines]
+                assert r.ram(0xB7,2) == [lines,lines]
                 assert r.r("P1::vcount") == len(walls)
                 assert all(r.nes[0x478+x] & 4 for x in walls)
                 base = active_slot_base(r)

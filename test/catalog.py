@@ -90,6 +90,16 @@ def triage_clock(r,mode,j,value=None):
     return sum(((r.nes[start+k]>>bit)&1)<<(15-k) for k in range(16))
 
 
+def sweep_clock(r,mode,j,value=None):
+    slot=r.nes[0x7801]
+    pos=0x7850+88*slot+18+36*mode+2*j
+    if mode and j==17:
+        pos=0x7dfe+256*slot
+    if value is not None:
+        write_sram(r,pos,value.to_bytes(2,"big"))
+    return int.from_bytes(read_sram(r,pos,2),"big")
+
+
 def fixture(total=TOTAL):
     r = picker()
     if total > 450:
@@ -231,10 +241,19 @@ def fixture(total=TOTAL):
         r.w(base+8,0x70)
         triage=0x7d00+256*r.nes[0x7801]
         write_sram(r,triage,bytes(64))
-        for k in range(total-648):
+        for k in range(min(total,666)-648):
             for m in (0,1):
                 r.w(triage+k,r.nes[triage+k] | grade(k+648,m) << (4*m))
                 triage_clock(r,m,k,frames(648+k,m)+512)
+    if total>666:
+        r.w(base+4,9)
+        r.w(base+8,0xc8)
+        sweep=0x7850+88*r.nes[0x7801]
+        write_sram(r,sweep,bytes(88))
+        for k in range(total-666):
+            for m in (0,1):
+                r.w(sweep+k,r.nes[sweep+k] | grade(k+666,m) << (4*m))
+                sweep_clock(r,m,k,frames(666+k,m)+512)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return read_sram(r,0x6000,0x2000)
 
@@ -261,7 +280,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-414), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-432), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

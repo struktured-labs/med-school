@@ -220,6 +220,8 @@ ready:
   .include "player.inc"
 .endscope
 
+.assert PRESET_WORK = P2::new, error, "preset work must spare P2 pad history"
+.assert PRESET_WORK+62 = P2::k_sdt, error, "preset scratch escapes P2"
 p2_legal = P2::legal
 p2_hold_warnings = P2::hold_warnings
 

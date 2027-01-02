@@ -171,11 +171,11 @@ review_remove:
   sec
   sbc #9
   tax
-  lda board2,x
+  lda tile1,x
   and #$F0
   pha
   lda #0
-  sta board2,x
+  sta tile1,x
   pla
   beq @done                 ; clipped above the neck
   cmp #$40
@@ -189,7 +189,7 @@ review_remove:
   tax
 @erase:
   lda #0
-  sta board2,x
+  sta tile1,x
 @done:
   rts
 review_previous:
@@ -219,9 +219,9 @@ review_decode:
 :
   cpy #64
   bne @next
-  lda #<board2
+  lda #<tile1
   sta exp_ui_ptr
-  lda #>board2
+  lda #>tile1
   sta exp_ui_ptr+1
   rts
 @cell:
@@ -234,12 +234,12 @@ review_decode:
   bcs @store
   cpx #0
   beq @store
-  ldy board2-1,x
+  ldy tile1-1,x
   cpy #$40
   bcc @store
   ora #$10
 @store:
-  sta board2,x
+  sta tile1,x
   inx
   ldy exp_tmp5
   rts

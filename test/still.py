@@ -96,7 +96,7 @@ def play(r, pid, rec, moves, grade=5, step_lock=False, pause_plan=False):
     grade = timed_grade(r, grade)
     assert b"STILL MODE" in card and b"CASE SOLVED!" in card, (pid, card)
     assert r.ram(0x400, 128) == board and r.ram(0x781E, 2) == [1, grade], pid
-    assert r.nes[0x7817] == len(moves) and not r.nes[0x787E], pid
+    assert r.nes[0x7817] == len(moves) and not r.nes[0xD5], pid
     base = active_slot_base(r)
     assert r.nes[base+0x9C0+pid] == (0x80 | grade), pid
     return low
@@ -150,7 +150,7 @@ def check_ledge_lock():
                 assert [i for i in range(128) if board[i] != locked[i]] == [89,97]
                 hold(key, 8)
                 assert b"CASE SOLVED!" in result(r)
-                assert r.nes[0x7817] == 1 and not r.nes[0x787F]
+                assert r.nes[0x7817] == 1 and not r.nes[0xD6]
                 assert r.nes[active_slot_base(r)+0x9C0+16] == 0x80+timed_grade(r)
     print("PASS case 17 ledges, held DOWN, underhang, lock chords and saved S on both ports")
 
@@ -265,7 +265,7 @@ def check_edges():
             r.step(key if port == 1 else 0, 85, btn2=key if port == 2 else 0)
             assert not r.r("paused") and r.r("P1::state") == 1
             assert pose(r) == (3, 0, 0) and not r.nes[0x7817]
-            assert r.nes[0x787F] == int(key == BTN_START)
+            assert r.nes[0xD6] == int(key == BTN_START)
     print("PASS 70 taps across the throw boundary and held retry/resume on both ports")
 
 
@@ -446,7 +446,7 @@ def check_times():
 
 def check_five_pairs():
     r = picker()
-    for key in [BTN_START]+[BTN_LEFT]*28+[BTN_DOWN,BTN_LEFT,BTN_A]:
+    for key in [BTN_START]+[BTN_LEFT]*29+[BTN_DOWN,BTN_LEFT,BTN_A]:
         r.press(key, gap=18)
     solution = json.loads(Path("test/puzzle_solutions.json").read_text())[210]
     play(r, 210, puzzle_records()[210], solution["solution"], grade=4, pause_plan=True)
@@ -528,12 +528,12 @@ def check_controls():
     r.press(BTN_START, gap=10)
     assert r.r("paused") and not r.r("pc_view")
     r.press(BTN_SEL, gap=16)
-    assert not r.r("paused") and r.nes[0x781D] and not r.nes[0x787F]
+    assert not r.r("paused") and r.nes[0x781D] and not r.nes[0xD6]
     play(r, 0, cases[0], sols[0]["solution"], grade=4)
     # Pulse case 181 accepts a double first. Hold SELECT through the
     # cascade and the next throw to prove it cannot spend both turns.
     r.press(BTN_B, gap=20)
-    for _ in range(29):
+    for _ in range(30):
         r.press(BTN_LEFT, gap=7)
     assert r.nes[0x7815] == 180
     r.press(BTN_A, gap=16)
@@ -549,7 +549,7 @@ def check_controls():
     assert r.nes[0x7817] == 1 and pose(r) == (3, 0, 0) and not r.nes[0x781E]
     r.nes.load(launch)
     play(r, 180, cases[180], [first, second])
-    assert r.ram(0x7858, 2) == [2, 1] and r.ram(0x7877, 2) == [1, 1]
+    assert r.ram(0xAF, 2) == [2, 1] and r.ram(0xCE, 2) == [1, 1]
     print("PASS idle, grounded steps, both pads, retry, cold boot, split grades and reordered win")
 
 
@@ -606,7 +606,7 @@ def check_records():
         assert (b"PUZZLE STILL" if stationary else b"PUZZLE NORMAL") in panel[832:864]
         n = int(stationary)
         assert f"PB {n:02}".encode() in panel[864:896]
-        assert f"SOLVED: {n:02}/666 STREAK: {n:02}".encode() in panel[768:800]
+        assert f"SOLVED: {n:02}/684 STREAK: {n:02}".encode() in panel[768:800]
         assert f"BEST: {n:02}    DAILY: {n}/5".encode() in panel[800:832]
         assert r.ram(0x6000, 0x1800) == saved
 

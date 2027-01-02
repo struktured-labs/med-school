@@ -70,7 +70,8 @@ def sweep(mirror):
         slot = side + (REVISED[i][2] if i in REVISED else 0x280+2*i)
         expected[slot:slot+2] = frames(r).to_bytes(2,'little')
         base = active_slot_base(r)
-        verify_slot(r,base,version=8)
+        verify_slot(r,base,version=9)
+        assert read_sram(r,0x7850+88*r.nes[0x7801],88) == image[0x1850:0x18a8], (mirror,i)
         assert read_sram(r,0x7d00+256*r.nes[0x7801],256) == image[0x1d00:0x1e00], (mirror,i)
         assert read_sram(r,0x7f00+128*r.nes[0x7801],128) == image[0x1f00:0x1f80]
         ext = 0x1900 + 512*r.nes[0x7801]

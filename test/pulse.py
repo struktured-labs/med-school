@@ -44,8 +44,8 @@ def main():
             reverse = route[::-1] if idx==56 else [(0,1),(3,2)]
             play(r,idx,reverse)
             r.step(0,12)
-            assert r.ram(0x781E,2) == [1,5] and r.ram(0x7858,2) == [2,1]
-            assert r.ram(0x7877,2) == [1,1] and not r.nes[0x787E]
+            assert r.ram(0x781E,2) == [1,5] and r.ram(0xAF,2) == [2,1]
+            assert r.ram(0xCE,2) == [1,1] and not r.nes[0xD5]
             assert r.ram(active_slot_base(r)+offset,4) == [1,5,2,3]
             r.nes.load(opening)
             if idx == 57:
@@ -53,7 +53,7 @@ def main():
                 play(r,idx,[(4,3),(0,3)])
                 r.step(0,12)
                 assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
-                assert r.ram(0x7858,2) == [1,2] and r.ram(0x7860,2) == [2,2]
+                assert r.ram(0xAF,2) == [1,2] and r.ram(0xB7,2) == [2,2]
                 assert r.nes[0x783E] == 4
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
@@ -65,7 +65,7 @@ def main():
                 play(r,idx,wrong)
                 r.step(0,12)
                 assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 2
-                assert r.nes[0x783E] == sum(r.ram(0x7860,4))
+                assert r.nes[0x783E] == sum(r.ram(0xB7,4))
                 assert f"LINES: {r.nes[0x783E]:02d}/06".encode() in nt(r,NT0)
                 assert r.ram(0x6000,0x1800) == saved
                 r.nes.load(opening)
@@ -77,10 +77,10 @@ def main():
         play(r,idx,route)
         assert r.nes[0x781E] == 1 and not r.r("P1::vcount")
         target = len(route)*3//2
-        total = sum(r.ram(0x7860,len(route)))
+        total = sum(r.ram(0xB7,len(route)))
         assert r.nes[0x783E] == total >= target
         if idx == 57:
-            assert r.ram(0x7860,2) == [3,2] and r.ram(0x7858,2) == [1,2]
+            assert r.ram(0xB7,2) == [3,2] and r.ram(0xAF,2) == [1,2]
         r.step(0,12)
         assert b"MISSED DROP" not in nt(r,NT0)
         assert f"LINES: {total:02d}/{target:02d}".encode() in nt(r,NT0)

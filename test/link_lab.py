@@ -1,4 +1,6 @@
 """Link Lab from a complete v1 On Call save. Play each near miss and full clear."""
+from drop_review import check_board
+from pause_commentary import nt, NT0
 from training_mode import (Rom, ROM, LAB, BTN_START, BTN_SEL, BTN_RIGHT, BTN_LEFT, enter_picker,
                            active_slot_base, select_lesson, retry_from_result, back_to_picker)
 from fellowship import old_profile, attempt, frames
@@ -146,8 +148,9 @@ def main():
             r.press(button, gap=10)
             assert r.nes[0x7811] == 3 and r.nes[0x782F] == page
             if page == 2:
-                source = 0x500 if r.nes[0x7817] >= 2 else 0x580
-                assert r.ram(source,128) == opening, (i,source)
+                screen = nt(r, NT0)
+                check_board(screen, 4, opening)
+                check_board(screen, 20, final)
             assert r.ram(0x400,128) == final
             assert r.ram(0x7817,9) == stats
             assert r.ram(0x6000,0x1800) == saved

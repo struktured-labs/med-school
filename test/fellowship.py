@@ -151,12 +151,12 @@ def main():
             assert b"CELLS LEFT: 03" in nt(r,NT0)
             assert b"GERMS CLEARED" in nt(r,NT0)[11*32:12*32]
         if idx == 17:
-            assert r.ram(0x7860,2) == [2,1] and r.ram(0x7877,2) == [1,255]
+            assert r.ram(0xB7,2) == [2,1] and r.ram(0xCE,2) == [1,255]
             assert r.nes[0x783E] == 1
         if idx == 21:
             # The upright blue finish clears the last germ in one wave.
             assert r.r("P1::vcount") == 0
-            assert r.ram(0x7858,2) == [2,1] and r.nes[0x783E] == 1
+            assert r.ram(0xAF,2) == [2,1] and r.nes[0x783E] == 1
             retry_from_result(r)
             # On the right, an immediate cascade scores a relay point
             # but leaves both germs and the yellow cap over blue.
@@ -168,7 +168,7 @@ def main():
             assert r.nes[0x781E] == 2 and r.r("P1::vcount")
         if idx == 20:
             # Clearing both left rows cannot rescue a drop onto the right roof.
-            assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [2,0]
+            assert r.r("P1::vcount") == 1 and r.ram(0xB7,2) == [2,0]
             retry_from_result(r)
             # Turn flat at the floor instead. It makes a real match but
             # leaves the upper row behind, even after a good second tuck.
@@ -178,7 +178,7 @@ def main():
             play_route(r, r.ram(0x400, 128), (4, 14, 0))
             attempt(r, [])
             assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
-            assert r.ram(0x7860,2) == [1,1]
+            assert r.ram(0xB7,2) == [1,1]
         if idx in (16, 17, 18, 22):
             assert r.r("P1::vcount") == 0  # clearing germs alone is insufficient
         if idx in (18, 22):
@@ -193,12 +193,12 @@ def main():
             # stays one row too high for the wall finish.
             attempt(r, [(4,1),(7,1)])
             assert frames(r) < 240 and r.nes[0x781E] == 2
-            assert r.r("P1::vcount") == 1 and r.ram(0x7860,2) == [1,0]
+            assert r.r("P1::vcount") == 1 and r.ram(0xB7,2) == [1,0]
             assert r.nes[0x400+9*8+4] == 0x33
             retry_from_result(r)
         attempt(r, good)
         if idx == 18:
-            assert r.ram(0x7860,2) == [2,1]
+            assert r.ram(0xB7,2) == [2,1]
             assert not r.nes[0x400+9*8+4] and not r.nes[0x400+10*8+4]
         print("Pass", idx+1, r.nes[0x781E], r.r("P1::vcount"), frames(r))
         assert r.nes[0x781E] == 1 and r.r("P1::vcount") == 0
@@ -210,9 +210,9 @@ def main():
         if idx == 16:
             assert not any(r.ram(0x400, 128))
         if idx == 17:
-            assert r.ram(0x7858,2) == r.ram(0x7860,2) == [2,2]
+            assert r.ram(0xAF,2) == r.ram(0xB7,2) == [2,2]
         if idx == 21:
-            assert r.ram(0x7858,2) == [2,2] and r.ram(0x7860,2) == [3,2]
+            assert r.ram(0xAF,2) == [2,2] and r.ram(0xB7,2) == [3,2]
         if idx in (17, 21):
             assert r.nes[0x783E] == 2
         if idx == 23:
@@ -263,7 +263,7 @@ def main():
             assert not r.r("paused")
         attempt(r, good)
         if step == 2:
-            assert r.ram(0x7860,2) == [2,1]
+            assert r.ram(0xB7,2) == [2,1]
             assert not r.nes[0x400+9*8+4] and not r.nes[0x400+10*8+4]
         assert r.nes[0x781F] == 5 and r.nes[0x7829] == 3, step
     retry_from_result(r)

@@ -56,7 +56,8 @@ def verify():
     cases += json.loads(Path("test/span_cases.json").read_text())
     cases += json.loads(Path("test/turn_cases.json").read_text())
     cases += json.loads(Path("test/triage_cases.json").read_text())
-    assert len(cases) == 414
+    cases += json.loads(Path("test/sweep_cases.json").read_text())
+    assert len(cases) == 432
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -136,7 +137,18 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 396:
+        if i >= 414:
+            # Different opening columns can leave different numbers
+            # of germs for the last drop. Neither approach is required.
+            def left(route):
+                c = b
+                for p, pose in zip(q, route[:-1]):
+                    c = gp.lock_capsule(c, p, *pose)[0]
+                return gp.count_viruses(c)
+            coach = case["route"]
+            assert sum(map(bool, b)) >= 40
+            assert any(r[0][0] != coach[0][0] and left(r) != left(coach) for r in wins), i
+        elif i >= 396:
             def killed(route):
                 after = gp.lock_capsule(b,q[0],*route[0])[0]
                 return {k for k,v in enumerate(b) if v&4 and not after[k]&4}

@@ -1,6 +1,6 @@
 ; =====================================================================
 ;  Phase 1 Expansion State & Persistent SRAM Layout
-;  Volatile working state lives in SRAM $7810-$78FF (zero internal RAM!).
+;  Volatile working state lives in SRAM $7810-$784F and the idle second player.
 ;  Persistent save data lives inside the active dual-slot SRAM payload
 ;  at (sram_slot_ptr) + $10 .. +$BFF (atomic CRC-16 via sram_begin/commit).
 ; =====================================================================
@@ -43,7 +43,7 @@ GR_B    = 3
 GR_A    = 4
 GR_S    = 5
 
-; --- Volatile Expansion RAM ($7810-$787F)
+; --- Volatile Expansion RAM ($7810-$784F, $A7-$E5)
 exp_mode        = $7810  ; 0 normal, 1 training, 2 puzzle
 exp_screen      = $7811  ; ESCR_*
 exp_lesson      = $7812  ; 0..84
@@ -104,7 +104,7 @@ SV_VS_WINS      = $17    ; 1B VS CPU total match wins
 SV_FALL         = $1A    ; zero NORMAL or STILL_PAGE
 STILL_PAGE      = 9      ; +$910 profile, +$9C0 grades
 STILL_TRIED     = 11     ; +$B00 attempted cases
-puz_page        = $786F  ; gap after seven drop columns
+puz_page        = $C6  ; gap after seven drop columns
 .assert STILL_TRIED*$100 + PUZ_COUNT <= SRAM_SLOT_SIZE, error, "STILL history exceeds slot"
 ; Both attempted tables retain 0 unseen and 1 attempted without time.
 ; Values 2..236 encode the high byte of a best time in frames plus 2.
@@ -179,28 +179,28 @@ SV_TRN_TIME = $280
 .assert SV_TRN_BASE + $100 + 64*4 <= SV_TRN_TIME, error, "grade and time tables overlap"
 ; The revised-clock table checks its upper bound in exp_trampolines.inc.
 trn_best     = $784E ; [2] time to beat when this attempt started
-trn_race     = $7850 ; voluntary strict time goal
-trn_faster   = $7851 ; 1 new best, $FF missed the race time
+trn_race     = $A7 ; voluntary strict time goal
+trn_faster   = $A8 ; 1 new best, $FF missed the race time
 ; The save pages are persistent. Review reuses idle internal buffers.
 ; See review_address for the remaining locations.
-trn_step    = $7857      ; zero for overview, otherwise one-based drop
-trn_waves   = $7858      ; [7]
-trn_lines   = $7860      ; [7]
-review_final = $7867     ; result card ends a path, lesson list or Daily Dose
-trn_col     = $7868      ; [7]
-trn_row     = $7870      ; [7]
-trn_credit  = $7877      ; [7] 0 no per-drop goal, 1 hit, $FF miss
-first_miss   = $787E     ; first drop missing a per-drop goal, one-based
-puz_pauses  = $787F     ; current attempt only, outside both save slots
-TRN_LAST    = $7880
+trn_step    = $AE      ; zero for overview, otherwise one-based drop
+trn_waves   = $AF      ; [7]
+trn_lines   = $B7      ; [7]
+review_final = $BE     ; result card ends a path, lesson list or Daily Dose
+trn_col     = $BF      ; [7]
+trn_row     = $C7      ; [7]
+trn_credit  = $CE      ; [7] 0 no per-drop goal, 1 hit, $FF miss
+first_miss   = $D5     ; first drop missing a per-drop goal, one-based
+puz_pauses  = $D6     ; current attempt only, outside both save slots
+TRN_LAST    = $0500     ; idle second board, decoded into tile1 at results
 TRN_HISTORY = PL_EM
-.assert TRN_LAST + 128 = $7900, error, "review overlaps save reserve"
+PRESET_WORK = $A7       ; P2::new through P2::k_sdt, only during presets
 .assert TRN_HISTORY + 128 = $0180, error, "preset planner overlay"
 
 ; Mirror drills use a second copy of the Training fields in the
 ; reserved zero-filled part of each version 1 CRC slot.
 TRN_MIRROR_PAGE = 4
-trn_mirror = $785F ; 0 regular, 4 mirrored
+trn_mirror = $B6 ; 0 regular, 4 mirrored
 .assert $400 + $3D4 <= SRAM_SLOT_SIZE, error, "mirror grades outside slot"
 
 PUZ_FIELD = 16
@@ -212,8 +212,8 @@ FIELD_COUNT = 252
 ; A second expansion page reuses local indices for cases 505 and up.
 ; The file selector distinguishes the pages. Old IDs never change.
 PUZ_PLUS = PUZ_FIELD+1
-PLUS_FIRST = 90
-PLUS_COUNT = 9*FIELD_SET
+PLUS_FIRST = 72
+PLUS_COUNT = 10*FIELD_SET
 PLUS_END = PLUS_FIRST+PLUS_COUNT
 PLUS_BIAS = FIELD_COUNT-PLUS_FIRST
 MORE_FIRST = PLUS_FIRST+3*FIELD_SET
@@ -222,6 +222,7 @@ FLIP_FIRST = THREE_FIRST+FIELD_SET
 SPAN_FIRST = FLIP_FIRST+FIELD_SET
 TURN_FIRST = SPAN_FIRST+FIELD_SET
 TRIAGE_FIRST = TURN_FIRST+FIELD_SET
+SWEEP_FIRST = TRIAGE_FIRST+FIELD_SET
 PLUS_MARK = FIELD_COUNT+1
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"
@@ -251,3 +252,4 @@ LATE_END = $1BC
 .assert LATE_LOW + 2*FIELD_SET - 4 = $B00, error, "late times collide"
 .assert LATE_HIGH + FIELD_SET <= $415, error, "mirror header"
 .assert LATE_STILL_HIGH + FIELD_SET <= $910, error, "still header"
+hint_target = $A9     ; five anchor cells, high bit for a blocked drop

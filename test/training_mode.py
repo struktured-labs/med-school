@@ -223,7 +223,7 @@ def check_picker_edges():
     # A still works on the study card when the two directions cancel.
     r.step(BTN_UP | BTN_A, 2, btn2=BTN_DOWN)
     wait_for_play(r)
-    assert r.nes[0x785F] == 0
+    assert r.nes[0xB6] == 0
 
 
 def check_picker_release():
@@ -370,12 +370,12 @@ def main():
     # Taking the exposed yellow row immediately spends the second
     # wave. Follow with the intended blue bridge and red trigger.
     steer_and_drop(r, target_x=2, target_o=3)
-    assert r.r("P1::vcount") == 4 and r.nes[0x7858] == 1
+    assert r.r("P1::vcount") == 4 and r.nes[0xAF] == 1
     steer_and_drop(r, target_x=5, target_o=0)
     steer_and_drop(r, target_x=1, target_o=1)
     r.step(0,12)
     assert not r.r("P1::vcount")
-    assert r.ram(0x7858,3) == [1,1,1] and r.ram(0x7860,3) == [1,2,1]
+    assert r.ram(0xAF,3) == [1,1,1] and r.ram(0xB7,3) == [1,2,1]
     assert b"GERMS CLEARED" in nt(r,NT0) and b"BEST CHAIN: 01/03" in nt(r,NT0)
     assert not r.nes[active_slot_base(r)+0x80+7*4]
     assert on_result(r) and r.nes[0x781E] == 2, f"triggering before staging should fail 3x lesson, res={r.nes[0x781E]} waves={r.nes[0x781B]}"
@@ -386,8 +386,8 @@ def main():
     assert r.r("mode") == 2, "staging capsule 2 should not end the drill"
     steer_and_drop(r, target_x=1, target_o=1)   # trigger
     assert on_result(r) and r.nes[0x781E] == 1, f"staged 3x combo should PASS, res={r.nes[0x781E]} waves={r.nes[0x781B]} vc={r.r('P1::vcount')}"
-    assert r.ram(0x7858,3) == [0,0,3]
-    assert r.ram(0x7860,3) == [0,0,4]
+    assert r.ram(0xAF,3) == [0,0,3]
+    assert r.ram(0xB7,3) == [0,0,4]
     assert r.ram(0x781B,2) == [3,4]
     assert r.r("P1::vcount") == 0
     print(f"OK  Lesson 8 (Build a 3x Combo) staged setup PASSED: max_chain={r.nes[0x781B]}; early trigger failed")
@@ -441,16 +441,16 @@ def main():
         r.step(0, 12)
         assert on_result(r) and r.nes[0x781E] == 2, (idx, r.r("mode"), r.nes[0x781E])
         if idx == 9:
-            assert r.ram(0x7860,2) == [2,1]
+            assert r.ram(0xB7,2) == [2,1]
             assert r.r("P1::vcount") == 1 and r.nes[0x400+11*8+1] == 5
         if idx == 10:
             # The exposed end also completes the row, but the germ
             # below the former yellow cap remains at the bottom.
-            assert r.ram(0x7860,2) == [1,1]
+            assert r.ram(0xB7,2) == [1,1]
             assert r.r("P1::vcount") == 1 and r.nes[0x47E] == 5
             assert b"GERMS LEFT: 01" in nt(r,NT0)
         if idx == 11:
-            assert r.ram(0x7860,2) == [2,0] and r.r("P1::vcount") == 2
+            assert r.ram(0xB7,2) == [2,0] and r.r("P1::vcount") == 2
             assert r.nes[0x400+12*8+1] == 0x43 and r.nes[0x400+11*8+4] == 0x33
         if idx == 13:
             assert r.r("P1::vcount") == 1 and r.nes[0x781B] == 1
@@ -459,14 +459,14 @@ def main():
         if idx == 15:
             # The flat yellow releases blue but covers it. The right
             # wall leaves it hanging. Neither lets wave three fire.
-            assert r.ram(0x7858,4) == [1,0,0,2] and r.r("P1::vcount") == 1
+            assert r.ram(0xAF,4) == [1,0,0,2] and r.r("P1::vcount") == 1
             assert first_after(r)[12*8+1] == 2
         retry_from_result(r)
         if idx == 15:
             for move in [(7,1)] + solution[1:]:
                 play(r, *move)
             assert on_result(r) and r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
-            assert r.ram(0x7858,4) == [1,0,0,2]
+            assert r.ram(0xAF,4) == [1,0,0,2]
             assert first_after(r)[11*8+1] == 0x33
             retry_from_result(r)
         if idx == 14:
@@ -483,17 +483,17 @@ def main():
         assert r.r("P1::vcount") == 0 and r.nes[0x7817] == len(solution)
         assert r.nes[0x781F] == 4 and r.nes[0x7829] == 2
         if idx == 15:
-            assert r.ram(0x7858,4) == [1,0,0,3]
+            assert r.ram(0xAF,4) == [1,0,0,3]
             assert first_after(r)[12*8+1] == 0 and first_after(r)[13*8+1] == 3
         if idx in (9,10,11):
             expected_lines = {9:[2,2], 10:[1,2], 11:[2,1]}
-            assert r.ram(0x7860,2) == expected_lines[idx], idx
+            assert r.ram(0xB7,2) == expected_lines[idx], idx
         if idx == 11:
             # The first resolved snapshot now has a two-wide gap.
             assert first_after(r)[13*8:13*8+6] == [7,3,0,0,3,7]
             assert r.ram(0x400+13*8,6) == [0]*6
         if idx == 9:
-            assert r.ram(0x7870,2) == [9,9]
+            assert r.ram(0xC7,2) == [9,9]
             # The first clear leaves the two-wide shaft open. Drop
             # through it and slide twice to match from underneath.
             retry_from_result(r)
@@ -501,8 +501,8 @@ def main():
             play(r,3,0,1,12)
             r.step(0,12)
             assert on_result(r) and r.nes[0x781E] == 1
-            assert r.ram(0x7860,2) == [2,2]
-            assert r.ram(0x7870,2) == [9,13] and r.nes[0x7869] == 4
+            assert r.ram(0xB7,2) == [2,2]
+            assert r.ram(0xC7,2) == [9,13] and r.nes[0xC0] == 4
         print(f"OK  Lesson {idx+1} failed then passed")
     assert r.nes[0x781B] >= 3
 

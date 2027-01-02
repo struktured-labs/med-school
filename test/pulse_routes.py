@@ -81,9 +81,9 @@ def replay(search, mode, source, routes):
             n = len(queue)
             patterns[case, tuple(waves)] += 1
             assert not gp.count_viruses(before) and r.ram(0x400, 128) == before
-            assert r.ram(0x7858, n) == waves and r.ram(0x7860, n) == lines
-            assert r.ram(0x7877, n) == [int(x > 0) for x in lines]
-            assert b"MISSED" not in card and not r.nes[0x787e]
+            assert r.ram(0xAF, n) == waves and r.ram(0xB7, n) == lines
+            assert r.ram(0xCE, n) == [int(x > 0) for x in lines]
+            assert b"MISSED" not in card and not r.nes[0xD5]
             assert f"TOTAL LINES:  {sum(lines):02d}/{n*3//2:02d}".encode() in card
             assert r.ram(0x781e, 2) == [1, timed_grade(r)], (case, mode, path)
             assert r.nes[active_slot_base(r)+0xc0+mode*0x900+index] == 128+timed_grade(r)

@@ -145,6 +145,8 @@ def check_drill(idx, route, result, missed=None):
     for i,value in enumerate(guard):
         r.w(0x7f00+i,value)
         r.w(0x7d00+i,value)
+        if i < 176:
+            r.w(0x7850+i,value)
         r.w(0x7e00+i,value^255)
     # Leave a 24-byte red zone between the last split snapshot and
     # the live stack. Detect a deep call even if its pixels look right.
@@ -244,6 +246,7 @@ def check_drill(idx, route, result, missed=None):
     assert r.ram(0x7f00,256) == guard
     assert r.ram(0x188,24) == guard[:24]
     assert r.ram(0x7d00,256) == guard
+    assert r.ram(0x7850,176) == guard[:176]
     assert r.ram(0x7e00,256) == [v^255 for v in guard]
     print("OK drop review",idx+1,result)
 
@@ -258,10 +261,12 @@ def check_case(pid, miss, late=False):
     guard = [(i*53+17)&255 for i in range(512)]
     for i,value in enumerate(guard):
         r.w(0x7d00+i,value)
+        if i < 176:
+            r.w(0x7850+i,value)
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(39-pid//18):
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(40-pid//18):
         tap(btn)
     if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
@@ -292,7 +297,7 @@ def check_case(pid, miss, late=False):
     for i,v in rec["cells"]:
         board[i] = v
     if miss:
-        assert f"TOTAL LINES:  {sum(r.ram(0x7860,2)):02d}/03".encode() in score
+        assert f"TOTAL LINES:  {sum(r.ram(0xB7,2)):02d}/03".encode() in score
         assert r.r("P1::vcount") and b"GERMS LEFT" in score
         hint = tap(BTN_RIGHT)
         assert b"MOVE 1 COL 1 ROW 13" in hint and tap(BTN_DOWN) == hint
@@ -311,7 +316,7 @@ def check_case(pid, miss, late=False):
         check_board(screen,4,locked)
         board,waves,lines = gp.settle_board(locked)
         check_board(screen,20,board)
-        check_credit(screen,rec["obj"],turn,waves,lines,r.ram(0x7858,rec["par"]))
+        check_credit(screen,rec["obj"],turn,waves,lines,r.ram(0xAF,rec["par"]))
         assert f"WAVE{waves:2d}".encode() in screen
     assert tap(BTN_DOWN) == overview
     assert tap(BTN_UP) == screen
@@ -326,6 +331,7 @@ def check_case(pid, miss, late=False):
         assert b"MOVE 1 COL 1 ROW 13" in tap(BTN_RIGHT)
     assert saved == r.ram(0x6000,0x1800)
     assert r.ram(0x7d00,512) == guard
+    assert r.ram(0x7850,176) == guard[:176]
     tap(BTN_A)
     wait_for_play(r)
     assert r.nes[0x7815] == (pid if miss else pid//6*6+(pid+1)%6)
@@ -346,7 +352,7 @@ def check_blocked_spawn():
             select_lesson(r,14)
         else:
             to_menu(r)
-            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*28+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*29+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
                 r.press(key,hold=2,gap=16)
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)

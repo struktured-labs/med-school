@@ -25,7 +25,7 @@ ROBOT_FRAMES = [tuple(map(int, line.split()))
 
 def timed_grade(r, grade=5):
     ticks = r.r("gframe") + 256*r.r("gframe", 1)
-    robot = ROBOT_FRAMES[r.nes[0x7815]][bool(r.nes[0x786f])]
+    robot = ROBOT_FRAMES[r.nes[0x7815]][bool(r.nes[0xC6])]
     return grade + int(grade == 5 and ticks*9 <= 10*robot)
 
 
@@ -710,8 +710,8 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     # including tucked anchors, preview pill and fifth orientation.
     par = rec["par"]
     assert r.ram(0x311, 127) == rec["queue"] + [rec["queue"][-1]] * (126-par), pid
-    assert r.ram(0x7852, par) == rec["targets"], pid
-    assert list(map(bool,r.ram(0x788A,par))) == list(map(bool,rec["approaches"])), pid
+    assert r.ram(0xA9, par) == rec["targets"], pid
+    assert list(map(bool,r.ram(0xE1,par))) == list(map(bool,rec["approaches"])), pid
     rotation_bits = r.nes[0x784C] | r.nes[0x7848] << 8
     assert rotation_bits & ((1 << (2*par))-1) == rec["turns"], pid
     assert r.r("P1::speed") == rec["speed"]
@@ -746,9 +746,9 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
             if gp.is_straight_drop_reachable(board,x,y,entry_turn):
                 earlier = []
             assert rec["approaches"][index] == earlier, (pid,index,earlier)
-            entry = r.nes[0x7880+index]
+            entry = r.nes[0xD7+index]
             assert entry % 8 == x, (pid,index,taps)
-            assert r.nes[0x7885+index] == (0 if y == move[1] else y+1), (pid,index)
+            assert r.nes[0xDC+index] == (0 if y == move[1] else y+1), (pid,index)
             assert cue_line(taps,move)[6:] == rec["endings"][entry//8], (pid,index,taps)
         board, _, _ = gp.lock_capsule(board, pill, *move)
     # Mode and screen are separate stores. A frame can end between
@@ -767,12 +767,12 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     if expect_pass and rec["obj"] in (gp.OBJ_SEND, gp.OBJ_RELAY):
         assert r.nes[0x783E] == rec["par"], pid
     if rec["obj"] == gp.OBJ_PULSE:
-        assert r.nes[0x783E] == sum(r.ram(0x7860, rec["par"])), pid
+        assert r.nes[0x783E] == sum(r.ram(0xB7, rec["par"])), pid
     if expect_pass and pid == 26:
-        assert r.ram(0x7858,2) == [0,2] and r.ram(0x7860,2) == [0,3]
+        assert r.ram(0xAF,2) == [0,2] and r.ram(0xB7,2) == [0,3]
     if expect_pass and pid == 204:
-        assert not any(board) and r.ram(0x7858,3) == [2,2,2]
-        assert r.ram(0x7860,3) == [4,3,3]
+        assert not any(board) and r.ram(0xAF,3) == [2,2,2]
+        assert r.ram(0xB7,3) == [4,3,3]
     if expect_pass and pid in (205,207) and matched is None:
         assert not any(board) and r.ram(0x781B,2) == [2,3]
     if expect_pass and 211 <= pid <= 215:
@@ -781,18 +781,18 @@ def solve_active(r, pid, rec, solution, *, expect_pass=True, matched=None):
     if expect_pass and pid in (64,208):
         assert r.ram(0x781B,2) == ([2,2] if pid == 64 else [2,4])
     if expect_pass and matched is None and pid in (84,85):
-        assert r.ram(0x7860,3) == ([2,1,2] if pid == 84 else [2,2,2])
-        assert r.ram(0x7858,3) == ([1,1,1] if pid == 84 else [1,1,2])
+        assert r.ram(0xB7,3) == ([2,1,2] if pid == 84 else [2,2,2])
+        assert r.ram(0xAF,3) == ([1,1,1] if pid == 84 else [1,1,2])
     if expect_pass and pid == 79:
-        assert r.ram(0x7860,2) == [2,2] and r.ram(0x7858,2) == [1,1]
+        assert r.ram(0xB7,2) == [2,2] and r.ram(0xAF,2) == [1,1]
     if expect_pass and pid == 86:
-        assert r.ram(0x7858,3) == [1,1,2] and r.ram(0x781B,2) == [2,2]
+        assert r.ram(0xAF,3) == [1,1,2] and r.ram(0x781B,2) == [2,2]
     if expect_pass and pid in (81,83):
         assert r.ram(0x781B,2) == ([1,2] if pid == 81 else [2,2])
     if expect_pass and pid in (8,9,11):
         assert r.ram(0x781B,2) == [2, 3 if pid == 11 else 2]
     if expect_pass and pid in (8,47,78):
-        assert r.ram(0x7858,rec["par"]) == {8:[2],47:[0,2],78:[1,2]}[pid], pid
+        assert r.ram(0xAF,rec["par"]) == {8:[2],47:[0,2],78:[1,2]}[pid], pid
     if expect_pass and pid in (36,37,38,39):
         assert r.ram(0x781B,2) == {36:[2,2], 37:[2,2], 38:[2,3], 39:[3,3]}[pid], pid
     if expect_pass and 12 <= pid <= 17:
@@ -958,7 +958,7 @@ def replay_buckets(recs, sols):
                 # as the win but leaves the germ under the overhang.
                 miss = [(3,2,2),(2,5,0)]
                 solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
-                assert r.ram(0x7860,2) == [2,2] and r.r("P1::vcount") == 1
+                assert r.ram(0xB7,2) == [2,2] and r.r("P1::vcount") == 1
                 assert r.nes[0x784D] == 1
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 for row in (20,25):
@@ -978,7 +978,7 @@ def replay_buckets(recs, sols):
                         [(3,2,2),(3,5,0),(7,6,3)])
                 solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
                 assert r.r("P1::vcount") == (2 if pid == 84 else 1)
-                assert r.ram(0x7858,3) == [1,1,2]
+                assert r.ram(0xAF,3) == [1,1,2]
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
                 if pid == 84:
@@ -986,7 +986,7 @@ def replay_buckets(recs, sols):
                     # last half drops through it to close the third line.
                     alt = [(3,2,2),(4,5,0),(4,4,3)]
                     solve_active(r,pid,recs[pid],{"solution":alt},matched=1)
-                    assert r.ram(0x7860,3) == [2,0,3]
+                    assert r.ram(0xB7,3) == [2,0,3]
                     tap(BTN_SEL)
             if pid in (34,35,87):
                 # A center flip no longer solves either combo. Even after
@@ -1051,7 +1051,7 @@ def replay_buckets(recs, sols):
                 steer_and_drop(r,0,0)
                 r.step(0,8)
                 assert r.r("P1::vcount") == 1 and r.r("P1::score") > 0
-                assert r.ram(0x469,4) == [0]*4 and r.nes[0x7858] == 2
+                assert r.ram(0x469,4) == [0]*4 and r.nes[0xAF] == 2
                 tap(BTN_SEL)
                 assert r.ram(r.L["P1::score"],3) == [0,0,0]
                 assert r.ram(0x400,128) == opening and r.r("P1::vcount") == 2
@@ -1060,7 +1060,7 @@ def replay_buckets(recs, sols):
                 steer_and_drop(r,0,1)
                 r.step(0,8)
                 assert r.r("P1::vcount") == 1 and r.r("P1::score") > 0
-                assert r.ram(0x46A,2) == [0x43,0x33] and r.nes[0x7858] == 1
+                assert r.ram(0x46A,2) == [0x43,0x33] and r.nes[0xAF] == 1
                 steer_and_drop(r,3,1)
                 r.step(0,12)
                 assert r.nes[0x781E] == 2 and r.r("P1::vcount") == 1
@@ -1096,8 +1096,8 @@ def replay_buckets(recs, sols):
                          181:[(0,11,2),(5,12,2)],185:[(1,11,0),(3,15,0)]}[pid]
                 solve_active(r,pid,recs[pid],{"solution":moves},matched=0)
                 r.step(0,12)
-                assert r.ram(0x7858,2) == [2,1] and r.ram(0x7877,2) == [1,1]
-                assert not r.nes[0x787E] and b"MISSED" not in nt(r,NT0)
+                assert r.ram(0xAF,2) == [2,1] and r.ram(0xCE,2) == [1,1]
+                assert not r.nes[0xD5] and b"MISSED" not in nt(r,NT0)
                 assert r.nes[0x781F] == timed_grade(r) and r.nes[active_slot_base(r)+0xC0+pid] == 0x80+timed_grade(r)
                 tap(BTN_LEFT)
                 for _ in range(2):
@@ -1109,7 +1109,7 @@ def replay_buckets(recs, sols):
                 # tower nor the low side row after a correct opening.
                 moves = [(3,2,2),(3,5,0)]
                 solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
-                assert r.r("P1::vcount") == 2 and r.ram(0x7860,2) == [2,0]
+                assert r.r("P1::vcount") == 2 and r.ram(0xB7,2) == [2,0]
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid == 106:
@@ -1117,7 +1117,7 @@ def replay_buckets(recs, sols):
                 # germs under the lip despite having met the double goal.
                 moves = [(4,8,2),(4,11,1),(4,13,1),(4,15,3)]
                 solve_active(r,pid,recs[pid],{"solution":moves},expect_pass=False)
-                assert r.r("P1::vcount") == 2 and r.ram(0x7860,4) == [2,1,2,1]
+                assert r.r("P1::vcount") == 2 and r.ram(0xB7,4) == [2,1,2,1]
                 assert r.nes[0x784D] == 3 and not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
             if pid in OTHER_PLANS:
@@ -1127,9 +1127,9 @@ def replay_buckets(recs, sols):
                     assert r.nes[0x781F] == timed_grade(r) and not r.r("P1::vcount")
                     assert r.nes[active_slot_base(r)+0xC0+pid] == 0x80+timed_grade(r)
                     if pid == 144:
-                        assert r.ram(0x7858,2) == [2,3] and r.ram(0x7860,2) == [2,4]
+                        assert r.ram(0xAF,2) == [2,3] and r.ram(0xB7,2) == [2,4]
                     if pid == 219:
-                        assert r.ram(0x7858,2) == [0,3]
+                        assert r.ram(0xAF,2) == [0,3]
                     r.nes.load(start)
             if pid in traps:
                 if pid == 26:
@@ -1155,7 +1155,7 @@ def replay_buckets(recs, sols):
                     # Clearing one crossing leaves the floor entry blocked.
                     assert r.ram(0x781B,2) == [1,2]
                 if pid in (127,129,131):
-                    assert r.ram(0x7877,2) == [0xff,1]
+                    assert r.ram(0xCE,2) == [0xff,1]
                     assert b"2L+ DROPS:    01/02" in nt(r,NT0)
                 if pid in (114,115,118,119):
                     chain = 4 if pid < 116 else 2
@@ -1258,7 +1258,7 @@ def replay_buckets(recs, sols):
                 miss = [(3,6,3),(0,9,1),(7,6,3)]
                 solve_active(r,pid,recs[pid],{"solution":miss},expect_pass=False)
                 r.step(0,12)
-                assert r.ram(0x7860,3) == [2,3,0] and r.r("P1::vcount") == 9
+                assert r.ram(0xB7,3) == [2,3,0] and r.r("P1::vcount") == 9
                 assert b"CELLS LEFT:   18/00" in nt(r,NT0)
                 assert not r.nes[active_slot_base(r)+0xC0+pid]
                 tap(BTN_SEL)
@@ -1537,6 +1537,8 @@ def main():
         r.press(BTN_RIGHT, gap=10)
         assert r.nes[0x7813] == 16 and start <= r.nes[0x7815] < start+18
     r.press(BTN_RIGHT, gap=10)
+    assert r.nes[0x7813] == 17 and 72 <= r.nes[0x7815] < 90
+    r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 17 and 90 <= r.nes[0x7815] < 108
     r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 17 and 108 <= r.nes[0x7815] < 126

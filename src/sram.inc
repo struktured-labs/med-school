@@ -3,7 +3,8 @@
 ;  Layout (puzzle-and-scoring-design.md Section 7.2 & 7.3):
 ;    $6000-$6BFF (3,072 B): Persistent save slot A
 ;    $6C00-$77FF (3,072 B): Persistent save slot B
-;    $7800-$78FF: Volatile driver, mode state and last lock
+;    $7800-$784F: Volatile driver and mode state
+;    $7850-$78A7 and $78A8-$78FF: Big Finish records (v9+)
 ;    $7900-$7AFF: Slot A extension (v2+)
 ;    $7B00-$7CFF: Slot B extension (v2+)
 ;    $7D00-$7D3F and $7E00-$7E3F: Triage grades and times (v8+)
@@ -13,10 +14,10 @@
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–8)
+;    +$04:       Format version (1–9)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7 or $0F70 v8)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7 or $0F70 v8 or $0FC8 v9)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
@@ -38,6 +39,11 @@ SRAM_FLIP = 5
 SRAM_SPAN = 6
 SRAM_TURN = 7
 SRAM_TRIAGE = 8
+SRAM_SWEEP = 9
+SRAM_SWEEP_A = $7850
+SRAM_SWEEP_SIZE = 88
+SRAM_SWEEP_B = SRAM_SWEEP_A+SRAM_SWEEP_SIZE
+.assert SRAM_SWEEP_B+SRAM_SWEEP_SIZE = $7900, error, "sweep records"
 SRAM_TRIAGE_A = $7D00
 SRAM_TRIAGE_B = $7E00
 SRAM_TURN_A = $7D40
@@ -187,8 +193,35 @@ sram_hash:
   jsr @pages
   pla
   sta ptr+1
+  ldy #4
+  lda (ptr),y
+  cmp #SRAM_SWEEP
+  bcc @done
+  jsr @sweep
 @done:
   ldy #$0A
+  rts
+@sweep:
+  ; The page walker ends on Y wrap. Bias each base back by 168.
+  lda ptr+1
+  pha
+  ldx #<(SRAM_SWEEP_A-168)
+  cmp #>SRAM_SLOT_B
+  bcc :+
+  ldx #<(SRAM_SWEEP_B-168)
+:
+  stx ptr
+  lda #>(SRAM_SWEEP_A-168)
+  adc #0
+  sta ptr+1
+  ldy #168
+  lda #1
+  sta tmp2
+  jsr @pages
+  lda #0
+  sta ptr
+  pla
+  sta ptr+1
   rts
 @pages:
   ; Keep the high byte in A. Alternate low-byte storage so each
@@ -219,8 +252,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256+SRAM_SWEEP_SIZE
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256+SRAM_SWEEP_SIZE
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -235,7 +268,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_TRIAGE+1
+  cpx #SRAM_SWEEP+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -320,6 +353,11 @@ sram_clone:
 :
   cmp #SRAM_MORE_VERSION
   bcc @ext
+  cmp #SRAM_SWEEP
+  bcc :+
+  jsr sram_copy_sweep
+  lda #SRAM_SWEEP
+:
   cmp #SRAM_SPAN
   bcc @more
   ldy #<SRAM_SPAN_A
@@ -773,11 +811,60 @@ sram_triage_target:
 @done:
   rts
 
+sram_copy_sweep:
+  ldy #SRAM_SWEEP_SIZE-1
+  cpx #0
+  bne @b
+@a:
+  lda SRAM_SWEEP_A,y
+  sta SRAM_SWEEP_B,y
+  dey
+  bpl @a
+  rts
+@b:
+  lda SRAM_SWEEP_B,y
+  sta SRAM_SWEEP_A,y
+  dey
+  bpl @b
+  rts
+
+sram_sweep_target:
+  jsr sram_triage_target
+  lda sram_target_version
+  cmp #SRAM_SWEEP
+  bcs @done
+  lda #SRAM_SWEEP
+  sta sram_target_version
+  ldy #SRAM_SWEEP_SIZE-1
+  lda #0
+  ldx sram_target
+  bne @b
+  sta SRAM_TRIAGE_A+254
+  sta SRAM_TRIAGE_A+255
+@a:
+  sta SRAM_SWEEP_A,y
+  dey
+  bpl @a
+  rts
+@b:
+  sta SRAM_TRIAGE_B+254
+  sta SRAM_TRIAGE_B+255
+:
+  sta SRAM_SWEEP_B,y
+  dey
+  bpl :-
+@done:
+  rts
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #SWEEP_FIRST
+  bcc :+
+  jmp sram_sweep_target
+:
   cmp #TRIAGE_FIRST
   bcc :+
   jmp sram_triage_target
