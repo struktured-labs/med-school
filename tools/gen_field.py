@@ -66,7 +66,8 @@ def verify():
     cases += json.loads(Path("test/buried_cases.json").read_text())
     cases += json.loads(Path("test/lead_cases.json").read_text())
     cases += json.loads(Path("test/shared_cases.json").read_text())
-    assert len(cases) == 594
+    cases += json.loads(Path("test/trade_cases.json").read_text())
+    assert len(cases) == 612
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -146,7 +147,19 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 576:
+        if i >= 594:
+            # A tempting opening clear fails. Two other starts win
+            # with final landings separated by at least four rows.
+            coach = case["route"]
+            assert sum(map(bool,b)) >= 45
+            assert any(v & 4 and b[k-8] and b[k-16]
+                       for k,v in enumerate(b) if k >= 16)
+            assert any(gp.lock_capsule(b,q[0],*p)[1]
+                       for p in legal - {r[0] for r in wins})
+            assert any(r[0][0] != coach[0][0] and
+                       abs(r[-1][1]-coach[-1][1]) >= 4 for r in wins), i
+            assert not any(all(x == 3 and o == 0 for x,y,o in r) for r in wins)
+        elif i >= 576:
             # Two different openings can finish at the same pose even
             # though they leave different germs for the final capsule.
             def remaining(route):
