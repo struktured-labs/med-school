@@ -1258,6 +1258,9 @@ If saving is disabled, the grade still appears with NO SAVE in the rank row.
 The number with a plus sign shows the points earned in that stage. Look
 below RANK on a clear or directly below SCORE on a scoring run that ends
 in TOP OUT. SCORE keeps the running total.
+DROPS counts capsules locked this stage, including the last one. The
+counter shows 490+ once the speed counter stops tracking tens. The next
+stage starts at zero.
 Beating the previous high score changes SCORE to NEW BEST during the
 clear. The BEST target stays visible until the stage ends. A tie keeps
 the ordinary heading. The game saves the run at stage clear or game over.

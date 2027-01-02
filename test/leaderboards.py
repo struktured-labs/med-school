@@ -212,9 +212,36 @@ def check_stage_gain():
         page = nt(r, NT0)
         assert page[481:490] == expected, (prior, page[481:490])
         assert page[577:586] == b" TOP OUT!"
+        assert page[609:618] == b"DROPS   1"
         assert page[641:650] == b"GAME OVER" and page[705:714] == KEY_START+b"MENU"
         assert read_1p_entry(r,0)[0] == prior+gain
     print("PASS clear and top-out subtotal across carries, K display and score cap")
+
+
+def check_stage_drops():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,42)
+    setup_combo(r,1,2)
+    r.w(r.L["P1::vcount"],6)
+    state = r.nes.save()
+    for prior in (0,8,9,98,99,488,489,499):
+        r.nes.load(state)
+        tens, units = divmod(prior,10)
+        r.w(r.L["P1::speedups"],tens)
+        r.w(r.L["P1::locked"],units)
+        r.step(BTN_DOWN,220)
+        assert r.r("P1::state") == 5
+        page = nt(r,NT0)
+        expected = f"DROPS {prior+1:3d}".encode() if prior < 489 else b"490\x3bDROPS"
+        assert page[609:618] == expected, (prior,page[609:618])
+        assert b"CLEAR!" in page[641:650] and page[705:714] == KEY_START+b"NEXT"
+        r.press(BTN_START,gap=45)
+        assert r.r("P1::level") == 2
+        assert not r.r("P1::locked") and not r.r("P1::speedups")
+        assert b"DROPS" not in nt(r, NT0)
+    print("PASS solo stage drops through 490+, final lock and next stage reset")
 
 
 def check_full_board():
@@ -530,6 +557,7 @@ def main():
     check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536, 65535))
     check_score_cap()
     check_stage_gain()
+    check_stage_drops()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

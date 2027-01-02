@@ -2650,7 +2650,7 @@ solo_rank_card:
   bne @normal
   lda mtimer
   beq @normal
-  cmp #4
+  cmp #5
   bcs @normal
   lda #$22
   sta hudbuf+28
@@ -2660,16 +2660,20 @@ solo_rank_card:
   sta hudbuf+18
   sta hudbuf+41
   lda mtimer
-  cmp #3
+  cmp #4
   beq @normal
+  cmp #3
+  bne :+
+  jmp solo_drop_count
+:
   cmp #2
   beq @show
   ; Retire the combo count before the persistent result
-  ; takes over row 18. Row 19 is the blank spacer below it.
+  ; takes over row 18. Row 21 separates the result from START.
   lda hudbuf
   cmp #8
   bne :+
-  lda #$61
+  lda #$A1
   sta hudbuf+2
 :
   lda P1::state
@@ -2798,6 +2802,45 @@ solo_stage_gain:
   cpx #8
   bcc :-
   rts
+; One more use of the result message transfer, directly above CLEAR!
+; or GAME OVER. The speed counter stops counting tens at 49.
+solo_drop_count:
+  lda #$61
+  sta hudbuf+29
+  ldx #8
+  lda P1::speedups
+  cmp #49
+  bcc @copy
+@cap:
+  lda @limit,x
+  sta hudbuf+30,x
+  dex
+  bpl @cap
+  rts
+@copy:
+  lda @label,x
+  sta hudbuf+30,x
+  dex
+  bpl @copy
+  lda P1::speedups
+  jsr two_digits
+  sta hudbuf+37
+  stx hudbuf+36
+  lda P1::locked
+  ora #'0'
+  sta hudbuf+38
+  lda #' '
+  cpx #'0'
+  bne @done
+  sta hudbuf+36
+  ldx hudbuf+37
+  cpx #'0'
+  bne @done
+  sta hudbuf+37
+@done:
+  rts
+@label: .byte "DROPS    "
+@limit: .byte "490",$3B,"DROPS"
 solo_grade_label: .byte " GRADE   "
 solo_rank_label:  .byte " RANK  - "
 
