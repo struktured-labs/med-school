@@ -20,7 +20,13 @@ def directory(i):
     return block(i) + 900
 
 
+WIDE_FILES = (0x1b00,0x1b5a,0x1bb4,0x1c0e,0x1c68,0x1e00,0x1e5a,0x1f80)
+
+
 def file_address(r, j):
+    if j >= FILES:
+        assert r.nes[0x7805]==12
+        return 0x6000+WIDE_FILES[j-FILES]
     side = r.nes[0x7801]
     if r.nes[0x7805] == 10:
         assert j < 12
@@ -215,3 +221,32 @@ def verify(side):
 if __name__ == '__main__':
     verify(0)
     verify(1)
+
+
+def wide_fixture(image, new_files):
+    # Assemble both generations independently of the ROM. Reserve
+    # unused bytes as zero and retain the old directory permutation.
+    b = bytearray(image)
+    side,gen,data,ext = load(b)
+    b[HIGH:] = bytes(1792)
+    b[0x1900:0x1b00] = ext[:512]
+    b[0x1f00:0x1f80] = ext[512:640]
+    b[0x1d00:0x1e00] = ext[640:896]
+    sweep = ext[896:984]
+    b[0x1850:HIGH] = sweep*2
+    for j,f in enumerate(new_files):
+        assert len(f)==90
+        k = WIDE_FILES[j]
+        b[k:k+90] = f
+    p = directory(side)
+    meta = b[p:p+180+META]
+    checks = wide_seal(data,b[HIGH:])
+    meta[180:] = checks[:META]
+    meta[58:78] = checks[META:]
+    for i in (0,1):
+        p = directory(i)
+        b[p:p+len(meta)] = meta
+        h = WIDE+pack('<HH',(gen+i+1)&65535,N+1792+88+404)
+        b[head(i):head(i)+16] = h+crc(h+data+b[HIGH:]+sweep+meta)+OK
+    assert load(b)[2:]==(data,ext)
+    return b

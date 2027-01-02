@@ -317,6 +317,7 @@ skip:
   inc exp_puz_cat
   ldx #0
   ldy #SLOT_FIRST
+  count_marks SLOT_FIRST+FIELD_SET
   count_marks FIELD_COUNT
   .delmacro count_marks
   stx exp_tmp0

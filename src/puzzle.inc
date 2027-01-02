@@ -699,7 +699,7 @@ field_label_index:
   cpx #PUZ_RELAY
   bcc @set
   beq @relay
-  lda #3*FIELD_COUNT/FIELD_SET
+  adc #(2*FIELD_COUNT-SLOT_FIRST)/FIELD_SET-1
   bne @set
 @relay:
   adc #RELAY_COUNT/FIELD_SET-1
@@ -715,15 +715,13 @@ puz_label:
 :
   lda exp_puz_idx
   jsr field_label_index
-  ; All expansion names are twelve literal tiles. Compute 12*X
-  ; once, avoiding a pointer table and terminator for every file.
+  ; Three five-bit letters per word. Only the low five bits of
+  ; A..Z and space are stored. Emit the full fixed-width name.
   txa
   pha
-  sta exp_ui_ptr
   asl
-  adc exp_ui_ptr
   asl
-  asl                       ; carry holds bit 8 of the byte offset
+  asl
   ldy #0
   bcc :+
   iny
@@ -735,61 +733,96 @@ puz_label:
   adc #>@names
   sta exp_ui_ptr+1
   ldy #0
-@tile:
+@triple:
   lda (exp_ui_ptr),y
-  jsr b2_emit
+  and #31
+  jsr @letter
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  lsr
+  lsr
+  lsr
+  sta tmp0
   iny
-  cpy #12
-  bne @tile
+  lda (exp_ui_ptr),y
+  and #3
+  asl
+  asl
+  asl
+  ora tmp0
+  jsr @letter
+  lda (exp_ui_ptr),y
+  lsr
+  lsr
+  jsr @letter
+  iny
+  cpy #8
+  bne @triple
   pla
   tax
   rts
+@letter:
+  bne :+
+  lda #' '
+  jmp b2_emit
+:
+  ora #$40
+  jmp b2_emit
+.macro file_name title
+  .assert .strlen(title)=12, error, "category label width"
+  .repeat 4,i
+    .word (.strat(title,3*i) & 31) | ((.strat(title,3*i+1) & 31)<<5) | ((.strat(title,3*i+2) & 31)<<10)
+  .endrepeat
+.endmacro
 @names:
-  .byte "FAULT LINES "
-  .byte "LATE BLOOM  "
-  .byte "PINCH POINT "
-  .byte "FORKED PATH "
-  .byte "SPLIT SHIFT "
-  .byte "HIGH WIRE   "
-  .byte "SIDE DOOR   "
-  .byte "DOUBLE ECHO "
-  .byte "LONG FUSE   "
-  .byte "ANCHOR POINT"
-  .byte "CROSS TALK  "
-  .byte "WIDE OPEN   "
-  .byte "TRADE PLACES"
-  .byte "CHANGE PACE "
-  .byte "NEW ANGLES  "
-  .byte "FALSE LEADS "
-  .byte "TWO FINISHES"
-  .byte "HIGH AND LOW"
-  .byte "THREE WAYS  "
-  .byte "COLOR FLIP  "
-  .byte "LONG REACH  "
-  .byte "LATE TURN   "
-  .byte "TRIAGE      "
-  .byte "BIG FINISH  "
-  .byte "SPARE PARTS "
-  .byte "LAST COLOR  "
-  .byte "RIGHT ANGLE "
-  .byte "SECOND WAVE "
-  .byte "CHAIN TIMING"
-  .byte "TWIN FINISH "
-  .byte "DEEP CHOICE "
-  .byte "EITHER HALF "
-  .byte "SAME LANDING"
-  .byte "SPLIT LEVELS"
-  .byte "ONE OR BOTH "
-  .byte "PEAK SHIFT  "
-  .byte "SWAP SIDES  "
-  .byte "LONG LINES  "
-  .byte "CUT LOOSE   "
-  .byte "FIRST FLASH "
-  .byte "TWO AT ONCE "
-  .byte "LAST FLASH  "
-  .byte "COLOR SWEEP "
-  .assert *-@names = 12*(EXPANSION_COUNT/FIELD_SET), error, "category label width"
-  .assert *-@names-12 < 512, error, "category offset overflow"
+  file_name "FAULT LINES "
+  file_name "LATE BLOOM  "
+  file_name "PINCH POINT "
+  file_name "FORKED PATH "
+  file_name "SPLIT SHIFT "
+  file_name "HIGH WIRE   "
+  file_name "SIDE DOOR   "
+  file_name "DOUBLE ECHO "
+  file_name "LONG FUSE   "
+  file_name "ANCHOR POINT"
+  file_name "CROSS TALK  "
+  file_name "WIDE OPEN   "
+  file_name "TRADE PLACES"
+  file_name "CHANGE PACE "
+  file_name "NEW ANGLES  "
+  file_name "FALSE LEADS "
+  file_name "TWO FINISHES"
+  file_name "HIGH AND LOW"
+  file_name "THREE WAYS  "
+  file_name "COLOR FLIP  "
+  file_name "LONG REACH  "
+  file_name "LATE TURN   "
+  file_name "TRIAGE      "
+  file_name "BIG FINISH  "
+  file_name "SPARE PARTS "
+  file_name "LAST COLOR  "
+  file_name "RIGHT ANGLE "
+  file_name "SECOND WAVE "
+  file_name "CHAIN TIMING"
+  file_name "TWIN FINISH "
+  file_name "DEEP CHOICE "
+  file_name "EITHER HALF "
+  file_name "SAME LANDING"
+  file_name "SPLIT LEVELS"
+  file_name "ONE OR BOTH "
+  file_name "PEAK SHIFT  "
+  file_name "SWAP SIDES  "
+  file_name "LONG LINES  "
+  file_name "CUT LOOSE   "
+  file_name "FIRST FLASH "
+  file_name "TWO AT ONCE "
+  file_name "LAST FLASH  "
+  file_name "COLOR SWEEP "
+  file_name "DIG OR SKIM "
+  .delmacro file_name
+  .assert *-@names = 8*(EXPANSION_COUNT/FIELD_SET), error, "category count"
+  .assert *-@names <= 512, error, "category offset overflow"
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1608,6 +1641,15 @@ puz_scan_extension:
   cmp #PUZ_PLUS
   bcc @earlier
   beq :+
+  cmp #PUZ_SLOT
+  bcc @relay
+  cpy #SLOT_FIRST+FIELD_SET
+  bcc @relay
+  lda sram_active_version
+  cmp #WIDE_VER
+  bcc @legacy
+  bcs @journal
+@relay:
   cpy #MAPPED_FIRST
   bcc @journal
   lda sram_active_version
@@ -1760,7 +1802,8 @@ journal_number:
   cpx #PUZ_RELAY
   bcc @plus
   beq :+
-  ldx #18
+  adc #18-SLOT_FIRST/FIELD_SET-1
+  tax
   rts
 :
   adc #3

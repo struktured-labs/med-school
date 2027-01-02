@@ -151,7 +151,7 @@ pool_begin:
   bcc :+
   lda exp_puz_idx
   sbc #SLOT_FIRST
-  cmp #SLOT_COUNT
+  cmp #FIELD_SET
   bcs @done
   ldy #18
   bne @exchange

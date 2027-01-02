@@ -11,6 +11,10 @@ from still import BTN_LEFT, BTN_RIGHT, BTN_START, BTN_A, picker, wait_pair, nt, 
 
 
 def mapped(total):
+    if total>1026:
+        from file_pool import wide_fixture
+        src = fixture(total)
+        return wide_fixture(mapped(1026), [src[0x1b00:0x1b5a]])
     b = bytearray(fixture(max(685,total)))
     for k,v in publish(b,load(b)):
         b[k]=v

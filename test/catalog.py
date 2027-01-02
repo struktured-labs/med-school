@@ -103,7 +103,7 @@ def sweep_clock(r,mode,j,value=None):
 def full_mapped():
     """Start on side B even when the number of added files is even."""
     from file_pool import load, publish
-    b = bytearray(fixture(TOTAL))
+    b = bytearray(fixture(1026))
     old = load(b)
     if old[0] == 0:
         for k,v in publish(b,old):
@@ -113,6 +113,18 @@ def full_mapped():
 
 
 def fixture(total=684):
+    if total > 1026:
+        from file_pool import wide_fixture
+        files = []
+        for first in range(1026,total,18):
+            f = bytearray(90)
+            for j in range(min(18,total-first)):
+                for mode in (0,1):
+                    f[j] |= grade(first+j,mode) << (4*mode)
+                    k = 18+36*mode+2*j
+                    f[k:k+2] = (frames(first+j,mode)+512).to_bytes(2,"big")
+            files.append(f)
+        return bytes(wide_fixture(full_mapped(), files))
     if total > 900:
         from file_pool import load, publish
         b = bytearray(fixture(900))
@@ -322,7 +334,7 @@ def walk(direction, image=None):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<1008 else i-774), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<1008 else 252-(TOTAL-i)), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

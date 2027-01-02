@@ -431,7 +431,7 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="CROSS TALK  ",rowtext(8))
   do
-    local base=(rd(0x7801)==1 and 0x6C00 or 0x6000)
+    local base=0x6000
     local old={}
     for j=0,16 do
       local addr=base+(j<16 and 0x80 or 0x180)+4*j
@@ -449,30 +449,35 @@ local function main()
         wr(addr, start>=0x3d4 and 0xed or 0x68)
       end
     end
-    local start=rd(0x7801)==1 and 0x7b00 or 0x7900
+    local start=0x7900
     old[0x7805]=rd(0x7805)
-    wr(0x7805,11)
+    wr(0x7805,12)
     local directory=(rd(0x7801)==1 and 0x7208 or 0x6c10)+900
-    -- Exercise both sides with a non-contiguous 10.1 directory.
+    -- Exercise both sides with a non-contiguous directory and 10.2 shared files.
     for file=0,19 do
       local physical=(file*7+3)%20
       old[directory+file]=rd(directory+file)
       wr(directory+file,physical)
     end
-    for file=1,EXPANSION_SETS-24 do
+    for file=1,19 do
       local physical=rd(directory+file-1)
       local first=(physical>=10 and 0x7208 or 0x6c10)+90*(physical%10)
       for addr=first,first+17 do old[addr]=rd(addr); wr(addr,5) end
     end
+    local shared={0x7b00,0x7b5a,0x7bb4,0x7c0e,0x7c68,0x7e00,0x7e5a,0x7f80}
+    for file=1,EXPANSION_SETS-43 do
+      local first=shared[file]
+      for addr=first,first+17 do old[addr]=rd(addr); wr(addr,5) end
+    end
     local sweep=rd(0x7801)==1 and 0x78a8 or 0x7850
     for j=0,17 do old[sweep+j]=rd(sweep+j); wr(sweep+j,5) end
-    local triage=rd(0x7801)==1 and 0x7e00 or 0x7d00
+    local triage=0x7d00
     for j=0,17 do old[triage+j]=rd(triage+j); wr(triage+j,5) end
-    local turn=rd(0x7801)==1 and 0x7e40 or 0x7d40
+    local turn=0x7d40
     for j=0,17 do old[turn+j]=rd(turn+j); wr(turn+j,5) end
-    local span=rd(0x7801)==1 and 0x7ea0 or 0x7da0
+    local span=0x7da0
     for j=0,17 do old[span+j]=rd(span+j); wr(span+j,5) end
-    local more=rd(0x7801)==1 and 0x7f80 or 0x7f00
+    local more=0x7f00
     for j=90,125 do old[more+j]=rd(more+j); wr(more+j,13) end
     for j=0,17 do old[more+j]=rd(more+j); wr(more+j,13) end
     for _,j in ipairs({0x58,0x59,0x5a,0x5b,0x5c,0x5d,0x76,0x77}) do
@@ -487,7 +492,7 @@ local function main()
     check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
     check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
     for addr,v in pairs(old) do wr(addr,v) end
-    log("OK 774 expansion grades searched on both shortcuts")
+    log("OK 792 expansion grades searched on both shortcuts")
   end
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="WIDE OPEN   ",rowtext(8))
@@ -554,6 +559,8 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="COLOR SWEEP ",rowtext(8))
   tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="DIG OR SKIM ",rowtext(8))
+  tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   rule(6)
@@ -574,6 +581,8 @@ local function main()
     check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
+  tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="DIG OR SKIM ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="COLOR SWEEP ",rowtext(8))
   tap("left"); idle(4)
@@ -729,7 +738,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED 252/1026 STREAK 199 ",rowtext(24))
+  check(rowtext(24)=="SOLVED 252/1044 STREAK 199 ",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")

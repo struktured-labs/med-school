@@ -181,6 +181,15 @@ journal_file:
 ; the physical file. $7806 is driver scratch outside boot and v10_store.
 mapped_file:
   jsr journal_number
+  cpx #19
+  bcc @mapped
+  ; Shared extension files have fixed addresses on both generations.
+  lda wide_lo-19,x
+  sta exp_ui_ptr
+  lda wide_hi-19,x
+  sta exp_ui_ptr+1
+  rts
+@mapped:
   txa
   pha
   bit exp_ui_ptr
@@ -199,6 +208,9 @@ mapped_file:
   tax
   rts
 pool_addresses
+wide_lo: .lobytes SRAM_EXT_B
+wide_hi: .hibytes SRAM_EXT_B
+.assert wide_hi-wide_lo = SLOT_COUNT/FIELD_SET-1, error, "shared file addresses"
 journal_base:
   .repeat 4,i
     .byte SALVAGE_FIRST+18*i
@@ -207,8 +219,10 @@ journal_base:
     .byte RELAY_FIRST+18*i
   .endrepeat
 
-  .byte SLOT_FIRST
-.assert (4*FIELD_SET+RELAY_COUNT+SLOT_COUNT)*5 <= 19*90, error, "case pool full"
+  .repeat SLOT_COUNT/FIELD_SET,i
+    .byte SLOT_FIRST+FIELD_SET*i
+  .endrepeat
+.assert (4*FIELD_SET+RELAY_COUNT+SLOT_COUNT)*5 <= 27*90, error, "case pool full"
 ext_active:
   lda sram_active
 ext_grade_ptr:
@@ -1000,6 +1014,14 @@ ext_present:
   cmp #PUZ_PLUS
   bcc @yes
   beq :+
+  cmp #PUZ_SLOT
+  bcc @relay
+  cpy #SLOT_FIRST+FIELD_SET
+  bcc @relay
+  lda sram_active_version
+  cmp #WIDE_VER
+  rts
+@relay:
   cpy #MAPPED_FIRST
   lda sram_active_version
   bcs @mapped

@@ -101,7 +101,8 @@ def verify():
     cases += json.loads(Path("test/double_cases.json").read_text())
     cases += json.loads(Path("test/after_cases.json").read_text())
     cases += json.loads(Path("test/slot_cases.json").read_text())
-    assert len(cases) == 774
+    cases += json.loads(Path("test/depth_cases.json").read_text())
+    assert len(cases) == 792
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -181,7 +182,32 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 756:
+        if i >= 774:
+            # One buried germ and a higher germ can go in either
+            # order, from distinct first columns. Count entire drops.
+            def order(route):
+                board = b
+                cleared = {}
+                for turn, (pill, pose) in enumerate(zip(q,route)):
+                    after = gp.lock_capsule(board,pill,*pose)[0]
+                    for k,v in enumerate(board):
+                        if v & 4 and not after[k] & 4:
+                            cleared[k] = turn
+                    board = after
+                return {(a,d) for a in cleared for d in cleared
+                        if cleared[a] < cleared[d] and abs(a//8-d//8) >= 3
+                        and b[max(a,d)-8] and b[max(a,d)-16]}
+
+            coach = case["route"]
+            pairs = order(coach)
+            assert sum(map(bool,b)) >= 46
+            assert any(r[0][0] != coach[0][0] and
+                       any((d,a) in pairs for a,d in order(r)) for r in wins), i
+            if len(q) > 2:
+                assert any(chain for chain,_ in approaches)
+                assert any(gp.lock_capsule(b,q[0],*p)[1]
+                           for p in legal - {r[0] for r in wins})
+        elif i >= 756:
             # The same color group can go first or last. Measure germs
             # after the whole cascade, ignoring loose halves of that color.
             first, last = set(), set()
