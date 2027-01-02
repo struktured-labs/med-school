@@ -3773,7 +3773,7 @@ vs_footer:
 @second:
   lda P2::wins
   cmp #WIN_TARGET-1
-  bcc @none
+  bcc @round
   ldy #'2'
 @point:
   ldx #28
@@ -3791,19 +3791,21 @@ vs_footer:
   sta hudbuf+53,x
   dex
   bpl :-
-@none:
   rts
+@round:
+  ldy #0
+  beq @result
 @match:
   ; A human victory commits before the banners land. Use the saved
   ; total here, including at the cap. Do not borrow the trophy rows.
-  lda game_mode
-  cmp #1
-  bne @done
   lda mstate
   cmp #2
   bne @done
+  lda game_mode
+  cmp #1
+  bne @champ
   lda round_winner
-  bne @done
+  bne @champ
   ldx #28
 @copy:
   lda @career,x
@@ -3843,6 +3845,48 @@ vs_footer:
   sta hudbuf+74
 @done:
   rts
+; The same three rows fit under the trophy shelf. Only a human
+; match win against the CPU uses them for the saved career count.
+@champ:
+  ldy #5
+@result:
+  ldx #27
+:
+  lda @winner,x
+  sta hudbuf+53,x
+  dex
+  bpl :-
+  ldx #0
+:
+  lda @event,y
+  sta hudbuf+70,x
+  iny
+  inx
+  cpx #5
+  bne :-
+  lda round_winner
+  beq @done
+  lda game_mode
+  cmp #1
+  bne @two
+  lda #'C'
+  sta hudbuf+56
+  lda #'P'
+  sta hudbuf+57
+  lda #'U'
+  sta hudbuf+58
+  rts
+@two:
+  lda #'2'
+  sta hudbuf+57
+  rts
+@event: .byte "ROUNDMATCH"
+@winner:
+  .byte 4,$21,$8E," 1P "
+  .byte 4,$21,$AE,"WINS"
+  .byte 5,$21,$CD,"     "
+  .byte 2,$23,$DB,$55,$55,0
+  .assert *-@winner = 28, error, "winner badge"
 @lead:
   .byte 4,$21,$8E," 1P "
   .byte 5,$21,$AD,"MATCH"

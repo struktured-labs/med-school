@@ -583,7 +583,8 @@ def check_vs_cpu_wins():
             assert page[398:402] == b" 1P " and page[429:434] == b"MATCH"
             assert page[461:466] == b"POINT" and page[987:989] == b"\x55\x55"
         else:
-            assert page[987:989] == b"\x99\x66"
+            assert page[398:402] == b" 1P " and page[430:434] == b"WINS"
+            assert page[461:466] == b"ROUND" and page[987:989] == b"\x55\x55"
         if point < 3:
             assert read_sram(r, SLOT_A, SLOT_SIZE*2) == original
             r.press(BTN_START, gap=32)
@@ -621,8 +622,9 @@ def check_vs_cpu_wins():
             assert page[462:466] == f"{total:02d}".rjust(3).encode()+b" "
             assert page[987:989] == b"\x55\x55"
         else:
-            assert page[397:403] != b"VS CPU"
-            assert page[987:989] == b"\x99\x66"
+            assert page[398:402] == (b"CPU " if mode==1 else f" {side}P ".encode())
+            assert page[430:434] == b"WINS" and page[461:466] == b"MATCH"
+            assert page[987:989] == b"\x55\x55"
         if prior == 255 or mode != 1 or side != 1:
             assert read_sram(r, SLOT_A, SLOT_SIZE*2) == before
     r = game(1)

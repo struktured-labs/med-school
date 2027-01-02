@@ -444,7 +444,11 @@ def check_decider():
                 assert card == (f" {leader}P ".encode(),b"MATCH",b"POINT"), (i,card)
             elif i == 3:
                 assert card == (b"2-2 ",b"FINAL",b"ROUND"), card
-            assert page[987:989] == (b"\x55\x55" if 1 <= i <= 3 else b"\x99\x66")
+            else:
+                assert page[398:402] == f" {winner}P ".encode()
+                assert page[430:434] == b"WINS"
+                assert page[461:466] == (b"MATCH" if i==4 else b"ROUND")
+            assert page[987:989] == b"\x55\x55"
             if mode == 3:
                 game.step(0, 230)
             else:
@@ -455,6 +459,28 @@ def check_decider():
             assert nt(game, NT0)[27*32+11:27*32+21] == b"FIRST TO 3"
         else:
             assert game.r("mode") == 1
+    # The player who equalizes at 1-1 is the latest round winner.
+    # Wait through the low-byte timer wrap and advance with pad two.
+    for mode,side in ((1,2),(2,1),(2,2)):
+        game = Rom(ROM, LAB)
+        game.start_game(3,0,34,37,mode=mode,level2=3,nocopro=True)
+        game.step(0,32)
+        game.w(game.L[f"P{3-side}::wins"],1)
+        game.w(game.L[f"P{3-side}::state"],6)
+        for delay in (10,260):
+            game.step(0,delay)
+            assert game.r('P1::wins') == game.r('P2::wins') == 1
+            page = nt(game,NT0)
+            who = b"CPU " if mode==1 else f" {side}P ".encode()
+            assert page[398:402] == who
+            assert page[430:434] == b"WINS" and page[461:466] == b"ROUND"
+            assert page[875:885] == KEY_START+b":NEXT"
+        game.step(0,1,0x10)
+        game.step(0,50)
+        assert game.r('mstate') == 0
+        assert nt(game,NT0)[987:989] == b"\x99\x66"
+        assert nt(game,NT0)[461:466] != b"ROUND"
+    print("PASS tied score credits latest round winner through timer wrap and pad two")
     print("PASS VS match point on either side and tied final round")
 
 

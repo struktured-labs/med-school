@@ -1364,7 +1364,11 @@ reports the larger batch. Ties go to P1.
 The VS footer shows FIRST TO 3 until one side can win the match.
 It then names that side, including in CPU exhibitions.
 At 2–2 it reads LAST ROUND. Between rounds, MATCH POINT shows
-who can win on the next deal. At 2–2 both sides see FINAL ROUND. These cues and the START prompts stay
+who can win on the next deal. At 2–2 both sides see FINAL ROUND.
+Earlier rounds name the player who just won, even at a 1–1 tie.
+The center names the match winner unless you beat the CPU, when
+it shows your updated win count or the save warning.
+These cues and the START prompts stay
 visible with 16 scanlines cropped from the bottom of the picture.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
