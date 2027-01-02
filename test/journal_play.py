@@ -1,5 +1,5 @@
 """Exercise a full journal profile through the actual solo game and cold boot."""
-from catalog import fixture
+from catalog import fixture, full_mapped
 from recovery import boot, private, record, block, wal
 from solo_run import Rom, ROM, LAB, finish_stage
 from mmc1_sram import read_sram, write_sram, verify_slot
@@ -26,7 +26,7 @@ def check(mapped=False):
         from file_pool import load, directory
         from recovery import seal, EXTRA
         body = b[16:3072]
-        b = bytearray(fixture(918))
+        b = full_mapped()
         b[16:3072] = body
         h = block(1)+EXTRA
         b[h:h+224] = seal(body)

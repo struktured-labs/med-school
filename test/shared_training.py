@@ -1,5 +1,5 @@
 """Win each lesson with every puzzle clock populated and check the entire save."""
-from catalog import fixture
+from catalog import fixture, full_mapped
 from mirror import (routes, rotate_left, Rom, ROM, LAB, enter_picker, BTN_A,
                     BTN_B, BTN_UP, BTN_DOWN, wait_for_play, steer_and_drop,
                     active_slot_base, on_result, frames, REVISED)
@@ -30,7 +30,7 @@ def sweep(mirror, version=9):
     if version == 11:
         from file_pool import load
         from recovery import block, EXTRA, seal
-        full = bytearray(fixture(918))
+        full = full_mapped()
         full[16:3072] = expected[16:]
         r = Rom(ROM, LAB)
         write_sram(r,0x6000,full)

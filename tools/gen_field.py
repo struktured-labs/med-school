@@ -32,6 +32,31 @@ def saves_opener(board, queue, route):
     return any(mask[j] for j in link)
 
 
+def has_long_run(board, queue, route):
+    """Look at every flash, including after gravity. A cross can
+    remove seven cells with no line longer than four."""
+    for pill, pose in zip(queue, route):
+        board = gp.place_capsule(board, pill, *pose)
+        while True:
+            mask, lines = gp.find_clears(board)
+            if not lines:
+                break
+            for i, marked in enumerate(mask):
+                if not marked:
+                    continue
+                for step in (1, 8):
+                    if (i%8 > 3 if step == 1 else i >= 96):
+                        continue
+                    if all(board[i+k*step] & 3 == board[i] & 3 for k in range(1,5)):
+                        return True
+            board = gp.apply_clear(board, mask)
+            while True:
+                board, moved = gp.gravity_step(board)
+                if not moved:
+                    break
+    return False
+
+
 def verify():
     cases = json.loads(Path("test/field_cases.json").read_text())
     cases += json.loads(Path("test/late_cases.json").read_text())
@@ -70,7 +95,8 @@ def verify():
     cases += json.loads(Path("test/flash_cases.json").read_text())
     cases += json.loads(Path("test/peak_cases.json").read_text())
     cases += json.loads(Path("test/choice_cases.json").read_text())
-    assert len(cases) == 666
+    cases += json.loads(Path("test/long_cases.json").read_text())
+    assert len(cases) == 684
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -150,7 +176,15 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 648:
+        if i >= 666:
+            coach = case["route"]
+            long_line = has_long_run(b,q,coach)
+            assert sum(map(bool,b)) >= 50
+            assert any(v & 4 and b[k-8] and b[k-16]
+                       for k,v in enumerate(b) if k >= 16)
+            assert any(r[0][0] != coach[0][0] and
+                       has_long_run(b,q,r) != long_line for r in wins), i
+        elif i >= 648:
             # Opposite final landings can clean up entirely different
             # groups of germs. This constrains generation only.
             def last_targets(route):
