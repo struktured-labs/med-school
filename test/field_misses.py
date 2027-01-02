@@ -39,7 +39,7 @@ def miss(r, case, index, still, decoy=False):
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
-        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index%252 if index<504 else index-324)
+        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index%252 if index<504 else index-342)
         goal = tuple(placement)
         if decoy and 342 <= index < 360:
             if turn:

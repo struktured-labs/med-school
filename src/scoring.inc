@@ -201,8 +201,8 @@ b2_solved_streak:
 @total:
   lda #'/'
   sta PPUDATA
-  lda #PUZ_TOTAL-600
-  ldx #'6'
+  lda #PUZ_TOTAL-800
+  ldx #'8'
   jsr ui_hundreds
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text

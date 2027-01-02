@@ -140,7 +140,7 @@ def main():
     r = boot("_pastel", save)
     to_menu(r)
     # Hold Fire, Hard, final case. Both selectors wrap to their last item.
-    for b in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*35 + [
+    for b in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*36 + [
             BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(b, hold=2, gap=12)
     # The picker must use the same colors and pair order as live play.

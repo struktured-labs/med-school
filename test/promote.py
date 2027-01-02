@@ -59,7 +59,7 @@ def migrate(tmp, total, origin):
         assert private(old, origin)[:984] == ext[:984]
     cold = picker(raw)
     assert cold.nes[0x7805] == 10
-    assert f"{total}/828".encode() in nt(cold, NT0)
+    assert f"{total}/846".encode() in nt(cold, NT0)
     print('PASS', total, origin, tick+1, flush = True)
 
 if __name__ == '__main__':

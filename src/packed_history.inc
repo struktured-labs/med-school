@@ -135,15 +135,21 @@ journal_file:
   jmp @split
 @done:
   rts
-.assert RELAY_FIRST >= SALVAGE_FIRST, error, "journal dispatch"
+.assert RELAY_FIRST >= MORE_FIRST, error, "journal dispatch"
 .assert (4*FIELD_SET+RELAY_COUNT)*5 <= SV10_N, error, "case journal full"
 ext_active:
   lda sram_active
 ext_grade_ptr:
   jsr more_slot
   bcc @old
+  ; The fourth picker page is entirely journal-backed. Its low
+  ; indices overlap earlier storage on the third page.
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bcs @journal
   cpy #SALVAGE_FIRST
   bcc :+
+@journal:
   jsr journal_file
   clc
   adc exp_ui_ptr
@@ -921,6 +927,11 @@ ext_present:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @yes
+  beq :+
+  lda sram_active_version
+  cmp #10
+  rts
+:
   txa
   pha
   ldx sram_active_version
@@ -1031,8 +1042,14 @@ ext_clock:
   bcs :+
   jmp @old
 :
+  ; The fourth picker page is entirely journal-backed. Its low
+  ; indices overlap earlier storage on the third page.
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bcs @journal
   cpy #SALVAGE_FIRST
   bcc :+
+@journal:
   jsr journal_file
   jmp @scale
 :

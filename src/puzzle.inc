@@ -725,8 +725,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -753,6 +753,7 @@ puz_label:
 @tandem: .byte "TWIN FINISH ",0
 @buried: .byte "DEEP CHOICE ",0
 @lead: .byte "EITHER HALF ",0
+@shared: .byte "SAME LANDING",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1571,11 +1572,13 @@ puz_scan_extension:
   lda sram_active_version
   cmp #10
   bcc @legacy
-  cpy #SALVAGE_FIRST
-  bcc @earlier
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @earlier
+  bne @journal
+  cpy #SALVAGE_FIRST
+  bcc @earlier
+@journal:
   jmp puz_scan_journal
 @earlier:
   jsr ext_active
@@ -1704,12 +1707,17 @@ puz_scan_highBetter:
 ; Each file has one entry per generation. Older saves still use the
 ; blank view below and never read the reserved journal space.
 puz_scan_journal:
-  lda scan_journal_file-SALVAGE_FIRST,y
+  ; First four files belong to PLUS. The remaining files start
+  ; at RELAY_FIRST regardless of the number of populated blocks.
   ldx exp_puz_cat
   cpx #PUZ_RELAY
-  bcc :+
-  adc #2*(RELAY_COUNT/FIELD_SET)-1
-:
+  bcc @plus
+  lda scan_journal_file-RELAY_FIRST,y
+  adc #2*4-1
+  bne @side
+@plus:
+  lda scan_journal_file-SALVAGE_FIRST,y
+@side:
   ora sram_active
   tax
   lda scan_journal_lo,x
@@ -1720,7 +1728,7 @@ puz_scan_journal:
   tax
   jmp puz_scan_boundarySet
 scan_journal_file:
-  .repeat 4*FIELD_SET, i
+  .repeat RELAY_COUNT, i
     .byte 2*(i/FIELD_SET)
   .endrepeat
 .macro journal_rows part
@@ -2031,9 +2039,11 @@ puz_bookmark:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc :+
+  bne @promote
   lda exp_puz_idx
   cmp #SALVAGE_FIRST
   bcc :+
+@promote:
   ldy #4
   ldx #PROMOTE_VECTOR
   jsr bank_call_y

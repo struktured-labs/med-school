@@ -65,7 +65,8 @@ def verify():
     cases += json.loads(Path("test/tandem_cases.json").read_text())
     cases += json.loads(Path("test/buried_cases.json").read_text())
     cases += json.loads(Path("test/lead_cases.json").read_text())
-    assert len(cases) == 576
+    cases += json.loads(Path("test/shared_cases.json").read_text())
+    assert len(cases) == 594
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -145,7 +146,21 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 558:
+        if i >= 576:
+            # Two different openings can finish at the same pose even
+            # though they leave different germs for the final capsule.
+            def remaining(route):
+                c = b
+                for pill, pose in zip(q, route[:-1]):
+                    c, _, _ = gp.lock_capsule(c, pill, *pose)
+                return {k for k, v in enumerate(c) if v & 4}
+
+            coach = case["route"]
+            targets = remaining(coach)
+            assert targets and sum(map(bool,b)) >= 38
+            assert any(r[0][0] != coach[0][0] and r[-1] == tuple(coach[-1])
+                       and remaining(r) != targets for r in wins), i
+        elif i >= 558:
             # Either color of the mixed opening capsule can make the
             # first line. Count the first flash before any gravity.
             def lead(route):
