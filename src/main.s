@@ -1528,11 +1528,8 @@ cpu_pick_rand:
 .segment "BANK0"
 ; Rendering is off here. Leave rows 3-5 to the live counters and banners.
 draw_vs_headers:
-  ; During interactive play the result prompt takes over this same
+  ; The result prompt takes over this same
   ; ten-tile footer. Paint it once while the display is off.
-  lda game_mode
-  cmp #3
-  bcs @roles
   ldx #0
   lda P1::wins
   cmp #WIN_TARGET-1

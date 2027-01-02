@@ -1206,7 +1206,8 @@ tap timing. Solo play also accepts alternating taps on the two pads.
 If both necks are crowded, the chart flags the blocked one first,
 then the taller stack. When both players have incoming junk, the chart
 reports the larger batch. Ties go to P1.
-In human matches the footer names the side one win away from victory.
+The VS footer shows FIRST TO 3 until one side can win the match.
+It then names that side, including in CPU exhibitions.
 At 2–2 it reads LAST ROUND.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions

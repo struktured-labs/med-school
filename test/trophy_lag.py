@@ -294,7 +294,7 @@ def check_headers():
         game.step(0, 32)
         for phase in ("start", "resume", "result", "next"):
             page = nt(game, NT0)
-            footer = b"MED SCHOOL"
+            footer = b"FIRST TO 3"
             if phase == "result":
                 footer = KEY_START + b":MENU" if mode == 3 else KEY_START + b":NEXT"
             assert page[907:917] == footer, (phase, mode, page[907:917])
@@ -347,7 +347,7 @@ def check_banners():
             if wins:
                 assert game.r("mode") == 1
             else:
-                assert nt(game, NT0)[907:917] == b"MED SCHOOL"
+                assert nt(game, NT0)[907:917] == b"FIRST TO 3"
                 assert game.r("mstate") == 0 and banners(game) == [b" " * 8] * 2
     print("PASS round and match banners for either winner")
 
@@ -398,12 +398,12 @@ def check_top_out():
 def check_decider():
     # Play both paths to 2-2. Drive the real round transitions and
     # verify that advancing, pausing and finishing replace the footer.
-    for leader in (1, 2):
+    for leader, mode in ((1, 2), (2, 2), (1, 3), (2, 3)):
         game = Rom(ROM, LAB)
-        game.start_game(3, 0, 34, 37, mode=2, level2=3)
+        game.start_game(3, 0, 34, 37, mode=mode, level2=3, nocopro=True)
         game.step(0, 32)
         for i, winner in enumerate((leader, leader, 3-leader, 3-leader, leader)):
-            cue = (b"MED SCHOOL" if i < 2 else
+            cue = (b"FIRST TO 3" if i < 2 else
                    b"LAST ROUND" if i == 4 else f"{leader}P CAN WIN".encode())
             assert game.r("round_no") == i+1
             assert nt(game, NT0)[907:917] == cue, (leader, i, nt(game, NT0)[907:917])
@@ -416,10 +416,17 @@ def check_decider():
                 assert nt(game, NT0)[907:917] == cue
             game.w(game.L[f"P{winner}::state"], 5)
             game.step(0, 10)
-            assert nt(game, NT0)[907:917] == (KEY_START + b":MENU" if i == 4 else KEY_START + b":NEXT")
-            game.press(0x10)
-            game.step(0, 45)
-        assert game.r("mode") == 1
+            assert nt(game, NT0)[907:917] == (KEY_START + b":MENU" if i == 4 or mode == 3 else KEY_START + b":NEXT")
+            if mode == 3:
+                game.step(0, 230)
+            else:
+                game.press(0x10)
+                game.step(0, 45)
+        if mode == 3:
+            assert game.r("round_no") == 1
+            assert nt(game, NT0)[907:917] == b"FIRST TO 3"
+        else:
+            assert game.r("mode") == 1
     print("PASS VS match point on either side and tied final round")
 
 
@@ -470,7 +477,7 @@ def check_exhibition_exit():
         assert game.r("mode") == 2 and not game.r("mstate")
         assert game.r("round_no") == (1 if prior else 2)
         assert game.r("P2::wins") == (0 if prior else 1)
-        assert nt(game, NT0)[907:917] == b"MED SCHOOL"
+        assert nt(game, NT0)[907:917] == b"FIRST TO 3"
         assert game.ram(0x6000, 0x1800) == battery
     print("PASS CPU exhibition exit on either pad and automatic continuation")
 

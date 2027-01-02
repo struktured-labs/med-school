@@ -880,7 +880,7 @@ for slot in range(3):
         vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
 vs.region(10, 28, 21, 29, 1)
 box(vs, 10, 27, 21, 29)
-vs.text(11, 28, "MED SCHOOL")
+vs.text(11, 28, "FIRST TO 3")
 quilt(vs)
 open(f"{OUT}/nt_vs.bin", "wb").write(lzss_nt(vs.bytes()))
 
