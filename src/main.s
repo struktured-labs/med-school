@@ -2692,8 +2692,6 @@ solo_rank_card:
 @normal:
   rts
 @show:
-  lda sram_status
-  bpl @done
   lda P1::score
   ora P1::score+1
   ora P1::score+2
@@ -2716,6 +2714,18 @@ solo_rank_card:
   lda #$2B                    ; table zero has the professor at $F4
 :
   sta hudbuf+37
+  bit sram_status
+  bmi @rank
+  ; Grade belongs to the run even when the leaderboard is unavailable.
+  ldx #8
+:
+  lda @offline,x
+  sta hudbuf+42,x
+  dex
+  bpl :-
+  rts
+@offline: .byte " NO SAVE "
+@rank:
   ; exp_record_1p_score leaves the insertion offset in exp_tmp6,
   ; including the end offset when the score missed the board.
   lda exp_tmp6

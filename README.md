@@ -1223,6 +1223,7 @@ In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
 After a solo clear or loss, the panel under SCORE shows your grade and
 rank for a nonzero score. A dash means the score missed the top six.
+If saving is disabled, the grade still appears with NO SAVE in the rank row.
 On a clear, the number with a plus sign shows just the points you earned
 in that stage. SCORE keeps the running total.
 Beating the previous high score changes SCORE to NEW BEST during the

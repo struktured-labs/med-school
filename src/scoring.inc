@@ -376,10 +376,6 @@ record_vs_win:
 ; Record a 1P run into the sorted 6-entry 1P leaderboard in SRAM.
 ; Skips if score == 0 or SRAM not present.
 exp_record_1p_score:
-  lda sram_status
-  bmi @has_sram
-  rts
-@has_sram:
   lda P1::score
   ora P1::score+1
   ora P1::score+2
@@ -388,6 +384,10 @@ exp_record_1p_score:
 @has_score:
   jsr exp_calc_1p_grade
   sta exp_grade
+  lda sram_status
+  bmi @has_sram
+  rts
+@has_sram:
   lda #0
   sta solo_best
   ; Find the first strictly lower score before copying a slot. Y walks

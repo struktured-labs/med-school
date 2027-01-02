@@ -29,7 +29,17 @@ def verify(suffix, healthy, damaged, lost, render=None):
         assert r.r("mode") == 2
         finish_stage(r, r.r("P1::level"), False)
         r.step(0, 48)
-        assert b"CLEAR!" in nt(r, NT0)
+        page = nt(r, NT0)
+        assert b"CLEAR!" in page and page[449:457] == b"00001400"
+        assert page[513:522] == b" GRADE C "
+        assert page[545:554] == b" NO SAVE "
+        r.press(BTN_START, gap=42)
+        assert nt(r, NT0)[545:554] == b" "*9
+        finish_stage(r, r.r("P1::level"), True)
+        r.step(0, 48)
+        page = nt(r, NT0)
+        assert page[513:522] == b" GRADE C "
+        assert page[545:554] == b" NO SAVE " and page[577:586] == b" TOP OUT!"
         assert read_sram(r, 0x6000, 6144) == lost[:6144]
         assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
     print("PASS warning, repair and no-write solo", path)
