@@ -1366,7 +1366,8 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
-On a clear or top-out, TIME in the lower right shows minutes and whole
+After the first lock, the lower right shows DROPS. It updates as each
+new pair arrives. On a clear or top-out, TIME replaces it with minutes and whole
 seconds spent on this stage, including cascades. Pauses stop the clock.
 The display caps at 99:59+ and resets on the next deal.
 At the result, NEXT shows where START takes you. LV gives the next

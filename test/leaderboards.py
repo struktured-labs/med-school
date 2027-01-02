@@ -219,6 +219,49 @@ def check_stage_gain():
     print("PASS clear and top-out subtotal across carries, K display and score cap")
 
 
+def check_live_drops():
+    from pause_commentary import nt, NT0, pause
+    for suffix in ("","_pastel"):
+        path = "build/medschool"+suffix
+        r = Rom(path+".nes",path+".labels")
+        r.start_game(1,0,27,37)
+        r.step(0,42)
+        assert nt(r,NT0)[823:829] == b"SCHOOL"
+        seed = r.nes.save()
+        for prior in (0,9,99,489,998,999):
+            r.nes.load(seed)
+            r.w(0x782c,prior//10)
+            r.w(r.L["P1::locked"],prior%10)
+            if prior == 99:
+                setup_combo(r,1,2)
+            for _ in range(350):
+                if r.r("P1::throw_t")==3:
+                    break
+                r.step(BTN_DOWN)
+            assert r.r("P1::throw_t")==3
+            if prior == 99:
+                pause(r)
+                pause(r)
+                assert r.r("P1::throw_t")==3
+            r.step(0,7)
+            page = nt(r,NT0)
+            mark = f" {prior+1:3d}  ".encode() if prior<999 else b" 999\x3b "
+            assert page[790:798]==b"mDROPS n" and page[822:830]==b"m"+mark+b"n", (prior,page[822:830])
+            assert page[449:457]==(b"00006300" if prior==99 else b"00000000")
+            # The score transfer must be back on its own row after the
+            # throw. Check again after the next lock and a top-out.
+            r.w(r.L["P1::score"],67)
+            r.step(0,3)
+            page = nt(r,NT0)
+            assert page[449:457]==b"00006700" and page[822:830]==b"m"+mark+b"n"
+            r.w(0x403,7)
+            r.step(BTN_DOWN,130)
+            page = nt(r,NT0)
+            assert page[790:798]==b"m TIME n" and page[641:650]==b"GAME OVER"
+            assert page[609:618]==(f"DROPS {prior+2:3d}".encode() if prior<998 else b"999\x3bDROPS")
+    print("PASS live solo drop count through pause, a scoring throw and top-out")
+
+
 def check_stage_drops():
     from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
@@ -748,6 +791,7 @@ def main():
     check_score_cap()
     check_stage_gain()
     check_stage_drops()
+    check_live_drops()
     check_empty_bottle()
     check_peak_chain()
     check_solo_destination()

@@ -3106,8 +3106,14 @@ solo_clear_status:
   bne @speed
   rts
 @check:
+  lda P1::throw_t
+  sec
+  sbc #2
+  cmp #3
+  bcc @deal
   lda P1::lines
   beq @done
+@deal:
   ldy #4
   ldx #SOLO_LINE_VECTOR
   jmp bank_call_y
@@ -3151,17 +3157,79 @@ solo_live_best:
   sta solo_best
   jmp solo_best_heading
 
+; Reuse the score transfer at the tail of the throw. The score
+; is stable and the clear banner still has both its own rows.
 solo_line:
+  lda #$21
+  sta hudbuf+17
+  jsr solo_live_best
+  lda P1::throw_t
+  cmp #3
+  bcc @lines
+  cmp #5
+  bcs @lines
+  lda solo_tens
+  ora P1::locked
+  beq @lines               ; keep the logo until the first lock
+  lda #$23
+  sta hudbuf+17
+  ldx #7
+  lda P1::throw_t
+  cmp #3
+  beq @count
+  lda #$16
+  sta hudbuf+18
+:
+  lda @title,x
+  sta hudbuf+19,x
+  dex
+  bpl :-
+  bmi @lines
+@count:
+  lda #$36
+  sta hudbuf+18
+:
+  lda @cap,x
+  sta hudbuf+19,x
+  dex
+  bpl :-
+  lda solo_tens
+  cmp #100
+  bcs @lines
+  jsr two_digits
+  cmp #'0'
+  bne @digits
+  cpx #'0'
+  bne @digits
+  lda #' '
+@digits:
+  sta hudbuf+22
+  cpx #'0'
+  bne :+
+  ldx #' '
+:
+  stx hudbuf+21
+  lda P1::locked
+  ora #'0'
+  sta hudbuf+23
+  lda #' '
+  sta hudbuf+24
+@lines:
+  lda P1::lines
+  bne :+
+  rts
+:
   lda exp_cur_waves
   cmp solo_peak
   bcc :+
   sta solo_peak
 :
-  jsr solo_live_best
   lda P1::lines
   cmp #2
   bcs solo_combo
   jmp solo_single
+@title: .byte $6D,"DROPS ",$6E
+@cap:   .byte $6D," 999",$3B," ",$6E
 solo_combo:
   ldy #0
   lda exp_cur_waves
