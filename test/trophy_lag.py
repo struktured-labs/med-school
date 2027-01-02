@@ -486,6 +486,47 @@ def check_decider():
     print("PASS VS match point on either side and tied final round")
 
 
+def check_round_time():
+    for suffix in ("","_pastel"):
+        path = "build/medschool"+suffix
+        for mode in (1,2):
+            game = Rom(path+".nes",path+".labels")
+            game.start_game(3,0,34,37,mode=mode,level2=3,nocopro=True)
+            game.step(0,40)
+            def elapsed():
+                return game.r("gframe")+256*game.r("gframe",1)+65536*game.nes[0x782d]
+            assert elapsed()<60
+            before = elapsed()
+            pause(game)
+            game.step(0,80)
+            pause(game)
+            assert elapsed()==before
+            seed = game.nes.save()
+            for i,end in enumerate((59,60,3599,3600,65536,359999,360000,7*65536)):
+                game.nes.load(seed)
+                side = "P1::" if i%2 else "P2::"
+                deciding = i%4>=2
+                if deciding:
+                    game.w(game.L[side+"wins"],2)
+                game.w(game.L["gframe"],(end-1)&255)
+                game.w(game.L["gframe"]+1,((end-1)>>8)&255)
+                game.w(0x782d,(end-1)>>16)
+                game.w(game.L[side+"state"],5)
+                game.step(0,30)
+                page = nt(game,NT0)
+                expected = b"99:59\x3b" if end>=360000 else f"{end//3600:02}:{end//60%60:02} ".encode()
+                assert page[558:562]==b"TIME" and page[589:595]==expected, (mode,end,page[589:595])
+                assert page[875:885]==KEY_START+(b":MENU" if deciding else b":NEXT")
+                if end==65536:
+                    game.step(0,280)
+                    assert nt(game,NT0)[589:595]==expected and elapsed()==end
+                    game.step(0,1,0x10)
+                    game.step(0,42)
+                    assert elapsed()<60 and not game.r("mstate")
+                    assert nt(game,NT0)[558:562]!=b"TIME"
+    print("PASS human VS round time through pause, wrap, cap and next round")
+
+
 def check_exhibition_exit():
     game = Rom(ROM, LAB)
     game.start_game(3, 0, 34, 37, mode=3, level2=3, nocopro=True)
@@ -807,6 +848,7 @@ check_simultaneous_clear()
 check_result_flash()
 check_falling_warning()
 check_landing_warning()
+check_round_time()
 check_exhibition_exit()
 check_decider()
 check_top_out()

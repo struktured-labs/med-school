@@ -1451,6 +1451,8 @@ It then names that side, including in CPU exhibitions.
 At 2–2 it reads LAST ROUND. Between rounds, MATCH POINT shows
 who can win on the next deal. At 2–2 both sides see FINAL ROUND.
 Earlier rounds name the player who just won, even at a 1–1 tie.
+In VS CPU and 2P, TIME between the bottles shows how long the round
+took. It excludes pauses, caps at 99:59+ and resets with each deal.
 The center names the match winner unless you beat the CPU, when
 it shows your updated win count or the save warning.
 These cues and the START prompts stay

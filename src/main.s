@@ -1769,6 +1769,8 @@ start_round:
   jsr bank_call
   jmp @hud
 @vsnt:
+  lda #0
+  sta solo_clock_hi
   lda #<nt_vs
   ldx #>nt_vs
   jsr draw_nt
@@ -1964,10 +1966,7 @@ game_tick:
   sta P2::btn
 @t2:
   jsr P2::tick
-  inc gframe
-  bne @g2
-  inc gframe+1
-@g2:
+  jsr advance_clock
   inc ticks
   ; round end?  P1 priority when both resolve on the same frame
   lda P1::state
@@ -2037,16 +2036,7 @@ game_tick:
   sbc #>59999
   bcs @g1
 :
-  inc gframe
-  bne @g1
-  inc gframe+1
-  bne @g1
-  ; Extend the stage clock without changing gravity or the game RNG.
-  ; Puzzle saturates below this point and Training has its own HUD.
-  lda solo_clock_hi
-  cmp #6
-  bcs @g1
-  inc solo_clock_hi
+  jsr advance_clock
 @g1:
   inc ticks
   lda exp_mode
@@ -2083,6 +2073,20 @@ game_tick:
   sta mstate
 @bf:
   jmp build_frame
+
+advance_clock:
+  inc gframe
+  bne @done
+  inc gframe+1
+  bne @done
+  ; Extend the stage clock without changing gravity or the game RNG.
+  ; Puzzle saturates below this point and Training has its own HUD.
+  lda solo_clock_hi
+  cmp #6
+  bcs @done
+  inc solo_clock_hi
+@done:
+  rts
 
 ; title flourish: the cast parades along the bottom of the title card, hopping in turn
 .segment "BANK0"
@@ -2955,10 +2959,21 @@ solo_clock_row:
 @time:
   lda #$36
   sta hudbuf+18
+  jsr round_stamp
+  ldx #7
+:
+  lda digits,x
+  sta hudbuf+19,x
+  dex
+  bpl :-
+  rts
+@title: .byte $6D," TIME ",$6E
+
+round_stamp:
   ldx #7
 :
   lda @cap,x
-  sta hudbuf+19,x
+  sta digits,x
   dex
   bpl :-
   lda gframe
@@ -2993,8 +3008,8 @@ solo_clock_row:
   pla
   txa
   jsr two_digits
-  stx hudbuf+20
-  sta hudbuf+21
+  stx digits+1
+  sta digits+2
   ldx #0
   lda tmp0
   ldy tmp1
@@ -3014,12 +3029,11 @@ solo_clock_row:
 @write:
   txa
   jsr two_digits
-  stx hudbuf+23
-  sta hudbuf+24
+  stx digits+4
+  sta digits+5
   lda #' '
-  sta hudbuf+25
+  sta digits+6
   rts
-@title: .byte $6D," TIME ",$6E
 @cap:   .byte $6D,"99:59",$3B,$6E
 ; On tick seven, borrow SCORE once more for the row under NEXT.
 ; Use the same level cap and graduation boundary as lv20_advance.
@@ -3990,6 +4004,35 @@ vs_banner:
 
 .pushseg
 .segment "BANK4"
+; Human VS stays on the result until START. Display the active time
+; once, in the same gap as the automatic exhibition countdown.
+vs_round_time:
+  lda mtimer
+  cmp #3
+  bne @done
+  jsr round_stamp
+  ldx #42
+:
+  lda @card,x
+  sta hudbuf+40,x
+  dex
+  bpl :-
+  ldx #5
+:
+  lda digits+1,x
+  sta hudbuf+50,x
+  dex
+  bpl :-
+@done:
+  rts
+@card:
+  .byte 4,$22,$2E,"TIME"
+  .byte 6,$22,$4D,"      "
+  .byte 4,$21,$EE,"    "
+  .byte 4,$22,$0E,"    "
+  .byte 4,$22,$6E,"    "
+  .byte 2,$23,$E3,$55,$55,0
+  .assert *-@card = 43, error, "round time exceeds HUD buffer"
 vs_footer:
   lda mtimer
   cmp #2
@@ -3998,7 +4041,9 @@ vs_footer:
   sta hudbuf+40
   lda game_mode
   cmp #3
-  bne @return
+  beq :+
+  jmp vs_round_time
+:
   ldx #41
 :
   lda @timer,x
