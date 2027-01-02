@@ -1275,6 +1275,8 @@ They stay visible through the next throw.
 Choose 1P, VS CPU, 2P or CPU vs CPU. Versus matches go to the first player
 with three wins. Records shows VS CPU WINS for matches you won against
 the computer, up to 255. The deciding round saves the win immediately.
+After a match win, the total appears between the bottles. NO SAVE means
+the game could not record that win.
 Local two-player games and CPU exhibitions leave the count unchanged.
 If both bottles finish clearing or both top out on the same tick,
 TIE > 1P shows that the first player takes the round. A chain can still

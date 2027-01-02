@@ -11,6 +11,9 @@ UI_VECTOR_BASE = * - bank_targets
 SOLO_TARGET_VECTOR = * - bank_targets
   .word solo_target-1
 
+VS_FOOTER_VECTOR = * - bank_targets
+  .word vs_footer-1
+
 VS_WIN_VECTOR = * - bank_targets
   .word record_vs_win-1
 

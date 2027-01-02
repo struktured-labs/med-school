@@ -460,6 +460,13 @@ def check_vs_cpu_wins():
         r.step(0, 18)
         assert r.r("P1::wins") == point and not r.r("P1::vcount")
         assert r.r("mstate") == (2 if point == 3 else 1)
+        page = nt(r, NT0)
+        if point == 3:
+            assert page[397:403] == b"VS CPU" and page[430:434] == b"WINS"
+            assert page[462:466] == b" 01 " and page[987:989] == b"\x55\x55"
+            assert page[875:885] == KEY_START+b":MENU"
+        else:
+            assert page[987:989] == b"\x99\x66"
         if point < 3:
             assert read_sram(r, SLOT_A, SLOT_SIZE*2) == original
             r.press(BTN_START, gap=32)
@@ -481,7 +488,7 @@ def check_vs_cpu_wins():
     for _ in range(2):
         assert b"VS CPU WINS: 01" in nt(boot, NT0)
         boot.press(BTN_SEL, gap=18)
-    for mode, side, prior in ((1,2,0),(2,1,0),(3,1,0),(1,1,254),(1,1,255)):
+    for mode, side, prior in ((1,2,0),(2,1,0),(3,1,0),(1,1,9),(1,1,99),(1,1,254),(1,1,255)):
         r = game(mode, prior)
         before = read_sram(r, SLOT_A, SLOT_SIZE*2)
         r.w(r.L[f"P{side}::wins"], 2)
@@ -490,10 +497,26 @@ def check_vs_cpu_wins():
         assert r.r("mstate") == 2 and r.r("round_winner") == side-1
         base = active_slot_base(r)
         verify_slot(r, base)
-        if prior == 254:
-            assert r.nes[base+0x17] == 255
+        page = nt(r, NT0)
+        if mode == side == 1:
+            total = min(prior+1,255)
+            assert r.nes[base+0x17] == total
+            assert page[462:466] == f"{total:02d}".rjust(3).encode()+b" "
+            assert page[987:989] == b"\x55\x55"
         else:
+            assert page[397:403] != b"VS CPU"
+            assert page[987:989] == b"\x99\x66"
+        if prior == 255 or mode != 1 or side != 1:
             assert read_sram(r, SLOT_A, SLOT_SIZE*2) == before
+    r = game(1)
+    before = read_sram(r, SLOT_A, SLOT_SIZE*2)
+    r.w(0x7800, 0)
+    r.w(r.L["P1::wins"], 2)
+    r.w(r.L["P2::state"], 6)
+    r.step(0, 20)
+    page = nt(r, NT0)
+    assert page[430:434] == b" NO " and page[462:466] == b"SAVE"
+    assert read_sram(r,SLOT_A,SLOT_SIZE*2) == before
     print("PASS VS CPU match counter, other modes, cold boot and saturation")
 
 

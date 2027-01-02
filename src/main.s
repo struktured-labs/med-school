@@ -3625,6 +3625,89 @@ vs_banner:
 @lines: .byte " LINES"
 .popseg
 
+.pushseg
+.segment "BANK4"
+vs_footer:
+  ldx #14
+  lda game_mode
+  cmp #3
+  beq :+
+  lda mstate
+  cmp #2
+  beq :+
+  ldx #0
+:
+  ldy #0
+@cue:
+  lda @prompt,x
+  sta hudbuf+40,y
+  inx
+  iny
+  cpy #14
+  bne @cue
+  ; A human victory commits before the banners land. Use the saved
+  ; total here, including at the cap. Do not borrow the trophy rows.
+  lda game_mode
+  cmp #1
+  bne @done
+  lda mstate
+  cmp #2
+  bne @done
+  lda round_winner
+  bne @done
+  ldx #28
+@copy:
+  lda @career,x
+  sta hudbuf+53,x
+  dex
+  bpl @copy
+  bit sram_status
+  bmi @count
+  ldx #3
+@warning:
+  lda @offline,x
+  sta hudbuf+65,x
+  lda @offline+4,x
+  sta hudbuf+72,x
+  dex
+  bpl @warning
+  rts
+@count:
+  lda #0
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
+  ldy #SV_VS_WINS
+  lda (exp_ui_ptr),y
+  ldx #'0'
+  cmp #100
+  bcc @pair
+:
+  sbc #100
+  inx
+  cmp #100
+  bcs :-
+  stx hudbuf+72
+@pair:
+  jsr two_digits
+  stx hudbuf+73
+  sta hudbuf+74
+@done:
+  rts
+@career:
+  .byte 6,$21,$8D,"VS CPU"
+  .byte 4,$21,$AE,"WINS"
+  .byte 4,$21,$CE,"    "
+  ; Both bottle rims already use palette 1. Change only the four
+  ; wallpaper columns between them to that same bright HUD palette.
+  .byte 2,$23,$DB,$55,$55,0
+  .assert *-@career+53 <= 83, error, "match footer exceeds HUD buffer"
+@offline: .byte " NO SAVE"
+@prompt:
+  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":NEXT", 0
+  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":MENU", 0
+.popseg
+
 hud_vs:
   lda P1::vcount
   jsr two_digits
@@ -3679,27 +3762,9 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   bne @tsame
   lda attract
   bne @tsame
-  ldx #14
-  lda game_mode
-  cmp #3
-  beq :+
-  lda mstate
-  cmp #2
-  beq :+
-  ldx #0
-:
-  ldy #0
-@cue:
-  lda @prompt,x
-  sta hudbuf+40,y
-  inx
-  iny
-  cpy #14
-  bne @cue
-  rts
-@prompt:
-  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":NEXT", 0
-  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":MENU", 0
+  ldy #4
+  ldx #VS_FOOTER_VECTOR
+  jmp bank_call_y
 @tchg:
   lda P1::wins
   sta TRO_W1
