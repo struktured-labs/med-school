@@ -810,7 +810,9 @@ can be verified and a version 10 header is recognizable, the game runs
 without saving and leaves the battery available for recovery. The title
 shows SAVE ERROR and SAVING DISABLED. Records reports the unavailable
 profile. You can still play, change FALL for this session and solve cases.
-The picker shows blank grades. Training clears still earn grades and stars,
+The picker shows blank grades. Puzzle results replace the streak with
+SAVING IS DISABLED. A solve still shows your grade and elapsed time.
+Training clears still earn grades and stars,
 with NOT SAVED beside the time. Run `python test/save_notice.py` to verify
 these screens and check that gameplay leaves the damaged profile intact.
 

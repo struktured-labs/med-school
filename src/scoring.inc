@@ -784,7 +784,16 @@ puz_clock:
 
 puz_result_clock:
   jsr puz_read_best
-  bcc @return
+  bcs :+
+  ; A suspended save still has a live elapsed time on a solve.
+  bit sram_status
+  bmi @return
+  lda exp_result
+  cmp #1
+  bne @return
+  b2_text 6, 5, @time
+  jmp @current
+:
   ui_position 6, 4
   lda trn_faster
   beq @old
@@ -800,10 +809,13 @@ puz_result_clock:
   lda exp_result
   cmp #1
   bne @short
+@current:
   lda gframe
   ldy gframe+1
   jsr puz_clock
   jsr @emit
+  bit sram_status
+  bpl @return
   jsr ui_space
 @short:
   ldx #4
@@ -820,6 +832,7 @@ puz_result_clock:
   bne :-
 @return:
   rts
+@time: .byte "TIME:         ",0
 @label: .byte "NEW BEST TIME "
 
 exp_save_puzzle_b2:
@@ -1084,6 +1097,7 @@ exp_save_puzzle_b2:
 ;  Styled RECORDS / Leaderboards Screen (ESCR_RECORDS, Bank 2)
 ; -------------------------------------------------------------
 
+record_offline: .byte "SAVING IS DISABLED",0
 exp_records_enter:
   ldx #ESCR_RECORDS
   jsr ui_enter_card
@@ -1100,13 +1114,12 @@ exp_records_draw:
   bit sram_status
   bmi @profile
   b2_text 7, 7, @error
-  b2_text 16, 7, @offline
+  b2_text 16, 7, record_offline
   b2_text 26, 10, @back
   jsr ui_strip
   .byte $F0, $2A,$0A,$4A,$5A,$1A,$0A,$0A,$8A
   jmp screen_on
 @error: .byte "RECORDS UNAVAILABLE",0
-@offline: .byte "SAVING IS DISABLED",0
 @back: .byte "B/START MENU",0
 @profile:
   b2_text 3, 8, str_vs_wins

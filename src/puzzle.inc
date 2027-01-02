@@ -2849,8 +2849,14 @@ puz_result_grade:
   ui_position 15, 3
   jsr puzzle_receipt
 :
+  bit sram_status
+  bmi :+
+  b2_text 16, 5, record_offline
+  jmp :++
+:
   b2_text 16, 5, str_puz_rstrk
   jsr b2_put_streak
+:
 
   ; As on the Training result, leave both review shortcuts visible
   ; while the hint replaces the prompt with its comparison control.

@@ -78,9 +78,10 @@ def images():
     return b, damaged, lost
 
 
-def check_modes(lost):
+def check_modes(lost, suffix="", render=None):
     for option in (6, 5):
-        r = Rom("build/medschool.nes", "build/medschool.labels")
+        path = "build/medschool"+suffix
+        r = Rom(path+".nes", path+".labels")
         write_sram(r, 0x6000, lost)
         r.step(0, 215)
         for key in [BTN_START]+[BTN_RIGHT]*option+[BTN_START]:
@@ -99,12 +100,31 @@ def check_modes(lost):
                 r.press(key, gap=18)
             assert b"#685 (-)" in nt(r, NT0)
             r.press(BTN_A, gap=20)
+            opening = r.nes.save()
+            for _ in range(2):
+                wait_pair(r)
+                r.press(BTN_SEL, gap=5)
+            miss = result(r)
+            assert b"CASE SOLVED!" not in miss and r.r("P1::vcount") > 0
+            assert b"SAVING IS DISABLED" in miss[512:544] and b"STREAK:" not in miss
+            assert b"TIME" not in miss[192:224]
+            assert read_sram(r, 0x6000, 6144) == lost[:6144]
+            assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
+            r.nes.load(opening)
             for keys in ((BTN_RIGHT, BTN_SEL), (BTN_B, BTN_RIGHT, BTN_SEL)):
                 wait_pair(r)
                 assert r.nes[0xc6] == 9
                 for key in keys:
                     r.press(key, gap=5)
-            assert b"CASE SOLVED!" in result(r)
+            from fellowship import frames
+            card = result(r)
+            assert b"CASE SOLVED!" in card
+            if render:
+                render(r.frame)
+            stamp = f"{frames(r)/60:06.2f}S".encode()
+            assert b"TIME:         "+stamp in card[192:224], card[192:224]
+            assert b"SAVING IS DISABLED" in card[512:544] and b"STREAK:" not in card
+            assert b"BEST TIME" not in card
         assert read_sram(r, 0x6000, 6144) == lost[:6144]
         assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
     print("PASS unavailable Records and session-only STILL win")
@@ -115,4 +135,4 @@ if __name__ == "__main__":
     for suffix in ("", "_pastel", "_silent"):
         verify(suffix, *profiles)
         training(suffix, profiles[2])
-    check_modes(profiles[2])
+        check_modes(profiles[2], suffix)
