@@ -128,8 +128,8 @@ journal_file:
   cmp #PUZ_RELAY
   tya
   bcc :+
-  sbc #RELAY_FIRST-4*FIELD_SET
-  bcs @split
+  sbc #<(RELAY_FIRST-4*FIELD_SET)
+  jmp @split
 :
   sbc #SALVAGE_FIRST-1
 @split:

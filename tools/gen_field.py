@@ -96,7 +96,8 @@ def verify():
     cases += json.loads(Path("test/peak_cases.json").read_text())
     cases += json.loads(Path("test/choice_cases.json").read_text())
     cases += json.loads(Path("test/long_cases.json").read_text())
-    assert len(cases) == 684
+    cases += json.loads(Path("test/break_cases.json").read_text())
+    assert len(cases) == 702
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -176,7 +177,26 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 666:
+        if i >= 684:
+            # Compare the first flash on the original links only.
+            # In one plan the player frees a single loose half.
+            # Another starts with a clear that splits no old pairs.
+            def cuts_link(route):
+                placed = gp.place_capsule(b, q[0], *route[0])
+                mask, lines = gp.find_clears(placed)
+                if not lines:
+                    return None
+                return any(v >> 4 and mask[k] != mask[k+gp.LINK_DELTA[v >> 4]]
+                           for k,v in enumerate(b))
+
+            coach = case["route"]
+            split = cuts_link(coach)
+            assert split is not None and sum(map(bool,b)) >= 50
+            assert any(v & 4 and b[k-8] and b[k-16]
+                       for k,v in enumerate(b) if k >= 16)
+            assert any(r[0][0] != coach[0][0] and
+                       cuts_link(r) == (not split) for r in wins), i
+        elif i >= 666:
             coach = case["route"]
             long_line = has_long_run(b,q,coach)
             assert sum(map(bool,b)) >= 50
