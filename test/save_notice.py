@@ -1,0 +1,85 @@
+"""Cold boot, recoverable damage, and gameplay with saving suspended."""
+from catalog import TOTAL, fixture
+from mmc1_sram import read_sram, write_sram
+from recovery import record, private
+from solo_run import finish_stage
+from still import (Rom, BTN_START, BTN_RIGHT, BTN_LEFT, BTN_A, BTN_B, BTN_SEL,
+                   wait_pair, result, nt, NT0)
+
+
+def verify(suffix, healthy, damaged, lost, render=None):
+    path = "build/medschool"+suffix
+    for image in (healthy, damaged, lost):
+        r = Rom(path+".nes", path+".labels")
+        write_sram(r, 0x6000, image)
+        r.step(0, 215)
+        title = nt(r, NT0)
+        assert r.r("mode") == 0 and b"PRESS" in title
+        if image is not lost:
+            assert b"SAVE ERROR" not in title and b"DISABLED" not in title
+            assert read_sram(r, 0x6010, 3056) == healthy[16:3072]
+            continue
+        assert b"SAVE ERROR" in title[416:448]
+        assert b"SAVING DISABLED" in title[480:512]
+        if render:
+            render(r.frame)
+        r.press(BTN_START, gap=14)
+        assert r.r("mode") == 1
+        r.press(BTN_START, gap=24)
+        assert r.r("mode") == 2
+        finish_stage(r, r.r("P1::level"), False)
+        r.step(0, 48)
+        assert b"CLEAR!" in nt(r, NT0)
+        assert read_sram(r, 0x6000, 6144) == lost[:6144]
+        assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
+    print("PASS warning, repair and no-write solo", path)
+
+
+def images():
+    b = bytearray(fixture(702))
+    for k,v in record(b, 0, 0, [], private(b, 1)):
+        b[k] = v
+    damaged = b.copy()
+    damaged[42] ^= 1
+    lost = damaged.copy()
+    lost[400] ^= 1
+    return b, damaged, lost
+
+
+def check_modes(lost):
+    for option in (6, 5):
+        r = Rom("build/medschool.nes", "build/medschool.labels")
+        write_sram(r, 0x6000, lost)
+        r.step(0, 215)
+        for key in [BTN_START]+[BTN_RIGHT]*option+[BTN_START]:
+            r.press(key, gap=20)
+        if option == 6:
+            assert b"RECORDS UNAVAILABLE" in nt(r, NT0)
+            assert b"B/START MENU" in nt(r, NT0)[832:864]
+            r.press(BTN_B, gap=16)
+            assert r.r("mode") == 1
+        else:
+            card = nt(r, NT0)
+            assert b"#01 (-)" in card and b"SOLVED: 00/" in card
+            assert b"BEST: 00    DAILY: 0/5" in card
+            # Still playable with a session-only setting. Visit Spare Parts.
+            for key in [BTN_START]+[BTN_LEFT]*(3+(TOTAL-702)//18):
+                r.press(key, gap=18)
+            assert b"#685 (-)" in nt(r, NT0)
+            r.press(BTN_A, gap=20)
+            for keys in ((BTN_RIGHT, BTN_SEL), (BTN_B, BTN_RIGHT, BTN_SEL)):
+                wait_pair(r)
+                assert r.nes[0xc6] == 9
+                for key in keys:
+                    r.press(key, gap=5)
+            assert b"CASE SOLVED!" in result(r)
+        assert read_sram(r, 0x6000, 6144) == lost[:6144]
+        assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
+    print("PASS unavailable Records and session-only STILL win")
+
+
+if __name__ == "__main__":
+    profiles = images()
+    for suffix in ("", "_pastel", "_silent"):
+        verify(suffix, *profiles)
+    check_modes(profiles[2])

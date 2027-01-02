@@ -163,6 +163,11 @@ puz_get_solved_byte:
   .assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "puzzle save alignment"
   tay
 puz_grade_at_y:
+  bit sram_status
+  bmi :+
+  lda #0
+  rts
+:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bcc puz_classic_grade
@@ -251,6 +256,10 @@ puz_count_tiers:
   dex
   bpl @copy
   ldy #0
+  bit sram_status
+  bmi :+
+  rts
+:
   jsr puz_classic_grade  ; initialize pointer and Y for the whole scan
 @category:
   ldx #10                  ; ones digit for Easy, then Medium and Hard
@@ -443,8 +452,14 @@ puz_classic_attempt:
   rts
 
 puz_load_fall:
+  bit sram_status
+  bmi :+
+  lda puz_page               ; session setting when saving is disabled
+  jmp @validate
+:
   ldy #SV_FALL
   jsr b2_profile_byte
+@validate:
   cmp #STILL_PAGE
   beq :+
   lda #0
@@ -1039,7 +1054,12 @@ puz_next_open:
 puz_toggle_fall:
   jsr msr_reset
   lda sram_status
-  bpl @exit
+  bmi :+
+  lda puz_page
+  eor #STILL_PAGE
+  sta puz_page
+  jmp @refresh
+:
   jsr b2_begin_save
   ldy #SV_FALL
   lda puz_page
@@ -1047,11 +1067,10 @@ puz_toggle_fall:
   jsr v10_store
   sta puz_page
   jsr sram_commit_save
+@refresh:
   lda #0
   sta exp_arm
   jmp puz_picker_draw
-@exit:
-  rts
 puz_search_open:
   jsr msr_reset
   ; Allow DOWN to be held before SELECT. Conflicting directions
@@ -1163,6 +1182,21 @@ puz_find_in_filter:
 ; Read the active slot pointer once. Y walks its contiguous grade bytes.
 ; X counts down a filtered group, or starts above the full case count.
 puz_search:
+  bit sram_status
+  bmi @profile
+  ; Every entry is new. Do not dereference a missing slot even for
+  ; the full-page shortcut or the destination on a result card.
+  lda exp_tmp5
+  bne puz_search_empty
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bcs puz_search_pages
+  iny
+  cpy #PUZ_COUNT
+  bcc puz_search_found
+  ldy #0
+  beq puz_search_found
+@profile:
   sta exp_tmp4
   ; Keep the 251-entry scan in one frame even on the last match.
   lda exp_puz_cat
@@ -1274,22 +1308,28 @@ puz_search_pages:
 ; grade block boundary needs a fresh pointer within that page.
 ; Clip each contiguous grade block to the requested end once. Avoid a
 ; second compare on every case so even a full wrap fits one input frame.
+; Keep the block end in zero page. Check S and above first on
+; IMPROVE so a full file of top grades has the shortest skip path.
 .macro clip_block
   cpx exp_tmp4
   bcc :+
   ldx exp_tmp4
 :
-  stx exp_tmp0
+  stx tmp5
 .endmacro
 .macro next_ext loop
   iny
-  cpy exp_tmp0
+  cpy tmp5
   bne loop
   cpy exp_tmp4
   beq @shortExit
   jmp @extension
 .endmacro
 puz_search_run:
+  bit sram_status
+  bmi :+
+  jmp puz_search_found
+:
   sta exp_tmp4
   tya
   clc
@@ -1331,7 +1371,7 @@ puz_search_run:
   and #$38
   beq @direct
   iny
-  cpy exp_tmp0
+  cpy tmp5
   bcc @open
   cpy exp_tmp4
   beq @none
@@ -1339,12 +1379,13 @@ puz_search_run:
 @read:
   lda (exp_ui_ptr),y
   and #$38
-  beq @skip
   cmp #GR_S*8
-  bcc @direct
+  bcs @skip
+  cmp #1
+  bcs @direct
 @skip:
   iny
-  cpy exp_tmp0
+  cpy tmp5
   bcc @read
   cpy exp_tmp4
   beq @none
@@ -1377,7 +1418,7 @@ puz_search_run:
   and exp_tmp1
   beq @direct
   iny
-  cpy exp_tmp0
+  cpy tmp5
   bcc @openPlain
   cpy exp_tmp4
   beq @none
@@ -1385,12 +1426,13 @@ puz_search_run:
 @plainRead:
   lda (exp_ui_ptr),y
   and #7
-  beq @next
   cmp #GR_S
-  bcc @direct
+  bcs @next
+  cmp #1
+  bcs @direct
 @next:
   iny
-  cpy exp_tmp0
+  cpy tmp5
   bcc @plainRead
   cpy exp_tmp4
   beq @empty
@@ -1508,9 +1550,10 @@ puz_search_run:
 @lowBetter:
   lda (exp_ui_ptr),y
   and #7
-  beq :+
   cmp #GR_S
-  bcc @found
+  bcs :+
+  cmp #1
+  bcs @found
 :
   next_ext @lowBetter
 @high:
@@ -1526,9 +1569,10 @@ puz_search_run:
 @highBetter:
   lda (exp_ui_ptr),y
   and #$70
-  beq :+
   cmp #GR_S*16
-  bcc @lastMatch
+  bcs :+
+  cmp #1
+  bcs @lastMatch
 :
   next_ext @highBetter
 .delmacro clip_block

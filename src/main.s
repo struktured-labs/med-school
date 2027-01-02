@@ -1089,6 +1089,13 @@ enter_title:
   lda #3                   ; start the title theme only on boot
   jsr audio_song
 :
+  lda sram_status
+  bmi :+
+  ldy #4
+  ldx #SAVE_NOTICE_VECTOR
+  jsr bank_call_y
+  jmp present_frame
+:
   jsr wait_present
   jsr load_palette         ; undo any stage backdrop colours
   jmp present_frame
@@ -4883,3 +4890,54 @@ nt_vs:    .incbin "build/nt_vs.bin"
   .word nmi, reset, irq
 .segment "CHARS"
   .incbin "build/chr.bin"
+
+; Replace the two decorative rows only when no profile could be opened.
+; Keep PRESS START and the live controller display available.
+.segment "BANK4"
+title_save_notice:
+  ; Gold heading and white explanation inside the existing gold frame.
+  lda #$23
+  sta PPUADDR
+  lda #$D9
+  sta PPUADDR
+  ldx #0
+:
+  lda @attributes,x
+  sta PPUDATA
+  inx
+  cpx #6
+  bne :-
+  ldx #0
+  lda #$21
+  sta PPUADDR
+  lda #$A6                    ; row 13, column 6
+  sta PPUADDR
+:
+  lda @message,x
+  sta PPUDATA
+  inx
+  cpx #20
+  bne :-
+  lda #$21
+  sta PPUADDR
+  lda #$E6                    ; row 15, column 6
+  sta PPUADDR
+:
+  lda @message,x
+  sta PPUDATA
+  inx
+  cpx #40
+  bne :-
+  jsr wait_present
+  jsr load_palette
+  lda #$3F
+  sta PPUADDR
+  lda #$0D
+  sta PPUADDR
+  lda #$38
+  sta PPUDATA
+  rts
+@attributes: .byte $7F,$5F,$5F,$5F,$5F,$DF
+@message:
+  .byte "     SAVE ERROR     "
+  .byte "  SAVING DISABLED   "

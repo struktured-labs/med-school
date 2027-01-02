@@ -166,6 +166,12 @@ streak_page:
   rts
 
 b2_solved_streak:
+  bit sram_status
+  bmi :+
+  lda #0
+  jsr ui_put_count
+  jmp @total
+:
   ldy #SV_PUZ_SOLVED
   jsr b2_puzzle_byte
   ldy #SV_FIELD_SOLVED
@@ -173,6 +179,7 @@ b2_solved_streak:
   adc (exp_ui_ptr),y
   ldx #$80
   jsr puz_count_total
+@total:
   lda #'/'
   sta PPUDATA
   lda #PUZ_TOTAL-600
@@ -1052,6 +1059,18 @@ exp_records_draw:
 
   ; Gold Banner (row 2)
   b2_text 2, 6, str_rec_title
+  bit sram_status
+  bmi @profile
+  b2_text 7, 7, @error
+  b2_text 16, 7, @offline
+  b2_text 26, 10, @back
+  jsr ui_strip
+  .byte $F0, $2A,$0A,$4A,$5A,$1A,$0A,$0A,$8A
+  jmp screen_on
+@error: .byte "RECORDS UNAVAILABLE",0
+@offline: .byte "SAVING IS DISABLED",0
+@back: .byte "B/START MENU",0
+@profile:
   b2_text 3, 8, str_vs_wins
   ldy #SV_VS_WINS
   jsr b2_profile_byte
@@ -1373,6 +1392,11 @@ b2_profile_byte:
 b2_page:
   ldx #0
 b2_page_keep_x:
+  bit sram_status
+  bmi :+
+  lda #0
+  rts
+:
   pha
   lda #0
   sta exp_ui_ptr
@@ -1393,6 +1417,8 @@ exp_records_tick:
   beq @stay
   jmp call_enter_menu
 @stay:
+  bit sram_status
+  bpl @done
   lda padnew
   and #BTN_SELECT
   bne @training

@@ -1,6 +1,6 @@
 ; =====================================================================
 ;  Level 20 Graduation / Honors Cutscene (original Med School scene)
-;  Lives in BANK2 / BANK2_RO. Entered from the Bank 0 round-over hook when
+;  Sprite animation runs in bank 4. The card lives in bank 2. Entered from the Bank 0 round-over hook when
 ;  a 1P (non-training, non-puzzle) Level 20 stage clear is advanced past.
 ;  Runs as mode 3 with exp_screen = ESCR_RECORDS and lv20_active = 1, so the
 ;  existing Bank 2 records tick dispatch reaches lv20_tick (no fixed-bank
@@ -275,6 +275,12 @@ lv20_exit:
 ; -------------------------------------------------------------
 ; X always indexes the dancer or prop. Only Y indexes the bob
 ; offsets and OAM. Even HI uses at most 3+4+3+6+5+6+4 sprites.
+lv20_build_sprites:
+  ldy #4
+  ldx #LV20_SPRITE_VECTOR
+  jmp bank_call_y
+
+.segment "BANK4"
 lv20_plain:
   sta exp_tmp2
   lda #0
@@ -307,7 +313,7 @@ lv20_bob:
   lda lv20_bob_tab,y
   rts
 
-lv20_build_sprites:
+lv20_sprites_bank4:
   lda #0
   sta lv20_idx
   ; ---- three viruses dancing on the stage
@@ -563,6 +569,7 @@ lv20_star_pos:
   .byte $22,$05, $22,$1A, $22,$24, $22,$37, $22,$4B, $22,$58, $22,$63, $22,$7A
 LV20_NSTARS = 16
 
+.segment "BANK4"
 lv20_bob_tab:  .byte 0, 2, 4, 5, 4, 2, 0, 1
 lv20_sway_tab: .byte 0, 1, 2, 3, 3, 2, 1, 0
 lv20_arc_tab:  .byte 0, 3, 6, 9, 12, 14, 16, 17, 18, 17, 16, 14, 12, 9, 6, 3
@@ -588,6 +595,7 @@ lv20_hcph:     .byte 10, 50, 90, 130
 lv20_hcx:      .byte 48, 96, 150, 200
 lv20_hct:      .byte $83, $81, $82, $83
 
+.segment "BANK2_RO"
 lv20_honor_lo:  .byte <str_lv20_cum, <str_lv20_magna, <str_lv20_summa
 lv20_honor_hi:  .byte >str_lv20_cum, >str_lv20_magna, >str_lv20_summa
 lv20_honor_col: .byte 12, 9, 9

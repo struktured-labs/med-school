@@ -38,6 +38,10 @@ FIELD_FETCH_VECTOR = * - bank_targets
   .word field_fetch-1
 PLUS_FETCH_VECTOR = * - bank_targets
   .word plus_fetch-1
+LV20_SPRITE_VECTOR = * - bank_targets
+  .word lv20_sprites_bank4-1
+SAVE_NOTICE_VECTOR = * - bank_targets
+  .word title_save_notice-1
 PROMOTE_VECTOR = * - bank_targets
   .word v10_promote-1
 EXTEND_VECTOR = * - bank_targets

@@ -326,6 +326,11 @@ packed_put:
 
 ; All three users either reload Y or continue at the low time byte.
 puz_high:
+  bit sram_status
+  bmi :+
+  lda #0
+  rts
+:
   jsr packed_case
   bcc :+
   jsr split_or_plus

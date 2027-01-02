@@ -778,7 +778,11 @@ also allow repair of one damaged 192-byte stripe in the shared profile.
 The game verifies the full generation before applying repairs. Damage
 across multiple shared stripes can affect both generations. If neither
 can be verified and a version 10 header is recognizable, the game runs
-without saving and leaves the battery available for recovery.
+without saving and leaves the battery available for recovery. The title
+shows SAVE ERROR and SAVING DISABLED. Records reports the unavailable
+profile. You can still play, change FALL for this session and solve cases.
+The picker shows blank grades. Run `python test/save_notice.py` to verify
+these screens and check that gameplay leaves the damaged profile intact.
 
 Run `python test/promote.py` for conversions from versions 1–9,
 `python test/recovery.py` for simulated power cuts and damaged data,
