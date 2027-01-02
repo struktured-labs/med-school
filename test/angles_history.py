@@ -13,30 +13,30 @@ from still import (picker, active_slot_base, wait_pair, BTN_LEFT, BTN_RIGHT,
 
 
 def jump(r):
-    for _ in range(33):
+    for _ in range(34):
         r.press(BTN_LEFT, gap=12)
     assert b'NEW ANGLES' in nt(r,NT0) and b'#505 (-)' in nt(r,NT0)
 
 
 def totals():
-    for count in (504, 511, 512, 522, 540, 552, 553, 558, 559, 576, 577, 590, 591, 594, 595, 599, 600, 612, 613, 629, 630, 631, 647, 648, 649, 655, 656, 657, 665, 666, 667, 683, 684, 685, 701, 702, 703, 719, 720, 721, 737, 738, 739, 755, 756, 757, 767, 768, 773, 774, 775, 791, 792, 793, 799, 800, 809, 810, 811, 827, 828, 829, 845, 846, 847, 863, 864, 865, 881, 882, 883, 899, 900, 901, 917, 918, 919, 935, 936, 937, 953, 954, 955, 971, 972, 973, 989, 990, 991, 999, 1000, 1007, 1008, 1009, 1023, 1024, 1025, 1026, 1027, 1043, 1044, 1045, 1061, 1062):
+    for count in (504, 511, 512, 522, 540, 552, 553, 558, 559, 576, 577, 590, 591, 594, 595, 599, 600, 612, 613, 629, 630, 631, 647, 648, 649, 655, 656, 657, 665, 666, 667, 683, 684, 685, 701, 702, 703, 719, 720, 721, 737, 738, 739, 755, 756, 757, 767, 768, 773, 774, 775, 791, 792, 793, 799, 800, 809, 810, 811, 827, 828, 829, 845, 846, 847, 863, 864, 865, 881, 882, 883, 899, 900, 901, 917, 918, 919, 935, 936, 937, 953, 954, 955, 971, 972, 973, 989, 990, 991, 999, 1000, 1007, 1008, 1009, 1023, 1024, 1025, 1026, 1027, 1043, 1044, 1045, 1061, 1062, 1063, 1079, 1080):
         r = picker(catalog.fixture(count))
-        assert f'{count}/1062'.encode() in nt(r,NT0)
+        assert f'{count}/1080'.encode() in nt(r,NT0)
         for key in (BTN_B, BTN_RIGHT, BTN_START):
             r.press(key,gap=20)
         for mode in (0, 1):
             card = nt(r,NT0)
             stars = sum(catalog.grade(i,mode)==6 for i in range(count))
-            assert f'SOLVED {count}/1062'.encode() in card[768:800], card[768:800]
+            assert f'SOLVED {count}/1080'.encode() in card[768:800], card[768:800]
             assert b'\xff '+str(stars).encode() in card[832:864], card[832:864]
             assert f'SEL: FLIP PB {count:<4} B:MENU'.encode() == card[868:892], card[864:896]
             r.press(BTN_LEFT,gap=20)
-    print("PASS totals through 512 and the full 1062-case file")
+    print("PASS totals through 512 and the full 1080-case file")
 
 
 def boundary(bot):
     r = picker(catalog.fixture(503))
-    for key in [BTN_LEFT]*34 + [BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
+    for key in [BTN_LEFT]*35 + [BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(key,gap=12)
     assert b'#504 (-)' in nt(r,NT0)
     case = json.loads(Path('test/tempo_cases.json').read_text())[-1]
@@ -62,7 +62,7 @@ def upgrade(bot,mode,pack,prior):
     if prior == 504:
         jump(r)
     else:
-        for _ in range(32):
+        for _ in range(33):
             r.press(BTN_LEFT, gap=12)
         assert b'FALSE LEADS' in nt(r,NT0) and b'#523 (-)' in nt(r,NT0)
     slot = active_slot_base(r)
@@ -97,13 +97,13 @@ def upgrade(bot,mode,pack,prior):
     assert read_sram(r,addr,512)==ext
     assert read_sram(r,slot+16,3056)==expected[16:]
     cold = picker(profile(r))
-    assert f'{prior+1}/1062'.encode() in nt(cold,NT0)
+    assert f'{prior+1}/1080'.encode() in nt(cold,NT0)
     cold.press(BTN_SEL,gap=16)
     assert f'#{prior+2} (-)'.encode() in nt(cold,NT0)
     r.w(addr+status+1,r.nes[addr+status+1]^1)
     fallback = picker(profile(r))
     assert active_slot_base(fallback)==pending
-    assert f'#{prior+1} (!)'.encode() in nt(fallback,NT0) and f'{prior}/1062'.encode() in nt(fallback,NT0)
+    assert f'#{prior+1} (!)'.encode() in nt(fallback,NT0) and f'{prior}/1080'.encode() in nt(fallback,NT0)
     print("PASS save, solve and damaged-clock fallback",prior,mode)
 
 

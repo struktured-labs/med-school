@@ -104,6 +104,7 @@ def verify():
     cases += json.loads(Path("test/depth_cases.json").read_text())
     assert len(cases) == 792
     cases += json.loads(Path("test/space_cases.json").read_text())
+    cases += json.loads(Path("test/bridge_cases.json").read_text())
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -183,7 +184,25 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 792:
+        if i >= 810:
+            # Compare support under the horizontal pair before any
+            # clears. The second opening must sit flush on both cells.
+            def supports(route):
+                x,y,o = route[0]
+                if o & 1:
+                    return 0
+                if y == 15:
+                    return 2
+                return sum(bool(b[8*(y+1)+j]) for j in (x,x+1))
+
+            coach = case["route"]
+            assert sum(map(bool,b)) >= 52 and supports(coach) == 1
+            assert any(r[0][0] != coach[0][0] and supports(r)==2 for r in wins), i
+            if len(q) > 2:
+                assert any(chain for chain,_ in approaches)
+                assert any(gp.lock_capsule(b,q[0],*p)[1]
+                           for p in legal - {r[0] for r in wins})
+        elif i >= 792:
             # A cleared landing and a finish in the original open space.
             # Distinct opening columns prevent a flip from counting twice.
             def reclaimed(route):

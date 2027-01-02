@@ -14,7 +14,7 @@ def mapped(total):
     if total>1026:
         from file_pool import wide_fixture
         src = fixture(total)
-        return wide_fixture(mapped(1026), [src[k:k+90] for k in (0x1b00,0x1b5a)])
+        return wide_fixture(mapped(1026), [src[k:k+90] for k in (0x1b00,0x1b5a,0x1bb4)])
     b = bytearray(fixture(max(685,total)))
     for k,v in publish(b,load(b)):
         b[k]=v

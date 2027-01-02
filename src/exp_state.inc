@@ -241,7 +241,7 @@ MAPPED_FIRST = RELAY_FIRST+8*FIELD_SET
 ; Fifth page uses the final mapped file. Bookmarks use $FF and
 ; a one-based file index, independent of its high local IDs.
 PUZ_SLOT = PUZ_RELAY+1
-SLOT_COUNT = 3*FIELD_SET
+SLOT_COUNT = 4*FIELD_SET
 SLOT_FIRST = FIELD_COUNT-SLOT_COUNT
 EXPANSION_COUNT = FIELD_COUNT+PLUS_COUNT+RELAY_COUNT+SLOT_COUNT
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
