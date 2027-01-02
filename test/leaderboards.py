@@ -169,6 +169,37 @@ def check_score_cap():
         assert bytes(r.ram(active_slot_base(r)+0x20,3)) == total.to_bytes(3,"little")
     print("OK  Real double clears across display and storage boundaries")
 
+def check_stage_gain():
+    from pause_commentary import nt, NT0
+    # Carry a real checkpoint across a stage transition. The next
+    # scoring drop borrows through both bytes, or hits the score cap.
+    r = Rom(ROM,LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,42)
+    state = r.nes.save()
+    for prior in (0xfe,0xfffe,999994,0xffffff-3,0xffffff):
+        r.nes.load(state)
+        addr = r.L["P1::score"]
+        for i, part in enumerate(prior.to_bytes(3,"little")):
+            r.w(addr+i, part)
+        r.w(r.L["P1::state"],5)
+        wait_for_record(r)
+        r.step(0,12)
+        r.press(BTN_START,gap=42)
+        assert r.r("P1::level")==2
+        assert nt(r,NT0)[577:586] == b" "*9
+        setup_combo(r,1,2)
+        r.w(r.L["P1::vcount"],6)
+        r.step(BTN_DOWN,220)
+        gain = min(63,0xffffff-prior)
+        assert int.from_bytes(r.ram(addr,3),"little") == prior+gain
+        page = nt(r, NT0)
+        expected = f"{gain*100:+9d}".encode().replace(b"+", b"\x3b")
+        assert page[577:586] == expected, (prior, page[577:586])
+        assert b"CLEAR!" in page[641:650] and page[705:714] == KEY_START+b"NEXT"
+    print("PASS stage subtotal across carries, K display and score cap")
+
+
 def check_full_board():
     # Exercise both byte carries, a tied score, last place, and a miss
     # on either side of counter saturation. Give every old row its own avatar/level.
@@ -180,7 +211,7 @@ def check_full_board():
                      ((1000009,1),(1000007,2),(1000005,3),(1000000,255)))
 
 
-def check_result(r, grade, rank, cleared=False, best=False, target=None):
+def check_result(r, grade, rank, cleared=False, best=False, target=None, gain=None):
     from pause_commentary import nt, NT0
     saved = r.ram(0x6000,0x1800)
     r.step(0, 8)
@@ -191,7 +222,7 @@ def check_result(r, grade, rank, cleared=False, best=False, target=None):
     else:
         assert page[513:522] == f" GRADE {grade} ".encode().replace(b"S", b"\x2b")
         assert page[545:554] == f" RANK  {rank} ".encode()
-    assert page[577:586] == (b" "*9 if cleared else b" TOP OUT!"), page[577:586]
+    assert page[577:586] == (f"{gain:+9d}".encode().replace(b"+",b"\x3b") if cleared else b" TOP OUT!"), page[577:586]
     if grade == "S":
         check_gold(r, 8, 16)
     assert page[641:650] == (b"  CLEAR! " if cleared else b"GAME OVER")
@@ -279,7 +310,7 @@ def check_result_grades():
         r.w(r.L["P1::score"],score)
         r.w(r.L["P1::state"],5)
         wait_for_record(r)
-        check_result(r,grade,1,cleared=True)
+        check_result(r,grade,1,cleared=True,gain=score*100)
     r.press(BTN_START, gap=36)
     assert r.r("P1::level") == 2
     page = nt(r,NT0)
@@ -294,7 +325,7 @@ def check_result_grades():
     r.w(r.L["P1::score"],101)
     r.w(r.L["P1::state"],5)
     wait_for_record(r)
-    check_result(r,"S",1,cleared=True,best=True)
+    check_result(r,"S",1,cleared=True,best=True,gain=100)
     assert nt(r,NT0)[449:457] == b"00010100"
     r.press(BTN_START, gap=36)
     assert r.r("P1::level") == 3 and nt(r,NT0)[417:425] == b" SCORE  "
@@ -458,6 +489,7 @@ def main():
     check_grade_pages((999999, 65536, 65535, 256, 1))
     check_grade_pages((0xffffff, 1234567, 1000000, 999999, 65536, 65535))
     check_score_cap()
+    check_stage_gain()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

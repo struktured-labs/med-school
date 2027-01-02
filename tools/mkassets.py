@@ -623,6 +623,11 @@ def chr_bytes():
     def gold_s(ink):
         return [[ink if row & (128 >> x) else 0 for x in range(8)] for row in badge]
     menu[0xf4] = gold_s(2)
+    # Table zero uses ASCII + for the gold S badge. Keep a separate
+    # plus for the stage subtotal, drawn with the score digits.
+    assert not any(out[16*0x3b:16*0x3c])
+    out[16*0x3b:16*0x3c] = tile_bytes([[[int((x == 3 or y == 3) and
+        1 <= x <= 5 and 1 <= y <= 5) for x in range(8)] for y in range(8)]])
     assert not any(out[16*0x2b:16*0x2c])
     out[16*0x2b:16*0x2c] = tile_bytes([gold_s(3)])
     # Gold S+ is a single tile, including the raised plus.

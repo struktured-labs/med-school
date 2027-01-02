@@ -16,6 +16,14 @@ solo_target:
   ora attract
   bne @done
   sta solo_best
+  ; The three preset budget and objective bytes are idle in solo.
+  ; Take a fresh baseline even if there is no battery or previous PB.
+  ldx #2
+:
+  lda P1::score,x
+  sta solo_start,x
+  dex
+  bpl :-
   lda sram_status
   bpl @done
   ldy #SV_1P_BOARD+7

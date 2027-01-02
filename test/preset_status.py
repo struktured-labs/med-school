@@ -625,7 +625,13 @@ def check_solo_clears():
             label = page[641:650], page[705:714]
             expected_count = {b" 2 LINES ":b" 6 GERMS", b" 3 LINES ":b" 9 GERMS",
                               b" 4 LINES ":b"12 GERMS"}.get(label[1], b" "*8)
-            assert page[577:585] == expected_count, (tick,label,page[577:585])
+            if label[0] == b"  CLEAR! ":
+                # Low speed awards 1+2+4+8+16 plus seven more at 32 each.
+                # The combo retires one transfer before the result subtotal.
+                gain = b"   \x3b25500" if changes[-1] == label else b" "*9
+                assert finish and page[577:586] == gain, (tick,page[577:586])
+            else:
+                assert page[577:585] == expected_count, (tick,label,page[577:585])
             assert page[163:165] == b"03" and page[259:262] == b"LOW"
             if not changes or changes[-1] != label:
                 changes.append(label)

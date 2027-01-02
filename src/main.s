@@ -2666,16 +2666,18 @@ solo_rank_card:
   beq @normal
   cmp #2
   beq @show
-  lda P1::state
-  cmp #ST_LOSE
-  bne @normal
-  ; Retire the combo count before the persistent TOP OUT! label
+  ; Retire the combo count before the persistent result
   ; takes over row 18. Row 19 is the blank spacer below it.
   lda hudbuf
   cmp #8
   bne :+
   lda #$61
   sta hudbuf+2
+:
+  lda P1::state
+  cmp #ST_LOSE
+  beq :+
+  jmp solo_stage_gain
 :
   lda #$41                    ; row 18, column 1
   sta hudbuf+29
@@ -2746,6 +2748,41 @@ solo_best_heading:
 @done:
   rts
 @best:  .byte "NEW BEST"
+; On the first result tick, reuse the TOP OUT row on a win. Show
+; only this stage's contribution. SCORE remains the running total.
+solo_stage_gain:
+  lda #$41
+  sta hudbuf+29
+  sec
+  .repeat 3, i
+    lda P1::score+i
+    sbc solo_start+i
+    sta tmp0+i
+  .endrepeat
+  jsr format_score
+  ldx #0
+@pad:
+  lda digits,x
+  cmp #'0'
+  beq @skip
+  cmp #' '
+  bne @amount
+@skip:
+  lda #' '
+  sta hudbuf+30,x
+  inx
+  cpx #7
+  bcc @pad
+@amount:
+  lda #$3B
+  sta hudbuf+30,x
+:
+  lda digits,x
+  sta hudbuf+31,x
+  inx
+  cpx #8
+  bcc :-
+  rts
 solo_grade_label: .byte " GRADE   "
 solo_rank_label:  .byte " RANK  - "
 

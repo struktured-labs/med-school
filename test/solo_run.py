@@ -60,7 +60,7 @@ def main():
             assert read_sram(r, base+a, b-a) == payload[a:b]
         rank = expected.index(entry)+1
         check_result(r, "B" if score >= 20 else "C", rank if rank <= 6 else "-",
-                     cleared=not lose, best=level == 7)
+                     cleared=not lose, best=level == 7, gain=700)
         if not lose:
             r.press(BTN_START, gap=12)
 
