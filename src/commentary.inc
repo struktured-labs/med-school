@@ -2499,11 +2499,13 @@ pc_head_1p:
   sta pc_a
   lda #S_1PDETAIL
   jsr pc_emit
-  ; locked is only the units digit. speedups counts completed groups
-  ; of ten until the cap, after which the exact total isn't retained.
-  lda P1::speedups
+  ; Presets always fit in the units digit. Solo counts tens even
+  ; after the last speed change.
+  lda exp_mode
+  bne @units
+  lda solo_tens
   beq @units
-  cmp #49
+  cmp #100
   bcc :+
   lda #S_CAPPED
   jmp pc_emit_done

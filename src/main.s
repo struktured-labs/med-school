@@ -2865,13 +2865,13 @@ solo_stage_gain:
   bcc :-
   rts
 ; One more use of the result message transfer, directly above CLEAR!
-; or GAME OVER. The speed counter stops counting tens at 49.
+; or GAME OVER. The label and up to three digits share nine tiles.
 solo_drop_count:
   lda #$61
   sta hudbuf+29
   ldx #8
-  lda P1::speedups
-  cmp #49
+  lda solo_tens
+  cmp #100
   bcc @copy
 @cap:
   lda @limit,x
@@ -2884,7 +2884,7 @@ solo_drop_count:
   sta hudbuf+30,x
   dex
   bpl @copy
-  lda P1::speedups
+  lda solo_tens
   jsr two_digits
   sta hudbuf+37
   stx hudbuf+36
@@ -2902,7 +2902,7 @@ solo_drop_count:
 @done:
   rts
 @label: .byte "DROPS    "
-@limit: .byte "490",$3B,"DROPS"
+@limit: .byte "999",$3B,"DROPS"
 ; Use the existing result transfer once, on the row between the
 ; outcome and START. Simultaneous lines alone are not a chain.
 solo_peak_row:

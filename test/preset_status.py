@@ -296,10 +296,20 @@ def check_chart_goals():
             chart(solo, str(i+1).encode())
     # Seed the last speed tier and actually lock the 490th capsule.
     solo.w(solo.L["P1::speedups"], 48)
+    solo.w(0x782c, 48)
     solo.w(solo.L["P1::locked"], 9)
     chart(solo, b"489")
     steer_and_drop(solo, 3, 0)
-    chart(solo, b"OVER 489")
+    chart(solo, b"490")
+    state = solo.nes.save()
+    for tens, display in ((49,b"500"),(98,b"990"),(99,b"OVER 999")):
+        solo.nes.load(state)
+        solo.w(0x782c, tens)
+        solo.w(solo.L["P1::locked"],9)
+        steer_and_drop(solo, 0, 0)
+        assert solo.r("P1::speedups")==49
+        chart(solo, display)
+    print("PASS solo chart drops past final speed change")
 
 
 def check_coach_chart():

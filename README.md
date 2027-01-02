@@ -88,7 +88,7 @@ drop resolves, the chart waits to suggest another placement. When the last germ 
 stays pending until the board settles. Resume to see the verdict.
 In Hold Fire, the chart flags a color and column that would clear too
 soon when it spots one. It tells you when to finish. In standard solo play the chart counts drops for the
-level, showing OVER 489 once the speed counter stops advancing.
+level through 999, then shows OVER 999.
 The chart favors openings that match either color and that the current
 pair can reach by sliding, turning and dropping. PLAN FOR LATER marks
 a setup above the pair, behind a wall or missing a color. The chart
@@ -1334,8 +1334,8 @@ The number with a plus sign shows the points earned in that stage. Look
 below RANK on a clear or directly below SCORE on a scoring run that ends
 in TOP OUT. SCORE keeps the running total.
 DROPS counts capsules locked this stage, including the last one. The
-counter shows 490+ once the speed counter stops tracking tens. The next
-stage starts at zero.
+counter keeps counting after the final speed increase and shows 999+
+from the thousandth lock. The next stage starts at zero.
 Beating the previous high score changes SCORE to NEW BEST during the
 clear. The BEST target stays visible until the stage ends. A tie keeps
 the ordinary heading. The game saves the run at stage clear or game over.

@@ -228,22 +228,24 @@ def check_stage_drops():
     r.w(0x47f,1)
     r.w(r.L["P1::vcount"],6)
     state = r.nes.save()
-    for prior in (0,8,9,98,99,488,489,499):
+    for prior in (0,8,9,98,99,488,489,499,500,998,999,1279,1289):
         r.nes.load(state)
         tens, units = divmod(prior,10)
-        r.w(r.L["P1::speedups"],tens)
+        r.w(r.L["P1::speedups"],min(tens,49))
+        r.w(0x782c,tens)
         r.w(r.L["P1::locked"],units)
         r.step(BTN_DOWN,220)
         assert r.r("P1::state") == 5
         page = nt(r,NT0)
-        expected = f"DROPS {prior+1:3d}".encode() if prior < 489 else b"490\x3bDROPS"
+        expected = f"DROPS {prior+1:3d}".encode() if prior < 999 else b"999\x3bDROPS"
+        assert r.r("P1::speedups")==min(49,(prior+1)//10)
         assert page[609:618] == expected, (prior,page[609:618])
         assert page[641:650] == b"  CLEAR! " and page[705:714] == KEY_START+b"NEXT"
         r.press(BTN_START,gap=45)
         assert r.r("P1::level") == 2
-        assert not r.r("P1::locked") and not r.r("P1::speedups")
+        assert not r.r("P1::locked") and not r.r("P1::speedups") and not r.nes[0x782c]
         assert b"DROPS" not in nt(r, NT0)
-    print("PASS solo stage drops through 490+, final lock and next stage reset")
+    print("PASS solo stage drops through 999+, final lock and next stage reset")
 
 
 def check_solo_destination():

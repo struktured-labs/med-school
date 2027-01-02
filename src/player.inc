@@ -912,6 +912,16 @@ lock_pill:
   bne @preset
   ldy vs_mode
   bne @skip_review
+  ; locked still holds the previous units digit. Count whole tens
+  ; past the last speed change without changing the gravity index.
+  ; Stop at 128 so even an endless stage stays above the display cap.
+  lda locked
+  cmp #9
+  bne :+
+  bit solo_tens
+  bmi :+
+  inc solo_tens
+:
   ldy #2
 @before:
   lda score,y
@@ -961,11 +971,10 @@ lock_pill:
   lda #0
   sta chain_v,x
   sta lines,x
-  lda #1
-  sta from_lock,x
   lda #ST_CHECK
   sta state,x
   lda #1
+  sta from_lock,x
   jmp audio_sfx
 .endif
 
