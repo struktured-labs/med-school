@@ -45,6 +45,28 @@ def verify(suffix, healthy, damaged, lost, render=None):
     print("PASS warning, repair and no-write solo", path)
 
 
+def training(suffix, lost, render=None):
+    from training_mode import enter_picker, select_lesson, steer_and_drop
+    path = "build/medschool"+suffix
+    r = Rom(path+".nes", path+".labels")
+    write_sram(r, 0x6000, lost)
+    r.step(0, 215)
+    enter_picker(r)
+    select_lesson(r, 0)
+    steer_and_drop(r, 2, 0)
+    steer_and_drop(r, 7, 1)
+    r.step(0, 12)
+    page = nt(r, NT0)
+    assert b"TIME 04.23S  NOT SAVED" in page[256:288], page[256:288]
+    assert b"NEW BEST" not in page
+    assert b"GRADE:      \xf4" in page and b"STARS:      3/3" in page
+    assert read_sram(r, 0x6000, 6144) == lost[:6144]
+    assert read_sram(r, 0x7850, 1968) == lost[0x1850:]
+    if render:
+        render(r.frame)
+    print("PASS Training clear without saving", path)
+
+
 def images():
     b = bytearray(fixture(702))
     for k,v in record(b, 0, 0, [], private(b, 1)):
@@ -92,4 +114,5 @@ if __name__ == "__main__":
     profiles = images()
     for suffix in ("", "_pastel", "_silent"):
         verify(suffix, *profiles)
+        training(suffix, profiles[2])
     check_modes(profiles[2])

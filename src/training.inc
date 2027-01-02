@@ -2835,6 +2835,19 @@ trn_clock_result:
   lda trn_faster
   cmp #1
   bne @old
+  ; A clear with saving suspended has no PB to compare or update.
+  bit sram_status
+  bmi @record
+  ldx #0
+:
+  lda @offline,x
+  sta PPUDATA
+  inx
+  cpx #11
+  bcc :-
+  rts
+@offline: .byte "  NOT SAVED"
+@record:
   lda #(st_new-trn_grad)
   jsr trn_short_text
   ; First clears have no comparison. Keep the last tile just left
