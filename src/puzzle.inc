@@ -725,8 +725,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -752,6 +752,7 @@ puz_label:
 @relay: .byte "CHAIN TIMING",0
 @tandem: .byte "TWIN FINISH ",0
 @buried: .byte "DEEP CHOICE ",0
+@lead: .byte "EITHER HALF ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0

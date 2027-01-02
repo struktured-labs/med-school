@@ -26,107 +26,38 @@ puz_read_threshold:
   jmp bank_call_y
 .segment "BANK3"
 field_threshold:
-  lda exp_puz_cat
-  cmp #PUZ_RELAY
-  bcc @prior
+  ; Bias each catalog base by its first picker index. Each case occupies
+  ; four bytes (NORMAL, STILL). Preserve both carries across all 256 indices.
+  ldx exp_puz_cat
+  lda @lo-PUZ_FIELD,x
+  sta exp_ui_ptr
+  lda @hi-PUZ_FIELD,x
+  sta exp_ui_ptr+1
   lda exp_puz_idx
-  sbc #RELAY_FIRST
   asl
-  asl
-  ldx puz_page
-  beq :+
-  ora #2
-:
-  tax
-  lda field_times+8*FIELD_COUNT,x
-  sta trn_best
-  lda field_times+8*FIELD_COUNT+1,x
-  sta trn_best+1
-  rts
-@prior:
-  cmp #PUZ_PLUS
-  bcc @old
-  lda exp_puz_idx
-  sec
-  sbc #PLUS_FIRST
-  asl
-  asl
-  ldx puz_page
-  beq :+
-  ora #2
-:
-  tax
-  bcs @second
-  ; Beyond 128 plus cases the two shifts wrap back to offset zero.
-  lda exp_puz_idx
-  cmp #PLUS_FIRST+128
   bcc :+
-  lda field_times+4*FIELD_COUNT+$200,x
-  sta trn_best
-  lda field_times+4*FIELD_COUNT+$201,x
-  sta trn_best+1
-  rts
-@second:
-  ; Bit 6 selected the odd page. Bit 7 distinguishes pages 1 and 3.
-  lda exp_puz_idx
-  cmp #PLUS_FIRST+128
-  bcc @page1
-  lda field_times+4*FIELD_COUNT+$300,x
-  sta trn_best
-  lda field_times+4*FIELD_COUNT+$301,x
-  sta trn_best+1
-  rts
-@page1:
-  lda field_times+4*FIELD_COUNT+$100,x
-  sta trn_best
-  lda field_times+4*FIELD_COUNT+$101,x
-  sta trn_best+1
-  rts
+  inc exp_ui_ptr+1
+  inc exp_ui_ptr+1
 :
-  lda field_times+4*FIELD_COUNT,x
-  sta trn_best
-  lda field_times+4*FIELD_COUNT+1,x
-  sta trn_best+1
-  rts
-@old:
-  lda exp_puz_idx
   asl
-  asl
+  bcc :+
+  inc exp_ui_ptr+1
+:
   ldx puz_page
   beq :+
   ora #2
 :
-  tax
-  ; Four bytes per case. BIT tests page 2 via the original bit 7
-  ; and keeps the second ASL carry (bit 6) for the first two pages.
-  .assert FIELD_COUNT <= 256, error, "field timing table exceeds four pages"
-  bit exp_puz_idx
-  bpl @first_two
-  bcc @third
-  lda field_times+$300,x
+  tay
+  lda (exp_ui_ptr),y
   sta trn_best
-  lda field_times+$301,x
+  iny
+  lda (exp_ui_ptr),y
   sta trn_best+1
   rts
-@third:
-  lda field_times+$200,x
-  sta trn_best
-  lda field_times+$201,x
-  sta trn_best+1
-  rts
-@first_two:
-  bcc :+
-  lda field_times+$100,x
-  sta trn_best
-  lda field_times+$101,x
-  sta trn_best+1
-  rts
-:
-  lda field_times,x
-  sta trn_best
-  lda field_times+1,x
-  sta trn_best+1
-  rts
+@lo:
+  .lobytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST)
+@hi:
+  .hibytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST)
 .segment "BANK1"
 classic_threshold:
   lda exp_puz_idx

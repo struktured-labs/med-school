@@ -25,11 +25,16 @@ def check(bot, mode):
     r.w(base+offset+0x11,251)
     r.w(base+high,0)
     r.w(base+low,0)
-    r.w(base+index,(r.nes[base+index]&0x78) | (mode<<7))
-    r.w(base+index+1,r.nes[base+index+1]|128)  # Keep both synthetic frame counts valid.
+    # Exercise both values of the shared top bit, independently of
+    # catalog size. Forcing bits on a generated PB can exceed 59999.
+    pb = (0x5aa5, 0xe5a5)[mode] - 512
+    for k in range(16):
+        addr = base+index+k
+        mask = 0x78 if k == 0 else 0x7f
+        r.w(addr, (r.nes[addr]&mask) | (((pb+512)>>(15-k)&1)<<7))
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     r = picker(profile(r))
-    assert b"#01 (-)" in nt(r,NT0) and b"593/810" in nt(r,NT0)
+    assert b"#01 (-)" in nt(r,NT0) and b"593/828" in nt(r,NT0)
     shared = bytearray(read_sram(r,base+index,252))
     ticks, grade = solve(r,bot,mode,case["speed"],case["queue"],route)
     assert grade in (5,6)
@@ -40,10 +45,10 @@ def check(bot, mode):
     assert read_sram(cold,slot+index,252)==shared
     assert cold.nes[slot+offset+0x11]==252
     assert (cold.nes[slot+high]-2)*256+cold.nes[slot+low]==ticks
-    assert b"594/810" in nt(cold,NT0)
-    for _ in range(15):
+    assert b"594/828" in nt(cold,NT0)
+    for _ in range(16):
         cold.press(BTN_LEFT,gap=14)
-    pb = int("".join(str(v>>7) for v in shared[:16]),2)-512
+    assert b"#577 (" in nt(cold,NT0)
     assert f"PB {pb/60:06.2f}S".encode() in nt(cold,NT0)
     print("PASS classic solve preserves shared grades and clocks",mode)
 

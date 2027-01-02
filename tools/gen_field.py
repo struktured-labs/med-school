@@ -64,7 +64,8 @@ def verify():
     cases += json.loads(Path("test/relay_cases.json").read_text())
     cases += json.loads(Path("test/tandem_cases.json").read_text())
     cases += json.loads(Path("test/buried_cases.json").read_text())
-    assert len(cases) == 558
+    cases += json.loads(Path("test/lead_cases.json").read_text())
+    assert len(cases) == 576
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -144,7 +145,21 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 540:
+        if i >= 558:
+            # Either color of the mixed opening capsule can make the
+            # first line. Count the first flash before any gravity.
+            def lead(route):
+                placed = gp.place_capsule(b, q[0], *route[0])
+                mask, _ = gp.find_clears(placed)
+                return {v & 3 for j, v in enumerate(placed) if mask[j]}
+            coach = case["route"]
+            opening = lead(coach)
+            assert len(opening) == 1 and sum(map(bool, b)) >= 42
+            colors = {gp.PILL_A[q[0]], gp.PILL_B[q[0]]}
+            assert len(colors) == 2
+            assert any(r[0][0] != coach[0][0] and lead(r) == colors - opening
+                       for r in wins), i
+        elif i >= 540:
             # The same germ, covered by three cells, can go on the
             # opening or final drop. This checks variety, never scoring.
             coach = case["route"]
