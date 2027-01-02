@@ -880,6 +880,20 @@ bytes in each record reserve space for twelve sets of 18 cases.
 Each set stores 18 paired grades, then 18 NORMAL times and 18 STILL
 times, high byte first. The clock encoding and attempt flags are unchanged.
 
+**Shared extensions (10.2).** Opening Color Sweep moves a mapped profile
+to version 10.2. The game first commits a full copy in A if needed.
+The old records in A keep both clocks and grades. Their former copies
+in B make room for eight more sets of 18 cases. The cartridge still
+uses 8 KiB of battery memory. Back up the save before switching to
+an earlier build.
+
+The shared write log now also covers $7900–$7FFF. Ten more stripe
+checksums fit in bytes 58–77 of each directory. The existing XOR
+recovery block protects all 26 stripes. Sweep still has two copies.
+Run `python test/wide_history.py` and `python test/wide_play.py`
+with py65 to check both upgrade paths, interrupted writes, damaged
+records, controller saves and the full picker.
+
 **Mapped case files (10.1).** Starting a case from 901 onward converts
 the profile to mapped storage. Earlier cases alone keep the old format. The
 mapped layout reserves space for seven more sets without shortening

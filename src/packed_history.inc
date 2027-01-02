@@ -37,7 +37,32 @@ is_extension:
 
 ; Extra grade bytes come first, then 18 big-endian times per mode.
 ; X is live while counting grades and drawing the six-case strip.
+; For 10.2 address old extension records in A on both generations.
+; Keep physical selection for Sweep and for the mapped directory.
+wide_side:
+  pha
+  lda sram_active_version
+  cmp #WIDE_VER
+  pla
+  bcc :+
+  lda #0
+:
+  rts
 more_slot:
+  pha
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @shared
+  bne @physical
+  cpy #SWEEP_FIRST
+  bcs @physical
+@shared:
+  pla
+  jsr wide_side
+  jmp @select
+@physical:
+  pla
+@select:
   ; The entire fourth page uses the journal, even at local IDs
   ; that address older clock storage on the preceding page.
   pha
@@ -1001,7 +1026,8 @@ ext_present:
   rts
 @end:
   .byte MORE_FIRST,THREE_FIRST,FLIP_FIRST,SPAN_FIRST
-  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,SALVAGE_FIRST,PLUS_END,PLUS_END
+  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,SALVAGE_FIRST,PLUS_END,PLUS_END,PLUS_END
+  .assert *-@end = WIDE_VER-SRAM_EXT_VERSION+1, error, "extension version table"
 
 .segment "BANK2"
 ext_high:
@@ -1112,6 +1138,12 @@ ext_clock:
   lda puz_page
   beq @ordinary
   jsr span_slot
+  lda sram_active_version
+  cmp #WIDE_VER
+  bcc :+
+  lda #>SRAM_TRIAGE_A
+  sta exp_ui_ptr+1
+:
   lda #0
   sta exp_ui_ptr
   ldy #254
@@ -1360,6 +1392,7 @@ triage_clock:
   .byte 38,40,42,44,46,48,50,52,54,56,154,156,158,252
 
 compact_base:
+  jsr wide_side
   cpy #TRIAGE_FIRST
   bcc @prior
   asl

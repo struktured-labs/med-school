@@ -1,4 +1,6 @@
 """Power cuts and corruption in the 10.1 case file pool. Synthetic RAM only."""
+from functools import reduce
+from operator import xor
 from random import Random
 from struct import pack, unpack_from
 
@@ -23,7 +25,7 @@ def file_address(r, j):
     if r.nes[0x7805] == 10:
         assert j < 12
         return 0x6000 + block(side) + SIZE*j
-    assert r.nes[0x7805] == 11
+    assert r.nes[0x7805] in (11,12)
     physical = r.nes[0x6000+directory(side)+j]
     assert physical < 20
     return 0x6000 + slot(physical)
@@ -64,6 +66,10 @@ def read_pool(b, i, prior):
                 data[k+start] ^= v ^ w
     if seal(data) != check or prefix(gen)+crc(h[:10]+data+ext+meta)+OK != h:
         return
+    return logical(gen, data, ext, meta, b)
+
+
+def logical(gen, data, ext, meta, b):
     order = meta[:20]
     if sorted(order) != list(range(20)):
         return
@@ -77,13 +83,60 @@ def read_pool(b, i, prior):
     return gen, data, ext+b''.join(files)
 
 
+WIDE = PREFIX[:5]+b'\2'
+HIGH = 0x1900
+
+
+def wide_seal(data, high):
+    stripes = [chunk[j:j+STRIPE] for chunk in (data, high)
+               for j in range(0,len(chunk),STRIPE)]
+    parity = reduce(xor,(int.from_bytes(s,'little') for s in stripes))
+    checks = b''.join(map(crc,stripes))
+    return parity.to_bytes(STRIPE,'little')+checks
+
+
+def read_wide(b,i,prior):
+    h = b[head(i):head(i)+16]
+    gen = unpack_from('<H', h, 6)[0]
+    data = bytearray(b[BASE:BASE+N])
+    high = bytearray(b[HIGH:8192])
+    if prior:
+        w = wal(1-i)
+        if b[w] > 74:
+            return
+        for j in reversed(range(b[w])):
+            pos, v = unpack_from('<HB', b, w+2+j*3)
+            if pos < N:
+                data[pos] = v
+            elif HIGH <= BASE+pos < 8192:
+                high[pos+BASE-HIGH] = v
+    p = directory(i)
+    meta = b[p:p+180+META]
+    check = meta[180:]+meta[58:78]
+    actual = wide_seal(data,high)
+    wrong = [j for j in range(26) if actual[192+2*j:194+2*j] != check[192+2*j:194+2*j]]
+    if len(wrong)==1:
+        j = wrong[0]
+        chunk,start = (data,j*192) if j<16 else (high,(j-16)*192)
+        for k,(v,w) in enumerate(zip(actual[:192],check)):
+            if start+k < len(chunk):
+                chunk[start+k] ^= v^w
+    sweep = b[0x1850+88*i:0x18a8+88*i]
+    expected = WIDE+pack('<HH',gen,N+1792+88+404)
+    if (wide_seal(data,high)!=check or
+            expected+crc(expected+data+high+sweep+meta)+OK != h):
+        return
+    ext = high[:512]+high[1536:1664]+high[1024:1280]+sweep
+    return logical(gen,data,ext,meta,b)
+
+
 def load(b):
     g0, g1 = (unpack_from('<H', b, head(i)+6)[0] for i in range(2))
     first = int(0 < ((g1-g0)&65535) < 32768)
     for i in (first, first^1):
         if b[head(i)+12:head(i)+16] != OK:
             continue
-        read = read_pool if b[head(i):head(i)+6] == PREFIX else candidate
+        read = {PREFIX: read_pool, WIDE: read_wide}.get(bytes(b[head(i):head(i)+6]), candidate)
         for prior in (False, True):
             found = read(b, i, prior)
             if found is not None:

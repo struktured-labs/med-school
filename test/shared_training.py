@@ -27,7 +27,7 @@ def empty_training():
 
 def sweep(mirror, version=9):
     image, expected = empty_training()
-    if version == 11:
+    if version >= 11:
         from file_pool import load
         from recovery import block, EXTRA, seal
         full = full_mapped()
@@ -37,6 +37,9 @@ def sweep(mirror, version=9):
         write_sram(r,0x6000+block(1)+EXTRA,seal(expected[16:]))
         write_sram(r,0x6c0a,slot_crc_python(r,0x6c00).to_bytes(2,'little'))
         image = read_sram(r,0x6000,8192)
+        if version == 12:
+            from wide_history import migrate, ram
+            image = bytes(ram(migrate(bytearray(image))))
         start,_,_,extra = load(bytearray(image))
         assert start == 1
     if version == 10:
@@ -91,16 +94,19 @@ def sweep(mirror, version=9):
         expected[slot:slot+2] = frames(r).to_bytes(2,'little')
         base = active_slot_base(r)
         verify_slot(r,base,version=min(version,10))
-        if version == 11:
+        if version >= 11:
             assert load(bytearray(read_sram(r,0x6000,8192)))[3] == extra
             base = 0x6000
         if version == 10:
             base = 0x6000
             assert private(read_sram(r,0x6000,8192), r.nes[0x7801]) == extra
         assert read_sram(r,0x7850+88*r.nes[0x7801],88) == image[0x1850:0x18a8], (mirror,i)
-        assert read_sram(r,0x7d00+256*r.nes[0x7801],256) == image[0x1d00:0x1e00], (mirror,i)
-        assert read_sram(r,0x7f00+128*r.nes[0x7801],128) == image[0x1f00:0x1f80]
-        ext = 0x1900 + 512*r.nes[0x7801]
+        legacy = 0 if version==12 else r.nes[0x7801]
+        if version == 12:
+            assert read_sram(r,0x7900,1792) == image[0x1900:]
+        assert read_sram(r,0x7d00+256*legacy,256) == image[0x1d00:0x1e00], (mirror,i)
+        assert read_sram(r,0x7f00+128*legacy,128) == image[0x1f00:0x1f80]
+        ext = 0x1900 + 512*legacy
         assert read_sram(r,0x6000+ext,512) == image[0x1900:0x1b00]
         actual = read_sram(r,base,0xc00)
         assert actual[16:] == expected[16:], (mirror,i,[(hex(k),actual[k],expected[k])

@@ -12,7 +12,7 @@ def restart(image):
     return r
 
 
-def check(mapped=False):
+def check(mapped=False, wide=False):
     b = bytearray(fixture(702))
     extra = private(b, 1)
     # All six ranks must shift when the first stage ends.
@@ -32,6 +32,9 @@ def check(mapped=False):
         b[h:h+224] = seal(body)
         from recovery import crc
         b[3082:3084] = crc(b[3072:3082]+body+private(b,1)[:984]+b[directory(1):h+224])
+        if wide:
+            from wide_history import migrate, ram
+            b = ram(migrate(b))
         decode = load
         extra = decode(b)[3]
     r = Rom(ROM, LAB)
@@ -53,7 +56,7 @@ def check(mapped=False):
 
         def expect(data, target):
             cold = restart(data)
-            assert cold.nes[0x7801] == target[0] and cold.nes[0x7805] == 10+mapped
+            assert cold.nes[0x7801] == target[0] and cold.nes[0x7805] == 10+mapped+wide
             assert read_sram(cold, 0x6010, 3056) == target[2]
             assert decode(bytearray(read_sram(cold, 0x6000, 8192))) == target
             verify_slot(cold, 0x6000+3072*target[0], target[1], 10)

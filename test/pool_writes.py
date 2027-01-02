@@ -24,8 +24,9 @@ class Trace(list):
         super().__setitem__(addr, value)
 
 
-def call(mem, name):
+def call(mem, name, a=0, y=0):
     cpu = MPU(memory=mem, pc=LAB[name])
+    cpu.a, cpu.y = a,y
     cpu.stPushWord(0x3fff)
     for _ in range(2000000):
         cpu.step()

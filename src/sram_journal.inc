@@ -28,6 +28,7 @@ v10_detect:
   sta v10_bad
   sta v10_count
   sta v10_index
+  sta v10_limit
   bcc @done
   lda v10_side
   sta sram_active
@@ -44,9 +45,9 @@ v10_detect:
   jsr sram_load_active_meta
   ldy #5
   lda (ptr),y
-  beq :+
-  inc sram_active_version
-:
+  clc
+  adc #10
+  sta sram_active_version
   lda #$60
   sta sram_slot_ptr+1
   sec
@@ -68,6 +69,16 @@ v10_diff = $0500
 v10_bad = $0600
 v10_count = $0601
 v10_index = $0602
+v10_limit = $7807
+; 10.2 shares the physical $7900..$7FFF range. The three A blocks
+; stay put. The B blocks now hold five, two and one new file each.
+; Sides still own separate Sweep, directory, parity and undo records.
+WIDE_VER = 12
+WIDE_LEN = 3056+$700+88+404
+WIDE_STRIPES = 26
+; Extra stripe checksums start at byte 58 of the mapped directory,
+; 122 bytes before SV10_RED. Its original offsets start at 192.
+WIDE_CRC_BIAS = 224-(256+58-180)
 v10_side = $7806
 v10_rollback = $780F
 .include "file_pool.inc"
@@ -125,15 +136,25 @@ v10_probe:
   lda v10_index
   asl
   adc #192
+  cmp #224
+  bcc :+
+  sbc #WIDE_CRC_BIAS
+  dec exp_ui_ptr+1
+:
   tay
   lda (exp_ui_ptr),y
-  cmp tmp0
-  bne @wrong
+  eor tmp0
+  sta tmp0
   iny
   lda (exp_ui_ptr),y
-  cmp tmp1
+  eor tmp1
+  ora tmp0
+  cpy #192
+  bcs :+
+  inc exp_ui_ptr+1
+:
+  cmp #0
   beq @next
-@wrong:
   bit v10_bad
   bpl @invalid
   lda v10_index
@@ -141,7 +162,7 @@ v10_probe:
 @next:
   inc v10_index
   lda v10_index
-  cmp #16
+  cmp v10_limit
   bcc @loop
   jmp v10_validate
 @invalid:
@@ -167,6 +188,11 @@ v10_read:
   lda v10_read_hi,x
   sta ptr+1
   ldy #192
+  cpx #WIDE_STRIPES-1
+  bne @common
+  ldy #64
+  bne :+
+@common:
   cpx #15
   bne :+
   ldy #176
@@ -222,9 +248,15 @@ v10_read_lo:
   .repeat 16,j
     .byte <($6010+192*j)
   .endrepeat
+  .repeat WIDE_STRIPES-16,j
+    .byte <($7900+192*j)
+  .endrepeat
 v10_read_hi:
   .repeat 16,j
     .byte >($6010+192*j)
+  .endrepeat
+  .repeat WIDE_STRIPES-16,j
+    .byte >($7900+192*j)
   .endrepeat
 
 v10_validate:
@@ -240,6 +272,32 @@ v10_validate:
   iny
   cpy #10
   bne @header
+  ; On a clean boot no stripe needs a virtual repair or undo.
+  ; Hash the same contiguous ranges as publication directly, so
+  ; START is live by the ordinary title input window even at 10.2.
+  lda v10_count
+  bne @virtual
+  lda v10_bad
+  bpl @virtual
+  lda #0
+  sta ptr
+  lda #$60
+  sta ptr+1
+  lda #12
+  sta tmp2
+  ldy #16
+  jsr v10_hash_pages
+  lda v10_limit
+  cmp #16
+  beq @next
+  lda #$79
+  sta ptr+1
+  lda #7
+  sta tmp2
+  ldy #0
+  jsr v10_hash_pages
+  jmp @next
+@virtual:
   lda #0
   sta v10_index
 @loop:
@@ -265,8 +323,9 @@ v10_validate:
   bne @body
   inc v10_index
   lda v10_index
-  cmp #16
+  cmp v10_limit
   bcc @loop
+@next:
   ldx v10_side
   .macro hash_range address1,address2,n
     .local low,high,loop
@@ -295,9 +354,15 @@ low: .lobytes address1,address2
 high: .hibytes address1,address2
 :
   .endmacro
+  lda v10_limit
+  cmp #16
+  beq :+
+  jmp wide_validate_sweep
+:
   hash_range SRAM_EXT_A,SRAM_EXT_B,512
   hash_range SRAM_MORE_A,SRAM_MORE_B,128
   hash_range SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
+wide_validate_sweep:
   hash_range SRAM_SWEEP_A,SRAM_SWEEP_B,88
   lda v10_side
   jsr sram_set_ptr_slot
@@ -374,7 +439,7 @@ next:
   adc #16
   sta ptr
   lda base,x
-  cmp #12
+  cmp #32
   bcs skip
   adc #0
   sta ptr+1
@@ -385,7 +450,17 @@ next:
 :
   lda ptr+1
   cmp #12
+  bcc :+
+  cmp #$19
+  bcc skip
+  cmp #$20
   bcs skip
+  lda v10_limit
+  cmp #WIDE_STRIPES
+  bne skip
+  lda ptr+1
+  clc
+:
   adc #$60
   sta ptr+1
   ldy #0
@@ -415,8 +490,23 @@ v10_committed:
   cpy #5
   bne @bytes
   lda (ptr),y
+  ldx #16
+  stx v10_limit
   cmp #2
-  bcs @bad
+  bcc @legacy
+  bne @bad
+  ldx #WIDE_STRIPES
+  stx v10_limit
+  ldy #8
+  lda (ptr),y
+  cmp #<WIDE_LEN
+  bne @bad
+  iny
+  lda (ptr),y
+  cmp #>WIDE_LEN
+  bne @bad
+  beq @marker
+@legacy:
   cmp #1
   bne @old
   ldy #8
@@ -527,13 +617,19 @@ lo: .lobytes left-(<(0-size)),right-(<(0-size))
 hi: .hibytes left-(<(0-size)),right-(<(0-size))
 :
   .endmacro
+  lda sram_target_version
+  cmp #WIDE_VER
+  bcc :+
+  jmp wide_copy_sweep
+:
   duplicate SRAM_EXT_A,SRAM_EXT_B,512
   duplicate SRAM_MORE_A,SRAM_MORE_B,128
   duplicate SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
+wide_copy_sweep:
   duplicate SRAM_SWEEP_A,SRAM_SWEEP_B,88
   lda sram_target_version
   cmp #POOL_VER
-  bne :+
+  bcc :+
   jmp pool_begin
 :
   duplicate SV10_FIRST,SV10_SECOND,1080
@@ -561,8 +657,20 @@ v10_store:
   php
   pha
   lda sram_target_version
+  cmp #$FF
+  bne :+
+  pla
+  plp
+  rts
+:
   cmp #10
-  bcc @normal
+  bcs @address
+@normal:
+  pla
+  plp
+  sta (exp_ui_ptr),y
+  rts
+@address:
   tya
   clc
   adc exp_ui_ptr
@@ -572,7 +680,17 @@ v10_store:
   cmp #$60
   bcc @normal
   cmp #$6C
+  bcc :+
+  cmp #$79
+  bcc @normal
+  cmp #$80
   bcs @normal
+  sta $780F
+  lda sram_target_version
+  cmp #WIDE_VER
+  bne @normal
+  lda $780F
+:
   sta $780F
   txa
   pha
@@ -589,7 +707,9 @@ v10_store:
   ldx SV10_LOG
   cpx #74
   bcs @abort
-  lda @offset,x
+  txa
+  asl
+  adc SV10_LOG
   tax
   lda $7806
   sta SV10_LOG+2,x
@@ -603,7 +723,9 @@ v10_store:
   ldx SV10_LOG+1528
   cpx #74
   bcs @abort
-  lda @offset,x
+  txa
+  asl
+  adc SV10_LOG+1528
   tax
   lda $7806
   sta SV10_LOG+1528+2,x
@@ -615,11 +737,7 @@ v10_store:
 @restore:
   pla
   tax
-@normal:
-  pla
-  plp
-  sta (exp_ui_ptr),y
-  rts
+  jmp @normal
 @abort:
   lda #$FF
   sta sram_target_version
@@ -628,10 +746,7 @@ v10_store:
   pla
   plp
   rts
-@offset:
-  .repeat 74,j
-    .byte j*3
-  .endrepeat
+
 
 ; Calculate parity and per-stripe CRCs before hashing the entire generation.
 .segment "BANK4"
@@ -678,6 +793,8 @@ v10_seal:
   cpy tmp2
   bne @body
   ldy tmp3
+  cpy #224
+  bcs @wide
   lda tmp0
   sta (exp_ui_ptr),y
   iny
@@ -686,10 +803,50 @@ v10_seal:
   iny
   sty tmp3
   cpy #224
-  beq @done
+  beq @more
   cpy #222
   bne :+
   lda #176
+  sta tmp2
+:
+  lda ptr
+  clc
+  adc #192
+  sta ptr
+  bcc :+
+  inc ptr+1
+:
+  jmp @sector
+@more:
+  lda sram_target_version
+  cmp #WIDE_VER
+  bne @done
+  lda #0
+  sta ptr
+  lda #$79
+  sta ptr+1
+  lda #192
+  sta tmp2
+  jmp @sector
+@wide:
+  tya
+  sbc #WIDE_CRC_BIAS
+  tay
+  dec exp_ui_ptr+1
+  lda tmp0
+  sta (exp_ui_ptr),y
+  iny
+  lda tmp1
+  sta (exp_ui_ptr),y
+  inc exp_ui_ptr+1
+  inc tmp3
+  inc tmp3
+  lda tmp3
+  cmp #244
+  beq @done
+  cmp #242
+  bne :+
+  lda #64
   sta tmp2
 :
   lda ptr
@@ -706,13 +863,18 @@ v10_seal:
 @high: .hibytes SV10_RED,SV10_RED+1528
 v10_publish:
   lda sram_target_version
+  cmp #WIDE_VER
+  beq @mapped
   cmp #POOL_VER
   bne @normal
+@mapped:
   jsr pool_seal
   jmp @publish
 @normal:
   cmp #10
   beq :+
+  lda #WIDE_STRIPES
+  sta v10_limit
   ; Roll back a refused transaction now, before another save can
   ; reuse this journal. No marker or generation number is published.
   lda sram_target
@@ -746,6 +908,19 @@ v10_publish:
   dey
   bpl :-
   lda sram_target_version
+  cmp #WIDE_VER
+  bne @legacy
+  ldy #5
+  lda #2
+  sta (ptr),y
+  ldy #8
+  lda #<WIDE_LEN
+  sta (ptr),y
+  iny
+  lda #>WIDE_LEN
+  sta (ptr),y
+  jmp @gen
+@legacy:
   cmp #POOL_VER
   bne :+
   ldy #5
@@ -758,6 +933,7 @@ v10_publish:
   lda #>(3056+984+404)
   sta (ptr),y
 :
+@gen:
   inc sram_gen
   bne :+
   inc sram_gen+1
@@ -797,13 +973,20 @@ hi: .hibytes a0-(<(0-size)),a1-(<(0-size))
 :
   .endmacro
   push_region SRAM_SLOT_A+16,SRAM_SLOT_A+16,3056
+  lda sram_target_version
+  cmp #WIDE_VER
+  bne wide_hash_old
+  push_region SRAM_EXT_A,SRAM_EXT_A,$700
+  jmp wide_hash_sweep
+wide_hash_old:
   push_region SRAM_EXT_A,SRAM_EXT_B,512
   push_region SRAM_MORE_A,SRAM_MORE_B,128
   push_region SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
+wide_hash_sweep:
   push_region SRAM_SWEEP_A,SRAM_SWEEP_B,88
   lda sram_target_version
   cmp #POOL_VER
-  bne pool_old_publish
+  bcc pool_old_publish
   jsr pool4::dir
   ldy #0
 :
@@ -866,16 +1049,49 @@ v10_promote:
   jsr v10_ensure
   lda sram_status
   bpl @done
-  lda sram_active_version
-  cmp #10
-  bne @done
   lda exp_puz_cat
   cmp #PUZ_RELAY
   bcc @done
   lda exp_puz_idx
   cmp #MAPPED_FIRST
   bcc @done
-  jmp pool_promote
+  lda sram_active_version
+  cmp #10
+  bne :+
+  jsr pool_promote
+:
+  lda exp_puz_cat
+  cmp #PUZ_SLOT
+  bcc @done
+  lda sram_active_version
+  cmp #POOL_VER
+  bne @done
+  ; The shared extensions must be authoritative in A before
+  ; B becomes free. Keep one committed generation at every step.
+  lda sram_active
+  beq @convert
+  jsr sram_begin_save_bank
+  jsr v10_publish
+@convert:
+  jsr sram_begin_save_bank
+  ldx #0
+  lda #0
+:
+  sta SRAM_EXT_B,x
+  sta SRAM_EXT_B+256,x
+  sta SRAM_TRIAGE_B,x
+  inx
+  bne :-
+  ldx #127
+:
+  sta SRAM_MORE_B,x
+  dex
+  bpl :-
+  lda #WIDE_VER
+  sta sram_target_version
+  jsr v10_publish
+  lda #WIDE_VER
+  sta sram_active_version
 @done:
   rts
 v10_ensure:

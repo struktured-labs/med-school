@@ -119,20 +119,22 @@ pool_promote:
 pool_begin:
   ldx sram_target
   jsr pool4::dir
-  ldy #89
+  ldy #179
   cpx #0
   beq @from_b
 @from_a:
   lda POOL_A,y
   sta (exp_ui_ptr),y
   dey
-  bpl @from_a
-  bmi @which
+  cpy #$ff
+  bne @from_a
+  beq @which
 @from_b:
   lda POOL_B,y
   sta (exp_ui_ptr),y
   dey
-  bpl @from_b
+  cpy #$ff
+  bne @from_b
 @which:
   lda exp_puz_cat
   cmp #PUZ_PLUS
@@ -201,6 +203,45 @@ pool_begin:
 pool_seal:
   ldx sram_target
   jsr pool4::dir
+  ; Keep a second pointer at the start of the parity row.
+  ; The input byte and its parity now use the same Y throughout.
+  lda exp_ui_ptr
+  clc
+  adc #90
+  sta tmp3
+  lda exp_ui_ptr+1
+  adc #0
+  sta tmp4
+  ; Before promotion all files need sealing. Later saves clone the
+  ; validated checksums and parity. Only one file can change through
+  ; the spare. Remove its old bytes before adding its replacement.
+  lda sram_active_version
+  cmp #POOL_VER
+  bcc @initial
+  ldy #18
+@changed:
+  lda POOL_A,y
+  cmp POOL_B,y
+  bne @replace
+  dey
+  bpl @changed
+  rts
+@replace:
+  sty tmp2
+  ldy #19
+  lda (exp_ui_ptr),y
+  tax
+  jsr pool4::file
+  ldy #89
+:
+  lda (ptr),y
+  eor (tmp3),y
+  sta (tmp3),y
+  dey
+  bpl :-
+  lda tmp2
+  jmp @next
+@initial:
   ldy #179
   lda #0
 :
@@ -220,21 +261,22 @@ pool_seal:
   sta tmp1
   ldy #0
 @byte:
-  lda (ptr),y
-  jsr v10_crc
-  lda (ptr),y
-  tax
-  tya
-  clc
-  adc #90
-  tay
-  txa
-  eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
-  tya
-  sec
-  sbc #89
-  tay
+  ; Alternate CRC bytes in pairs as in v10_seal.
+  .repeat 2,i
+    lda (ptr),y
+    tax
+    eor (tmp3),y
+    sta (tmp3),y
+    txa
+    eor tmp1-i
+    tax
+    lda sram_crc_lo,x
+    sta tmp1-i
+    lda sram_crc_hi,x
+    eor tmp0+i
+    sta tmp0+i
+    iny
+  .endrepeat
   cpy #90
   bcc @byte
   jsr pool_crc_offset
@@ -243,10 +285,14 @@ pool_seal:
   iny
   lda tmp1
   sta (exp_ui_ptr),y
+  lda sram_active_version
+  cmp #POOL_VER
+  bcs @done
   inc tmp2
   lda tmp2
   cmp #19
   bcc @next
+@done:
   rts
 
 pool_crc_offset:

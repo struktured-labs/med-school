@@ -1744,27 +1744,35 @@ puz_scan_highBetter:
 ; Two consecutive cases always share a file. Resolve the logical
 ; number once per 18 grades even on a full-catalog wrap.
 journal_number:
+  ; Four cases per table byte. Only groups straddling an 18-case
+  ; boundary increment for the second pair (bit 7).
   tya
   lsr
+  lsr
   tax
-  lda exp_puz_cat
-  cmp #PUZ_RELAY
+  lda journal_numbers,x
+  bcc :+
+  cmp #$80
+:
+  and #$7F
+  adc #0
+  ldx exp_puz_cat
+  cpx #PUZ_RELAY
   bcc @plus
   beq :+
   ldx #18
   rts
 :
-  lda journal_numbers-RELAY_FIRST/2,x
   adc #3
   tax
   rts
 @plus:
-  lda journal_numbers-SALVAGE_FIRST/2,x
+  sbc #SALVAGE_FIRST/FIELD_SET-1
   tax
   rts
 journal_numbers:
-  .repeat RELAY_COUNT/2,i
-    .byte i/9
+  .repeat FIELD_COUNT/4,i
+    .byte (4*i)/FIELD_SET + (((4*i) .mod FIELD_SET)=16)*128
   .endrepeat
 puz_scan_journal:
   lda sram_active

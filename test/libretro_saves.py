@@ -99,7 +99,9 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         if version==10:
             slot = slot[:16]+ram[16:3072]
             start = 3088+1528*i
-            if slot[5] == 1:
+            if slot[5] in (1,2):
+                if slot[5] == 2:
+                    ext = ram[0x1900:0x1b00]
                 from file_pool import load
                 side, _, body, logical = load(bytearray(ram))
                 assert side == i and body == slot[16:] and logical[:512] == ext
