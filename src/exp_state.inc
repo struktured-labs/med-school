@@ -233,8 +233,9 @@ PLUS_MARK = FIELD_COUNT+1
 ; A fourth page reuses high local IDs with its own bookmark and streak tags.
 PUZ_RELAY = PUZ_PLUS+1
 RELAY_MARK = PLUS_MARK+1
-RELAY_COUNT = 8*FIELD_SET
+RELAY_COUNT = 9*FIELD_SET
 RELAY_FIRST = FIELD_COUNT-RELAY_COUNT
+MAPPED_FIRST = RELAY_FIRST+8*FIELD_SET
 EXPANSION_COUNT = FIELD_COUNT+PLUS_COUNT+RELAY_COUNT
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"

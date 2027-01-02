@@ -39,7 +39,7 @@ def miss(r, case, index, still, decoy=False):
     board = case["board"]
     for turn, (pill, placement) in enumerate(zip(case["queue"],case["route"])):
         wait_pair(r)
-        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index%252 if index<504 else index-396)
+        assert r.ram(0x400,128) == board and r.nes[0x7815] == (index%252 if index<504 else index-414)
         goal = tuple(placement)
         if decoy and 342 <= index < 360:
             if turn:
@@ -69,7 +69,8 @@ def miss(r, case, index, still, decoy=False):
     assert r.ram(0x400,128) == board and r.r("P1::vcount") == left > 0
     assert r.ram(0x781e,2) == [2,0]
     assert b"CASE MISSED" in card and f"GERMS LEFT:   {left:02}".encode() in card, (index,card[352:416])
-    assert r.nes[active_slot_base(r)+0x1d+0x900*still] == 0
+    profile = 0x6000 if r.nes[0x7805]>=10 else active_slot_base(r)
+    assert r.nes[profile+0x1d+0x900*still] == 0
     r.press(BTN_B,gap=20)
     card = nt(r,NT0)
     assert f"#{253+index} (!)".encode() in card and b"PB " not in card[512:544]

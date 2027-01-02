@@ -27,6 +27,18 @@ def empty_training():
 
 def sweep(mirror, version=9):
     image, expected = empty_training()
+    if version == 11:
+        from file_pool import load
+        from recovery import block, EXTRA, seal
+        full = bytearray(fixture(918))
+        full[16:3072] = expected[16:]
+        r = Rom(ROM, LAB)
+        write_sram(r,0x6000,full)
+        write_sram(r,0x6000+block(1)+EXTRA,seal(expected[16:]))
+        write_sram(r,0x6c0a,slot_crc_python(r,0x6c00).to_bytes(2,'little'))
+        image = read_sram(r,0x6000,8192)
+        start,_,_,extra = load(bytearray(image))
+        assert start == 1
     if version == 10:
         from recovery import record, private
         full = bytearray(fixture(702))
@@ -78,7 +90,10 @@ def sweep(mirror, version=9):
         slot = side + (REVISED[i][2] if i in REVISED else 0x280+2*i)
         expected[slot:slot+2] = frames(r).to_bytes(2,'little')
         base = active_slot_base(r)
-        verify_slot(r,base,version=version)
+        verify_slot(r,base,version=min(version,10))
+        if version == 11:
+            assert load(bytearray(read_sram(r,0x6000,8192)))[3] == extra
+            base = 0x6000
         if version == 10:
             base = 0x6000
             assert private(read_sram(r,0x6000,8192), r.nes[0x7801]) == extra
@@ -92,7 +107,7 @@ def sweep(mirror, version=9):
             for k in range(16,0xc00) if actual[k] != expected[k]][:12])
     r.nes.reset()
     enter_picker(r)
-    assert read_sram(r,(0x6000 if version==10 else active_slot_base(r))+16,0xbf0) == expected[16:]
+    assert read_sram(r,(0x6000 if version>=10 else active_slot_base(r))+16,0xbf0) == expected[16:]
     print('PASS',mirror,85,'lessons and every clock')
 
 

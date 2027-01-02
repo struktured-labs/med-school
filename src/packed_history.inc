@@ -180,7 +180,7 @@ journal_base:
     .byte RELAY_FIRST+18*i
   .endrepeat
 .assert RELAY_FIRST >= MORE_FIRST, error, "journal dispatch"
-.assert (4*FIELD_SET+RELAY_COUNT)*5 <= SV10_N, error, "case journal full"
+.assert (4*FIELD_SET+RELAY_COUNT)*5 <= 19*90, error, "case pool full"
 ext_active:
   lda sram_active
 ext_grade_ptr:
@@ -972,8 +972,13 @@ ext_present:
   cmp #PUZ_PLUS
   bcc @yes
   beq :+
+  cpy #MAPPED_FIRST
   lda sram_active_version
+  bcs @mapped
   cmp #10
+  rts
+@mapped:
+  cmp #POOL_VER
   rts
 :
   txa

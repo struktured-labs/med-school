@@ -1565,6 +1565,8 @@ def main():
     r.press(BTN_RIGHT, gap=10)
     assert r.nes[0x7813] == 17 and 234 <= r.nes[0x7815] < 252
     r.press(BTN_RIGHT,gap=10)
+    assert r.nes[0x7813] == 18 and 90 <= r.nes[0x7815] < 108
+    r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 18 and 108 <= r.nes[0x7815] < 126
     r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 18 and 126 <= r.nes[0x7815] < 144

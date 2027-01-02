@@ -505,6 +505,7 @@ def check_insertions(scores, cases):
 
 
 def check_puzzle_counters():
+    from catalog import TOTAL
     from pause_commentary import nt, NT0
     # Variable-width totals share a row. At full width the last digit
     # sits directly beside the border, on both screens.
@@ -526,7 +527,7 @@ def check_puzzle_counters():
             for key in [BTN_RIGHT]*page+[BTN_START]:
                 r.press(key,gap=16)
             solved,streak,best,daily = totals
-            lines = (f"SOLVED: {solved+extra:02}/900 STREAK: {streak:02}",
+            lines = (f"SOLVED: {solved+extra:02}/{TOTAL} STREAK: {streak:02}",
                      f"BEST: {best:02}    DAILY: {daily}/5")
             screen = nt(r,NT0)
             for row,line in zip(rows,lines):

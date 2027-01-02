@@ -15,7 +15,7 @@ def check(bot, mode, batch=0):
     first, name, version = ((595, "flip", 5), (613, "span", 6), (631, "turn", 7), (649, "triage", 8), (667, "sweep", 9))[batch]
     case = json.loads(Path(f"test/{name}_cases.json").read_text())[0]
     label = f"#{first} (".encode()
-    total = f"{first-1}/900".encode()
+    total = f"{first-1}/918".encode()
     r = picker(fixture(first-1))
     base = active_slot_base(r)
     r.w(base+0x1a,9*mode)
@@ -25,7 +25,7 @@ def check(bot, mode, batch=0):
         for address in (0x7d40, 0x7e40):
             write_sram(r,address,bytes([255])*96)
     r = picker(profile(r))
-    for _ in range(19-batch):
+    for _ in range(20-batch):
         r.press(BTN_LEFT,gap=14)
     assert label+b"-)" in nt(r,NT0) and total in nt(r,NT0), (nt(r,NT0)[448:480],nt(r,NT0)[640:864],r.ram(0x7813,4))
     r.press(BTN_A,gap=14)
@@ -39,7 +39,7 @@ def check(bot, mode, batch=0):
     slot=active_slot_base(cold)
     verify_slot(cold,slot,version=version)
     card=nt(cold,NT0)
-    assert label in card and f"{first}/900".encode() in card,card[448:820]
+    assert label in card and f"{first}/918".encode() in card,card[448:820]
     assert f"PB {ticks/60:06.2f}S".encode() in card,card[512:544]
     clock = (0x7d40 if batch==2 else 0x7da0)+256*r.nes[0x7801]+18+36*mode if batch else slot+0x3d4+0x400*mode
     if version == 9:

@@ -277,9 +277,26 @@ skip:
   inc exp_puz_cat
   ldy #RELAY_FIRST
   ldx #0
-  .repeat RELAY_COUNT/FIELD_SET, n
-    count_marks RELAY_FIRST+(n+1)*FIELD_SET
-  .endrepeat
+  ; Each mapped file contains one grade byte per case. Keep
+  ; the end offset outside the directory reader's scratch byte.
+@file:
+  tya
+  clc
+  adc #FIELD_SET
+  sta $780F
+  jsr packed_active
+@mark:
+  lda (exp_ui_ptr),y
+  and exp_tmp0
+  cmp exp_tmp1
+  bcc :+
+  inx
+:
+  iny
+  cpy $780F
+  bcc @mark
+  cpy #FIELD_COUNT
+  bcc @file
   .delmacro count_marks
   stx exp_tmp0
   pla

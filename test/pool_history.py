@@ -27,7 +27,9 @@ def mapped(total):
 
 def replay(bot, first, name, mode):
     case = json.loads(Path(f"test/{name}_cases.json").read_text())[0]
-    r = picker(mapped(first-1))
+    # First new file must convert a complete 900-case legacy profile.
+    image = fixture(900) if first == 901 else mapped(first-1)
+    r = picker(image)
     if mode:
         r.press(BTN_START,gap=28)
     for _ in range(3+(TOTAL-first)//18):
@@ -37,6 +39,9 @@ def replay(bot, first, name, mode):
     r.press(BTN_A,gap=20)
     wait_pair(r)
     pending = load(bytearray(profile(r)))
+    if first == 901:
+        assert pending[3][:2064] == load(bytearray(image))[3]
+        assert pending[2][9] == 145 and pending[2][11] == 254
     r = picker(profile(r))
     assert label+b'!)' in nt(r,NT0)
     ticks, grade = solve(r,bot,mode,0,case['queue'],case['route'])
@@ -76,10 +81,14 @@ if __name__=='__main__':
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
             try:
+                for m in (0,1):
+                    replay(bot,901,"choice",m)
                 for i,name in enumerate('salvage lastcolor axis gravity relay tandem buried lead shared trade flash peak'.split()):
                     for mode in (0,1):
                         replay(bot,685+18*i,name,mode)
             finally:
                 bot.stdin.close()
+    from journal_play import check
+    check(mapped=True)
     walk(BTN_RIGHT,mapped(TOTAL))
     walk(BTN_LEFT,mapped(TOTAL))

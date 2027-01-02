@@ -451,11 +451,17 @@ local function main()
     end
     local start=rd(0x7801)==1 and 0x7b00 or 0x7900
     old[0x7805]=rd(0x7805)
-    wr(0x7805,10)
-    local salvage=rd(0x7801)==1 and 0x7208 or 0x6c10
-    -- Starting with case 685 each file stores 18 grades then 72 clock bytes.
+    wr(0x7805,11)
+    local directory=(rd(0x7801)==1 and 0x7208 or 0x6c10)+900
+    -- Exercise both sides with a non-contiguous 10.1 directory.
+    for file=0,19 do
+      local physical=(file*7+3)%20
+      old[directory+file]=rd(directory+file)
+      wr(directory+file,physical)
+    end
     for file=1,EXPANSION_SETS-24 do
-      local first=salvage+90*(file-1)
+      local physical=rd(directory+file-1)
+      local first=(physical>=10 and 0x7208 or 0x6c10)+90*(physical%10)
       for addr=first,first+17 do old[addr]=rd(addr); wr(addr,5) end
     end
     local sweep=rd(0x7801)==1 and 0x78a8 or 0x7850
@@ -481,7 +487,7 @@ local function main()
     check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
     check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
     for addr,v in pairs(old) do wr(addr,v) end
-    log("OK 648 expansion grades searched on both shortcuts")
+    log("OK 666 expansion grades searched on both shortcuts")
   end
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="WIDE OPEN   ",rowtext(8))
@@ -534,6 +540,8 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="PEAK SHIFT  ",rowtext(8))
   tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="SWAP SIDES  ",rowtext(8))
+  tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   rule(6)
@@ -554,6 +562,8 @@ local function main()
     check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
+  tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="SWAP SIDES  ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="PEAK SHIFT  ",rowtext(8))
   tap("left"); idle(4)
@@ -695,7 +705,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/900 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/918 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")

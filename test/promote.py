@@ -7,11 +7,7 @@ from catalog import fixture
 from still import picker, nt, NT0
 from mmc1_sram import slot_crc_python
 
-code=HARNESS.split('  lda #4')[0]+'''
-  lda #4
-  jsr mmc1_set_bank
-  jmp probe_loop
-.segment "BANK4"
+code=HARNESS.split('extension_loop:')[0]+'''
 probe_loop:
   lda $7807
   beq probe_loop
@@ -59,7 +55,7 @@ def migrate(tmp, total, origin):
         assert private(old, origin)[:984] == ext[:984]
     cold = picker(raw)
     assert cold.nes[0x7805] == 10
-    assert f"{total}/900".encode() in nt(cold, NT0)
+    assert f"{total}/918".encode() in nt(cold, NT0)
     print('PASS', total, origin, tick+1, flush = True)
 
 if __name__ == '__main__':

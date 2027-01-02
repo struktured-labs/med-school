@@ -4,6 +4,7 @@ from collections import deque
 import subprocess
 import tempfile
 from pathlib import Path
+from file_pool import file_address
 from field import gen_field
 from catalog import cross_record
 from fellowship import frames
@@ -56,7 +57,7 @@ def replay(search, cases, times, mode, start=0):
             for pill, pose in zip(case['queue'],path):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<504 else i-396)
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<504 else i-414)
                 occupied = ''.join('1' if v else '0' for v in b)
                 print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
                 moves, *keys = map(int,search.stdout.readline().split())
@@ -89,7 +90,7 @@ def replay(search, cases, times, mode, start=0):
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
             elif i>=432:
-                addr = 0x6c10+1528*r.nes[0x7801]+90*((i-432)//18)+i%18
+                addr = file_address(r,(i-432)//18)+i%18
                 assert (r.nes[addr] >> (4*mode)) & 7 == grade
             elif i>=414:
                 addr = 0x7850+88*r.nes[0x7801]+i-414
@@ -121,7 +122,7 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 900 and wrap SELECT within the completed file.
+    # Cold boot on case 918 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
     assert r.ram(0x7813,4) == [18,2,251,5]
     screen = nt(r,NT0)

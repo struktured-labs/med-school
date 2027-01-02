@@ -18,6 +18,17 @@ def directory(i):
     return block(i) + 900
 
 
+def file_address(r, j):
+    side = r.nes[0x7801]
+    if r.nes[0x7805] == 10:
+        assert j < 12
+        return 0x6000 + block(side) + SIZE*j
+    assert r.nes[0x7805] == 11
+    physical = r.nes[0x6000+directory(side)+j]
+    assert physical < 20
+    return 0x6000 + slot(physical)
+
+
 def xor_files(files):
     bits = 0
     for f in files:

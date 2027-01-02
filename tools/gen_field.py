@@ -69,7 +69,8 @@ def verify():
     cases += json.loads(Path("test/trade_cases.json").read_text())
     cases += json.loads(Path("test/flash_cases.json").read_text())
     cases += json.loads(Path("test/peak_cases.json").read_text())
-    assert len(cases) == 648
+    cases += json.loads(Path("test/choice_cases.json").read_text())
+    assert len(cases) == 666
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -149,7 +150,25 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 630:
+        if i >= 648:
+            # Opposite final landings can clean up entirely different
+            # groups of germs. This constrains generation only.
+            def last_targets(route):
+                board = b
+                for pill, pose in zip(q, route[:-1]):
+                    board, _, _ = gp.lock_capsule(board, pill, *pose)
+                return {k for k, v in enumerate(board) if v & 4}
+
+            coach = case["route"]
+            targets = last_targets(coach)
+            assert targets and sum(map(bool, b)) >= 50
+            assert any(v & 4 and b[k-8] and b[k-16]
+                       for k,v in enumerate(b) if k >= 16)
+            assert any(gp.lock_capsule(b,q[0],*p)[1]
+                       for p in legal - {r[0] for r in wins})
+            assert any(r[0][0] != coach[0][0] and r[-1][0]//4 != coach[-1][0]//4
+                       and targets.isdisjoint(last_targets(r)) for r in wins), i
+        elif i >= 630:
             # Compare the longest cascade per route, never a sum of
             # separate drops. The coach may take either approach.
             def depth(route):

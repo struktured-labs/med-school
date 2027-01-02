@@ -17,12 +17,15 @@ extension_reset:
   ldx #$ff
   txs
   jsr mmc1_init
-  jsr sram_boot
   lda #4
   jsr mmc1_set_bank
-  jmp extension_loop
+  jmp extension_boot
 
 .segment "BANK4"
+extension_boot:
+  ; The shipping trampoline restores the caller's bank. Call it
+  ; from bank 4 to keep the reset stub within fixed-bank space.
+  jsr sram_boot
 extension_loop:
   lda #0
   sta $7807

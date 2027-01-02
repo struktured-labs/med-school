@@ -863,6 +863,22 @@ v10_hash_pages:
 ; Leave a complete valid v9 in A before reusing B. Reset between
 ; any two conversions below must still boot one entire generation.
 v10_promote:
+  jsr v10_ensure
+  lda sram_status
+  bpl @done
+  lda sram_active_version
+  cmp #10
+  bne @done
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bne @done
+  lda exp_puz_idx
+  cmp #MAPPED_FIRST
+  bcc @done
+  jmp pool_promote
+@done:
+  rts
+v10_ensure:
   lda sram_status
   bpl @done
   lda sram_active_version

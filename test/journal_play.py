@@ -12,7 +12,7 @@ def restart(image):
     return r
 
 
-def check():
+def check(mapped=False):
     b = bytearray(fixture(702))
     extra = private(b, 1)
     # All six ranks must shift when the first stage ends.
@@ -21,16 +21,29 @@ def check():
         b[32+8*j:40+8*j] = bytes([6-j, 0, 0, 10+j, 0, 0, 0, 0])
     for k, v in record(b, 1, 65535, [], extra):
         b[k] = v
+    decode = boot
+    if mapped:
+        from file_pool import load, directory
+        from recovery import seal, EXTRA
+        body = b[16:3072]
+        b = bytearray(fixture(918))
+        b[16:3072] = body
+        h = block(1)+EXTRA
+        b[h:h+224] = seal(body)
+        from recovery import crc
+        b[3082:3084] = crc(b[3072:3082]+body+private(b,1)[:984]+b[directory(1):h+224])
+        decode = load
+        extra = decode(b)[3]
     r = Rom(ROM, LAB)
     write_sram(r, 0x6000, b)
     r.start_game(1, 0, 27, 37)
-    old = boot(b)
+    old = decode(b)
     for level in range(1, 4):
         finish_stage(r, level, False)
         raw = read_sram(r, 0x6000, 8192)
-        current = boot(raw)
+        current = decode(bytearray(raw))
         side, gen, body, ext = current
-        assert side == 1-old[0] and gen == level-1 and ext == extra
+        assert side == 1-old[0] and gen == ((old[1]+1)&65535) and ext == extra
         assert list(body[16:64:8]) == [7*level, 6, 5, 4, 3, 2]
         assert body[64:] == b[80:3072]
         assert body[1:16] == b[17:32]
@@ -40,12 +53,12 @@ def check():
 
         def expect(data, target):
             cold = restart(data)
-            assert cold.nes[0x7801] == target[0] and cold.nes[0x7805] == 10
+            assert cold.nes[0x7801] == target[0] and cold.nes[0x7805] == 10+mapped
             assert read_sram(cold, 0x6010, 3056) == target[2]
-            assert private(read_sram(cold, 0x6000, 8192), target[0]) == target[3]
+            assert decode(bytearray(read_sram(cold, 0x6000, 8192))) == target
             verify_slot(cold, 0x6000+3072*target[0], target[1], 10)
         broken = bytearray(raw)
-        broken[block(side)+14] ^= 1
+        broken[(directory(side) if mapped else block(side))+14] ^= 1
         expect(broken, old)
         broken = bytearray(raw)
         broken[16:208] = bytes(192)

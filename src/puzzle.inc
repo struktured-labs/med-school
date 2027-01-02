@@ -725,8 +725,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared,<@trade,<@flash,<@peak
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared,>@trade,>@flash,>@peak
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared,<@trade,<@flash,<@peak,<@choice
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared,>@trade,>@flash,>@peak,>@choice
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -756,6 +756,7 @@ puz_label:
 @shared: .byte "SAME LANDING",0
 @trade: .byte "SPLIT LEVELS",0
 @flash: .byte "ONE OR BOTH ",0
+@choice: .byte "SWAP SIDES  ",0
 @peak: .byte "PEAK SHIFT  ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
@@ -1578,7 +1579,14 @@ puz_scan_extension:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @earlier
-  bne @journal
+  beq :+
+  cpy #MAPPED_FIRST
+  bcc @journal
+  lda sram_active_version
+  cmp #POOL_VER
+  bcc @legacy
+  bcs @journal
+:
   cpy #SALVAGE_FIRST
   bcc @earlier
 @journal:
