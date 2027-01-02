@@ -97,7 +97,8 @@ def verify():
     cases += json.loads(Path("test/choice_cases.json").read_text())
     cases += json.loads(Path("test/long_cases.json").read_text())
     cases += json.loads(Path("test/break_cases.json").read_text())
-    assert len(cases) == 702
+    cases += json.loads(Path("test/debris_cases.json").read_text())
+    assert len(cases) == 720
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -177,7 +178,22 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 684:
+        if i >= 702:
+            # One plan clears only capsule halves in its first flash.
+            # Another hits a germ immediately, from a different column.
+            def germ_flash(route):
+                placed = gp.place_capsule(b, q[0], *route[0])
+                mask, lines = gp.find_clears(placed)
+                if lines:
+                    return any(cell & 4 and hit for cell, hit in zip(b, mask))
+
+            coach = case["route"]
+            direct = germ_flash(coach)
+            assert direct is not None and sum(map(bool,b)) >= 40
+            assert any(r[0][0] != coach[0][0] and
+                       germ_flash(r) == (not direct) for r in wins), i
+            assert not any(all(x == 3 and o == 0 for x,y,o in r) for r in wins)
+        elif i >= 684:
             # Compare the first flash on the original links only.
             # In one plan the player frees a single loose half.
             # Another starts with a clear that splits no old pairs.

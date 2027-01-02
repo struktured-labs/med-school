@@ -27,8 +27,7 @@ END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 is_extension:
   cpy #EXT_START
   bcs @done
-  cpy #PLUS_FIRST
-  bcc @done
+  .assert PLUS_FIRST = 0, error, "extension page base"
   pha
   lda exp_puz_cat
   cmp #PUZ_PLUS
@@ -39,11 +38,16 @@ is_extension:
 ; Extra grade bytes come first, then 18 big-endian times per mode.
 ; X is live while counting grades and drawing the six-case strip.
 more_slot:
-  cpy #MORE_FIRST
-  bcc @old
+  ; The entire fourth page uses the journal, even at local IDs
+  ; that address older clock storage on the preceding page.
   pha
   lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bcs :+
   cmp #PUZ_PLUS
+  bcc :+
+  cpy #MORE_FIRST
+:
   pla
   bcc @old
   cmp #1
@@ -177,7 +181,7 @@ journal_base:
   .repeat RELAY_COUNT/18,i
     .byte RELAY_FIRST+18*i
   .endrepeat
-.assert RELAY_FIRST >= MORE_FIRST, error, "journal dispatch"
+
 .assert (4*FIELD_SET+RELAY_COUNT)*5 <= 19*90, error, "case pool full"
 ext_active:
   lda sram_active

@@ -206,8 +206,14 @@ ui_numbered_case:
   beq :+
   cpx #PUZ_RELAY
   bcc @plusPage
-  sbc #<(RELAY_FIRST-57)
-  .assert RELAY_COUNT+56 < 256, error, "case display base"
+  ; Use the same split at case 901 as the live HUD.
+  cmp #MAPPED_FIRST
+  bcc @before901
+  sbc #MAPPED_FIRST-1
+  ldx #'9'
+  jmp ui_hundreds
+@before901:
+  adc #57-RELAY_FIRST
   ldx #'7'
   jmp ui_hundreds
 @plusPage:

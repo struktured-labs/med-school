@@ -71,7 +71,7 @@ def verify(side):
     old = new
     for j in (11,0,4):
         m[0x7813] = 17+(j>=4)
-        m[0x7815] = (180 if j<4 else 54-72)+18*j
+        m[0x7815] = (180 if j<4 else 36-72)+18*j
         call(m,'sram_begin_save_bank')
         target = old[0]^1
         off = slot(m[0x6000+directory(target)+j])

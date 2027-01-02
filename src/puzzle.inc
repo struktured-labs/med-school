@@ -725,8 +725,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared,<@trade,<@flash,<@peak,<@choice,<@long,<@loose
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared,>@trade,>@flash,>@peak,>@choice,>@long,>@loose
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared,<@trade,<@flash,<@peak,<@choice,<@long,<@loose,<@debris
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared,>@trade,>@flash,>@peak,>@choice,>@long,>@loose,>@debris
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -757,6 +757,7 @@ puz_label:
 @trade: .byte "SPLIT LEVELS",0
 @flash: .byte "ONE OR BOTH ",0
 @loose: .byte "CUT LOOSE   ",0
+@debris: .byte "FIRST FLASH ",0
 @long: .byte "LONG LINES  ",0
 @choice: .byte "SWAP SIDES  ",0
 @peak: .byte "PEAK SHIFT  ",0
@@ -2676,7 +2677,13 @@ apply_preset_b2:
   beq :+
   cpx #PUZ_RELAY
   bcc @plus
-  sbc #<(RELAY_FIRST-56)
+  ; Case 901 starts a fresh hundreds base for the live HUD.
+  cmp #MAPPED_FIRST
+  bcc @before901
+  sbc #MAPPED_FIRST
+  jmp @number
+@before901:
+  adc #56-RELAY_FIRST
   jmp @number
 @plus:
   ; Reduce the 700s before the one-based increment can wrap at 756.
