@@ -2523,8 +2523,11 @@ compose_frame:
   lda #BOARD_XB
   sta tmp0
   jsr P2::build_sprites
-  lda P1::throw_t          ; hide this side's NEXT while the capsule is on
-  beq @n1                  ; the throw arc so portrait rows stay <= 8 sprites
+  ; Each round deals fresh pairs. On a top-out the neck animation
+  ; already shows the blocked pair, so retire both previews at once.
+  lda P1::throw_t
+  ora mstate
+  beq @n1                  ; hide during the throw arc as well
   lda #$FF
   sta oam+16
   sta oam+20
@@ -2538,6 +2541,7 @@ compose_frame:
   jsr next_sprite
 @n2:
   lda P2::throw_t
+  ora mstate
   beq @n3
   lda #$FF
   sta oam+24

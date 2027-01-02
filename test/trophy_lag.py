@@ -637,6 +637,41 @@ def check_landing_warning():
     print("PASS junk landing holds warnings through the clear check on both sides")
 
 
+def check_result_previews():
+    # On the last spawn the preview pair moves into the neck warning.
+    # Both halves must disappear from the shelf, even on the winning side.
+    for suffix in ("", "_pastel"):
+        name = "build/medschool"+suffix
+        game = Rom(name+".nes",name+".labels")
+        game.start_game(6,1,27,37,mode=2,level2=6,nocopro=True)
+        game.step(0,40)
+        live = game.nes.save()
+        def rows():
+            return game.ram(0x210,16)[::4]
+        for side in (0,1):
+            for wins in (0,2):
+                game.nes.load(live)
+                assert rows()==[55]*4
+                pair = tuple(game.ram(0x211+side*8,5)[::4])
+                game.w(0x403+256*side,7)
+                game.w(game.L[f"P{side+1}::state"],0)
+                game.w(game.L[f"P{2-side}::wins"],wins)
+                game.step(0,8)
+                assert game.r("mstate")==1+bool(wins)
+                neck = 0x220+side*8
+                poses=set()
+                for _ in range(34):
+                    assert rows()==[255]*4, (side,wins,rows())
+                    assert game.ram(neck,8)[::4]==[71,71]
+                    poses.add(tuple(game.ram(neck+1,5)[::4]))
+                    game.step()
+                assert poses=={pair,(0x72,0x72)}, poses
+                if not wins:
+                    game.press(0x10,gap=45)
+                    assert game.r("round_no")==2 and rows()==[55]*4
+    print("PASS VS top-out uses one blocked pair and retires both previews")
+
+
 def check_double_top_out():
     game = Rom(ROM, LAB)
     game.start_game(3, 0, 34, 37, mode=2, level2=3)
@@ -751,6 +786,7 @@ def check_simultaneous_clear():
 check_immediate_delivery()
 check_interrupted_speed_notice()
 check_junk_clear()
+check_result_previews()
 check_double_top_out()
 check_simultaneous_clear()
 check_result_flash()

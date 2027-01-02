@@ -1378,6 +1378,8 @@ If both bottles finish clearing or both top out on the same tick,
 TIE > 1P shows that the first player takes the round. A chain can still
 be settling after the last germ disappears, so two zero counts alone
 do not mean a tie.
+Both previews disappear when a VS round ends. On a top-out the
+blocked pair flashes in the neck, alternating with the warning marks.
 In VS, the banner above your bottle shows 1 LINE on the first single
 clear, then updates the total after each wave. Incoming junk and
 results take priority. A speed notice
