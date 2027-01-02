@@ -64,7 +64,6 @@ split_or_plus:
 :
   rts
 
-.segment "CODE"
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
@@ -75,7 +74,6 @@ packed_case:
 @done:
   rts
 
-.segment "BANK2"
 packed_grade:
   jsr packed_active
 packed_read_grade:

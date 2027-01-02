@@ -246,6 +246,56 @@ def check_stage_drops():
     print("PASS solo stage drops through 490+, final lock and next stage reset")
 
 
+def check_stage_clock():
+    from pause_commentary import nt, NT0, pause
+    def elapsed(r):
+        return r.r("gframe") + 256*r.r("gframe",1) + 65536*r.nes[0x782d]
+    for suffix in ("","_pastel"):
+        path = "build/medschool"+suffix
+        r = Rom(path+".nes",path+".labels")
+        r.start_game(1,0,27,37)
+        r.step(0,42)
+        before = elapsed(r)
+        pause(r)
+        r.step(0,160)
+        pause(r)
+        assert elapsed(r)==before
+        play = r.nes.save()
+        for end in (59,60,3599,3600,65536,359999,360000,7*65536):
+            r.nes.load(play)
+            r.w(r.L["gframe"],(end-1)&255)
+            r.w(r.L["gframe"]+1,((end-1)>>8)&255)
+            r.w(0x782d,(end-1)>>16)
+            r.w(0x403,7)
+            r.w(r.L["P1::state"],0)
+            r.step(0,30)
+            page = nt(r,NT0)
+            assert page[641:650]==b"GAME OVER"
+            assert page[790:798]==b"m TIME n"
+            stamp = b"99:59\x3b" if end>=360000 else f"{end//3600:02}:{end//60%60:02} ".encode()
+            assert page[822:830]==b"m"+stamp+b"n", (end,page[822:830])
+            assert r.nes[0x782d]==min(6,end>>16)
+        r.nes.load(play)
+        setup_combo(r,1,4,finish=True)
+        r.w(r.L["gframe"],240)
+        r.w(r.L["gframe"]+1,255)
+        r.step(BTN_DOWN,460)
+        end = elapsed(r)
+        assert 65536 <= end < 65800
+        check = f"{end//3600:02}:{end//60%60:02}".encode()
+        for delay in (0,280):
+            if delay:
+                r.step(0,delay)
+            page = nt(r,NT0)
+            assert page[823:828] == check and elapsed(r)==end
+            assert page[449:457] == b"00025500" and page[673:682] == b" 2X CHAIN"
+            assert page[641:650]==b"ALL CLEAR"
+        r.press(BTN_START,gap=45)
+        assert r.r("P1::level")==2 and elapsed(r)<60
+        assert nt(r,NT0)[823:829] == b"SCHOOL"
+    print("PASS solo stage clock, pause, cascade, cap, score and next deal")
+
+
 def check_peak_chain():
     from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
@@ -652,6 +702,7 @@ def main():
     check_stage_drops()
     check_empty_bottle()
     check_peak_chain()
+    check_stage_clock()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

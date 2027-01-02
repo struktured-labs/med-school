@@ -1304,6 +1304,9 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
+On a clear or top-out, TIME in the lower right shows minutes and whole
+seconds spent on this stage, including cascades. Pauses stop the clock.
+The display caps at 99:59+ and resets on the next deal.
 Clearing every germ wins the stage. If no capsule halves remain either,
 ALL CLEAR replaces CLEAR! without changing the points or grade.
 A chain of two or more waves in one drop earns a line under the result.

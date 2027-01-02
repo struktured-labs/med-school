@@ -2040,6 +2040,13 @@ game_tick:
   inc gframe
   bne @g1
   inc gframe+1
+  bne @g1
+  ; Extend the stage clock without changing gravity or the game RNG.
+  ; Puzzle saturates below this point and Training has its own HUD.
+  lda solo_clock_hi
+  cmp #6
+  bcs @g1
+  inc solo_clock_hi
 @g1:
   inc ticks
   lda exp_mode
@@ -2679,8 +2686,10 @@ solo_result_rows:
   bne @normal
   lda mtimer
   beq @normal
-  cmp #6
+  cmp #8
   bcs @normal
+  lda #$21
+  sta hudbuf+17
   lda #$22
   sta hudbuf+28
   lda #$81
@@ -2689,8 +2698,12 @@ solo_result_rows:
   sta hudbuf+18
   sta hudbuf+41
   lda mtimer
-  cmp #5
+  cmp #7
   beq @normal
+  cmp #5
+  bcc :+
+  jmp solo_clock_row
+:
   cmp #4
   bne :+
   jmp solo_peak_row
@@ -2905,6 +2918,92 @@ solo_peak_row:
 @done:
   rts
 @text: .byte "  X CHAIN"
+; Replace the two logo rows with elapsed active stage time. Borrow
+; the SCORE digits command for two ticks, leaving the score visible.
+; Restore its destination on tick seven. No additional VBlank writes.
+solo_clock_row:
+  ldx #$23
+  stx hudbuf+17
+  cmp #6
+  beq @time
+  lda #$16
+  sta hudbuf+18
+  ldx #7
+:
+  lda @title,x
+  sta hudbuf+19,x
+  dex
+  bpl :-
+  rts
+@time:
+  lda #$36
+  sta hudbuf+18
+  ldx #7
+:
+  lda @cap,x
+  sta hudbuf+19,x
+  dex
+  bpl :-
+  lda gframe
+  sta tmp0
+  lda gframe+1
+  sta tmp1
+  lda solo_clock_hi
+  sta tmp2
+  ; Count completed minutes, leaving 0..3599 frames. Stop at
+  ; 100 minutes so the label never wraps to a short time.
+  ldx #0
+@minute:
+  lda tmp0
+  sec
+  sbc #<3600
+  tay
+  lda tmp1
+  sbc #>3600
+  pha
+  lda tmp2
+  sbc #0
+  bcc @rest
+  sta tmp2
+  pla
+  sta tmp1
+  sty tmp0
+  inx
+  cpx #100
+  bcc @minute
+  rts
+@rest:
+  pla
+  txa
+  jsr two_digits
+  stx hudbuf+20
+  sta hudbuf+21
+  ldx #0
+  lda tmp0
+  ldy tmp1
+@seconds:
+  cpy #0
+  bne :+
+  cmp #60
+  bcc @write
+:
+  sec
+  sbc #60
+  bcs :+
+  dey
+:
+  inx
+  bne @seconds
+@write:
+  txa
+  jsr two_digits
+  stx hudbuf+23
+  sta hudbuf+24
+  lda #' '
+  sta hudbuf+25
+  rts
+@title: .byte $6D," TIME ",$6E
+@cap:   .byte $6D,"99:59",$3B,$6E
 solo_grade_label: .byte " GRADE   "
 solo_rank_label:  .byte " RANK  - "
 

@@ -17,6 +17,7 @@ solo_target:
   bne @done
   sta solo_best
   sta solo_peak
+  sta solo_clock_hi
   ; The three preset budget and objective bytes are idle in solo.
   ; Take a fresh baseline even if there is no battery or previous PB.
   ldx #2
