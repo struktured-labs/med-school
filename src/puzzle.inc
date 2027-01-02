@@ -665,8 +665,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -683,6 +683,7 @@ puz_label:
 @flip: .byte "COLOR FLIP  ",0
 @span: .byte "LONG REACH  ",0
 @turn: .byte "LATE TURN   ",0
+@triage: .byte "TRIAGE      ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1455,6 +1456,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #TRIAGE_FIRST
+  bcs @boundarySet
+  ldx #TRIAGE_FIRST
   cpy #TURN_FIRST
   bcs @boundarySet
   ldx #TURN_FIRST

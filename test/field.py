@@ -42,7 +42,7 @@ def replay(cases, results):
             for turn, keys in enumerate(traces):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-144), (i,r.ram(0x7810,12))
+                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-162), (i,r.ram(0x7810,12))
                 if not turn:
                     assert r.ram(0x400,128)==case['board'], i
                 assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9
@@ -54,7 +54,7 @@ def replay(cases, results):
             assert str(253+i).encode() in card, (i,card)
             assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
             base = active_slot_base(r)
-            verify_slot(r, base, version=7 if i>=378 else 6 if i>=360 else 5 if i>=342 else 4 if i>=324 else 3 if i>=306 else 2 if i>=198 else 1)
+            verify_slot(r, base, version=8 if i>=396 else 7 if i>=378 else 6 if i>=360 else 5 if i>=342 else 4 if i>=324 else 3 if i>=306 else 2 if i>=198 else 1)
             start = base+0x300+mode*0x400
             if i < 18:
                 grade = start+0xd4+i
@@ -71,6 +71,12 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 396:
+                from catalog import triage_clock
+                j = i-396
+                head = 0x7d00+256*r.nes[0x7801]
+                assert r.nes[head+j] & 0x77 == 6 << (4*mode)
+                assert triage_clock(r,mode,j)==total+512
             elif i >= 360:
                 j = i%18
                 head = (0x7d40 if i>=378 else 0x7da0)+256*r.nes[0x7801]

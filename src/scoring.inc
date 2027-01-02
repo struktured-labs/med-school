@@ -115,32 +115,8 @@ saved_case:
   cpx #PUZ_PLUS
   bcc @done
   cmp #MORE_FIRST+1
-  bcs :+
-  adc #5*FIELD_SET
-  rts
-:
-  ; Later files advance in RAM and count backwards on disk.
-  cmp #THREE_FIRST+1
-  bcs :+
-  adc #FIELD_SET
-  rts
-:
-  cmp #FLIP_FIRST+1
-  bcs :+
-  sbc #FIELD_SET-1
-  rts
-:
-  cmp #SPAN_FIRST+1
-  bcs :+
-  sbc #3*FIELD_SET-1
-  rts
-:
-  cmp #TURN_FIRST+1
-  bcs :+
-  sbc #5*FIELD_SET-1
-  rts
-:
-  sbc #7*FIELD_SET
+  bcs reverse_files
+  adc #PLUS_BIAS-54
 @done:
   rts
 
@@ -148,35 +124,34 @@ plus_decode:
   cpx #PUZ_PLUS
   bcc @done
   cmp #199
-  bcs @old
-  cmp #181
   bcc :+
-  sbc #FIELD_SET
+  sbc #PLUS_BIAS-54
   rts
 :
-  cmp #163
-  bcc :+
-  adc #FIELD_SET-1
-  rts
-:
-  cmp #145
-  bcc :+
-  adc #3*FIELD_SET-1
-  rts
-:
-  cmp #127
-  bcc :+
-  adc #5*FIELD_SET-1
-  rts
-:
-  cmp #109
+  cmp #PLUS_FIRST+1
   bcc @done
-  adc #7*FIELD_SET-1
+  adc #53                ; carry set, skip the three original files
+  sec
+  jsr reverse_files
+  clc
+  adc #54
   rts
-@old:
-  sbc #5*FIELD_SET
 @done:
   rts
+
+; RAM files 145..252 correspond to stored files 91..198 in reverse
+; order. Keep the position inside each 18-case file unchanged.
+reverse_files:
+  sbc #MORE_FIRST+1
+  ldx #6
+:
+  sbc #FIELD_SET
+  dex
+  bcs :-
+  ; Subtracted one extra file. Carry is clear.
+  adc @end,x
+  rts
+@end: .byte 109,127,145,163,181,199
 
 streak_page:
   ldy #SV_STREAK_CASE
@@ -259,6 +234,7 @@ skip:
   count_marks FLIP_FIRST
   count_marks SPAN_FIRST
   count_marks TURN_FIRST
+  count_marks TRIAGE_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0
@@ -284,7 +260,8 @@ skip:
   clc
   adc exp_tmp0
   bcc :+
-  ldx #'4'
+  inx                     ; A second carry can advance 4xx to 6xx.
+  inx
   adc #55
 :
   jmp ui_hundreds

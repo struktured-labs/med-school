@@ -37,11 +37,34 @@ review_after:
 @done:
   ldx exp_caps_used
   rts
+; Presets have no CPU player. Use the bottom of the stack page for
+; the first lock and AFTER. The sixth lock gets the remaining 56
+; unused queue bytes and eight more bytes below the live stack.
+REVIEW_SHORT = pills+8
+REVIEW_TAIL = TRN_HISTORY+128
+.assert REVIEW_SHORT+56 = pills+64, error, "review queue split"
+review_tail:
+  lda exp_ui_ptr+1
+  cmp #>REVIEW_SHORT
+  bne @done
+  lda exp_ui_ptr
+  cmp #<REVIEW_SHORT
+  bne @done
+  lda #<(REVIEW_TAIL-56)
+  sta exp_ui_ptr
+  lda #>(REVIEW_TAIL-56)
+  sta exp_ui_ptr+1
+@done:
+  rts
+
 review_encode:
   jsr review_address
   ldy #0
   ; Keep the lock within its input frame, including cascade detection.
   .repeat 64,i
+    .if i = 56
+      jsr review_tail
+    .endif
     ldx board1+i*2
     lda review_low,x
     ldx board1+i*2+1
@@ -55,14 +78,19 @@ review_encode:
 review_address:
   ; The first three drops need both boards because Training can
   ; deliver junk between locks. The first uses the two volatile
-  ; prefixes. Drop two replaces the uncompressed opening in mask2,
+  ; planner buffers. Drop two replaces the uncompressed opening in mask2,
   ; and drop three uses the unused second tile buffer.
   ; A preset never consumes more than eight entries of the queue.
   ; Later locks replace the preceding AFTER. Only Training goes
-  ; past five and therefore needs PL_RCH beyond the final solve.
+  ; past five and uses the split buffer for the sixth lock.
   txa
   asl
   adc #0
+  ldy exp_mode
+  cpy #EXP_PUZZLE
+  bne :+
+  adc #12                  ; carry set, skip 13 training entries
+:
   tay
   lda @pages,y
   sta exp_ui_ptr+1
@@ -70,9 +98,14 @@ review_address:
   sta exp_ui_ptr
   rts
   .macro review_table
-    review_emit TRN_HISTORY,TRN_HISTORY+$100,mask2,mask2+64
-    review_emit tile2,tile2+64,pills+64,TRN_LAST+64,TRN_LAST+64,PL_RCH
-    review_emit PL_RCH,TRN_LAST,TRN_LAST
+    review_emit TRN_HISTORY,TRN_HISTORY+64,mask2,mask2+64
+    review_emit tile2,tile2+64,pills+64,TRN_LAST+64,TRN_LAST+64,REVIEW_SHORT
+    review_emit REVIEW_SHORT,TRN_LAST,TRN_LAST
+    ; Puzzle movement scoring uses all the planner masks. Keep
+    ; the first pair of boards in tile2. There are no junk volleys,
+    ; so each lock after the second can replace the previous AFTER.
+    review_emit tile2,tile2+64,mask2,mask2+64,mask2+64
+    review_emit pills+64,pills+64,TRN_LAST+64,TRN_LAST+64,REVIEW_SHORT
   .endmacro
 @pages:
   .define review_emit .hibytes
@@ -111,7 +144,14 @@ review_opening:
 review_read_after:
   lda trn_step
 review_resolved:
+  ldx exp_mode
+  cpx #EXP_PUZZLE
+  bne :+
+  cmp #2
+  bcs @check
+:
   cmp #4
+@check:
   bcc review_previous
   cmp exp_caps_used
   bcs review_previous
@@ -173,6 +213,10 @@ review_decode:
   lsr
   jsr @cell
   iny
+  cpy #56
+  bne :+
+  jsr review_tail
+:
   cpy #64
   bne @next
   lda #<board2

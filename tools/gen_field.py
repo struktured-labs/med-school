@@ -55,7 +55,8 @@ def verify():
     cases += json.loads(Path("test/flip_cases.json").read_text())
     cases += json.loads(Path("test/span_cases.json").read_text())
     cases += json.loads(Path("test/turn_cases.json").read_text())
-    assert len(cases) == 396
+    cases += json.loads(Path("test/triage_cases.json").read_text())
+    assert len(cases) == 414
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -135,7 +136,17 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 378:
+        if i >= 396:
+            def killed(route):
+                after = gp.lock_capsule(b,q[0],*route[0])[0]
+                return {k for k,v in enumerate(b) if v&4 and not after[k]&4}
+            coach = case["route"]
+            assert killed(coach)
+            assert any(r[0][0] != coach[0][0] and killed(r)
+                       and killed(coach).isdisjoint(killed(r)) for r in wins), i
+            assert sum(map(bool,b)) >= 42
+            assert any(v & 4 and b[k-8] and b[k-16] for k,v in enumerate(b) if k >= 16)
+        elif i >= 378:
             # A shared opening leaves both horizontal and upright finishes.
             # Neither orientation is required for credit.
             prefix = list(map(tuple, case["route"][:min(2, len(q)-1)]))

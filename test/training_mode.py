@@ -27,7 +27,7 @@ TRN_LESSONS = 85
 def first_after(r):
     """Read the first resolved review board, inferring partners from anchors."""
     board = []
-    for pair in r.ram(0x7e00,64):
+    for pair in r.ram(0x140,64):
         for code in (pair & 15, pair >> 4):
             if code < 13:
                 board.append((0,1,2,3,5,6,7,17,18,19,65,66,67)[code])

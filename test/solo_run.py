@@ -40,14 +40,14 @@ def main():
     for i, entry in enumerate(prior):
         write_sram(r, base+32+i*8, bytes((entry[0], 0, 0, *entry[1:])))
     write_sram(r, base+10, slot_crc_python(r, base).to_bytes(2, "little"))
-    gen, _ = verify_slot(r, base, version=7)
+    gen, _ = verify_slot(r, base, version=8)
     payload = read_sram(r, base, 0xc00)
     r.start_game(1, 0, 27, 37)
     for level in range(1, 9):
         lose = level == 8
         finish_stage(r, level, lose)
         base = active_slot_base(r)
-        verify_slot(r, base, gen+level, version=7)
+        verify_slot(r, base, gen+level, version=8)
         assert read_sram(r,0x7f00+128*r.nes[0x7801],128)==image[0x1f00:0x1f80]
         assert read_sram(r,0x7900+512*r.nes[0x7801],512) == image[0x1900:0x1b00]
         score = 7*min(level, 7)
@@ -69,7 +69,7 @@ def main():
     write_sram(cold, 0x6000, read_sram(r, 0x6000, 0x2000))
     cold.w(base+32, 0)
     cold.step(0, 60)
-    verify_slot(cold, active_slot_base(cold), gen+7, version=7)
+    verify_slot(cold, active_slot_base(cold), gen+7, version=8)
     assert read_sram(cold,0x7900+512*cold.nes[0x7801],512) == image[0x1900:0x1b00]
     assert read_1p_entry(cold, 0)[:2] == (49, 7)
     # Start again from setup on the same console. Two genuinely separate

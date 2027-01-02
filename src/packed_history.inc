@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert TURN_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert TRIAGE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -91,16 +91,23 @@ ext_grade_ptr:
   jsr more_slot
   bcc @old
   cpy #SPAN_FIRST
-  bcc :+
+  bcc @earlier
   jsr span_slot
   bcc @span
+  cpy #TRIAGE_FIRST
+  bcc :+
+  lda #0
+  sbc #TRIAGE_FIRST
+  jmp @grade
+:
+  sec
   sbc #TURN_FIRST
   jmp @grade
 @span:
   sec
   sbc #SPAN_FIRST
   jmp @grade
-:
+@earlier:
   cpy #THREE_FIRST
   lda exp_ui_ptr
   bcs @three
@@ -150,12 +157,16 @@ packed_active:
   cmp #PUZ_PLUS
   bcc ext_active
   lda sram_active_version
+  cmp #SRAM_TRIAGE
+  bcs @active
+  cpy #TRIAGE_FIRST
+  bcs blank_grades
   cmp #SRAM_TURN
-  bcs ext_active
+  bcs @active
   cpy #TURN_FIRST
   bcs blank_grades
   cmp #SRAM_SPAN
-  bcs ext_active
+  bcs @active
   cpy #SPAN_FIRST
   bcs blank_grades
   cmp #SRAM_FLIP
@@ -171,9 +182,15 @@ packed_active:
 @active:
   jmp ext_active
 blank_grades:
-  lda #<(ext_blank-PLUS_FIRST)
+  ; Every scanner advances Y from its starting point to the next
+  ; record boundary. Point the first read at a shared blank run.
+  tya
+  eor #$FF
+  sec
+  adc #<ext_blank
   sta exp_ui_ptr
-  lda #>(ext_blank-PLUS_FIRST)
+  lda #>ext_blank-1
+  adc #0
   sta exp_ui_ptr+1
   rts
 :
@@ -810,7 +827,9 @@ cross_write:
 ; followed by the two separate arrays of high/low clock pairs.
 ; All three tables are indexed relative to case 451.
 .assert 5*EXT_CAPACITY <= SRAM_EXT_SIZE, error, "extension overflow"
-ext_blank: .res FIELD_COUNT-PLUS_FIRST,0
+; The 54 records from 451 to 504 form the longest contiguous run.
+.assert END_FIRST-PLUS_FIRST <= FIELD_COUNT-EXT_START, error, "blank scan length"
+ext_blank: .res FIELD_COUNT-EXT_START,0
 ext_grade:
   lda puz_page
   beq @low
@@ -849,6 +868,10 @@ ext_high:
   cmp #PUZ_PLUS
   bcc @old
   lda sram_active_version
+  cmp #SRAM_TRIAGE
+  bcs @old
+  cpy #TRIAGE_FIRST
+  bcs @empty
   cmp #SRAM_TURN
   bcs @old
   cpy #TURN_FIRST
@@ -944,6 +967,10 @@ span_slot:
 ext_clock:
   jsr more_slot
   bcc @old
+  cpy #TRIAGE_FIRST
+  bcc :+
+  jmp triage_clock
+:
   cpy #SPAN_FIRST
   bcc :+
   jsr span_slot
@@ -1145,7 +1172,59 @@ compact_clock:
   tax
   rts
 
+; Ten clocks per mode follow the marks. Four more use the
+; three gaps at offsets 58, 154 and 250. The last four share
+; the spare bit in sixteen grades each, using the v5 bit codec.
+triage_clock:
+  cpy #TRIAGE_FIRST+14
+  bcs compact_clock
+  jsr span_slot
+  lda #0
+  sta exp_ui_ptr
+  txa
+  pha
+  tya
+  sec
+  sbc #TRIAGE_FIRST
+  ldy puz_page
+  beq :+
+  adc #13
+:
+  tax
+  ldy @offset,x
+  pla
+  tax
+  rts
+@offset:
+  .byte 18,20,22,24,26,28,30,32,34,36,58,60,62,250
+  .byte 38,40,42,44,46,48,50,52,54,56,154,156,158,252
+
 compact_base:
+  cpy #TRIAGE_FIRST
+  bcc @prior
+  asl
+  asl
+  sta tmp5
+  tya
+  sec
+  sbc #TRIAGE_FIRST+14
+  ora tmp5
+  tax
+  lda @lo,x
+  sta exp_ui_ptr
+  lda @hi,x
+  sta exp_ui_ptr+1
+  lda #8
+  ldy puz_page
+  beq :+
+  lda #$80
+:
+  sta tmp5
+  ldy #0
+  rts
+@lo: .byte 108,160,64,0,236,160,64,0
+@hi: .byte $7F,$7D,$7D,$7D,$7F,$7E,$7E,$7E
+@prior:
   cpy #THREE_FIRST+14
   bcc :+
   jmp flip_base

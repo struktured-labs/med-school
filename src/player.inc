@@ -503,11 +503,12 @@ st_spawn:
   sta bi_c
   sta bi_n
   sta bi_best
-  sta H_VT
-  sta H_VPY
   lda cpu
   beq @h
   lda #0
+  ; Only CPU players own HB. Presets keep the first AFTER here.
+  sta H_VT
+  sta H_VPY
   sta BI_LIMIT
   jsr copro_publish
 @h:

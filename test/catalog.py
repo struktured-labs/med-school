@@ -74,6 +74,22 @@ def flip_address(r, base, offset):
     return 0x7f00+128*slot+offset-3584
 
 
+def triage_clock(r,mode,j,value=None):
+    slot=r.nes[0x7801]
+    page=0x7d00+slot*256
+    if j<14:
+        off=18+20*mode+2*j if j<10 else 58+96*mode+2*(j-10) if j<13 else 250+2*mode
+        if value is not None:
+            write_sram(r,page+off,value.to_bytes(2,"big"))
+        return int.from_bytes(read_sram(r,page+off,2),"big")
+    start=(0x7f00+128*slot+108,page+160,page+64,page)[j-14]
+    bit=3+4*mode
+    if value is not None:
+        for k in range(16):
+            r.w(start+k,(r.nes[start+k]&~(1<<bit))|(((value>>(15-k))&1)<<bit))
+    return sum(((r.nes[start+k]>>bit)&1)<<(15-k) for k in range(16))
+
+
 def fixture(total=TOTAL):
     r = picker()
     if total > 450:
@@ -206,10 +222,19 @@ def fixture(total=TOTAL):
         r.w(base+9,0x0f)
         turn = 0x7d40+256*r.nes[0x7801]
         write_sram(r,turn,bytes(96))
-        for k in range(total-630):
+        for k in range(min(total,648)-630):
             for m in (0,1):
                 r.w(turn+k,r.nes[turn+k] | grade(k+630,m) << (4*m))
                 write_sram(r,turn+18+36*m+2*k,(frames(630+k,m)+512).to_bytes(2,"big"))
+    if total>648:
+        r.w(base+4,8)
+        r.w(base+8,0x70)
+        triage=0x7d00+256*r.nes[0x7801]
+        write_sram(r,triage,bytes(64))
+        for k in range(total-648):
+            for m in (0,1):
+                r.w(triage+k,r.nes[triage+k] | grade(k+648,m) << (4*m))
+                triage_clock(r,m,k,frames(648+k,m)+512)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return read_sram(r,0x6000,0x2000)
 
@@ -236,7 +261,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-396), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-414), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

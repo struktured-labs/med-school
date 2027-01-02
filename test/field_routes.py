@@ -25,7 +25,7 @@ def replay(search, cases, times, mode, start=0):
             for pill, pose in zip(case['queue'],path):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i if i < 252 else i-144)
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i if i < 252 else i-162)
                 occupied = ''.join('1' if v else '0' for v in b)
                 print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
                 keys = list(map(int,search.stdout.readline().split()))
@@ -44,23 +44,23 @@ def replay(search, cases, times, mode, start=0):
             if i < 36:
                 assert r.nes[active_slot_base(r)+offset] == grade+128
             elif i>=360:
-                addr = (0x7d40 if i>=378 else 0x7da0)+256*r.nes[0x7801]+i%18
-                assert (r.nes[addr] >> (4*mode)) & 15 == grade
+                addr = (0x7d00 if i>=396 else 0x7d40 if i>=378 else 0x7da0)+256*r.nes[0x7801]+i%18
+                assert (r.nes[addr] >> (4*mode)) & 7 == grade
             elif i>=342:
                 addr = 0x7f00+128*r.nes[0x7801]+108+i-342
-                assert (r.nes[addr] >> (4*mode)) & 15 == grade
+                assert (r.nes[addr] >> (4*mode)) & 7 == grade
             elif i>=324:
                 addr = 0x7f00+128*r.nes[0x7801]+90+i-324
-                assert (r.nes[addr] >> (4*mode)) & 15 == grade+8
+                assert (r.nes[addr] >> (4*mode)) & 7 == grade+8
             elif i>=306:
                 addr = 0x7f00+128*r.nes[0x7801]+i-306
-                assert (r.nes[addr] >> (4*mode)) & 15 == grade+8
+                assert (r.nes[addr] >> (4*mode)) & 7 == grade+8
             elif i>=300:
                 slot = active_slot_base(r)
-                assert (r.nes[slot+0x58+i-300] >> (4*mode)) & 15 == grade+8
+                assert (r.nes[slot+0x58+i-300] >> (4*mode)) & 7 == grade+8
             elif i>=198:
                 ext = 0x7900+512*r.nes[0x7801]
-                assert (r.nes[ext+i-198] >> (4*mode)) & 15 == grade+8
+                assert (r.nes[ext+i-198] >> (4*mode)) & 7 == grade+8
             elif i>=180:
                 assert cross_record(r,active_slot_base(r),mode,i-180) >> 16 == grade+8
             else:
@@ -70,9 +70,9 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 648 and wrap SELECT within the completed file.
+    # Cold boot on case 666 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
-    assert r.ram(0x7813,4) == [17,2,len(cases)-145,5]
+    assert r.ram(0x7813,4) == [17,2,len(cases)-163,5]
     screen = nt(r,NT0)
     assert f'#{252+len(cases)}'.encode() in screen and f'{len(cases)-start}/{252+len(cases)}'.encode() in screen, screen[448:480]
     if start:

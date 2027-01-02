@@ -144,9 +144,12 @@ def check_drill(idx, route, result, missed=None):
     guard = [(i*31+9)&255 for i in range(256)]
     for i,value in enumerate(guard):
         r.w(0x7f00+i,value)
-        if i<192:
-            r.w(0x7d40+i,value)
-            r.w(0x7e40+i,value^255)
+        r.w(0x7d00+i,value)
+        r.w(0x7e00+i,value^255)
+    # Leave a 24-byte red zone between the last split snapshot and
+    # the live stack. Detect a deep call even if its pixels look right.
+    for i in range(24):
+        r.w(0x188+i,guard[i])
     select_lesson(r,idx)
     opening = r.ram(0x400,128)
     history = []
@@ -239,8 +242,9 @@ def check_drill(idx, route, result, missed=None):
     wait_for_play(r)
     assert r.ram(0x400,128) == opening and r.nes[0x7817] == 0
     assert r.ram(0x7f00,256) == guard
-    assert r.ram(0x7d40,192) == guard[:192]
-    assert r.ram(0x7e40,192) == [v^255 for v in guard[:192]]
+    assert r.ram(0x188,24) == guard[:24]
+    assert r.ram(0x7d00,256) == guard
+    assert r.ram(0x7e00,256) == [v^255 for v in guard]
     print("OK drop review",idx+1,result)
 
 
@@ -250,10 +254,14 @@ def check_case(pid, miss, late=False):
     from puzzle_mode import to_menu, puzzle_records, solve_active, BTN_START, BTN_A
     r = Rom(ROM, LAB)
     to_menu(r)
+    # The two complete pages can hold persistent clocks on a v8 cart.
+    guard = [(i*53+17)&255 for i in range(512)]
+    for i,value in enumerate(guard):
+        r.w(0x7d00+i,value)
     def tap(btn):
         r.press(btn, hold=2, gap=14)
         return nt(r,NT0)
-    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(38-pid//18):
+    for btn in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*(39-pid//18):
         tap(btn)
     if pid % 18 == 17:
         for btn in (BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT):
@@ -317,6 +325,7 @@ def check_case(pid, miss, late=False):
     if miss:
         assert b"MOVE 1 COL 1 ROW 13" in tap(BTN_RIGHT)
     assert saved == r.ram(0x6000,0x1800)
+    assert r.ram(0x7d00,512) == guard
     tap(BTN_A)
     wait_for_play(r)
     assert r.nes[0x7815] == (pid if miss else pid//6*6+(pid+1)%6)
@@ -337,7 +346,7 @@ def check_blocked_spawn():
             select_lesson(r,14)
         else:
             to_menu(r)
-            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*27+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
+            for key in [BTN_RIGHT]*5+[BTN_START]+[BTN_LEFT]*28+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_RIGHT,BTN_A]:
                 r.press(key,hold=2,gap=16)
             assert r.nes[0x7815] == 211
         opening = r.ram(0x400,128)

@@ -6,21 +6,21 @@
 ;    $7800-$78FF: Volatile driver, mode state and last lock
 ;    $7900-$7AFF: Slot A extension (v2+)
 ;    $7B00-$7CFF: Slot B extension (v2+)
-;    $7D00-$7D3F and $7E00-$7E3F: First lock and settled board
+;    $7D00-$7D3F and $7E00-$7E3F: Triage grades and times (v8+)
 ;    $7D40-$7D9F and $7E40-$7E9F: Slot A/B Late Turn records (v7+)
 ;    $7DA0-$7DFF and $7EA0-$7EFF: Slot A/B Long Reach records (v6+)
 ;    $7F00-$7F7F and $7F80-$7FFF: Slot A/B extra records (v3 and later)
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–7)
+;    +$04:       Format version (1–8)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7 or $0F70 v8)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
-;                then in v3+ by 128 bytes, then 96 bytes in v6 or 192 in v7
+;                then in v3+ by 128 bytes, then 96 in v6, 192 in v7 or 256 in v8
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -37,6 +37,9 @@ SRAM_COMPACT = 4
 SRAM_FLIP = 5
 SRAM_SPAN = 6
 SRAM_TURN = 7
+SRAM_TRIAGE = 8
+SRAM_TRIAGE_A = $7D00
+SRAM_TRIAGE_B = $7E00
 SRAM_TURN_A = $7D40
 SRAM_TURN_B = $7E40
 SRAM_TURN_SIZE = 96
@@ -169,6 +172,9 @@ sram_hash:
   cmp #SRAM_TURN
   bcc :+
   ldy #<SRAM_TURN_A
+  cmp #SRAM_TRIAGE
+  bcc :+
+  ldy #0
 :
   lda ptr+1
   pha
@@ -213,8 +219,8 @@ sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 .segment "CODE"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
-sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE
-sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE
+sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256
+sram_len_hi: .hibytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256
 sram_validate_slot:
   jsr sram_set_ptr_slot
   ; Match magic and version. Flags remain covered by the CRC.
@@ -229,7 +235,7 @@ sram_validate_slot:
   lda (ptr),y
   tax
   beq @bad
-  cpx #SRAM_TURN+1
+  cpx #SRAM_TRIAGE+1
   bcs @bad
   ldy #8
   lda (ptr),y
@@ -320,6 +326,9 @@ sram_clone:
   cmp #SRAM_TURN
   bcc :+
   ldy #<SRAM_TURN_A
+  cmp #SRAM_TRIAGE
+  bcc :+
+  ldy #0
 :
   cpx #0
   bne @right
@@ -701,11 +710,78 @@ sram_turn_target:
 @done:
   rts
 
+; The 64 new bytes, both v6/v7 padding areas and one bit per grade
+; in each setting of the three prior files belong to Triage.
+sram_triage_target:
+  jsr sram_turn_target
+  lda sram_target_version
+  cmp #SRAM_TRIAGE
+  bcs @done
+  lda #SRAM_TRIAGE
+  sta sram_target_version
+  ldx sram_target
+  lda #0
+  sta ptr
+  lda #>SRAM_TRIAGE_A
+  clc
+  adc sram_target
+  sta ptr+1
+  lda #0
+  ldy #63
+@clear:
+  sta (ptr),y
+  dey
+  bpl @clear
+  ldy #250
+@pad:
+  sta (ptr),y
+  iny
+  bne @pad
+  ldy #154
+:
+  sta (ptr),y
+  iny
+  cpy #160
+  bcc :-
+  ldy #15
+@mark:
+  lda SRAM_TURN_A,y
+  cpx #0
+  bne @right
+  and #$77
+  sta SRAM_TURN_A,y
+  lda SRAM_SPAN_A,y
+  and #$77
+  sta SRAM_SPAN_A,y
+  lda SRAM_MORE_A+108,y
+  and #$77
+  sta SRAM_MORE_A+108,y
+  jmp @next
+@right:
+  lda SRAM_TURN_B,y
+  and #$77
+  sta SRAM_TURN_B,y
+  lda SRAM_SPAN_B,y
+  and #$77
+  sta SRAM_SPAN_B,y
+  lda SRAM_MORE_B+108,y
+  and #$77
+  sta SRAM_MORE_B+108,y
+@next:
+  dey
+  bpl @mark
+@done:
+  rts
+
 sram_prepare_record:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc sram_extend_target
   lda exp_puz_idx
+  cmp #TRIAGE_FIRST
+  bcc :+
+  jmp sram_triage_target
+:
   cmp #TURN_FIRST
   bcc :+
   jmp sram_turn_target

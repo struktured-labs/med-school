@@ -38,10 +38,12 @@ def write_sram(r, addr, data: bytes):
 def slot_crc_python(r, base):
     hdr = read_sram(r, base, 10)
     pay = read_sram(r, base + 0x10, PAYLOAD_LEN)
-    if hdr[4] in (2,3,4,5,6,7):
+    if hdr[4] in (2,3,4,5,6,7,8):
         pay += read_sram(r,0x7900 if base == SLOT_A else 0x7b00,512)
-    if hdr[4] in (3,4,5,6,7):
+    if hdr[4] in (3,4,5,6,7,8):
         pay += read_sram(r,0x7f00 if base==SLOT_A else 0x7f80,128)
+    if hdr[4] == 8:
+        pay += read_sram(r,0x7d00 if base==SLOT_A else 0x7e00,256)
     if hdr[4] == 7:
         pay += read_sram(r,0x7d40 if base==SLOT_A else 0x7e40,192)
     if hdr[4] == 6:
@@ -56,7 +58,7 @@ def verify_slot(r, base, expect_gen=None, version=1):
     plen = hdr[8] | (hdr[9] << 8)
     stored_crc = hdr[10] | (hdr[11] << 8)
     commit = hdr[12:16]
-    assert plen == PAYLOAD_LEN + (0,512,640,640,640,736,832)[version-1], f"bad len: {plen:#x}"
+    assert plen == PAYLOAD_LEN + (0,512,640,640,640,736,832,896)[version-1], f"bad len: {plen:#x}"
     assert commit == b"OK!\x00", f"bad commit: {commit!r}"
     calc_crc = slot_crc_python(r, base)
     assert stored_crc == calc_crc, f"CRC mismatch at {base:#x}: stored={stored_crc:#06x} calc={calc_crc:#06x}"
@@ -348,6 +350,7 @@ bank2_stub:
 
 .segment "CODE"
 PUZ_COUNT = 252 ; classic case count from puzzle_data.inc
+PL_EM = $0100    ; planner overlay in the game, unused by the driver
 .include "exp_state.inc"
 .include "sram.inc"
 
