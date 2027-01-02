@@ -6,7 +6,7 @@ from puzzle_mode import timed_grade, Rom, ROM, LAB, BTN_A, BTN_LEFT, BTN_RIGHT, 
 def launch(seed, category, difficulty=0):
     r = Rom(ROM, LAB)
     to_menu(r)
-    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*((57-category if category < 14 else 16-category) % 57):
+    for button in [BTN_RIGHT]*5 + [BTN_START] + [BTN_LEFT]*((58-category if category < 14 else 16-category) % 58):
         r.press(button, hold=2, gap=12)
     assert r.nes[0x7813] == category
     if difficulty:
@@ -267,7 +267,7 @@ def check_tutor_clearance():
         r.press(key, gap=12)
     # Nametable text can be correct while the tutor hides its last digits.
     # Check every background tile intersected by each of the six sprites.
-    for category in range(57):
+    for category in range(58):
         screen = nt(r, NT0)
         check_tutor(r, 216, 56)
         for i in range(6):
@@ -488,7 +488,7 @@ def check_replay_updates():
         from pause_commentary import nt, NT0
         assert r.nes[0x781F] == (4 if turn == 4 else grade)
         assert (b"BEST GRADE:   \xf4" in nt(r,NT0)) == (turn == 4)
-        assert b"NEXT UNSOLVED" not in nt(r,NT0)
+        assert b"NEXT OPEN" not in nt(r,NT0)
         assert b"IMPROVE" not in nt(r,NT0)
         r.press(BTN_DOWN,hold=2,gap=12)
         r.press(BTN_RIGHT,hold=2,gap=12)
@@ -526,10 +526,10 @@ def check_next_unsolved():
         assert r.nes[base+0x11] == count
         assert r.nes[base+0xC0+pid] == (0x84 if pid == 17 else 0x80+timed_grade(r))
         screen = nt(r,NT0)
-        assert (b"RIGHT: NEXT UNSOLVED" in screen) == (count < 252)
+        assert (b"RIGHT: NEXT OPEN" in screen) == (count < 252)
         if count < 252:
             dest = 21 if pid == 17 else 4
-            assert f"RIGHT: NEXT UNSOLVED #{dest:02}".encode() in screen
+            assert f"RIGHT: NEXT OPEN #{dest:02}".encode() in screen
             assert r.nes[0x7815] == pid  # preview must not advance the list
         # Case 18 has the only A. It should not offer itself, but both
         # the wrap from 21 and forward search from 4 should find it.
@@ -553,7 +553,7 @@ def check_next_unsolved():
     r.w(active_slot_base(r)+0x11,251)
     solve_active(r,17,cases[17],solutions[17])
     r.step(0,16)
-    assert nt(r,NT0)[21*32+5:21*32+30] == b"RIGHT: NEXT UNSOLVED #252"
+    assert nt(r,NT0)[21*32+5:21*32+30] == b"RIGHT: NEXT OPEN #252    "
     assert r.nes[0x7815] == 17
     r.press(BTN_RIGHT,hold=2,gap=24)
     assert r.r("mode") == 2 and r.ram(0x7813,4) == [13,2,251,5]

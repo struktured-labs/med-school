@@ -42,8 +42,8 @@ def replay(cases, results):
             r.press(BTN_RIGHT if i else BTN_A, gap=12)
             for turn, keys in enumerate(traces):
                 wait_pair(r)
-                assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.nes[0x7813] == 16+i//252 and r.nes[0x7815] == (i%252 if i<504 else i-486), (i,r.ram(0x7810,12))
+                assert nt(r,NT0)[161:165] == f"{i+253:4}".encode(), i
+                assert r.nes[0x7813] == 16+i//252 and r.nes[0x7815] == (i%252 if i<504 else i-504), (i,r.ram(0x7810,12))
                 if not turn:
                     assert r.ram(0x400,128)==case['board'], i
                 assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9

@@ -791,6 +791,7 @@ puz_label:
   .byte "CUT LOOSE   "
   .byte "FIRST FLASH "
   .byte "TWO AT ONCE "
+  .byte "LAST FLASH  "
   .assert *-@names = 12*(EXPANSION_COUNT/FIELD_SET), error, "category label width"
   .assert *-@names <= 512, error, "category offset overflow"
 @classic:
@@ -1986,33 +1987,54 @@ puz_play_selected:
 
 ; Y selects field and modulus. Carry set for Up or Left.
 puz_adjust:
-  ; Keep the two draw IDs stable. Browse the new file between HOLD
-  ; FIRE and RANDOM so the existing left shortcut still opens DAILY.
+  ; Browse the numbered files between HOLD
+  ; FIRE and RANDOM so the left shortcut still opens DAILY.
   php
   cpy #0
   beq :+
   jmp @normal
 :
+  ; Walk the visible order. RANDOM and DAILY keep their two
+  ; original save IDs, but follow all the numbered categories.
   ldx exp_puz_cat
+  cpx #PUZ_RANDOM
+  bcc @move
   cpx #PUZ_FIELD
-  bcc :+
+  bcc @draw
   lda exp_puz_idx
   jsr field_label_index
   txa
   clc
-  adc #PUZ_FIELD
+  adc #PUZ_RANDOM
   tax
-:
+  bne @move
+@draw:
+  txa
+  adc #EXPANSION_COUNT/FIELD_SET
+  tax
+@move:
   plp
   bcs @prev
-  lda @forward,x
+  inx
+  cpx #PUZ_FIELD+EXPANSION_COUNT/FIELD_SET
   bcc @cat
+  ldx #0
+  beq @cat
 @prev:
-  lda @back,x
+  dex
+  bpl @cat
+  ldx #PUZ_DAILY+EXPANSION_COUNT/FIELD_SET
 @cat:
-  cmp #PUZ_FIELD
+  txa
+  cmp #PUZ_RANDOM
   bcc @original
-  tax
+  cmp #PUZ_RANDOM+EXPANSION_COUNT/FIELD_SET
+  bcc @numbered
+  sbc #EXPANSION_COUNT/FIELD_SET
+  bcs @original
+@numbered:
+  inx
+  inx
   lda @start-PUZ_FIELD,x
   sta exp_puz_idx
   lda #PUZ_RELAY
@@ -2025,17 +2047,6 @@ puz_adjust:
   sta exp_puz_cat
   jmp @ok
   ; Keep the two draw IDs stable as the expansion grows.
-@forward:
-  .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0
-  .repeat EXPANSION_COUNT/FIELD_SET-1,i
-    .byte 17+i
-  .endrepeat
-  .byte 14
-@back:
-  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+EXPANSION_COUNT/FIELD_SET,14,13
-  .repeat EXPANSION_COUNT/FIELD_SET-1,i
-    .byte 16+i
-  .endrepeat
 @start:
   .repeat FIELD_COUNT/FIELD_SET,i
     .byte i*FIELD_SET

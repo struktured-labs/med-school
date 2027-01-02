@@ -99,7 +99,8 @@ def verify():
     cases += json.loads(Path("test/break_cases.json").read_text())
     cases += json.loads(Path("test/debris_cases.json").read_text())
     cases += json.loads(Path("test/double_cases.json").read_text())
-    assert len(cases) == 738
+    cases += json.loads(Path("test/after_cases.json").read_text())
+    assert len(cases) == 756
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -179,7 +180,24 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 720:
+        if i >= 738:
+            # On the final lock the last germ can disappear either on
+            # contact or in a later wave. Ignore leftover capsule clears.
+            def direct(route):
+                board = b
+                for pill, pose in zip(q[:-1], route):
+                    board = gp.lock_capsule(board, pill, *pose)[0]
+                final = gp.place_capsule(board, q[-1], *route[-1])
+                mask, _ = gp.find_clears(final)
+                return all(mask[k] for k,v in enumerate(board) if v & 4)
+
+            coach = case["route"]
+            immediate = direct(coach)
+            assert sum(map(bool,b)) >= 48
+            assert any(r[0][0] != coach[0][0] and direct(r) != immediate for r in wins), i
+            assert any(gp.lock_capsule(b,q[0],*p)[1]
+                       for p in legal - {r[0] for r in wins})
+        elif i >= 720:
             # The same two germs can fall to a single drop or to
             # different drops. Include the entire cascade in each turn.
             def groups(route):

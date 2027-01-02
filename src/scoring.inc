@@ -139,7 +139,7 @@ plus_decode:
   cpx #PUZ_PLUS
   bcc @done
   beq :+
-  adc #RELAY_FIRST-1
+  .assert RELAY_FIRST = 0, error, "full fourth page"
   rts
 :
   cmp #199
@@ -1299,7 +1299,7 @@ records_totals:
   cmp #TRN_LESSONS
   bne @rl
 
-  ; Row 24: SOLVED: XXX/558 STREAK: XXX
+  ; Row 24 fits four-digit counts and a three-digit streak
   b2_text 24, 3, str_rec_solv
   jsr b2_solved_streak
 
@@ -1336,7 +1336,7 @@ records_totals:
   bcc @count
   jsr field_count
   b2_text 27, 4, str_rec_foot
-  ui_position 27, 13
+  ui_position 27, 14
   lda #'P'
   sta PPUDATA
   lda #'B'

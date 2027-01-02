@@ -249,6 +249,14 @@ ui_hundreds:
   cmp #100
   bcs ui_hundreds
 @put:
+  ; The case ID, solved, timed and S+ totals share this path.
+  .assert PUZ_TOTAL < 1100, error, "thousands display"
+  cpx #'9'+1
+  bcc :+
+  ldx #'1'
+  stx PPUDATA
+  dex
+:
   stx PPUDATA
 ; Reuse the same decimal conversion as the live HUD. Y is preserved.
 ui_put2d:

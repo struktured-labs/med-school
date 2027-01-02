@@ -93,7 +93,7 @@ def check_modes(lost, suffix="", render=None):
             assert r.r("mode") == 1
         else:
             card = nt(r, NT0)
-            assert b"#01 (-)" in card and b"SOLVED: 00/" in card
+            assert b"#01 (-)" in card and b"SOLVED 00/" in card
             assert b"BEST: 00    DAILY: 0/5" in card
             # Still playable with a session-only setting. Visit Spare Parts.
             for key in [BTN_START]+[BTN_LEFT]*(3+(TOTAL-702)//18):

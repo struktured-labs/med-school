@@ -9,7 +9,7 @@ from puzzle_mode import cue_line, cue_tiles, play_route
 
 def main():
     r = picker()
-    for _ in range(41):
+    for _ in range(42):
         r.press(BTN_LEFT,gap=12)
     checked = 0
     for i, case in enumerate(json.loads(Path("test/pinch_cases.json").read_text())):

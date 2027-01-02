@@ -58,7 +58,7 @@ def fixture(tmp):
     from extended_sram import driver_startup
     main = Path("src/main.s").read_text()
     field = Path("src/field_data.inc").read_text()
-    table = 'field_times:\n  .repeat 738, i\n    .word 101+i, 601+i\n  .endrepeat\n'
+    table = 'field_times:\n  .repeat 756, i\n    .word 101+i, 601+i\n  .endrepeat\n'
     field = field[:field.index("field_times:")] + table + field[field.index('.segment',field.index("field_times:")):]
     source = main.replace('.include "field_data.inc"',field)
     reset, loop = HARNESS.split('.segment "BANK2"')
@@ -81,7 +81,7 @@ def fixture(tmp):
 
 def invoke(r, command, index, mode, expected):
     r.w(0x7813,16+index//252)
-    r.w(0x7815,index%252 if index<504 else index-486)
+    r.w(0x7815,index%252 if index<504 else index-504)
     r.w(0xC6,mode*9)
     r.w(0x7fff,command)
     r.step()
@@ -133,6 +133,6 @@ if __name__ == "__main__":
         r = fixture(Path(folder))
         history(r)
         for mode in (0,1):
-            for index in range(738):
+            for index in range(756):
                 invoke(r,1,index,mode,101+index+500*mode)
-        print("PASS 1476 expansion thresholds through case 990")
+        print("PASS 1512 expansion thresholds through case 1008")

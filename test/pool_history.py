@@ -87,6 +87,7 @@ if __name__=='__main__':
                     replay(bot,937,"break",m)
                     replay(bot,955,"debris",m)
                     replay(bot,973,"double",m)
+                    replay(bot,991,"after",m)
                 for i,name in enumerate('salvage lastcolor axis gravity relay tandem buried lead shared trade flash peak'.split()):
                     for mode in (0,1):
                         replay(bot,685+18*i,name,mode)

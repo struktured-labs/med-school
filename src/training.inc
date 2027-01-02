@@ -178,11 +178,21 @@ b1_preset_labels:
   bcs @wide
   lda exp_puz_idx
   cmp #99
-  bcc :+
+  bcc @twoDigits
 @wide:
-  ui_position 5, 2
+  ; NORMAL refreshes only columns 3 and 4. Right-align both modes.
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bcc :+
+  lda exp_puz_idx
+  cmp #999-3*FIELD_COUNT
+  bcc :+
+  ui_position 5, 1
   jmp @id
 :
+  ui_position 5, 2
+  jmp @id
+@twoDigits:
   ui_position 5, 3
 @id:
   jsr ui_case_number
