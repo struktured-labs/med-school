@@ -135,26 +135,27 @@ med_instruments:
 	.word med_env17,med_env18,med_env22,med_env0 ; 08 : Rim
 	.word med_env11,med_env18,med_env23,med_env0 ; 09 : LeadStac
 	.word med_env28,med_env18,med_env23,med_env0 ; 0a : LeadHold
-	.word med_env26,med_env18,med_env25,med_env1 ; 0b : Reed
-	.word med_env15,med_env30,med_env24,med_env0 ; 0c : ShellD
-	.word med_env29,med_env18,med_env22,med_env0 ; 0d : BrushAcc
-	.word med_env33,med_env18,med_env23,med_env0 ; 0e : Fanfare
-	.word med_env15,med_env21,med_env24,med_env0 ; 0f : Shellm
-	.word med_env14,med_env18,med_env22,med_env0 ; 10 : Bass
-	.word med_env4,med_env32,med_env24,med_env0 ; 11 : StabDom7
-	.word med_env15,med_env9,med_env24,med_env0 ; 12 : ShellM
-	.word med_env5,med_env18,med_env19,med_env0 ; 13 : DriveLead
-	.word med_env4,med_env10,med_env24,med_env0 ; 14 : StabMaj
-	.word med_env27,med_env18,med_env24,med_env0 ; 15 : Delay
+	.word med_env26,med_env18,med_env23,med_env1 ; 0b : RoundEven
+	.word med_env26,med_env18,med_env25,med_env1 ; 0c : Reed
+	.word med_env15,med_env30,med_env24,med_env0 ; 0d : ShellD
+	.word med_env29,med_env18,med_env22,med_env0 ; 0e : BrushAcc
+	.word med_env33,med_env18,med_env23,med_env0 ; 0f : Fanfare
+	.word med_env15,med_env21,med_env24,med_env0 ; 10 : Shellm
+	.word med_env14,med_env18,med_env22,med_env0 ; 11 : Bass
+	.word med_env4,med_env32,med_env24,med_env0 ; 12 : StabDom7
+	.word med_env15,med_env9,med_env24,med_env0 ; 13 : ShellM
+	.word med_env5,med_env18,med_env19,med_env0 ; 14 : DriveLead
+	.word med_env4,med_env10,med_env24,med_env0 ; 15 : StabMaj
 	.word med_env20,med_env18,med_env22,med_env0 ; 16 : Answer
 	.word med_env4,med_env36,med_env24,med_env0 ; 17 : StabMin
-	.word med_env37,med_env18,med_env42,med_env0 ; 18 : BounceLead
-	.word med_env41,med_env18,med_env22,med_env0 ; 19 : Brush
-	.word med_env15,med_env8,med_env24,med_env0 ; 1a : Shello
-	.word med_env6,med_env18,med_env24,med_env0 ; 1b : Harm
-	.word med_env4,med_env16,med_env24,med_env0 ; 1c : StabMin7
-	.word med_env40,med_env18,med_env22,med_env0 ; 1d : Pluck
-	.word med_env31,med_env18,med_env22,med_env0 ; 1e : FastArp
+	.word med_env27,med_env18,med_env24,med_env0 ; 18 : Delay
+	.word med_env15,med_env8,med_env24,med_env0 ; 19 : Shello
+	.word med_env37,med_env18,med_env42,med_env0 ; 1a : BounceLead
+	.word med_env41,med_env18,med_env22,med_env0 ; 1b : Brush
+	.word med_env6,med_env18,med_env24,med_env0 ; 1c : Harm
+	.word med_env4,med_env16,med_env24,med_env0 ; 1d : StabMin7
+	.word med_env40,med_env18,med_env22,med_env0 ; 1e : Pluck
+	.word med_env31,med_env18,med_env22,med_env0 ; 1f : FastArp
 
 med_env0:
 	.byte $00,$c0,$7f,$00,$02
@@ -321,37 +322,37 @@ med_song0ch1loop:
 med_song0ref559:
 	.byte $85, $7a
 med_song0ref562:
-	.byte $a8, $1e, $95, $7a, $1e, $95, $7a, $1e, $95, $7a, $1e
+	.byte $aa, $1e, $95, $7a, $1e, $95, $7a, $1e, $95, $7a, $1e
 med_song0ref576:
 	.byte $8f
 med_song0ref577:
 	.byte $85, $7a, $ae
 med_song0ref581:
-	.byte $27, $95, $7a, $27, $95, $7a, $27, $95, $7a, $27, $8f, $85, $7a, $b8
+	.byte $27, $95, $7a, $27, $95, $7a, $27, $95, $7a, $27, $8f, $85, $7a, $ba
 med_song0ref599:
 	.byte $20, $95, $7a, $20, $95, $7a, $20, $95, $7a, $20, $8f, $85, $7a
 med_song0ref616:
-	.byte $a2, $25, $95
+	.byte $a4, $25, $95
 med_song0ref619:
 	.byte $7a, $25, $95, $7a, $25, $95, $7a, $25, $8f
 	.byte $41, $14
 	.word med_song0ref559
 med_song0ref634:
-	.byte $a2, $22, $95, $7a, $22, $95, $7a, $22, $95, $7a, $22
+	.byte $a4, $22, $95, $7a, $22, $95, $7a, $22, $95, $7a, $22
 	.byte $41, $15
 	.word med_song0ref576
 	.byte $41, $0e
 	.word med_song0ref616
 	.byte $85, $7a
 med_song0ref657:
-	.byte $a8
+	.byte $aa
 med_song0ref658:
 	.byte $23, $95, $7a, $23, $95, $7a, $23, $95, $7a, $23, $8f, $85, $7a, $ae
 	.byte $41, $11
 	.word med_song0ref658
 	.byte $41, $11
 	.word med_song0ref562
-	.byte $a2
+	.byte $a4
 	.byte $41, $30
 	.word med_song0ref581
 	.byte $41, $14
@@ -379,7 +380,7 @@ med_song0ref658:
 .segment "BANK0_RO"
 med_song0ch2:
 med_song0ch2loop:
-	.byte $a0
+	.byte $a2
 med_song0ref725:
 	.byte $12, $a1, $74, $16, $a1, $74, $19
 med_song0ref734:
@@ -537,7 +538,7 @@ med_song1ref375:
 .segment "BANK0_RO"
 med_song1ch1:
 med_song1ch1loop:
-	.byte $bc
+	.byte $be
 med_song1ref582:
 	.byte $2c, $87, $00, $30, $87, $00, $33, $85, $38, $85, $2c, $87, $00, $30, $87, $00, $33, $85, $38, $85
 	.byte $56
@@ -605,7 +606,7 @@ med_song1ref861:
 .segment "BANK0_RO"
 med_song1ch2:
 med_song1ch2loop:
-	.byte $a0
+	.byte $a2
 med_song1ref901:
 	.byte $14, $87, $75, $20, $87, $71, $14, $87, $75, $20, $87, $71
 	.byte $58
@@ -719,11 +720,11 @@ med_song1ref1127:
 .segment "BANK0_RO"
 med_song2ch0:
 med_song2ch0loop:
-	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $a6
+	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $a8
 med_song2ref6:
-	.byte $35, $89, $74, $35, $89, $74, $3a, $89, $74, $35, $89, $74, $94, $38, $95, $a6, $35, $89, $74
+	.byte $35, $89, $74, $35, $89, $74, $3a, $89, $74, $35, $89, $74, $94, $38, $95, $a8, $35, $89, $74
 	.byte $33, $89, $74, $31, $89, $74, $48, $31, $89, $00, $a1, $2e, $89, $74, $31, $89, $74, $33, $89, $00
-	.byte $d1, $48, $33, $89, $74, $33, $89, $74, $38, $89, $74, $33, $89, $74, $94, $36, $95, $a6, $33, $89
+	.byte $d1, $48, $33, $89, $74, $33, $89, $74, $38, $89, $74, $33, $89, $74, $94, $36, $95, $a8, $33, $89
 	.byte $74, $31, $89, $74, $30, $89, $74, $48, $30, $89, $00, $a1, $2c, $89, $74, $30, $89, $74, $35
 	.byte $89, $00, $d1, $48
 	.byte $41, $2a
@@ -732,22 +733,22 @@ med_song2ref6:
 	.byte $89, $33
 med_song2ref135:
 	.byte $89, $74, $38, $89, $74, $36, $89, $74, $35, $89, $74, $33, $89, $74, $48, $94, $35, $c5, $00
-	.byte $95, $a6, $2d, $89, $74, $30, $89, $74, $33, $89, $74, $35, $89, $74, $48, $36, $89, $7a, $36
+	.byte $95, $a8, $2d, $89, $74, $30, $89, $74, $33, $89, $74, $35, $89, $74, $48, $36, $89, $7a, $36
 	.byte $89, $7a, $3a, $89, $74, $36, $89, $74, $33, $89, $00, $a1, $2e, $89, $74, $48, $35, $89, $7a
 	.byte $35, $89, $7a, $3a, $89, $74, $35, $89, $74, $31, $89, $00, $a1, $2e, $89, $74, $48, $3a
 	.byte $41, $0f
 	.word med_song2ref135
-	.byte $36, $89, $74, $38, $89, $74, $3a, $89, $74, $3d, $89, $74, $48, $94, $3c, $a1, $00, $a1, $a6, $38
+	.byte $36, $89, $74, $38, $89, $74, $3a, $89, $74, $3d, $89, $74, $48, $94, $3c, $a1, $00, $a1, $a8, $38
 	.byte $89, $74, $33, $89, $00, $a1, $38, $89, $74, $3c, $89, $74, $48, $3f, $89, $7a, $3d, $89, $7a
 	.byte $3a, $89, $74, $36, $89, $00, $a1, $33, $89, $74, $36, $89, $74, $48, $35, $89, $00, $a1, $3a, $89, $00
-	.byte $89, $3d, $89, $74, $94, $40, $4d, $a1, $00, $b9, $48, $a6, $3f, $89, $7a, $3c, $89, $7a, $39, $89, $00
+	.byte $89, $3d, $89, $74, $94, $40, $4d, $a1, $00, $b9, $48, $a8, $3f, $89, $7a, $3c, $89, $7a, $39, $89, $00
 	.byte $89, $35, $89, $00, $a1, $33, $89, $74, $30, $89, $74, $48, $2d, $89, $00, $a1, $30, $89, $00, $a1, $35, $89
 	.byte $00, $d1, $42
 	.word med_song2ch0loop
 .segment "BANK0_RO"
 med_song2ch1:
 med_song2ch1loop:
-	.byte $b6
+	.byte $b8
 med_song2ref359:
 	.byte $25, $d1, $74, $29, $d1, $74, $22, $d1, $74, $25, $d1, $74, $24, $d1, $74, $27, $d1, $74
 	.byte $20, $d1, $74, $24, $d1, $74
@@ -762,7 +763,7 @@ med_song2ref359:
 .segment "BANK0_RO"
 med_song2ch2:
 med_song2ch2loop:
-	.byte $a0, $16, $89, $74, $16, $89, $74, $22
+	.byte $a2, $16, $89, $74, $16, $89, $74, $22
 med_song2ref459:
 	.byte $89, $74, $16, $89, $74
 med_song2ref466:
@@ -825,25 +826,25 @@ med_song2ref641:
 .segment "MUSIC_HI"
 med_song3ch0:
 med_song3ch0loop:
-	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $9c, $2c, $a7, $75, $92, $2f, $8b, $75, $9c, $34
+	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $9e, $2c, $a7, $75, $92, $2f, $8b, $75, $9e, $34
 	.byte $b5, $7c, $92, $33
 med_song3ref22:
-	.byte $8b, $75, $34, $8b, $75, $48, $9c, $36, $b5, $92, $38, $8b, $75, $34, $8b, $00, $a7, $31, $8b, $00, $c3
+	.byte $8b, $75, $34, $8b, $75, $48, $9e, $36, $b5, $92, $38, $8b, $75, $34, $8b, $00, $a7, $31, $8b, $00, $c3
 	.byte $48
 med_song3ref47:
-	.byte $2d, $8b, $75, $31, $8b, $75, $34, $8b, $75, $9c, $39, $a7, $75, $92, $38, $8b, $75, $36
+	.byte $2d, $8b, $75, $31, $8b, $75, $34, $8b, $75, $9e, $39, $a7, $75, $92, $38, $8b, $75, $36
 	.byte $41, $08
 	.word med_song3ref22
-	.byte $d1, $7c, $92, $33, $8b, $75, $2f, $8b, $75, $31, $8b, $75, $33, $8b, $75, $48, $9c, $34, $a7
-	.byte $75, $92, $38, $8b, $75, $9c, $3b, $b5, $7c, $92, $3d, $8b, $75, $3b, $8b, $75, $48, $9c, $39
+	.byte $d1, $7c, $92, $33, $8b, $75, $2f, $8b, $75, $31, $8b, $75, $33, $8b, $75, $48, $9e, $34, $a7
+	.byte $75, $92, $38, $8b, $75, $9e, $3b, $b5, $7c, $92, $3d, $8b, $75, $3b, $8b, $75, $48, $9e, $39
 	.byte $b5, $92, $38, $8b, $75, $36, $8b, $00, $a7, $34, $8b, $00, $a7, $31, $8b, $75, $48, $34, $8b, $75, $36
-	.byte $8b, $75, $39, $8b, $75, $9c, $3d, $a7, $75, $92, $3b, $8b, $75, $39, $8b, $75, $36, $8b, $00
-	.byte $8b, $48, $9c, $38, $b5, $36, $b5, $92, $33, $8b, $00, $a7, $2f, $8b, $00, $a7, $42
+	.byte $8b, $75, $39, $8b, $75, $9e, $3d, $a7, $75, $92, $3b, $8b, $75, $39, $8b, $75, $36, $8b, $00
+	.byte $8b, $48, $9e, $38, $b5, $36, $b5, $92, $33, $8b, $00, $a7, $2f, $8b, $00, $a7, $42
 	.word med_song3ch0loop
 .segment "MUSIC_HI"
 med_song3ch1:
 med_song3ch1loop:
-	.byte $ba, $28
+	.byte $bc, $28
 med_song3ref191:
 	.byte $8b, $75, $2f, $8b, $75, $2c, $8b, $75, $2f, $8b, $75, $34
 	.byte $41, $0f
@@ -889,7 +890,7 @@ med_song3ref271:
 .segment "MUSIC_HI"
 med_song3ch2:
 med_song3ch2loop:
-	.byte $a0, $10, $df, $75, $17, $df, $75, $19, $df, $75, $20
+	.byte $a2, $10, $df, $75, $17, $df, $75, $19, $df, $75, $20
 med_song3ref342:
 	.byte $df, $75, $15, $df, $75, $1c
 med_song3ref350:
@@ -905,7 +906,7 @@ med_song3ref350:
 med_song3ch3:
 med_song3ch3loop:
 med_song3ref381:
-	.byte $88, $17, $99, $84, $32, $8b, $75, $9a, $33, $8b, $75, $84, $32, $8b, $75
+	.byte $88, $17, $99, $84, $32, $8b, $75, $9c, $33, $8b, $75, $84, $32, $8b, $75
 	.byte $4c
 	.byte $4c
 	.byte $4c
@@ -924,16 +925,16 @@ med_song3ref381:
 	.word med_song3ch3loop
 .segment "MUSIC_HI"
 med_song4ch0:
-	.byte $9c
+	.byte $9e
 med_song4ref2:
 	.byte $2a, $87, $73, $2e, $87, $73, $31, $87, $73, $36, $87, $73, $3a, $87, $73, $3d, $87, $73
-	.byte $40, $4e, $a5, $48, $92, $40, $4e, $91, $78, $40, $50, $91, $78, $9c, $40, $52, $cd
+	.byte $40, $4e, $a5, $48, $92, $40, $4e, $91, $78, $40, $50, $91, $78, $9e, $40, $52, $cd
 med_song4ch0loop:
 	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $00, $ff, $9d, $42
 	.word med_song4ch0loop
 .segment "MUSIC_HI"
 med_song4ch1:
-	.byte $89, $b6, $25, $87, $73
+	.byte $89, $b8, $25, $87, $73
 	.byte $41, $17
 	.word med_song4ref2
 	.byte $91, $3d, $91, $78, $40, $4d, $91, $78, $40, $4e, $cd
@@ -942,7 +943,7 @@ med_song4ch1loop:
 	.word med_song4ch1loop
 .segment "MUSIC_HI"
 med_song4ch2:
-	.byte $a0, $12, $a5, $16, $a5, $19, $a5, $1d, $a5, $1e, $91, $78, $19, $91, $78, $12, $cd
+	.byte $a2, $12, $a5, $16, $a5, $19, $a5, $1d, $a5, $1e, $91, $78, $19, $91, $78, $12, $cd
 med_song4ch2loop:
 	.byte $00, $ff, $9d, $42
 	.word med_song4ch2loop
@@ -963,13 +964,13 @@ med_song5ch0:
 med_song5ref6:
 	.byte $36, $b3, $77, $33, $b3, $77, $2e, $b3, $77, $48, $2f
 med_song5ref20:
-	.byte $b3, $77, $2c, $b3, $77, $29, $a1, $26, $a1, $9c, $27, $c5
+	.byte $b3, $77, $2c, $b3, $77, $29, $a1, $26, $a1, $9e, $27, $c5
 med_song5ch0loop:
 	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid), $00, $ff, $ff, $9d, $42
 	.word med_song5ch0loop
 .segment "MUSIC_HI"
 med_song5ch1:
-	.byte $b6
+	.byte $b8
 	.byte $41, $0c
 	.word med_song5ref6
 	.byte $2a
@@ -981,13 +982,13 @@ med_song5ch1loop:
 	.word med_song5ch1loop
 .segment "MUSIC_HI"
 med_song5ch2:
-	.byte $a0, $1b, $fb, $77, $17, $fb, $77, $14, $c5, $16, $e9, $00, $a1, $0f, $c5
+	.byte $a2, $1b, $fb, $77, $17, $fb, $77, $14, $c5, $16, $e9, $00, $a1, $0f, $c5
 med_song5ch2loop:
 	.byte $00, $ff, $ff, $9d, $42
 	.word med_song5ch2loop
 .segment "MUSIC_HI"
 med_song5ch3:
-	.byte $9a, $33, $8f, $00, $fb, $33, $8f, $00, $fb, $ff, $d7, $82, $1f, $a1, $00, $a1
+	.byte $9c, $33, $8f, $00, $fb, $33, $8f, $00, $fb, $ff, $d7, $82, $1f, $a1, $00, $a1
 med_song5ch3loop:
 	.byte $ff, $ff, $9f, $42
 	.word med_song5ch3loop
@@ -1004,14 +1005,14 @@ med_song6ch0loop:
 .segment "MUSIC_HI"
 med_song6ch1:
 med_song6ch1loop:
-	.byte $9d, $a8, $23, $95, $7a, $23, $95, $7a, $23, $95, $7a, $23, $8f, $85, $7a, $1e, $95, $7a, $1e
-	.byte $95, $7a, $1e, $95, $7a, $1e, $8f, $85, $7a, $b8, $20, $95, $7a, $20, $95, $7a, $20, $95, $00
-	.byte $95, $20, $8f, $85, $7a, $a2, $25, $95, $7a, $25, $95, $7a, $25, $95, $7a, $25, $8f, $42
+	.byte $9d, $aa, $23, $95, $7a, $23, $95, $7a, $23, $95, $7a, $23, $8f, $85, $7a, $1e, $95, $7a, $1e
+	.byte $95, $7a, $1e, $95, $7a, $1e, $8f, $85, $7a, $ba, $20, $95, $7a, $20, $95, $7a, $20, $95, $00
+	.byte $95, $20, $8f, $85, $7a, $a4, $25, $95, $7a, $25, $95, $7a, $25, $95, $7a, $25, $8f, $42
 	.word med_song6ch1loop
 .segment "MUSIC_HI"
 med_song6ch2:
 med_song6ch2loop:
-	.byte $a0
+	.byte $a2
 med_song6ref191:
 	.byte $17, $a1, $74, $1b, $a1, $74, $1e, $a1, $74, $11, $a1, $74, $12, $a1, $74, $19, $a1, $74
 	.byte $1e, $a1, $74, $13, $a1, $74, $14, $a1, $74
@@ -1035,7 +1036,7 @@ med_song7ch0:
 med_song7ch0loop:
 	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid)
 med_song7ref5:
-	.byte $b0, $2e
+	.byte $b4, $2e
 med_song7ref7:
 	.byte $87, $73, $33, $87, $73, $37, $87, $73, $3a, $87, $7d, $37, $87, $73, $3a
 med_song7ref27:
@@ -1073,7 +1074,7 @@ med_song7ref170:
 	.byte $87, $32, $87, $7d, $48, $33, $87, $73, $37
 	.byte $41, $0b
 	.word med_song7ref54
-	.byte $94, $40, $4f, $9b, $00, $af, $48, $b0, $40, $4d
+	.byte $94, $40, $4f, $9b, $00, $af, $48, $b4, $40, $4d
 	.byte $41, $0e
 	.word med_song7ref58
 	.byte $41, $10
@@ -1085,13 +1086,13 @@ med_song7ref170:
 	.byte $41, $0b
 	.word med_song7ref170
 	.byte $38, $87, $73, $48, $37, $87, $73, $3a, $87, $73, $3f, $87, $73, $40, $4f, $87, $73, $94, $40
-	.byte $52, $9b, $73, $b0, $40, $4f, $87, $73, $3f, $87, $73, $48, $40, $4d, $87, $7d, $3e, $87, $73
+	.byte $52, $9b, $73, $b4, $40, $4f, $87, $73, $3f, $87, $73, $48, $40, $4d, $87, $7d, $3e, $87, $73
 	.byte $3a, $87, $00, $d7, $42
 	.word med_song7ch0loop
 .segment "MUSIC_HI"
 med_song7ch1:
 med_song7ch1loop:
-	.byte $ba
+	.byte $bc
 med_song7ref335:
 	.byte $1b
 med_song7ref336:
@@ -1161,7 +1162,7 @@ med_song7ref478:
 .segment "MUSIC_HI"
 med_song7ch2:
 med_song7ch2loop:
-	.byte $a0
+	.byte $a2
 med_song7ref520:
 	.byte $0f, $87, $73, $1b, $87, $73, $16, $87, $73, $1b, $87, $73
 	.byte $5e
@@ -1234,17 +1235,17 @@ med_song8ch0:
 med_song8ch0loop:
 	.byte $47, .lobyte(med_tempo_env_1_mid), .hibyte(med_tempo_env_1_mid)
 med_song8ref5:
-	.byte $a4, $17, $91, $00, $a9, $17, $91, $00, $a1, $17, $91, $78, $48, $97, $b4, $16, $91, $00, $a1, $98, $1b, $91, $00
-	.byte $a9, $1b, $8d, $48, $9e, $14, $91, $00, $a9, $14, $91, $00, $a1, $14, $91, $78, $48, $97, $98, $12, $91, $00, $a1
-	.byte $a4, $17, $91, $00, $a9, $17, $8d, $48, $1c, $91, $00, $a9, $1c, $91, $00, $a1, $1c, $91, $78, $48, $97, $9e, $1b
-	.byte $91, $00, $a1, $98, $14, $91, $00, $a9, $14, $8d, $48, $9e, $19, $91, $00, $a9, $19, $91, $00, $a1, $19, $91, $78
-	.byte $48, $97, $98, $12, $91, $00, $a1, $12, $91, $00, $a9, $12, $8d, $48
+	.byte $a6, $17, $91, $00, $a9, $17, $91, $00, $a1, $17, $91, $78, $48, $97, $b2, $16, $91, $00, $a1, $9a, $1b, $91, $00
+	.byte $a9, $1b, $8d, $48, $a0, $14, $91, $00, $a9, $14, $91, $00, $a1, $14, $91, $78, $48, $97, $9a, $12, $91, $00, $a1
+	.byte $a6, $17, $91, $00, $a9, $17, $8d, $48, $1c, $91, $00, $a9, $1c, $91, $00, $a1, $1c, $91, $78, $48, $97, $a0, $1b
+	.byte $91, $00, $a1, $9a, $14, $91, $00, $a9, $14, $8d, $48, $a0, $19, $91, $00, $a9, $19, $91, $00, $a1, $19, $91, $78
+	.byte $48, $97, $9a, $12, $91, $00, $a1, $12, $91, $00, $a9, $12, $8d, $48
 	.byte $6f
-	.byte $48, $83, $72, $aa, $2a, $8d, $70, $27, $8d, $7a, $23, $8d, $70, $27, $8d, $70, $23, $8d, $00
+	.byte $48, $83, $72, $b0, $2a, $8d, $70, $27, $8d, $7a, $23, $8d, $70, $27, $8d, $70, $23, $8d, $00
 	.byte $81, $27, $8d, $70, $23, $85, $48, $87, $70, $25, $8d, $70, $22, $85, $25, $8d, $76, $25, $8d, $00
-	.byte $95, $23, $8d, $7a, $25, $85, $48, $9e, $1b, $91, $00, $a9, $1b, $91, $00, $a1, $1b, $91, $78, $48, $97, $98
-	.byte $14, $91, $00, $a1, $14, $91, $00, $a9, $14, $8d, $48, $83, $72, $aa, $28, $8d, $00, $a9, $25, $8d, $00, $a9, $2b
-	.byte $8d, $74, $48, $9f, $2c, $8d, $00, $a9, $2c, $8d, $7a, $29, $8d, $70, $2c, $85, $48, $98, $12, $91, $00
+	.byte $95, $23, $8d, $7a, $25, $85, $48, $a0, $1b, $91, $00, $a9, $1b, $91, $00, $a1, $1b, $91, $78, $48, $97, $9a
+	.byte $14, $91, $00, $a1, $14, $91, $00, $a9, $14, $8d, $48, $83, $72, $b0, $28, $8d, $00, $a9, $25, $8d, $00, $a9, $2b
+	.byte $8d, $74, $48, $9f, $2c, $8d, $00, $a9, $2c, $8d, $7a, $29, $8d, $70, $2c, $85, $48, $9a, $12, $91, $00
 	.byte $a9, $12, $91, $00, $a1, $12, $91, $78, $48, $97, $12, $91, $00, $a1, $12, $91, $00, $a9, $12, $8d, $48
 	.byte $6f
 	.byte $48
@@ -1256,27 +1257,27 @@ med_song8ch1:
 med_song8ch1loop:
 med_song8ref271:
 	.byte $8c, $27, $95, $8a, $25, $8d, $7a, $23, $8d, $8c, $27, $95, $8a, $26, $85, $8c, $25, $91, $8a, $23, $89, $20, $8d
-	.byte $7a, $23, $8d, $8c, $25, $95, $8a, $23, $8d, $8c, $27, $95, $8a, $28, $8d, $8c, $25, $95, $8a, $27, $8d, $8c, $23
+	.byte $7a, $23, $8d, $8c, $25, $95, $8a, $23, $8d, $8c, $27, $95, $8a, $28, $8d, $8c, $25, $95, $8a, $27, $8d, $96, $23
 	.byte $95, $00, $a5, $8a, $27, $8d, $8c, $27, $95, $8a, $26, $85, $8c, $25, $91, $8a, $23, $89, $25, $8d, $7a, $21, $8d
-	.byte $8c, $27, $95, $8a, $23, $85, $8c, $25, $9b, $00, $23, $97, $75, $8a, $20, $8d, $7a, $20, $8d, $8c, $25, $95
-	.byte $8a, $23, $85, $20, $85, $26, $89, $25, $89, $8c, $23, $97, $75, $8a, $2a, $8d, $7a, $23, $8d, $8c, $25, $95
-	.byte $26, $97, $75, $8a, $24, $8d, $8c, $25, $95, $8a, $23, $8d, $8c, $27, $95, $8a, $27, $8d, $7a, $27, $8d, $8c
-	.byte $28, $95, $2c, $97, $75, $8a, $2a, $8d, $8c, $2a, $9b, $73, $28, $95, $8a, $2a, $8d, $8c, $23, $95, $8a, $2a
-	.byte $8d, $8c, $27, $95, $8a, $23, $8d, $96, $27, $95, $8a, $25, $8d, $7a, $22, $8d, $96, $27, $95, $8a, $26, $85, $96
-	.byte $25, $91, $8a, $23, $89, $25, $8d, $7a, $23, $8d, $96, $25, $95, $8a, $27, $8d, $96, $28, $95, $8a, $27, $8d, $96
-	.byte $27, $95, $8a, $2b, $8d, $96, $2e, $95, $8a, $2c, $8d, $96, $2e, $95, $8a, $2c, $8d, $96, $2e, $95, $2c, $97, $75
-	.byte $8a, $27, $8d, $7a, $96
-med_song8ref517:
-	.byte $2a, $97, $75, $27, $97, $75, $8a, $27, $8d, $25, $89, $23, $89, $20, $8d, $96, $23, $9b, $73, $20, $95
-	.byte $8a, $22, $8d, $96, $26, $95, $8a, $25, $8d, $96, $23, $95, $8a, $27, $8d, $7a, $2a, $8d, $96, $2a, $95, $2d, $97
-	.byte $00, $8a, $2a, $89, $96, $24, $97, $75, $8a, $22, $8d, $96, $23, $95, $8a, $25, $8d, $96, $26, $95, $8a, $2a, $8d
-	.byte $96, $2c, $9b, $73, $2e, $95, $8a, $2f, $8d, $96, $2b, $95, $8a, $2b, $85, $27, $85, $2b, $89, $27, $89, $2b, $8d
-	.byte $96, $2b, $95, $2a, $a3, $77, $8c, $2a, $95, $8a, $27, $8d, $7a, $23, $8d, $8c, $27, $95, $8a, $23, $8d, $8c
+	.byte $8c, $27, $95, $8a, $23, $85, $8c, $25, $9b, $00, $96, $23, $97, $75, $8a, $20, $8d, $7a, $20, $8d, $8c, $25
+	.byte $95, $8a, $23, $85, $20, $85, $26, $89, $25, $89, $96, $23, $97, $75, $8a, $2a, $8d, $7a, $23, $8d, $8c, $25
+	.byte $95, $26, $97, $75, $8a, $24, $8d, $8c, $25, $95, $8a, $23, $8d, $8c, $27, $95, $8a, $27, $8d, $7a, $27, $8d
+	.byte $8c, $28, $95, $2c, $97, $75, $8a, $2a, $8d, $8c, $2a, $9b, $73, $28, $95, $8a, $2a, $8d, $96, $23, $95, $8a
+	.byte $2a, $8d, $8c, $27, $95, $8a, $23, $8d, $98, $27, $95, $8a, $25, $8d, $7a, $22, $8d, $98, $27, $95, $8a, $26, $85
+	.byte $98, $25, $91, $8a, $23, $89, $25, $8d, $7a, $23, $8d, $98, $25, $95, $8a, $27, $8d, $98, $28, $95, $8a, $27, $8d
+	.byte $98, $27, $95, $8a, $2b, $8d, $98, $2e, $95, $8a, $2c, $8d, $98, $2e, $95, $8a, $2c, $8d, $98, $2e, $95, $2c, $97, $00
+	.byte $8b, $8a, $27, $8d, $7a, $98
+med_song8ref518:
+	.byte $2a, $97, $75, $27, $97, $75, $8a, $27, $8d, $25, $89, $23, $89, $20, $8d, $98, $23, $9b, $73, $20, $95
+	.byte $8a, $22, $8d, $98, $26, $95, $8a, $25, $8d, $98, $23, $95, $8a, $27, $8d, $7a, $2a, $8d, $98, $2a, $95, $2d, $97
+	.byte $00, $8a, $2a, $89, $98, $24, $97, $75, $8a, $22, $8d, $98, $23, $95, $8a, $25, $8d, $98, $26, $95, $8a, $2a, $8d
+	.byte $98, $2c, $9b, $73, $2e, $95, $8a, $2f, $8d, $98, $2b, $95, $8a, $2b, $85, $27, $85, $2b, $89, $27, $89, $2b, $8d
+	.byte $98, $2b, $95, $2a, $a3, $77, $8c, $2a, $95, $8a, $27, $8d, $7a, $23, $8d, $8c, $27, $95, $8a, $23, $8d, $8c
 	.byte $27, $95, $8a, $23, $8d, $8c, $25, $95, $8a, $22, $85, $8c, $25, $91, $74, $8a, $25, $8d, $7a, $23, $8d, $00
 	.byte $95, $25, $8d, $7a, $25, $8d, $7a, $22, $8d, $8c, $25, $95, $8a, $22, $8d, $8c, $25, $95, $8a, $22, $8d, $8c
 	.byte $24, $95, $8a, $27, $85, $8c, $24, $91, $74, $8a, $27, $8d, $7a, $8c, $27, $97, $7d, $28, $9b, $7f
 	.byte $25, $97, $7d, $2b, $9b, $73, $97, $2c, $a3, $77, $2c, $9b, $73, $29, $95, $8a, $2c, $8d, $8c, $2a
-	.byte $e3, $77, $28, $95, $8a, $25, $8d, $8c, $22, $95, $8a, $25, $8d, $8c, $28, $95, $76, $2a, $95, $72, $8a
+	.byte $e3, $77, $28, $95, $8a, $25, $8d, $96, $22, $95, $8a, $25, $8d, $8c, $28, $95, $76, $2a, $95, $72, $8a
 	.byte $27, $85, $8c, $25, $95, $8a, $23, $8d
 	.byte $41, $87
 	.word med_song8ref271
@@ -1284,46 +1285,46 @@ med_song8ref517:
 	.byte $7a, $23, $8d, $8c, $25, $95, $8a, $27, $8d, $8c, $28, $95, $8a, $27, $8d, $8c, $27, $95, $8a, $2b, $8d, $8c, $2e
 	.byte $95, $8a, $2c, $8d, $8c, $2e, $95, $8a, $2c, $8d, $8c, $2e, $95, $2c, $97, $75, $8a, $27, $8d, $7a, $8c
 	.byte $41, $10
-	.word med_song8ref517
-	.byte $8c, $23, $9b, $73, $20, $95, $8a, $22, $8d, $8c, $26, $95, $8a, $25, $8d, $8c, $23, $95, $8a, $27, $8d, $7a
-	.byte $2a, $8d, $8c, $2a, $95, $2d, $97, $00, $8a, $2a, $89, $8c, $24, $97, $75, $8a, $22, $8d, $8c, $28, $95, $8a, $2a
-	.byte $8d, $8c, $2c, $9b, $73, $2a, $95, $8a, $28, $8d, $8c, $25, $95, $8a, $22, $8d, $8c, $23, $af, $75, $8a, $1e
-	.byte $8d, $8c, $20, $95, $8a, $22, $8d, $8c, $23, $95, $8a, $25, $8d, $42
+	.word med_song8ref518
+	.byte $96, $23, $9b, $73, $8c, $20, $95, $8a, $22, $8d, $8c, $26, $95, $8a, $25, $8d, $96, $23, $95, $8a, $27, $8d, $00
+	.byte $95, $2a, $8d, $8c, $2a, $95, $2d, $97, $00, $8a, $2a, $89, $8c, $24, $97, $75, $8a, $22, $8d, $8c, $28, $95, $8a
+	.byte $2a, $8d, $8c, $2c, $9b, $73, $2a, $95, $8a, $28, $8d, $8c, $25, $95, $8a, $22, $8d, $96, $23, $af, $75, $8a
+	.byte $1e, $8d, $8c, $20, $95, $8a, $22, $8d, $96, $23, $95, $8a, $25, $8d, $42
 	.word med_song8ch1loop
 .segment "MUSIC_HI"
 med_song8ch2:
 med_song8ch2loop:
-	.byte $a0
-med_song8ref932:
+	.byte $a2
+med_song8ref934:
 	.byte $0b, $87, $7d, $0f, $87, $7d, $12, $87, $7d, $16, $87, $7d, $16, $87, $7d, $10, $87, $7d
 	.byte $0f, $87, $7d, $13, $87, $7d, $14, $87, $7d, $12, $87, $7d, $0f, $87, $7d, $0e, $87, $7d
 	.byte $12, $87, $7d, $0d, $87, $7d, $0b, $87, $7d, $0f, $87, $7d, $10, $87, $7d, $14, $87, $7d
 	.byte $17, $87, $7d, $10, $87, $7d, $0f, $87, $7d, $0e, $87, $7d, $0d, $87, $7d, $0c, $87, $7d
 	.byte $0d, $87, $7d, $10, $87, $7d, $14
-med_song8ref1037:
+med_song8ref1039:
 	.byte $87, $7d, $11, $87, $7d, $12, $87, $7d, $14, $87, $7d, $15, $87, $7d, $16, $87, $7d
 	.byte $41, $80
-	.word med_song8ref932
+	.word med_song8ref934
 	.byte $10, $87, $7d, $17, $87, $00, $eb, $10, $87, $7d, $12, $87, $00, $eb, $0f, $87, $7d, $12, $87, $7d
 	.byte $16, $87, $7d, $13, $87, $7d, $14, $87, $7d, $17, $87, $7d, $0f, $87, $7d, $0c, $87, $7d
 	.byte $0d, $87, $7d, $14, $87, $7d, $19, $87, $7d, $0f, $87, $7d, $10, $87, $7d, $11, $87, $7d
 	.byte $12, $87, $7d, $13, $87, $7d, $12, $87, $7d, $0d, $87, $7d, $10
 	.byte $41, $17
-	.word med_song8ref1037
+	.word med_song8ref1039
 	.byte $41, $80
-	.word med_song8ref932
+	.word med_song8ref934
 	.byte $41, $80
-	.word med_song8ref932
+	.word med_song8ref934
 	.byte $42
 	.word med_song8ch2loop
 .segment "MUSIC_HI"
 med_song8ch3:
 med_song8ch3loop:
-med_song8ref1165:
+med_song8ref1167:
 	.byte $86, $02, $91, $70, $80, $0e, $8d, $90, $0c
-med_song8ref1175:
+med_song8ref1177:
 	.byte $91, $70, $80, $0e, $8d, $86, $02, $91, $70, $80, $0e, $8d
-med_song8ref1189:
+med_song8ref1191:
 	.byte $90, $0c, $91, $70, $80, $0e, $8d, $86, $02, $91, $70, $80, $0e, $8d, $82, $0a, $91, $70, $8e, $0d, $8d
 	.byte $80, $0e, $91, $70, $0e, $8d, $82, $0a
 	.byte $4d
@@ -1332,7 +1333,7 @@ med_song8ref1189:
 	.byte $54
 	.byte $4d
 	.byte $60
-med_song8ref1240:
+med_song8ref1242:
 	.byte $80, $0e, $8d, $86, $02, $91, $70, $90, $0c, $8d, $82, $0a, $89, $90, $0c, $89, $0c, $85, $80, $0e, $85
 	.byte $62
 	.byte $4d
@@ -1342,10 +1343,10 @@ med_song8ref1240:
 	.byte $4d
 	.byte $60
 	.byte $63
-med_song8ref1286:
-	.byte $b2, $33, $91, $78, $90, $0c, $91, $78, $b2, $33, $91, $78, $90, $0c, $91, $78
+med_song8ref1288:
+	.byte $b6, $33, $91, $78, $90, $0c, $91, $78, $b6, $33, $91, $78, $90, $0c, $91, $78
 	.byte $41, $10
-	.word med_song8ref1286
+	.word med_song8ref1288
 	.byte $62
 	.byte $4d
 	.byte $54
@@ -1461,7 +1462,7 @@ med_song9ref215:
 	.word med_song9ref188
 	.byte $41, $10
 	.word med_song9ref189
-	.byte $48, $74, $aa, $2e, $8f, $71, $2e, $8f, $7d, $2e, $8f, $71, $2e, $8f, $71, $2e, $8f, $71
+	.byte $48, $74, $b0, $2e, $8f, $71, $2e, $8f, $7d, $2e, $8f, $71, $2e, $8f, $71, $2e, $8f, $71
 	.byte $2e, $8f, $77, $48, $8b, $2a, $8f, $77, $31, $8f, $77, $2f, $8f, $71, $2e, $8f, $71, $31, $8f
 	.byte $71, $2c, $8f, $71, $2a, $89, $48, $85, $71, $ac
 	.byte $41, $0e
@@ -1472,7 +1473,7 @@ med_song9ref215:
 	.word med_song9ref47
 	.byte $41, $10
 	.word med_song9ref48
-	.byte $48, $74, $aa, $27, $8f, $77, $2a, $8f, $77, $2e, $8f, $7d, $2a, $8f, $71, $2c, $8f, $77
+	.byte $48, $74, $b0, $27, $8f, $77, $2a, $8f, $77, $2e, $8f, $7d, $2a, $8f, $71, $2c, $8f, $77
 	.byte $48, $8b, $31, $8f, $77, $2f, $8f, $71, $2e, $89, $2e, $8f, $71, $2e, $8f, $7d, $2c, $8f, $71
 	.byte $2a, $89, $48, $85, $71, $ac
 	.byte $41, $0e
@@ -1535,84 +1536,84 @@ med_song9ref495:
 	.byte $89, $8c, $2e, $95, $31, $95, $8a, $2c, $89, $8c, $2f, $9f, $00, $2e, $95, $2c, $c3, $00, $8a, $2a, $89, $27, $89, $8c
 	.byte $2a, $95, $2a, $95, $29, $ab, $00, $2a, $95, $74, $8a, $29, $89, $8c, $2a, $95, $8a, $2a, $89, $8c, $27, $95, $8a
 	.byte $2c, $89, $8c, $27, $95, $8a, $22, $89, $27, $89, $25, $89, $27, $89, $7a, $27, $89, $29, $89, $8c, $27, $95, $2a
-	.byte $95, $8a, $23, $89, $20, $89, $8c, $23, $95, $8a, $22, $89, $23, $89, $8c, $27, $95, $25, $95, $8a, $25, $89, $27, $89
-	.byte $25, $89, $8c, $29, $95, $25, $95, $2a, $95, $8a, $29, $89, $8c, $25, $95, $22, $95, $29, $95, $8a, $25, $89, $8c, $27
-	.byte $95, $29, $9f, $00, $8a, $2c, $89, $29, $89, $2c, $89, $25, $89, $8c, $29, $ab, $00, $96, $27, $95, $27, $9f, $75
-	.byte $8a, $2c, $89, $74, $96
-med_song9ref693:
+	.byte $95, $8a, $23, $89, $20, $89, $96, $23, $95, $8a, $22, $89, $23, $89, $8c, $27, $95, $25, $95, $8a, $25, $89, $27, $89
+	.byte $25, $89, $8c, $29, $95, $25, $95, $2a, $95, $8a, $29, $89, $8c, $25, $95, $96, $22, $95, $8c, $29, $95, $8a, $25, $89
+	.byte $8c, $27, $95, $29, $9f, $00, $8a, $2c, $89, $29, $89, $2c, $89, $25, $89, $8c, $29, $ab, $00, $98, $27, $95, $27, $9f
+	.byte $75, $8a, $2c, $89, $74, $98
+med_song9ref695:
 	.byte $27, $9f, $00, $2a, $95, $74, $2e, $95, $2c, $9f, $00, $31, $9f, $00, $2f, $95, $2e, $95, $2c, $95, $2a, $95, $29
-	.byte $95, $27, $9f, $00, $27, $95, $8a, $2a, $89, $96, $2e, $9f, $75, $8a, $2a, $89, $96
-med_song9ref735:
+	.byte $95, $27, $9f, $00, $27, $95, $8a, $2a, $89, $98, $2e, $9f, $75, $8a, $2a, $89, $98
+med_song9ref737:
 	.byte $27, $9f, $00, $27, $95, $2a, $95, $2c, $95, $2e, $95, $2f, $95, $2c, $cf, $75, $27, $95, $8a, $22, $89, $23, $89
-	.byte $27, $89, $23, $89, $96, $22, $9f, $00, $8a, $25, $89, $23, $89, $25, $89, $29, $89, $25, $89, $23, $89, $25, $89, $2c
-	.byte $89, $26, $89, $25, $89, $26, $89, $2c, $89, $26, $89, $96, $25, $95, $2a, $95, $8a, $29, $89, $27, $89, $96, $27, $95
+	.byte $27, $89, $23, $89, $98, $22, $9f, $00, $8a, $25, $89, $23, $89, $25, $89, $29, $89, $25, $89, $23, $89, $25, $89, $2c
+	.byte $89, $26, $89, $25, $89, $26, $89, $2c, $89, $26, $89, $98, $25, $95, $2a, $95, $8a, $29, $89, $27, $89, $98, $27, $95
 	.byte $25, $95, $27, $9f, $75, $2e, $9f, $75, $33, $9f, $75, $2e, $95, $33, $95, $31, $95, $2f, $9f, $75
 	.byte $2e, $95, $2c, $b7, $75, $29, $95, $8c, $2e, $95, $2e, $9f, $75, $2e, $95, $2e, $95, $2e, $95, $2e, $9f, $00
 	.byte $8b, $2a, $9f, $00, $31, $9f, $00, $2f, $95, $2e, $95, $31, $95, $2c, $95, $2a, $95, $29, $95, $25, $9f, $00, $8a, $2c
 	.byte $89, $8c, $2c, $95, $2c, $9f, $00, $31, $b7, $00, $2f, $c3, $00, $8a, $2e, $89, $2c, $89, $8c, $2e, $9f, $00, $29, $b7
 	.byte $00, $27, $95, $74, $2a, $95, $74, $2e, $9f, $75, $2a, $95, $2c, $9f, $75, $31, $9f, $00, $2f, $95
 	.byte $8a, $2e, $89, $8c, $2e, $95, $2e, $ab, $00, $2c, $95, $2a, $95, $27, $95, $8a, $23, $89, $8c, $27, $9f, $00, $2e, $95
-	.byte $2c, $95, $8a, $2c, $89, $8c, $2a, $9f, $00, $29, $95, $27, $9f, $00, $27, $b7, $00, $27, $9f, $00, $27, $95, $22, $95
-	.byte $8a, $1e, $89
+	.byte $2c, $95, $8a, $2c, $89, $8c, $2a, $9f, $00, $29, $95, $27, $9f, $00, $27, $b7, $00, $27, $9f, $00, $27, $95, $96, $22
+	.byte $95, $8a, $1e, $89
 	.byte $41, $44
 	.word med_song9ref495
 	.byte $27, $95, $27, $9f, $75, $8a, $2c, $89, $74, $8c
 	.byte $41, $20
-	.word med_song9ref693
+	.word med_song9ref695
 	.byte $8c, $2e, $9f, $75, $8a, $2a, $89, $8c
 	.byte $41, $11
-	.word med_song9ref735
+	.word med_song9ref737
 	.byte $42
 	.word med_song9ch1loop
 .segment "MUSIC_HI"
 med_song9ch2:
 med_song9ch2loop:
-	.byte $97, $a0
-med_song9ref1014:
+	.byte $97, $a2
+med_song9ref1017:
 	.byte $0f, $8b, $7f, $0f, $8b, $7f, $0f, $8b, $7f, $16, $8b, $73, $97
-med_song9ref1031:
+med_song9ref1034:
 	.byte $0b, $8b, $7f, $0b, $8b, $7f, $0b, $8b, $7f, $12, $8b, $73, $97
-med_song9ref1048:
+med_song9ref1051:
 	.byte $12, $8b, $7f, $12, $8b, $7f, $12, $8b, $7f, $19, $8b, $73, $97
-med_song9ref1065:
+med_song9ref1068:
 	.byte $0d, $8b, $7f, $0d, $8b, $7f, $0d, $8b, $7f, $14, $8b, $73, $97
 	.byte $41, $22
-	.word med_song9ref1014
+	.word med_song9ref1017
 	.byte $41, $11
-	.word med_song9ref1065
-med_song9ref1088:
+	.word med_song9ref1068
+med_song9ref1091:
 	.byte $0a, $8b, $7f, $0a, $8b, $7f, $0a, $8b, $7f, $11, $8b, $73, $97
 	.byte $41, $44
-	.word med_song9ref1014
+	.word med_song9ref1017
 	.byte $41, $11
-	.word med_song9ref1031
+	.word med_song9ref1034
 	.byte $41, $11
-	.word med_song9ref1088
+	.word med_song9ref1091
 	.byte $41, $11
-	.word med_song9ref1031
+	.word med_song9ref1034
 	.byte $41, $10
-	.word med_song9ref1065
+	.word med_song9ref1068
 	.byte $0f, $8b, $00, $b7, $16, $8b, $7f, $1b, $8b, $00, $b7, $0b, $8b, $00, $b7, $12, $8b, $7f, $17, $8b, $00, $b7
 	.byte $0d, $8b, $00, $b7, $14, $8b, $7f, $19, $8b, $00, $b7, $12, $8b, $00, $b7, $19, $8b, $7f, $1e, $8b, $00, $b7
 	.byte $97
 	.byte $41, $11
-	.word med_song9ref1014
+	.word med_song9ref1017
 	.byte $41, $11
-	.word med_song9ref1048
+	.word med_song9ref1051
 	.byte $41, $11
-	.word med_song9ref1031
+	.word med_song9ref1034
 	.byte $41, $11
-	.word med_song9ref1088
+	.word med_song9ref1091
 	.byte $41, $44
-	.word med_song9ref1014
+	.word med_song9ref1017
 	.byte $41, $43
-	.word med_song9ref1014
+	.word med_song9ref1017
 	.byte $42
 	.word med_song9ch2loop
 .segment "MUSIC_HI"
 med_song9ch3:
 med_song9ch3loop:
-med_song9ref1191:
+med_song9ref1194:
 	.byte $86, $02, $95, $8e, $0d, $95, $86, $02, $95, $80, $0e, $95, $86, $02, $95, $8e, $0d, $95, $86, $02, $95, $80, $0e, $95
 	.byte $4a
 	.byte $4a
@@ -1620,7 +1621,7 @@ med_song9ref1191:
 	.byte $4a
 	.byte $4a
 	.byte $4a
-med_song9ref1233:
+med_song9ref1236:
 	.byte $86, $02, $95, $80, $0e, $95, $82, $0a, $95, $80, $0e, $95, $86, $02, $95, $90, $0c, $95, $82, $0a, $89, $90, $0c, $89
 	.byte $0c, $89, $82, $0a, $89
 	.byte $4a
@@ -1631,20 +1632,20 @@ med_song9ref1233:
 	.byte $4a
 	.byte $4a
 	.byte $41, $14
-	.word med_song9ref1233
-med_song9ref1286:
+	.word med_song9ref1236
+med_song9ref1289:
 	.byte $86, $02, $95, $7a, $80, $0e, $95, $7a, $82, $0a, $95, $7a, $80, $0e, $95, $0e, $95
 	.byte $41, $10
-	.word med_song9ref1286
+	.word med_song9ref1289
 	.byte $41, $10
-	.word med_song9ref1286
+	.word med_song9ref1289
 	.byte $41, $10
-	.word med_song9ref1286
+	.word med_song9ref1289
 	.byte $4a
 	.byte $4a
 	.byte $4a
 	.byte $41, $14
-	.word med_song9ref1233
+	.word med_song9ref1236
 	.byte $4a
 	.byte $4a
 	.byte $4a
@@ -1653,7 +1654,7 @@ med_song9ref1286:
 	.byte $4a
 	.byte $4a
 	.byte $41, $14
-	.word med_song9ref1233
+	.word med_song9ref1236
 	.byte $42
 	.word med_song9ch3loop
 .segment "MUSIC_HI"
@@ -1689,13 +1690,13 @@ med_song10ref120:
 	.word med_song10ref98
 	.byte $41, $17
 	.word med_song10ref20
-	.byte $48, $a3, $aa, $25, $8f, $71, $29, $8f, $71, $29, $8f, $7d, $28, $8f, $71, $25, $8f, $71, $25
+	.byte $48, $a3, $b0, $25, $8f, $71, $29, $8f, $71, $29, $8f, $7d, $28, $8f, $71, $25, $8f, $71, $25
 	.byte $89, $48, $85, $7d, $24, $8f, $71, $29, $8f, $71, $29, $8f, $71, $24, $8f, $71, $24, $8f, $00
 	.byte $83, $21, $8f, $77, $48, $97, $ac
 	.byte $41, $0d
 	.word med_song10ref120
 	.byte $8f, $77, $48, $24, $8f, $77, $20, $8f, $7d, $1d, $8f, $7d, $20, $8f, $77, $24, $8f, $71
-	.byte $48, $a3, $aa, $2e, $8f, $71, $31, $8f, $71, $2e, $8f, $71, $25, $8f, $71, $28, $89, $2b, $89, $28
+	.byte $48, $a3, $b0, $2e, $8f, $71, $31, $8f, $71, $2e, $8f, $71, $25, $8f, $71, $28, $89, $2b, $89, $28
 	.byte $8f, $71, $2e, $89, $48, $85, $7d, $2c, $8f, $71, $30, $8f, $71, $34, $8f, $71, $30, $8f, $00
 	.byte $83, $33, $8f, $71, $30, $8f, $71, $27, $89, $48, $85, $77, $ac, $1a, $8f, $7d, $17, $8f, $77
 	.byte $13, $8f, $7d, $17
@@ -1723,101 +1724,103 @@ med_song10ref336:
 med_song10ref338:
 	.byte $89, $74, $8c
 med_song10ref342:
-	.byte $24, $95, $23, $95, $24, $95, $23, $95, $8a, $24, $89, $8c, $23, $95, $74, $24, $95, $22, $95, $8a, $24, $89, $8c
-	.byte $23, $95, $74, $24, $95, $8a, $23, $89, $25, $89, $8c, $24, $95, $1f, $95, $1f, $95, $7a
+	.byte $24, $95, $96, $23, $95, $8c, $24, $95, $96, $23, $95, $8a, $24, $89, $96, $23, $95, $74, $8c, $24, $95, $96, $22
+	.byte $95, $8a, $24, $89, $96, $23, $95, $74, $8c, $24, $95, $8a, $23, $89, $25, $89, $8c, $24, $95, $1f, $95, $1f, $95
+	.byte $7a
 	.byte $41, $10
 	.word med_song10ref342
-med_song10ref389:
-	.byte $20, $9f, $75, $23, $95, $23, $ab, $7b, $22, $ab, $00, $8a, $24
+med_song10ref395:
+	.byte $20, $9f, $75, $96, $23, $95, $23, $ab, $7b, $22, $ab, $00, $8a, $24
 	.byte $41, $13
 	.word med_song10ref338
 	.byte $24, $9f, $75, $29, $95, $2c, $95, $8a, $29, $89, $30, $89, $8c, $31, $95, $2e, $95, $31, $95, $7a, $30, $95
 	.byte $30, $95, $2c, $95, $2c, $95, $29, $95, $2c, $95, $25, $95, $7a, $8a, $28, $89, $24, $89, $24, $89, $2b, $89, $2b
-	.byte $89, $8c, $28, $ab, $00, $a3, $24, $95, $96, $24, $95, $24, $95, $8a, $24, $89, $29, $89, $96, $24, $ab, $00, $25, $95
-	.byte $1f, $95, $22, $95, $24, $95, $24, $95, $8a, $24, $89, $20, $89, $96, $24, $9f, $00, $22, $cf, $7b, $24, $95, $24
-	.byte $95, $24, $9f, $75, $8a, $25, $89, $22, $89, $96, $25, $95, $24, $95, $7a, $24, $95, $8a, $20, $89, $24, $89
-	.byte $96, $24, $9f, $00, $8a, $25, $89, $96, $22, $ab, $7b
-med_song10ref539:
+	.byte $89, $8c, $28, $ab, $00, $a3, $24, $95, $98, $24, $95, $24, $95, $8a, $24, $89, $29, $89, $98, $24, $ab, $00, $25, $95
+	.byte $1f, $95, $22, $95, $24, $95, $24, $95, $8a, $24, $89, $20, $89, $98, $24, $9f, $00, $22, $cf, $7b, $24, $95, $24
+	.byte $95, $24, $9f, $75, $8a, $25, $89, $22, $89, $98, $25, $95, $24, $95, $7a, $24, $95, $8a, $20, $89, $24, $89
+	.byte $98, $24, $9f, $00, $8a, $25, $89, $98, $22, $ab, $7b
+med_song10ref546:
 	.byte $29, $95, $29, $95, $30, $95, $30, $9f, $75, $31, $95, $30, $95, $30, $95, $2f, $95, $2c, $95, $30, $95, $2c, $95
 	.byte $2b, $95, $2e, $95, $2e, $95, $28, $95, $24, $95, $29, $95, $29, $95, $2c, $95, $29, $95, $2c, $95, $29, $95, $2c, $95
 	.byte $00, $ad, $2b, $ab, $00, $28, $ab, $00, $28, $ab, $7b, $8c, $25, $95, $29, $95, $29, $ab, $00, $28, $95, $25, $95
 	.byte $25, $95, $7a, $24, $95, $29, $95, $29, $95, $24, $95, $24, $95, $21, $9f, $75, $29, $95, $25, $95, $25, $b7
 	.byte $00, $a3, $28, $95, $2b, $95, $7a, $2c, $95, $29, $95, $2b, $95, $2e, $95, $2c, $95, $30, $95, $30, $95, $7a
 	.byte $2e, $95, $31, $95, $2e, $95, $25, $95, $8a, $28, $89, $2b, $89, $8c, $28, $95, $2e, $95, $7a, $2c, $95, $30, $95
-	.byte $34, $95, $30, $95, $33, $95, $30, $95, $27, $95, $7a, $26, $95, $29, $95, $2b, $95, $29, $95, $2f, $95, $32, $95
-	.byte $32, $95, $2b, $95, $2b, $95, $30, $95, $31, $95, $30, $ab, $7b, $28, $95
+	.byte $96, $34, $95, $8c, $30, $95, $33, $95, $30, $95, $27, $95, $7a, $26, $95, $29, $95, $2b, $95, $29, $95, $2f, $95
+	.byte $32, $95, $32, $95, $2b, $95, $2b, $95, $30, $95, $31, $95, $30, $ab, $7b, $28, $95
 	.byte $41, $2a
 	.word med_song10ref336
 	.byte $41, $10
 	.word med_song10ref342
 	.byte $41, $0d
-	.word med_song10ref389
+	.word med_song10ref395
+	.byte $8c
 	.byte $41, $3b
-	.word med_song10ref539
+	.word med_song10ref546
 	.byte $42
 	.word med_song10ch1loop
 .segment "MUSIC_HI"
 med_song10ch2:
 med_song10ch2loop:
-	.byte $a0
-med_song10ref740:
+	.byte $a2
+med_song10ref750:
 	.byte $11, $87, $00, $a3, $11, $87, $00, $a3, $11, $87, $7b, $13, $87, $7b, $10
-med_song10ref757:
+med_song10ref767:
 	.byte $87, $75, $0c, $87, $7b, $13, $87, $7b, $0c, $87, $00, $a3, $0d, $87, $7b, $0c, $87, $7b
 	.byte $5b
-med_song10ref783:
+med_song10ref793:
 	.byte $0d, $87, $7b, $14, $87, $7b, $0d, $87, $00, $a3, $0e, $87, $7b, $0d, $87, $7b
 	.byte $5b
-med_song10ref806:
+med_song10ref816:
 	.byte $14, $87, $7b, $1b, $87, $7b, $14, $87, $00, $a3, $15, $87, $7b, $14, $87, $7b
-med_song10ref826:
+med_song10ref836:
 	.byte $0d, $87, $00, $a3, $0d, $87, $00, $a3, $0d, $87, $7b, $0f, $87, $7b, $0c
 	.byte $61
 	.byte $5b
 	.byte $41, $14
-	.word med_song10ref806
-med_song10ref852:
+	.word med_song10ref816
+med_song10ref862:
 	.byte $16, $87, $00, $a3, $16, $87, $00, $a3, $16, $87, $7b, $18, $87, $7b, $15
 	.byte $61
 	.byte $5b
 	.byte $41, $14
-	.word med_song10ref783
+	.word med_song10ref793
 	.byte $41, $11
-	.word med_song10ref826
+	.word med_song10ref836
 	.byte $61
-med_song10ref884:
+med_song10ref894:
 	.byte $16, $87, $00, $bb, $1d, $87, $00, $a3, $22, $87, $00, $bb, $11, $87, $00, $bb, $18, $87, $00, $a3, $1d, $87, $00, $bb
 	.byte $41, $18
-	.word med_song10ref884
+	.word med_song10ref894
 	.byte $41, $11
-	.word med_song10ref852
+	.word med_song10ref862
 	.byte $87, $75, $11, $87, $7b, $18, $87, $7b, $11, $87, $00, $a3, $12, $87, $7b, $11, $87, $7b, $13
 	.byte $87, $00, $a3, $13, $87, $00, $a3, $13, $87, $7b, $15, $87, $7b, $12
 	.byte $61
 	.byte $41, $28
-	.word med_song10ref740
+	.word med_song10ref750
 	.byte $5b
 	.byte $41, $14
-	.word med_song10ref783
+	.word med_song10ref793
 	.byte $5b
 	.byte $41, $14
-	.word med_song10ref783
+	.word med_song10ref793
 	.byte $41, $11
-	.word med_song10ref826
+	.word med_song10ref836
 	.byte $61
 	.byte $42
 	.word med_song10ch2loop
 .segment "MUSIC_HI"
 med_song10ch3:
 med_song10ch3loop:
-med_song10ref982:
+med_song10ref992:
 	.byte $86, $02, $95, $80, $0e, $89, $0e, $89, $82, $0a, $95, $80, $0e, $95, $86, $02, $95, $74, $02, $95, $80, $0e, $89
 	.byte $90, $0c, $89, $80, $0e, $89, $86, $02, $95, $74, $80, $0e, $89, $82, $0a, $95, $86, $02, $89, $80, $0e, $95, $00
 	.byte $89, $86, $02, $95, $82, $0a, $95, $80, $0e, $95
 	.byte $55
 	.byte $55
 	.byte $64
-med_song10ref1049:
+med_song10ref1059:
 	.byte $80, $0e, $95, $82, $0a, $95, $80, $0e, $95, $86, $02, $95, $90, $0c, $95, $82, $0a, $89, $90, $0c, $89, $0c, $89, $82
 	.byte $0a, $89
 	.byte $55
@@ -1825,31 +1828,31 @@ med_song10ref1049:
 	.byte $55
 	.byte $64
 	.byte $41, $12
-	.word med_song10ref1049
-med_song10ref1090:
+	.word med_song10ref1059
+med_song10ref1100:
 	.byte $86, $02, $95, $7a, $80, $0e, $95, $7a, $82, $0a, $95, $7a, $80, $0e, $95, $0e, $95
 	.byte $41, $10
-	.word med_song10ref1090
+	.word med_song10ref1100
 	.byte $41, $10
-	.word med_song10ref1090
+	.word med_song10ref1100
 	.byte $41, $10
-	.word med_song10ref1090
+	.word med_song10ref1100
 	.byte $55
 	.byte $64
 	.byte $41, $12
-	.word med_song10ref1049
+	.word med_song10ref1059
 	.byte $55
 	.byte $55
 	.byte $55
 	.byte $64
 	.byte $41, $12
-	.word med_song10ref1049
+	.word med_song10ref1059
 	.byte $42
 	.word med_song10ch3loop
 .segment "MUSIC_HI"
 med_ref_len:
 	.byte $13,$10,$18,$0e,$17,$18,$18,$14,$10,$10,$10,$19,$2a,$14,$14,$10,$10,$10,$14,$10,$0f,$10,$10,$10,$17,$2b,$10,$18,$14,$14,$14,$10,$13,$16,$0f,$11,$10,$10,$5c
 med_ref_lo:
-	.byte <med_song1ref1127,<med_song9ref1191,<med_song0ref912,<med_song3ref381,<med_song8ref1175,<med_song2ref641,<med_song7ref698,<med_song1ref651,<med_song1ref958,<med_song1ref920,<med_song7ref577,<med_song8ref1189,<med_song10ref982,<med_song1ref582,<med_song1ref605,<med_song1ref901,<med_song1ref939,<med_song10ref7,<med_song10ref740,<med_song1ref1014,<med_song7ref396,<med_song7ref520,<med_song7ref558,<med_song8ref1189,<med_song10ref757,<med_song8ref1165,<med_song8ref1240,<med_song10ref982,<med_song1ref628,<med_song1ref680,<med_song1ref715,<med_song1ref983,<med_song2ref459,<med_song6ref254,<med_song7ref376,<med_song7ref395,<med_song7ref539,<med_song7ref602,<med_song8ref5
+	.byte <med_song1ref1127,<med_song9ref1194,<med_song0ref912,<med_song3ref381,<med_song8ref1177,<med_song2ref641,<med_song7ref698,<med_song1ref651,<med_song1ref958,<med_song1ref920,<med_song7ref577,<med_song8ref1191,<med_song10ref992,<med_song1ref582,<med_song1ref605,<med_song1ref901,<med_song1ref939,<med_song10ref7,<med_song10ref750,<med_song1ref1014,<med_song7ref396,<med_song7ref520,<med_song7ref558,<med_song8ref1191,<med_song10ref767,<med_song8ref1167,<med_song8ref1242,<med_song10ref992,<med_song1ref628,<med_song1ref680,<med_song1ref715,<med_song1ref983,<med_song2ref459,<med_song6ref254,<med_song7ref376,<med_song7ref395,<med_song7ref539,<med_song7ref602,<med_song8ref5
 med_ref_hi:
-	.byte >med_song1ref1127,>med_song9ref1191,>med_song0ref912,>med_song3ref381,>med_song8ref1175,>med_song2ref641,>med_song7ref698,>med_song1ref651,>med_song1ref958,>med_song1ref920,>med_song7ref577,>med_song8ref1189,>med_song10ref982,>med_song1ref582,>med_song1ref605,>med_song1ref901,>med_song1ref939,>med_song10ref7,>med_song10ref740,>med_song1ref1014,>med_song7ref396,>med_song7ref520,>med_song7ref558,>med_song8ref1189,>med_song10ref757,>med_song8ref1165,>med_song8ref1240,>med_song10ref982,>med_song1ref628,>med_song1ref680,>med_song1ref715,>med_song1ref983,>med_song2ref459,>med_song6ref254,>med_song7ref376,>med_song7ref395,>med_song7ref539,>med_song7ref602,>med_song8ref5
+	.byte >med_song1ref1127,>med_song9ref1194,>med_song0ref912,>med_song3ref381,>med_song8ref1177,>med_song2ref641,>med_song7ref698,>med_song1ref651,>med_song1ref958,>med_song1ref920,>med_song7ref577,>med_song8ref1191,>med_song10ref992,>med_song1ref582,>med_song1ref605,>med_song1ref901,>med_song1ref939,>med_song10ref7,>med_song10ref750,>med_song1ref1014,>med_song7ref396,>med_song7ref520,>med_song7ref558,>med_song8ref1191,>med_song10ref767,>med_song8ref1167,>med_song8ref1242,>med_song10ref992,>med_song1ref628,>med_song1ref680,>med_song1ref715,>med_song1ref983,>med_song2ref459,>med_song6ref254,>med_song7ref376,>med_song7ref395,>med_song7ref539,>med_song7ref602,>med_song8ref5

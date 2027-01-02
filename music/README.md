@@ -13,7 +13,7 @@ All music is original; nothing quotes another game's music. The score is generat
 - `engine/famistudio_cfg.inc`: the config (see below).
 - `engine/med_school_audio.s`: the module to assemble. It includes the config, the engine and both data files.
 - `test/`: an NROM harness (`stub.s`, `nrom.cfg`, `stub.nes`, `stub.map`). It is not game code.
-- `previews/*.wav|*.mp3`: the rendered previews. Loops are rendered twice (Level Select three times).
+- `previews/*.wav|*.mp3`: the rendered previews. The Swing Rx, Trance and Weird Rx MP3s each cover one loop of the NES audio module, with separate `_danger` files for fast playback. Older loop previews play twice (Level Select three times).
 
 ## Rebuild the music
 

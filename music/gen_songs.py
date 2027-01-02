@@ -298,9 +298,9 @@ for b in walk(LS_CH): ls.bar('Triangle',b)
 for i in range(4): ls.bar('Noise',[(r,n,d,ins) for r,n,d,ins in drums_rounds(i) if ins!='Kick' or r==0])
 # Pulse 2 carries the tune. A short duty change gives way to the body,
 # and pitch modulation only enters after the first twelve NTSC frames.
-for voice, duty in [('Reed', 1), ('Round', 2)]:
+for voice, duty in [('Reed', 1), ('Round', 2), ('RoundEven', 2)]:
     INSTR += inst(voice, env('Volume', [15,15,15,15,14,14,14,14,14,13,13,13,14]),
-                  env('DutyCycle', [1,2,duty]),
+                  env('DutyCycle', [2] if voice == 'RoundEven' else [1,2,duty]),
                   env('Pitch', [0]*12+[0,1,1,1,0,0,-1,-1,-1,0], loop=12))
 INSTR += inst('Tip', env('Volume', [15,15,15,14,14,13,11,8,4,0]), env('DutyCycle', [2]))
 INSTR += inst('Answer', env('Volume', [10,9,8,7,7,6,6,5,4,3,2,0]), env('DutyCycle', [0]))
@@ -327,6 +327,11 @@ def phrase(song, line, voice):
         assert 0 <= row < stop <= 16
         frames = song.t(stop) - song.t(row)
         ins = 'Tip' if frames <= 8 else voice
+        # Round opens at 25% for one frame before reaching 50%. At these
+        # sounding pitches the narrow attack whistles. Keep the body duty
+        # from frame one, with the same volume, pitch envelope and gate.
+        if ins == 'Round' and int(pitch) in (69, 70, 87):
+            ins = 'RoundEven'
         notes.append((row,name(int(pitch)-12),(frames-(frames > 13))/song.nl,ins))
     return notes
 
