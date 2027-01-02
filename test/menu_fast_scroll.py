@@ -1085,10 +1085,12 @@ def main():
         env["XDG_CACHE_HOME"] = str(tmp / "cache")
         private_rom = tmp / (tmp.name + ".nes")
         private_rom.write_bytes(rom.read_bytes())
-        cmd = ["xvfb-run", "-a", mesen, "--testrunner", str(private_rom), str(script), "--timeout=60"]
+        # Allow a busy headless host to finish. The Lua script enforces
+        # frame, scanline and redraw limits independently of wall time.
+        cmd = ["xvfb-run", "-a", mesen, "--testrunner", str(private_rom), str(script), "--timeout=180"]
         try:
             p = subprocess.run(cmd, env=env, text=True, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, timeout=90)
+                               stderr=subprocess.STDOUT, timeout=210)
         except subprocess.TimeoutExpired:
             if result.exists():
                 print(result.read_text(), end="")

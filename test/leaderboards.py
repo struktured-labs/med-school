@@ -191,13 +191,14 @@ def check_stage_gain():
         setup_combo(r,1,2)
         combo = r.nes.save()
         r.w(r.L["P1::vcount"],6)
+        r.w(0x47f,0)
         r.step(BTN_DOWN,220)
         gain = min(63,0xffffff-prior)
         assert int.from_bytes(r.ram(addr,3),"little") == prior+gain
         page = nt(r, NT0)
         expected = f"{gain*100:+9d}".encode().replace(b"+", b"\x3b")
         assert page[577:586] == expected, (prior, page[577:586])
-        assert b"CLEAR!" in page[641:650] and page[705:714] == KEY_START+b"NEXT"
+        assert page[641:650] == b"ALL CLEAR" and page[705:714] == KEY_START+b"NEXT"
 
         # Keep a germ and block the next spawn after the same scoring lock.
         r.nes.load(combo)
@@ -224,6 +225,7 @@ def check_stage_drops():
     r.start_game(1,0,27,37)
     r.step(0,42)
     setup_combo(r,1,2)
+    r.w(0x47f,1)
     r.w(r.L["P1::vcount"],6)
     state = r.nes.save()
     for prior in (0,8,9,98,99,488,489,499):
@@ -236,12 +238,40 @@ def check_stage_drops():
         page = nt(r,NT0)
         expected = f"DROPS {prior+1:3d}".encode() if prior < 489 else b"490\x3bDROPS"
         assert page[609:618] == expected, (prior,page[609:618])
-        assert b"CLEAR!" in page[641:650] and page[705:714] == KEY_START+b"NEXT"
+        assert page[641:650] == b"  CLEAR! " and page[705:714] == KEY_START+b"NEXT"
         r.press(BTN_START,gap=45)
         assert r.r("P1::level") == 2
         assert not r.r("P1::locked") and not r.r("P1::speedups")
         assert b"DROPS" not in nt(r, NT0)
     print("PASS solo stage drops through 490+, final lock and next stage reset")
+
+
+def check_empty_bottle():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,42)
+    setup_combo(r,1,2,finish=True)
+    state = r.nes.save()
+    for debris in (None,0,127):
+        r.nes.load(state)
+        if debris is not None:
+            r.w(0x400+debris, 1)
+        r.step(BTN_DOWN,460)
+        assert r.r("P1::state") == 5 and not r.r("P1::vcount")
+        assert sum(bool(v) for v in r.ram(0x400,128)) == int(debris is not None)
+        page = nt(r,NT0)
+        label = b"ALL CLEAR" if debris is None else b"  CLEAR! "
+        assert page[641:650] == label, (debris,page[641:650])
+        assert page[705:714] == KEY_START+b"NEXT"
+        assert page[449:457] == b"00006300" and page[513:522] == b" GRADE A "
+        assert page[545:554] == b" RANK  1 "
+        assert read_1p_entry(r,0)[0] == 63
+        r.step(0,260)
+        assert nt(r,NT0)[641:650] == label
+        r.press(BTN_START, gap=45)
+        assert r.r("P1::level") == 2 and b"ALL CLEAR" not in nt(r,NT0)
+    print("PASS empty bottle, single leftover, score, rank and next deal")
 
 
 def check_full_board():
@@ -561,6 +591,7 @@ def main():
     check_score_cap()
     check_stage_gain()
     check_stage_drops()
+    check_empty_bottle()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

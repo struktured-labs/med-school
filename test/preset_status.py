@@ -625,7 +625,7 @@ def check_solo_clears():
             label = page[641:650], page[705:714]
             expected_count = {b" 2 LINES ":b" 6 GERMS", b" 3 LINES ":b" 9 GERMS",
                               b" 4 LINES ":b"12 GERMS"}.get(label[1], b" "*8)
-            if label[0] == b"  CLEAR! ":
+            if label[0] == b"ALL CLEAR":
                 # Low speed awards 1+2+4+8+16 plus seven more at 32 each.
                 # The combo retires one transfer before the result subtotal.
                 gain = b"   \x3b25500" if changes[-1] == label else b" "*9
@@ -648,7 +648,7 @@ def check_solo_clears():
         expected = [empty, (b"  COMBO! ", b" 3 LINES " if chain else b" 2 LINES ")]
         if chain:
             expected.append((b" 2X CHAIN", b" 4 LINES "))
-        expected.append((b"  CLEAR! ", KEY_START + b"NEXT") if finish else empty)
+        expected.append((b"ALL CLEAR", KEY_START + b"NEXT") if finish else empty)
         assert changes == expected, changes
         assert r.r("P1::vcount") == int(not finish)
         if finish:

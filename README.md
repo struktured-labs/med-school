@@ -1271,6 +1271,8 @@ Run `python test/preset_status.py` to check live counters, timing and retries.
 
 In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
+Clearing every germ wins the stage. If no capsule halves remain either,
+ALL CLEAR replaces CLEAR! without changing the points or grade.
 After a solo clear or loss, the panel under SCORE shows your grade and
 rank for a nonzero score. A dash means the score missed the top six.
 If saving is disabled, the grade still appears with NO SAVE in the rank row.

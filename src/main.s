@@ -2645,7 +2645,36 @@ hud_1p:
 .segment "BANK0"
 .pushseg
 .segment "BANK4"
+; Cache the settled board once, beyond the solo list terminator.
+; Only the first result frame sees a zero round timer.
 solo_rank_card:
+  lda P1::state
+  cmp #ST_WIN
+  bne @result
+  lda mtimer
+  ora mtimer+1
+  bne @cached
+  ldx #127
+@scan:
+  lda board1,x
+  bne @store
+  dex
+  bpl @scan
+@store:
+  sta hudbuf+52
+@cached:
+  lda hudbuf+52
+  bne @result
+  ldx #8
+@empty:
+  lda @all,x
+  sta hudbuf+30,x
+  dex
+  bpl @empty
+@result:
+  jmp solo_result_rows
+@all: .byte "ALL CLEAR"
+solo_result_rows:
   lda mtimer+1
   bne @normal
   lda mtimer
