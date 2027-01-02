@@ -62,7 +62,8 @@ def verify():
     cases += json.loads(Path("test/axis_cases.json").read_text())
     cases += json.loads(Path("test/gravity_cases.json").read_text())
     cases += json.loads(Path("test/relay_cases.json").read_text())
-    assert len(cases) == 522
+    cases += json.loads(Path("test/tandem_cases.json").read_text())
+    assert len(cases) == 540
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -142,7 +143,18 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 504:
+        if i >= 522:
+            # A simultaneous finish or one line at a time, from
+            # distinct opening columns. Neither is a play requirement.
+            def together(route):
+                board = b
+                for pill, pose in zip(q, route):
+                    board, waves, lines = gp.lock_capsule(board, pill, *pose)
+                return lines > waves
+            coach = case["route"]
+            assert sum(map(bool, b)) >= 42 and together(coach)
+            assert any(r[0][0] != coach[0][0] and not together(r) for r in wins), i
+        elif i >= 504:
             # Both plans chain, but the cascade turns do not overlap.
             def cascades(route):
                 board, turns = b, set()

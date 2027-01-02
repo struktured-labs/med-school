@@ -56,7 +56,6 @@ more_slot:
 @old:
   rts
 
-.segment "CODE"
 split_or_plus:
   cpy #SPLIT_START
   bcs :+
@@ -65,31 +64,15 @@ split_or_plus:
 :
   rts
 
-.segment "BANK2"
-salvage_slot:
-  lda exp_ui_ptr
-  bmi :+
-  lda #>SV10_FIRST
-  sta exp_ui_ptr+1
-  lda #<SV10_FIRST
-  rts
-:
-  lda #>SV10_SECOND
-  sta exp_ui_ptr+1
-  lda #<SV10_SECOND
-  rts
 .segment "CODE"
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
-  bcc @original
+  bcc @done
   cmp #PUZ_PLUS
   bcs @done
   cpy #PACK_START
 @done:
-  rts
-@original:
-  clc
   rts
 
 .segment "BANK2"
@@ -112,32 +95,48 @@ packed_read_grade:
   and #$87             ; return the sign of the grade even for zero
   rts
 
-; Journal files three and four start at offsets 180 and 270.
-; Return carry clear for the first two files with their base intact.
+; Each journal file holds 18 grade bytes and two sets of clocks.
+; Return its base in exp_ui_ptr and the local case in A. X and Y
+; stay live for the full-catalog counter and the picker strip.
 journal_file:
-  jsr salvage_slot
-  cpy #GRAVITY_FIRST
-  bcc :+
-  inc exp_ui_ptr+1
-  pha
+  lda exp_ui_ptr
+  bmi :+
+  lda #>SV10_FIRST
+  sta exp_ui_ptr+1
+  lda #<SV10_FIRST
+  bne @base
+:
+  lda #>SV10_SECOND
+  sta exp_ui_ptr+1
+  lda #<SV10_SECOND
+@base:
+  sta exp_ui_ptr
   lda exp_puz_cat
   cmp #PUZ_RELAY
-  pla
-  bcc @secondWave
-  adc #<(20*FIELD_SET-1)
-  sec
-  rts
-@secondWave:
-  adc #<(15*FIELD_SET)
-  sec
-  rts
+  tya
+  bcc :+
+  sbc #RELAY_FIRST-4*FIELD_SET
+  bcs @split
 :
-  cpy #AXIS_FIRST
-  bcc @older
-  adc #10*FIELD_SET-1
-  sec
-@older:
+  sbc #SALVAGE_FIRST-1
+@split:
+  cmp #FIELD_SET
+  bcc @done
+  sbc #FIELD_SET
+  pha
+  lda exp_ui_ptr
+  clc
+  adc #5*FIELD_SET
+  sta exp_ui_ptr
+  bcc :+
+  inc exp_ui_ptr+1
+:
+  pla
+  jmp @split
+@done:
   rts
+.assert RELAY_FIRST >= SALVAGE_FIRST, error, "journal dispatch"
+.assert (4*FIELD_SET+RELAY_COUNT)*5 <= SV10_N, error, "case journal full"
 ext_active:
   lda sram_active
 ext_grade_ptr:
@@ -146,24 +145,14 @@ ext_grade_ptr:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr journal_file
-  bcc @color
-  cpy #GRAVITY_FIRST
-  bcc @axis
-  sbc #GRAVITY_FIRST
-  jmp @grade
-@axis:
-  sbc #AXIS_FIRST-1
-  jmp @grade
-@color:
-  cpy #COLOR_FIRST
-  bcc @first
-  adc #5*FIELD_SET-1
+  clc
+  adc exp_ui_ptr
+  bcc @local
+  inc exp_ui_ptr+1
+@local:
+  sty exp_ui_ptr
   sec
-  sbc #COLOR_FIRST
-  jmp @grade
-@first:
-  sec
-  sbc #SALVAGE_FIRST
+  sbc exp_ui_ptr
   jmp @grade
 :
   cpy #SWEEP_FIRST
@@ -1045,30 +1034,6 @@ ext_clock:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr journal_file
-  bcc @color
-  sta exp_ui_ptr
-  cpy #GRAVITY_FIRST
-  tya
-  bcc @axis
-  sbc #GRAVITY_FIRST
-  jmp @scale
-@axis:
-  sbc #AXIS_FIRST-1
-  jmp @scale
-@color:
-  cpy #COLOR_FIRST
-  bcc @salvage
-  adc #5*FIELD_SET-1
-  sta exp_ui_ptr
-  tya
-  sec
-  sbc #COLOR_FIRST
-  jmp @scale
-@salvage:
-  sta exp_ui_ptr
-  tya
-  sec
-  sbc #SALVAGE_FIRST
   jmp @scale
 :
   cpy #SWEEP_FIRST

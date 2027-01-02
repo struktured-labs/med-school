@@ -18,10 +18,10 @@ def distinct_layouts():
 
     for record in puzzle_records().values():
         check(record['cells'])
-    for pack in ("field", "late", "pinch", "fork", "split", "high", "door", "echo", "fuse", "anchor", "cross", "flank", "order", "tempo", "angles", "decoy", "finish", "height", "three", "flip", "span", "turn", "triage", "sweep", "salvage", "lastcolor", "axis", "gravity", "relay"):
+    for pack in ("field", "late", "pinch", "fork", "split", "high", "door", "echo", "fuse", "anchor", "cross", "flank", "order", "tempo", "angles", "decoy", "finish", "height", "three", "flip", "span", "turn", "triage", "sweep", "salvage", "lastcolor", "axis", "gravity", "relay", "tandem"):
         for record in json.loads(Path(f"test/{pack}_cases.json").read_text()):
             check(enumerate(record["board"]))
-    assert len(layouts) == 774
+    assert len(layouts) == 792
 
 
 def cold_attempt(mode, count):
@@ -43,7 +43,7 @@ def cold_attempt(mode, count):
     verify_slot(r,base)
     original = bytearray(read_sram(r,base,0xc00))
     r = picker(read_sram(r,0x6000,0x1800))
-    for key in [BTN_LEFT]*(32-count//18)+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
+    for key in [BTN_LEFT]*(33-count//18)+[BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(key,gap=15)
     assert f"#{252+count} (-)".encode() in nt(r,NT0), (mode,count,nt(r,NT0)[448:480],r.ram(0x7813,4))
     seen = set()
@@ -105,7 +105,7 @@ def search_then_start(mode):
     r = picker()
     if mode:
         r.press(BTN_START,gap=16)
-    for _ in range(31):
+    for _ in range(32):
         r.press(BTN_LEFT,gap=12)
     base = active_slot_base(r)
     assert b"#253 (-)" in nt(r,NT0)
@@ -130,13 +130,13 @@ def search_then_start(mode):
 
 
 def wrap_with_clock(mode):
-    # The last eligible grade is the one already selected. Scanning all 522
+    # The last eligible grade is the one already selected. Scanning all 540
     # grades and formatting a long time must leave the next frame's pad live.
     from catalog import fixture, cross_cells
-    r = picker(fixture(774))
+    r = picker(fixture(792))
     if mode:
         r.press(BTN_START,gap=18)
-    for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,
+    for key in (BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_LEFT,BTN_DOWN,BTN_LEFT,BTN_DOWN,
                 BTN_LEFT,BTN_LEFT):
         r.press(key,gap=10)
     assert b"#449 " in nt(r,NT0)
@@ -156,11 +156,10 @@ def wrap_with_clock(mode):
     write_sram(r,0x7d40+256*r.nes[0x7801],bytes([0x55])*18)
     write_sram(r,0x7d00+256*r.nes[0x7801],bytes([0x55])*18)
     write_sram(r,0x7850+88*r.nes[0x7801],bytes([0x55])*18)
-    write_sram(r,0x6c10+1528*r.nes[0x7801],bytes([0x55])*18)
-    write_sram(r,0x6c10+90+1528*r.nes[0x7801],bytes([0x55])*18)
-    write_sram(r,0x6c10+180+1528*r.nes[0x7801],bytes([0x55])*18)
-    write_sram(r,0x6c10+270+1528*r.nes[0x7801],bytes([0x55])*18)
-    write_sram(r,0x6c10+360+1528*r.nes[0x7801],bytes([0x55])*18)
+    from catalog import TOTAL
+    journal = 0x6c10+1528*r.nes[0x7801]
+    for offset in range(0, 5*(TOTAL-684), 90):
+        write_sram(r, journal+offset, bytes([0x55])*18)
     value = (12<<16) + 59999 + 512
     for off,mask,n,shift in cross_cells(mode,16):
         a = base+off
@@ -170,6 +169,37 @@ def wrap_with_clock(mode):
     wait_pair(r)
     assert r.ram(0x7813,4) == [16,2,196,4]
     assert r.ram(0x400,128) == json.loads(Path('test/cross_cases.json').read_text())[16]['board']
+
+
+def journal_edges(mode):
+    # Only one eligible mark in the active generation. A wrong pointer
+    # or off-by-one at a grade/clock boundary picks a different case.
+    from catalog import TOTAL, fixture
+    r = picker(fixture(TOTAL))
+    if mode:
+        r.press(BTN_START, gap=18)
+    for _ in range(3+(TOTAL-685)//18):
+        r.press(BTN_LEFT, gap=12)
+    assert b"#685 " in nt(r, NT0)
+    for side in (0,1):
+        r.w(0x7801, side)
+        journal = 0x6c10+1528*side
+        for offset in range(0, 5*(TOTAL-684), 90):
+            write_sram(r, journal+offset, bytes([0x55])*18)
+        start = r.nes.save()
+        for first in range(685, TOTAL+1, 18):
+            for j in (0, 17):
+                for mark, buttons in ((0, BTN_SEL), (4, BTN_SEL|BTN_DOWN)):
+                    if first+j == 685:
+                        continue  # both shortcuts start after the current case
+                    r.nes.load(start)
+                    pos = journal+5*(first-685)+j
+                    r.w(pos, 0x55 ^ ((5^mark) << (4*mode)))
+                    r.press(buttons, gap=10)
+                    assert f"#{first+j} ".encode() in nt(r, NT0), (
+                        mode, side, first+j, buttons, nt(r, NT0)[448:480])
+        r.nes.load(start)
+    print("PASS journal boundary searches", mode)
 
 
 def records_across_boundary():
@@ -204,7 +234,7 @@ def records_across_boundary():
         r.press(key,gap=20)
     for n in (270,450):
         card = nt(r,NT0)
-        assert f"SOLVED: {n}/774".encode() in card[768:800], card[768:800]
+        assert f"SOLVED: {n}/792".encode() in card[768:800], card[768:800]
         assert b"\xff "+str(n).encode() in card[832:864], card[832:864]
         assert f"PB {n}".encode() in card[864:896], card[864:896]
         assert read_sram(r,0x6000,0x1800) == saved
@@ -217,6 +247,7 @@ if __name__ == '__main__':
     for mode in (0,1):
         search_then_start(mode)
         wrap_with_clock(mode)
+        journal_edges(mode)
         for count in (36,54,72,90,108,126,144,162,180,198):
             cold_attempt(mode,count)
-    print('PASS 774 unique layouts, power cuts, last case, wrap and independent attempts')
+    print('PASS 792 unique layouts, power cuts, last case, wrap and independent attempts')

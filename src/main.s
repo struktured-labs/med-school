@@ -2643,12 +2643,8 @@ hud_1p:
 ; The solo HUD already uploads two nine-tile message rows every frame.
 ; During a preset use those same slots for the budget and live objective.
 .segment "BANK0"
-solo_rank:
-  ldx #SOLO_RANK_VECTOR
-  jmp bank_call
-
 .pushseg
-.segment "BANK2"
+.segment "BANK4"
 solo_rank_card:
   lda mtimer+1
   bne @normal
@@ -2823,7 +2819,9 @@ solo_clear_status:
   lda P1::state
   cmp #ST_WIN
   bcc :+
-  jmp solo_rank
+  ldy #4
+  ldx #SOLO_RANK_VECTOR
+  jmp bank_call_y
 :
   cmp #ST_FALL
   bne @check
@@ -2841,13 +2839,14 @@ solo_clear_status:
 @check:
   lda P1::lines
   beq @done
+  ldy #4
   ldx #SOLO_LINE_VECTOR
-  jmp bank_call
+  jmp bank_call_y
 @done:
   rts
 
 .pushseg
-.segment "BANK2"
+.segment "BANK4"
 ; The initial flash can upload the whole bottle instead of the HUD.
 ; Give the new score two more ticks before borrowing its transfer.
 solo_live_best:
@@ -2862,7 +2861,11 @@ solo_live_best:
   cmp #CLEAR_FRAMES-3
   bne @return
   ldy #SV_1P_BOARD+2
-  jsr b2_profile_byte
+  ; solo_target arms this comparison only for a readable record.
+  lda #0
+  sta exp_ui_ptr
+  lda sram_slot_ptr+1
+  sta exp_ui_ptr+1
   ldx #2
 @compare:
   lda P1::score,x

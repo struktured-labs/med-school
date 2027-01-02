@@ -392,19 +392,24 @@ puz_last:
   cpx #RELAY_MARK-1
   bne @ordinary
 @extra:
-  txa
+  cpx #RELAY_MARK-1
+  lda #PUZ_PLUS
+  adc #0
   pha
   ldy #SV_LAST_PUZZLE
   jsr b2_profile_byte
-  ldx #PUZ_PLUS
+  tay
+  pla
+  pha
+  tax
+  tya
   jsr plus_decode
   tax
   dex
   pla
-  ldy #PUZ_PLUS
-  cmp #RELAY_MARK-1
-  bne :+
-  iny
+  tay
+  cpy #PUZ_RELAY
+  bcc :+
   cpx #RELAY_FIRST
   bcc @invalid
 :
@@ -694,8 +699,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -719,6 +724,7 @@ puz_label:
 @axis: .byte "RIGHT ANGLE ",0
 @gravity: .byte "SECOND WAVE ",0
 @relay: .byte "CHAIN TIMING",0
+@tandem: .byte "TWIN FINISH ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1525,12 +1531,19 @@ puz_scan_extension:
   ; still need the blank view for cases outside their saved range.
   lda sram_active_version
   cmp #10
-  bcc :+
+  bcc @legacy
+  cpy #SALVAGE_FIRST
+  bcc @earlier
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc @earlier
+  jmp puz_scan_journal
+@earlier:
   jsr ext_active
-  jmp :++
-:
+  jmp @bound
+@legacy:
   jsr packed_active
-:
+@bound:
   ; Compare just the next boundary while scanning. The original
   ; expansion stays contiguous all the way to the end of its page.
   ldx #FIELD_COUNT
@@ -1648,6 +1661,52 @@ puz_scan_highBetter:
   improve $70, GR_S*16
 .delmacro improve
 .delmacro clip_block
+; Jump straight to the journal's grade bytes during a full wrap.
+; Indexed addresses are biased by the first local case in each file.
+; Each file has one entry per generation. Older saves still use the
+; blank view below and never read the reserved journal space.
+puz_scan_journal:
+  lda scan_journal_file-SALVAGE_FIRST,y
+  ldx exp_puz_cat
+  cpx #PUZ_RELAY
+  bcc :+
+  adc #2*(RELAY_COUNT/FIELD_SET)-1
+:
+  ora sram_active
+  tax
+  lda scan_journal_lo,x
+  sta exp_ui_ptr
+  lda scan_journal_hi,x
+  sta exp_ui_ptr+1
+  lda scan_journal_end,x
+  tax
+  jmp puz_scan_boundarySet
+scan_journal_file:
+  .repeat 4*FIELD_SET, i
+    .byte 2*(i/FIELD_SET)
+  .endrepeat
+.macro journal_rows part
+  .local base
+  .repeat 4+RELAY_COUNT/FIELD_SET, i
+    .if i < 4
+      base .set SALVAGE_FIRST+i*FIELD_SET
+    .else
+      base .set RELAY_FIRST+(i-4)*FIELD_SET
+    .endif
+    .if part = 2
+      .byte base+FIELD_SET, base+FIELD_SET
+    .elseif part = 1
+      .byte >(SV10_FIRST+90*i-base), >(SV10_SECOND+90*i-base)
+    .else
+      .byte <(SV10_FIRST+90*i-base), <(SV10_SECOND+90*i-base)
+    .endif
+  .endrepeat
+.endmacro
+scan_journal_lo: journal_rows 0
+scan_journal_hi: journal_rows 1
+scan_journal_end: journal_rows 2
+.delmacro journal_rows
+
 .delmacro next_ext
 puz_scan_end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 

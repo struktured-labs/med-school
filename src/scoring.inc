@@ -123,6 +123,10 @@ saved_case:
   ldx exp_puz_cat
   cpx #PUZ_PLUS
   bcc @done
+  beq :+
+  sbc #RELAY_FIRST
+  rts
+:
   cmp #MORE_FIRST+1
   bcs reverse_files
   adc #PLUS_BIAS-54
@@ -132,6 +136,10 @@ saved_case:
 plus_decode:
   cpx #PUZ_PLUS
   bcc @done
+  beq :+
+  adc #RELAY_FIRST-1
+  rts
+:
   cmp #199
   bcc :+
   sbc #PLUS_BIAS-54
@@ -268,6 +276,7 @@ skip:
   inc exp_puz_cat
   ldy #RELAY_FIRST
   ldx #0
+  count_marks GRAVITY_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0
