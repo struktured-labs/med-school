@@ -492,6 +492,9 @@ def check_vs_cpu_wins():
             assert page[397:403] == b"VS CPU" and page[430:434] == b"WINS"
             assert page[462:466] == b" 01 " and page[987:989] == b"\x55\x55"
             assert page[875:885] == KEY_START+b":MENU"
+        elif point == 2:
+            assert page[398:402] == b" 1P " and page[429:434] == b"MATCH"
+            assert page[461:466] == b"POINT" and page[987:989] == b"\x55\x55"
         else:
             assert page[987:989] == b"\x99\x66"
         if point < 3:

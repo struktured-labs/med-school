@@ -425,6 +425,8 @@ def check_decider():
             cue = (b"FIRST TO 3" if i < 2 else
                    b"LAST ROUND" if i == 4 else f"{leader}P CAN WIN".encode())
             assert game.r("round_no") == i+1
+            assert nt(game,NT0)[987:989] == b"\x99\x66"
+            assert nt(game,NT0)[429:434] not in (b"MATCH", b"FINAL")
             assert nt(game, NT0)[27*32+11:27*32+21] == cue, (leader, i, nt(game, NT0)[27*32+11:27*32+21])
             if i >= 2:
                 pause(game)
@@ -436,6 +438,13 @@ def check_decider():
             game.w(game.L[f"P{winner}::state"], 5)
             game.step(0, 10)
             assert nt(game, NT0)[27*32+11:27*32+21] == (KEY_START + b":MENU" if i == 4 or mode == 3 else KEY_START + b":NEXT")
+            page = nt(game, NT0)
+            card = (page[398:402],page[429:434],page[461:466])
+            if i in (1,2):
+                assert card == (f" {leader}P ".encode(),b"MATCH",b"POINT"), (i,card)
+            elif i == 3:
+                assert card == (b"2-2 ",b"FINAL",b"ROUND"), card
+            assert page[987:989] == (b"\x55\x55" if 1 <= i <= 3 else b"\x99\x66")
             if mode == 3:
                 game.step(0, 230)
             else:

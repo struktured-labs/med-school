@@ -3688,6 +3688,43 @@ vs_footer:
   iny
   cpy #14
   bne @cue
+  lda mstate
+  cmp #1
+  bne @match
+  ; The round winner need not be the leader. A comeback from
+  ; 0-2 still leaves the other player one round from victory.
+  lda P1::wins
+  cmp #WIN_TARGET-1
+  bcc @second
+  lda P2::wins
+  cmp #WIN_TARGET-1
+  bcs @tied
+  ldy #'1'
+  bne @point
+@second:
+  lda P2::wins
+  cmp #WIN_TARGET-1
+  bcc @none
+  ldy #'2'
+@point:
+  ldx #28
+:
+  lda @lead,x
+  sta hudbuf+53,x
+  dex
+  bpl :-
+  sty hudbuf+57
+  rts
+@tied:
+  ldx #28
+:
+  lda @final,x
+  sta hudbuf+53,x
+  dex
+  bpl :-
+@none:
+  rts
+@match:
   ; A human victory commits before the banners land. Use the saved
   ; total here, including at the cap. Do not borrow the trophy rows.
   lda game_mode
@@ -3737,7 +3774,18 @@ vs_footer:
   sta hudbuf+74
 @done:
   rts
+@lead:
+  .byte 4,$21,$8E," 1P "
+  .byte 5,$21,$AD,"MATCH"
+  .byte 5,$21,$CD,"POINT"
+  .byte 2,$23,$DB,$55,$55,0
+@final:
+  .byte 4,$21,$8E,"2-2 "
+  .byte 5,$21,$AD,"FINAL"
+  .byte 5,$21,$CD,"ROUND"
+  .byte 2,$23,$DB,$55,$55,0
 @career:
+  .assert @final-@lead = 29 .and @career-@final = 29, error, "round break badges"
   .byte 6,$21,$8D,"VS CPU"
   .byte 4,$21,$AE,"WINS"
   .byte 4,$21,$CE,"    "
