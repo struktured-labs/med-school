@@ -12,13 +12,6 @@ from catalog import anchor_cells, cross_cells
 from mmc1_sram import read_sram, write_sram
 
 HARNESS = """
-.segment "CODE"
-capacity_reset:
-  sei
-  cld
-  ldx #$ff
-  txs
-  jsr mmc1_init
   lda #2
   jsr mmc1_set_bank
   jmp capacity_loop
@@ -62,8 +55,8 @@ def fixture(tmp):
     # Reuse the lesson-length table in this test-only cartridge. No
     # lesson loads here. Keep the driver within those 85 bytes so the
     # production storage routines retain their original addresses.
-    main = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
-                                                  ".word nmi, capacity_reset, irq")
+    from extended_sram import driver_startup
+    main = Path("src/main.s").read_text()
     field = Path("src/field_data.inc").read_text()
     table = 'field_times:\n  .repeat 702, i\n    .word 101+i, 601+i\n  .endrepeat\n'
     field = field[:field.index("field_times:")] + table + field[field.index('.segment',field.index("field_times:")):]
@@ -76,7 +69,7 @@ def fixture(tmp):
               ".res TRN_LESSONS-(*-trn_length), 0\n" + boards[end:])
     training = Path("src/training.inc").read_text().replace('.include "lesson_boards.inc"', boards)
     source = source.replace('.include "training.inc"', training)
-    (tmp/"test.s").write_text(source+reset)
+    (tmp/"test.s").write_text(driver_startup(source, reset))
     subprocess.run(["ca65","-g","-I","src","-I",".","-D","PASTEL=0","-D","AUDIO=1",
                     tmp/"test.s","-o",tmp/"test.o"],check=True)
     subprocess.run(["ld65","-C","src/mmc1.cfg",tmp/"test.o","build/audio.o",

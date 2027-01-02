@@ -2504,7 +2504,11 @@ compose_frame:
   lda #192
   jsr next_sprite
   jsr hud_1p
-  lda #208                 ; upper right, beside the next-capsule preview
+  lda #208                 ; beside the next-capsule preview
+  bit oam+16
+  bpl :+
+  lda #216                 ; make room for the solo destination
+:
   sta tmp2
   ldx #47              ; even a seven-pixel victory hop stays below NEXT
   ldy #0
@@ -2655,6 +2659,11 @@ hud_1p:
 ; Cache the settled board once, beyond the solo list terminator.
 ; Only the first result frame sees a zero round timer.
 solo_rank_card:
+  ; The next stage deals a fresh queue. Retire both halves of the
+  ; old preview immediately, including on the first result frame.
+  lda #$FF
+  sta oam+16
+  sta oam+20
   lda P1::state
   cmp #ST_WIN
   bne @result
@@ -2683,11 +2692,14 @@ solo_rank_card:
 @all: .byte "ALL CLEAR"
 solo_result_rows:
   lda mtimer+1
-  bne @normal
+  bne @stop
   lda mtimer
-  beq @normal
-  cmp #8
-  bcs @normal
+  beq @stop
+  cmp #9
+  bcc :+
+@stop:
+  rts
+:
   lda #$21
   sta hudbuf+17
   lda #$22
@@ -2698,8 +2710,12 @@ solo_result_rows:
   sta hudbuf+18
   sta hudbuf+41
   lda mtimer
-  cmp #7
+  cmp #8
   beq @normal
+  cmp #7
+  bne :+
+  jmp solo_destination
+:
   cmp #5
   bcc :+
   jmp solo_clock_row
@@ -2920,7 +2936,7 @@ solo_peak_row:
 @text: .byte "  X CHAIN"
 ; Replace the two logo rows with elapsed active stage time. Borrow
 ; the SCORE digits command for two ticks, leaving the score visible.
-; Restore its destination on tick seven. No additional VBlank writes.
+; Restore its destination on tick eight. No additional VBlank writes.
 solo_clock_row:
   ldx #$23
   stx hudbuf+17
@@ -3004,6 +3020,48 @@ solo_clock_row:
   rts
 @title: .byte $6D," TIME ",$6E
 @cap:   .byte $6D,"99:59",$3B,$6E
+; On tick seven, borrow SCORE once more for the row under NEXT.
+; Use the same level cap and graduation boundary as lv20_advance.
+solo_destination:
+  lda attract
+  bne @return
+  lda #$20
+  sta hudbuf+17
+  lda #$D6
+  sta hudbuf+18
+  ldx #0
+  lda P1::state
+  cmp #ST_WIN
+  bne @copy
+  ldx #8
+  lda P1::level
+  cmp #20
+  beq @copy
+  ldx #16
+@copy:
+  ldy #0
+:
+  lda @rows,x
+  sta hudbuf+19,y
+  inx
+  iny
+  cpy #8
+  bne :-
+  cpx #24
+  bne @return
+  lda P1::level
+  cmp #99
+  bcs :+
+  adc #1
+:
+  jsr two_digits
+  stx hudbuf+22
+  sta hudbuf+23
+@return:
+  rts
+@rows: .byte $6D,"MENU  ",$6E
+       .byte $6D,"GRAD  ",$6E
+       .byte $6D,"LV00  ",$6E
 solo_grade_label: .byte " GRADE   "
 solo_rank_label:  .byte " RANK  - "
 

@@ -246,6 +246,52 @@ def check_stage_drops():
     print("PASS solo stage drops through 490+, final lock and next stage reset")
 
 
+def check_solo_destination():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,42)
+    def preview():
+        return r.nes[0x210], r.nes[0x214]
+    assert max(preview()) < 70
+    base = r.nes.save()
+    for level, dest in ((1,b"LV02"), (19,b"LV20"), (20,b"GRAD"),
+                        (21,b"LV22"), (98,b"LV99"), (99,b"LV99"), (None,b"MENU")):
+        r.nes.load(base)
+        if level is None:
+            r.w(0x403,7)
+            r.w(r.L["P1::state"],0)
+        else:
+            r.w(r.L["P1::level"],level)
+            setup_combo(r,1,4,finish=True)
+        for _ in range(400):
+            r.step(BTN_DOWN)
+            if r.r("P1::state") in (5,6):
+                break
+        assert r.r("P1::state")== (6 if level is None else 5)
+        # Saving can span frames before the first result upload.
+        for _ in range(40):
+            if r.r("mstate") and r.r("mtimer"):
+                break
+            r.step(0)
+        assert r.r("mtimer")==1
+        assert preview()==(255,255)
+        r.step(0,30)
+        page = nt(r,NT0)
+        assert page[214:222] == b"m"+dest+b"  n", (level, page[214:222])
+        assert preview()==(255,255)
+        r.press(BTN_START,gap=48)
+        if level is None:
+            assert r.r("mode")==1
+        elif level==20:
+            assert r.nes[0x7840]==1
+        else:
+            assert r.r("P1::level")==int(dest[-2:])
+            assert nt(r,NT0)[215:219]==b"    "
+            assert max(preview()) < 70
+    print("PASS solo NEXT retires both halves and predicts each START destination")
+
+
 def check_stage_clock():
     from pause_commentary import nt, NT0, pause
     def elapsed(r):
@@ -702,6 +748,7 @@ def main():
     check_stage_drops()
     check_empty_bottle()
     check_peak_chain()
+    check_solo_destination()
     check_stage_clock()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)

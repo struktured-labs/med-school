@@ -1312,6 +1312,9 @@ It stays blank until you have a record. A zero-point loss leaves BEST visible.
 On a clear or top-out, TIME in the lower right shows minutes and whole
 seconds spent on this stage, including cascades. Pauses stop the clock.
 The display caps at 99:59+ and resets on the next deal.
+At the result, NEXT shows where START takes you. LV gives the next
+level, GRAD marks graduation after level 20 and MENU follows a top-out.
+The next stage deals a fresh queue.
 Clearing every germ wins the stage. If no capsule halves remain either,
 ALL CLEAR replaces CLEAR! without changing the points or grade.
 A chain of two or more waves in one drop earns a line under the result.

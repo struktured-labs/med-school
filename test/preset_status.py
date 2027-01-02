@@ -619,7 +619,11 @@ def check_solo_clears():
             r.step(BTN_DOWN if r.r("P1::pidx") == 2 else 0)
             # NEXT occupies rows 32..39, even during the victory bounce.
             x, y = r.nes[0x243], r.nes[0x240]+1
-            assert 208 <= x <= 216 and 40 <= y <= 56, (x,y)
+            # A finished stage swaps the two-tile preview for a four-tile
+            # destination. Both poses must clear that label and the border.
+            origin = 216 if r.nes[0x210] == 255 else 208
+            assert {x, r.nes[0x247]} == {origin, origin+8}, (tick,x,origin)
+            assert 40 <= y <= 56, (x,y)
             tops.add(y)
             page = nt(r, NT0)
             label = page[641:650], page[705:714]

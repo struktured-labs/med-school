@@ -2,9 +2,9 @@
 from pathlib import Path
 import tempfile
 from random import Random
-from extended_sram import driver, HARNESS, write_sram, read_sram
+from extended_sram import driver, write_sram, read_sram
 from recovery import N, boot, block, private, record
-code=HARNESS.split('  lda #4')[0]+'''
+code='''
   lda #4
   jsr mmc1_set_bank
   jmp probe_loop

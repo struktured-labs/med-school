@@ -12,13 +12,6 @@ from extended_sram import command, driver
 # exchanges two legal-position masks and four orientation masks with
 # the host. No save image or external ROM is involved.
 HARNESS = """
-.segment "CODE"
-extension_reset:
-  sei
-  cld
-  ldx #$ff
-  txs
-  jsr mmc1_init
   lda #3
   jsr mmc1_set_bank
   jmp pose_loop

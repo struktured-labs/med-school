@@ -10,13 +10,6 @@ from mmc1_sram import SLOT_A, SLOT_B, SLOT_SIZE, read_sram, write_sram
 # A test reset vector calls the shipping driver. Stop before committing so
 # the host can simulate a power cut and fill the extension with records.
 HARNESS = """
-.segment "CODE"
-extension_reset:
-  sei
-  cld
-  ldx #$ff
-  txs
-  jsr mmc1_init
   lda #4
   jsr mmc1_set_bank
   jmp extension_boot
@@ -100,10 +93,23 @@ SLOTS = SLOT_A, SLOT_B
 EXT = 0x7900, 0x7b00
 
 
+def driver_startup(source, stub):
+    """Replace the first VBlank wait with an equal-size test entry.
+
+    The real reset path sets the stack, disables interrupts and initializes
+    MMC1. The headless drivers never enable rendering or return to reset.
+    Keep the production fixed-bank routines at their original addresses.
+    """
+    wait = "  bit PPUSTATUS\n@v1: bit PPUSTATUS\n  bpl @v1"
+    assert source.count(wait) == 1
+    entry = 'driver_entry:\n' + stub + '\n.assert *-driver_entry = 8, error, "driver entry size"'
+    return source.replace(wait, entry)
+
+
 def driver(tmp, harness=HARNESS):
-    src = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
-                                                 ".word nmi, extension_reset, irq")
-    (tmp/"driver.s").write_text(src+harness)
+    stub, body = harness.split('.segment', 1)
+    src = driver_startup(Path("src/main.s").read_text(), stub)
+    (tmp/"driver.s").write_text(src+'.segment'+body)
     subprocess.run(["ca65","-g","-I","src","-I",".","-D","PASTEL=0","-D","AUDIO=1",
                     tmp/"driver.s","-o",tmp/"driver.o"],check=True)
     subprocess.run(["ld65","-C","src/mmc1.cfg",tmp/"driver.o","build/audio.o",
