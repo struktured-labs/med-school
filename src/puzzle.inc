@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (720 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (738 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -171,7 +171,7 @@ puz_grade_at_y:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bcc puz_classic_grade
-  cpy #PACK_START
+  jsr packed_case
   bcc :+
   jmp packed_grade
 :
@@ -679,8 +679,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -701,6 +701,7 @@ puz_label:
 @sweep: .byte "BIG FINISH  ",0
 @salvage: .byte "SPARE PARTS ",0
 @color: .byte "LAST COLOR  ",0
+@axis: .byte "RIGHT ANGLE ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1500,13 +1501,25 @@ puz_search_run:
 ; Resolve the active slot once, including the blank view for legacy
 ; saves. A full wrap with a long best time must leave the next tap live.
 @extension:
+  ; A v10 profile has every extension grade block. Older profiles
+  ; still need the blank view for cases outside their saved range.
+  lda sram_active_version
+  cmp #10
+  bcc :+
+  jsr ext_active
+  jmp :++
+:
   jsr packed_active
+:
   ; Compare just the next boundary while scanning. The original
   ; expansion stays contiguous all the way to the end of its page.
   ldx #FIELD_COUNT
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #AXIS_FIRST
+  bcs @boundarySet
+  ldx #AXIS_FIRST
   cpy #COLOR_FIRST
   bcs @boundarySet
   ldx #COLOR_FIRST

@@ -22,9 +22,9 @@ def check(bot, mode):
     r.w(base+0x1a,9*mode)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     r = picker(profile(r))
-    for key in [BTN_LEFT]*12+[BTN_DOWN,BTN_LEFT]:
+    for key in [BTN_LEFT]*13+[BTN_DOWN,BTN_LEFT]:
         r.press(key,gap=14)
-    assert b"#553 (-)" in nt(r,NT0) and b"552/720" in nt(r,NT0)
+    assert b"#553 (-)" in nt(r,NT0) and b"552/738" in nt(r,NT0)
     assert b"PB " not in nt(r,NT0)[512:544]
     expected = bytearray(read_sram(r,base,3072))
     ext = read_sram(r,0x7900+512*r.nes[0x7801],512)
@@ -64,12 +64,12 @@ def check(bot, mode):
     verify_slot(cold,slot,version=2)
     assert read_sram(cold,slot+16,3056)==expected[16:]
     assert read_sram(cold,0x7900+512*cold.nes[0x7801],512)==ext
-    assert b"553/720" in nt(cold,NT0)
+    assert b"553/738" in nt(cold,NT0)
     assert f"PB {ticks/60:06.2f}S".encode() in nt(cold,NT0)
     r.w(base+addr+1,r.nes[base+addr+1]^1)
     fallback = picker(profile(r))
     assert active_slot_base(fallback)!=base
-    assert b"#553 (!)" in nt(fallback,NT0) and b"552/720" in nt(fallback,NT0)
+    assert b"#553 (!)" in nt(fallback,NT0) and b"552/738" in nt(fallback,NT0)
     print("PASS tail upgrade, power cuts, full profile, solve and fallback",mode)
 
 

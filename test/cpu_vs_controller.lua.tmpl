@@ -13,7 +13,17 @@ local P1 = {state=__P1STATE__, px=__P1PX__, po=__P1PO__, pidx=__P1PIDX__, cur_a=
 local log = io.open(OUT..TAG..".log","w")
 local function W(s) log:write(s.."\n"); log:flush() end
 local pad1, pad2 = {}, {}
-local function adv(n) for i=1,n do joypad.set(1, pad1); joypad.set(2, pad2); emu.frameadvance() end end
+-- FCEUX merges unspecified keys with host input, even under Xvfb.
+-- Release unused buttons explicitly on both ports, including idle frames.
+local function drive()
+  for port, pad in ipairs({pad1, pad2}) do
+    joypad.set(port, {A=not not pad.A, B=not not pad.B,
+      start=not not pad.start, select=not not pad.select,
+      up=not not pad.up, down=not not pad.down,
+      left=not not pad.left, right=not not pad.right})
+  end
+end
+local function adv(n) for i=1,n do drive(); emu.frameadvance() end end
 local function tap(btn) pad1 = {[btn]=true}; adv(2); pad1 = {}; adv(6) end
 
 -- P1 scripted human: enumerate straight drops on its own board, prefer clears, then execute with pad presses.
@@ -128,7 +138,7 @@ local rounds = 0
 local p2_down_total = 0
 while f < FRAMES do
   p1_control()
-  joypad.set(1, pad1); joypad.set(2, pad2)
+  drive()
   emu.frameadvance()
   f = f + 1
   if rb(MODE) ~= 2 then W("left game mode="..rb(MODE).." f="..f); break end

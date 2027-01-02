@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False, span=False, turn=False, triage=False, sweep=False, salvage=False, lastcolor=False):
+def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False, span=False, turn=False, triage=False, sweep=False, salvage=False, lastcolor=False, axis=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -110,17 +110,19 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
     def shared_ticks(slot,start):
         return sum((v>>7)<<(15-k) for k,v in enumerate(slot[start:start+16]))-512
 
-    if turn or triage or sweep or salvage or lastcolor:
+    if turn or triage or sweep or salvage or lastcolor or axis:
         # First STILL wins on the last file of one release, then the
         # first new file. Reload the battery between the two builds.
         moves = {613: ((7,7,7,2),(6,8,2)), 631: ((0,7,2),(8,6,6,6,2)),
                  649: ((6,2),(0,7,2)), 667: ((0,7,2),(8,6,6,6,2)),
-                 685: ((7,2),(0,7,2)), 703: ((2,),(8,7,7,2))}
+                 685: ((7,2),(0,7,2)), 703: ((2,),(8,7,7,2)),
+                 721: ((6,6,6,2),(0,6,2))}
         # Version, first grade, first STILL clock, permanent bookmark.
         layout = {613:(6,128,182,127), 631:(7,128,182,109),
                   649:(8,128,166,91), 667:(9,384,438,73),
-                  685:(10,472,526,55), 703:(10,562,616,37)}
-        first = next(n for n,selected in zip(layout,(turn,triage,sweep,salvage,lastcolor)) if selected)
+                  685:(10,472,526,55), 703:(10,562,616,37),
+                  721:(10,652,706,19)}
+        first = next(n for n,selected in zip(layout,(turn,triage,sweep,salvage,lastcolor,axis)) if selected)
         previous,prior_grade,prior_clock,_ = layout[first]
         version,grade,clock,bookmark = layout[first+18]
         def solve(number):
@@ -149,7 +151,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             saved,slot,extra=flip_slot(data,version)
             second=int.from_bytes(extra[clock:clock+2],"big")-512
             assert 0<second==elapsed() and extra[grade]==0x50,(second,elapsed())
-            if lastcolor:
+            if lastcolor or axis:
                 assert extra[:grade] == more[:grade]
             elif salvage:
                 assert extra[:472] == more
@@ -313,12 +315,20 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         core.retro_unload_game()
         data, buf = boot(new, final)
         assert snapshot(data)[1] == both
+        def open_file(first):
+            # Start at case 1, passing Daily and Random on the way back.
+            frames = Path(__file__).resolve().parents[1] / "src/field_frames.txt"
+            total = 252 + len(frames.read_text().splitlines())
+            assert (first - 1) % 18 == 0 and first <= total
+            for _ in range(3 + (total - first) // 18):
+                tap(6)
+            tap(8)
+
         if height:
             assert extended and not (wide or packed)
             # Enter 559 from a v2 file with both first-case times.
             tap(3)
-            for key in [6]*11+[8]:
-                tap(key)
+            open_file(559)
             run(50)
             extra = bytearray(128)
             extra[54] = 1
@@ -345,8 +355,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
         if wide:
             # Case 451, normal save upgraded by the actual STILL bookmark.
             tap(3)
-            for key in [6]*17+[8]:
-                tap(key)
+            open_file(451)
             run(50)
             expected = bytearray(512)
             expected[306] = 1
@@ -378,8 +387,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             # From case 1, go to STILL and open Forked Path 307. Keep the
             # inputs slow enough to be ordinary taps on a physical pad.
             tap(3)
-            for key in [6]*25+[8]:
-                tap(key)
+            open_file(307)
             run(42)
             for key in [7]*3+[2]:
                 tap(key)
@@ -431,4 +439,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:],
               extended="--extended" in sys.argv[4:], wide="--wide" in sys.argv[4:],
-              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:], span="--span" in sys.argv[4:], turn="--turn" in sys.argv[4:], triage="--triage" in sys.argv[4:], lastcolor="--lastcolor" in sys.argv[4:], salvage="--salvage" in sys.argv[4:], sweep="--sweep" in sys.argv[4:])
+              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:], span="--span" in sys.argv[4:], turn="--turn" in sys.argv[4:], triage="--triage" in sys.argv[4:], axis="--axis" in sys.argv[4:], lastcolor="--lastcolor" in sys.argv[4:], salvage="--salvage" in sys.argv[4:], sweep="--sweep" in sys.argv[4:])

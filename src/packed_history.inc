@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert COLOR_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert AXIS_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -81,7 +81,10 @@ packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
   bcc @original
+  cmp #PUZ_PLUS
+  bcs @done
   cpy #PACK_START
+@done:
   rts
 @original:
   clc
@@ -115,6 +118,13 @@ ext_grade_ptr:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr salvage_slot
+  cpy #AXIS_FIRST
+  bcc @color
+  adc #10*FIELD_SET-1
+  sec
+  sbc #AXIS_FIRST
+  jmp @grade
+@color:
   cpy #COLOR_FIRST
   bcc @first
   adc #5*FIELD_SET-1
@@ -998,10 +1008,21 @@ sweep_slot:
   rts
 ext_clock:
   jsr more_slot
-  bcc @old
+  bcs :+
+  jmp @old
+:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr salvage_slot
+  cpy #AXIS_FIRST
+  bcc @color
+  adc #10*FIELD_SET-1
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #AXIS_FIRST
+  jmp @scale
+@color:
   cpy #COLOR_FIRST
   bcc @salvage
   adc #5*FIELD_SET-1
