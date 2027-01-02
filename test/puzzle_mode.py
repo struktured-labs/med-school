@@ -1593,6 +1593,8 @@ def main():
     r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 18 and 234 <= r.nes[0x7815] < 252
     r.press(BTN_RIGHT,gap=10)
+    assert r.nes[0x7813] == 19 and 162 <= r.nes[0x7815] < 180
+    r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 19 and 180 <= r.nes[0x7815] < 198
     r.press(BTN_RIGHT,gap=10)
     assert r.nes[0x7813] == 19 and 198 <= r.nes[0x7815] < 216

@@ -105,6 +105,7 @@ def verify():
     assert len(cases) == 792
     cases += json.loads(Path("test/space_cases.json").read_text())
     cases += json.loads(Path("test/bridge_cases.json").read_text())
+    cases += json.loads(Path("test/revisit_cases.json").read_text())
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -184,7 +185,26 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 810:
+        if i >= 828:
+            # A vertical pair uses one column. Count a repeat only
+            # when two separate drops touch the same column.
+            def returns(route):
+                played = set()
+                for pose in route:
+                    columns = {x for x,y in gp.capsule_cells(*pose)}
+                    if played & columns:
+                        return True
+                    played.update(columns)
+                return False
+
+            coach = case["route"]
+            assert sum(map(bool,b)) >= 49 and returns(coach)
+            assert any(r[0][0] != coach[0][0] and not returns(r) for r in wins), i
+            if len(q) > 2:
+                assert any(chain for chain,_ in approaches)
+                assert any(gp.lock_capsule(b,q[0],*p)[1]
+                           for p in legal - {r[0] for r in wins})
+        elif i >= 810:
             # Compare support under the horizontal pair before any
             # clears. The second opening must sit flush on both cells.
             def supports(route):
