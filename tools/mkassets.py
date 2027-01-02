@@ -878,9 +878,18 @@ for slot in range(3):
     for x in (14, 16):
         y = 1 + slot * 2
         vs.tile(x, y, 0xB8); vs.tile(x + 1, y, 0xB9); vs.tile(x, y + 1, 0xBA); vs.tile(x + 1, y + 1, 0xBB)
-vs.region(10, 28, 21, 29, 1)
-box(vs, 10, 27, 21, 29)
-vs.text(11, 28, "FIRST TO 3")
+# Keep the live cue and result controls above the last 16 scanlines.
+# The bottle bases frame the ends of the top edge.
+vs.region(10, 26, 21, 29, 1)
+for x in range(13, 19):
+    vs.tile(x, 26, 0x6B, 1)
+vs.tile(10, 27, 0x6D, 1)
+vs.tile(21, 27, 0x6E, 1)
+vs.tile(10, 28, 0x6F, 1)
+vs.tile(21, 28, 0x71, 1)
+for x in range(11, 21):
+    vs.tile(x, 28, 0x70, 1)
+vs.text(11, 27, "FIRST TO 3")
 quilt(vs)
 open(f"{OUT}/nt_vs.bin", "wb").write(lzss_nt(vs.bytes()))
 

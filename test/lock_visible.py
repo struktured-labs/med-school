@@ -600,7 +600,7 @@ def check_fall_at_result():
                     if tick >= 2:
                         assert page[cup] == 0xB4
                     if tick >= 3:
-                        assert page[28*32+11:28*32+21] == footer
+                        assert page[27*32+11:27*32+21] == footer
                     if tick >= 5:
                         assert pair == (0x80,0x83)
     print("PASS trophies, advancing prompts and a simultaneous falling half")

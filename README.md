@@ -1222,7 +1222,8 @@ then the taller stack. When both players have incoming junk, the chart
 reports the larger batch. Ties go to P1.
 The VS footer shows FIRST TO 3 until one side can win the match.
 It then names that side, including in CPU exhibitions.
-At 2–2 it reads LAST ROUND.
+At 2–2 it reads LAST ROUND. These cues and the START prompts stay
+visible with 16 scanlines cropped from the bottom of the picture.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
 advance automatically. Each RANDOM slot gets a new draw after a match.

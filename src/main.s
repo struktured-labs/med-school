@@ -1550,9 +1550,9 @@ draw_vs_headers:
   adc #20
   tax
 @footer:
-  lda #>($2000+28*32+11)
+  lda #>($2000+27*32+11)
   sta PPUADDR
-  lda #<($2000+28*32+11)
+  lda #<($2000+27*32+11)
   sta PPUADDR
   ldy #10
 @tile:
@@ -3632,8 +3632,8 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   bne @cue
   rts
 @prompt:
-  .byte 10, >($2000+28*32+11), <($2000+28*32+11), KEY_START,":NEXT", 0
-  .byte 10, >($2000+28*32+11), <($2000+28*32+11), KEY_START,":MENU", 0
+  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":NEXT", 0
+  .byte 10, >($2000+27*32+11), <($2000+27*32+11), KEY_START,":MENU", 0
 @tchg:
   lda P1::wins
   sta TRO_W1

@@ -297,7 +297,7 @@ def check_headers():
             footer = b"FIRST TO 3"
             if phase == "result":
                 footer = KEY_START + b":MENU" if mode == 3 else KEY_START + b":NEXT"
-            assert page[907:917] == footer, (phase, mode, page[907:917])
+            assert page[27*32+11:27*32+21] == footer, (phase, mode, page[27*32+11:27*32+21])
             for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
                 assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
                 assert page[64+x:72+x] == setting, (mode, phase, x, page[64+x:72+x])
@@ -317,6 +317,24 @@ def check_headers():
                 game.step(0, 230 if mode == 3 else 45)  # CPU exhibition advances automatically
                 assert game.r("mstate") == 0 and game.r("round_no") == 2, (mode,game.r("mstate"),game.r("round_no"))
     print("PASS VS roles and independent levels and speeds through resume and next round")
+
+
+def check_overscan(game, cue):
+    # Crop 16 scanlines per edge. START must remain an inverted
+    # keycap and every action glyph must be visible in the last row.
+    frame = game.frame[16:-16, 16:-16]
+    page = nt(game, NT0)
+    pos = page.index(cue)
+    row, col = divmod(pos, 32)
+    for k in range(len(cue)):
+        y, x = (row-2)*8, (col+k-2)*8
+        glyph = frame[y:y+8, x:x+8]
+        assert glyph.shape[:2] == (8,8), (row, col+k)
+        white = np.all(glyph > 200, axis=2).sum()
+        assert 0 < white < 64 and (white > 32) == (k < 5), (k, white)
+    for base in (3, 19):
+        edge = 26*32+base
+        assert page[edge:edge+10] == bytes([0xA4]+[0xA1]*8+[0xA5])
 
 
 def check_banners():
@@ -341,13 +359,14 @@ def check_banners():
                 assert game.nes[slot+1] == pose + 4*lost
                 assert game.nes[slot+2] & 3 == int(lost)
             cue = KEY_START + b":MENU" if wins else KEY_START + b":NEXT"
-            assert nt(game, NT0)[907:917] == cue
+            assert nt(game, NT0)[27*32+11:27*32+21] == cue
+            check_overscan(game, cue)
             game.step(0x10 if side == 1 else 0, 1, 0x10 if side == 2 else 0)
             game.step(0, 45)
             if wins:
                 assert game.r("mode") == 1
             else:
-                assert nt(game, NT0)[907:917] == b"FIRST TO 3"
+                assert nt(game, NT0)[27*32+11:27*32+21] == b"FIRST TO 3"
                 assert game.r("mstate") == 0 and banners(game) == [b" " * 8] * 2
     print("PASS round and match banners for either winner")
 
@@ -406,17 +425,17 @@ def check_decider():
             cue = (b"FIRST TO 3" if i < 2 else
                    b"LAST ROUND" if i == 4 else f"{leader}P CAN WIN".encode())
             assert game.r("round_no") == i+1
-            assert nt(game, NT0)[907:917] == cue, (leader, i, nt(game, NT0)[907:917])
+            assert nt(game, NT0)[27*32+11:27*32+21] == cue, (leader, i, nt(game, NT0)[27*32+11:27*32+21])
             if i >= 2:
                 pause(game)
                 game.step(0, 32)
                 assert game.r("paused")
                 pause(game)
                 game.step(0, 8)
-                assert nt(game, NT0)[907:917] == cue
+                assert nt(game, NT0)[27*32+11:27*32+21] == cue
             game.w(game.L[f"P{winner}::state"], 5)
             game.step(0, 10)
-            assert nt(game, NT0)[907:917] == (KEY_START + b":MENU" if i == 4 or mode == 3 else KEY_START + b":NEXT")
+            assert nt(game, NT0)[27*32+11:27*32+21] == (KEY_START + b":MENU" if i == 4 or mode == 3 else KEY_START + b":NEXT")
             if mode == 3:
                 game.step(0, 230)
             else:
@@ -424,7 +443,7 @@ def check_decider():
                 game.step(0, 45)
         if mode == 3:
             assert game.r("round_no") == 1
-            assert nt(game, NT0)[907:917] == b"FIRST TO 3"
+            assert nt(game, NT0)[27*32+11:27*32+21] == b"FIRST TO 3"
         else:
             assert game.r("mode") == 1
     print("PASS VS match point on either side and tied final round")
@@ -450,7 +469,7 @@ def check_exhibition_exit():
             assert game.nes[0x305] == 3  # cfg_mode
             assert game.ram(0x6000, 0x1800) == battery
         game.nes.load(result)
-        assert nt(game, NT0)[907:917] == KEY_START + b":MENU"
+        assert nt(game, NT0)[27*32+11:27*32+21] == KEY_START + b":MENU"
         # A tap on the last visible START:MENU must beat the automatic
         # rematch. Check the rendered text, since the tilemap also survives
         # into forced blank while the next board is being built.
@@ -477,7 +496,7 @@ def check_exhibition_exit():
         assert game.r("mode") == 2 and not game.r("mstate")
         assert game.r("round_no") == (1 if prior else 2)
         assert game.r("P2::wins") == (0 if prior else 1)
-        assert nt(game, NT0)[907:917] == b"FIRST TO 3"
+        assert nt(game, NT0)[27*32+11:27*32+21] == b"FIRST TO 3"
         assert game.ram(0x6000, 0x1800) == battery
     print("PASS CPU exhibition exit on either pad and automatic continuation")
 
