@@ -2600,8 +2600,6 @@ next_sprite:
 done:
 .endmacro
 
-.pushseg
-.segment "BANK0"
 tick_speed_notices:
   charge_notice P1, 0
   lda vs_mode
@@ -2610,7 +2608,6 @@ tick_speed_notices:
 :
   rts
 
-.popseg
 hud_1p:
   lda P1::vcount
   jsr two_digits
@@ -3093,12 +3090,16 @@ solo_clear_status:
   bne @check
   lda P1::speed_notice
   beq @done
-  ldx #7
+  ldy #0
+  jsr speed_message
+  ldx #0
 @speed:
-  lda speed_up_text,x
+  lda vs_msgs,y
   sta hudbuf+31,x
-  dex
-  bpl @speed
+  iny
+  inx
+  cpx #8
+  bne @speed
   rts
 @check:
   lda P1::lines
@@ -3750,6 +3751,27 @@ neck_occupied:
 ; versus HUD: virus counts (row 3), wins (row 4), messages (row 6)
 .pushseg
 .segment "BANK0"
+; Y selects the notice timer. Return a nonzero message offset in Y.
+; LOW and MED reach their shortest interval four steps before the
+; boost counter stops. The lock logic skips equal-speed steps.
+speed_message:
+  cpy #0
+  beq :+
+  ldy #CPU_STRIDE
+:
+  lda P1::speedups,y
+  pha
+  lda P1::speed,y
+  tay
+  pla
+  cmp @last,y
+  ldy #(speed_up_text-vs_msgs)
+  bcc :+
+  ldy #(max_pace_text-vs_msgs)
+:
+  rts
+@last: .byte 45,45,49
+
 ; Message offsets by state and whether this side lost.
 vs_banner:
   ; During play Y is the receiver number. A result always takes
@@ -3787,7 +3809,7 @@ vs_banner:
 :
   lda P1::speed_notice,y
   beq @blank
-  ldy #(speed_up_text-vs_msgs)
+  jsr speed_message
   bne @write
 @blank:
   ldy #0
@@ -5267,6 +5289,7 @@ messages:
 vs_msgs:
   .byte "        ", "  WIN!  ", "  LOSE  ", "CHAMPION"
 speed_up_text: .byte "SPEED UP"
+max_pace_text: .byte "MAX PACE"
 vs_top_out: .byte "TOP OUT!"
 vs_tie: .byte "TIE > 1P"
 vs_delivery: .byte " GOT IN"

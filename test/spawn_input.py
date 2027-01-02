@@ -428,8 +428,16 @@ def test_speed_notice():
             for k,v in (("py",15), ("pcnt",69), ("locked",9), ("vcount",1)):
                 r.w(r.L[p+k],v)
             setup = r.nes.save()
-            for ups, period, changed in ((0,13,True), (4,10,False), (48,1,True), (49,1,False)):
+            from medsim import GRAVITY_TABLE, SPEED_BASE
+            for speed, ups in ((2,0),(2,4),(2,38),(2,48),(2,49),
+                               (0,39),(0,44),(0,45),(0,48),
+                               (1,39),(1,44),(1,45),(1,48)):
                 r.nes.load(setup)
+                r.w(r.L[p+"speed"],speed)
+                start = SPEED_BASE[speed]
+                period = 1 + GRAVITY_TABLE[start+min(49,ups+1)]
+                changed = period != GRAVITY_TABLE[start+ups]+1
+                fastest = period == min(GRAVITY_TABLE[start:start+50])+1
                 r.w(r.L[p+"speedups"],ups)
                 r.step()
                 assert r.r(p+"speedups") == min(49,ups+1)
@@ -442,7 +450,8 @@ def test_speed_notice():
                 for t in range(1,period+1):
                     r.step()
                     assert r.r(p+"py") == int(t == period), (ups,t)
-                expected = b"SPEED UP" if changed else b" "*8
+                message = b"MAX PACE" if fastest else b"SPEED UP"
+                expected = message if changed else b" "*8
                 assert nt(r,NT0)[offset:offset+8] == expected
                 if mode:
                     other = 0xB4 if side == 1 else 0xA4
@@ -455,7 +464,7 @@ def test_speed_notice():
                     assert nt(r,NT0)[offset:offset+8] == expected
                     r.step()
                     assert nt(r,NT0)[offset:offset+8] == b" "*8
-    print("PASS speed-up cues follow real gravity steps, pause, cap and Silent")
+    print("PASS speed-up cues and MAX PACE at final gravity changes, pause, cap and Silent")
 
 
 def test_lock_warnings():

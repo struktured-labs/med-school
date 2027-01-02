@@ -118,7 +118,6 @@ b2_emit:
 ; Local indices shift down as the catalog grows. Preserve the
 ; one-based 199..252 IDs of cases 505..558. Later batches use
 ; successive blocks of 18 IDs counting down from 198.
-.segment "CODE"
 saved_case:
   lda exp_puz_idx
   clc
@@ -173,7 +172,6 @@ reverse_files:
   rts
 @end: .byte 19,37,55,73,91,109,127,145,163,181,199
 
-.segment "BANK2"
 streak_page:
   ldy #SV_STREAK_CASE
   lda #$FF

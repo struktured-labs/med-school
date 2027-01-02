@@ -1526,6 +1526,8 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   (GARB_DELAY), so a volley takes 264 - 16h frames, per the owner timing spec.
 - SFX 7 is the falling-pieces sound (garbage and post-clear) and 8 is speed up.
   SPEED UP appears in solo and VS when a ten-lock step shortens the fall interval.
+  The last increase reads MAX PACE. It comes after 450 drops on LOW
+  and MED or 490 on HI. Later drops keep that same fall interval.
   Neighboring settings with the same interval stay quiet. The notice timer
   pauses during throws and clears, and the Silent build shows it too.
   A VS cascade shows its line total before SPEED UP.
