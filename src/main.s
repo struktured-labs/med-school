@@ -2656,6 +2656,8 @@ solo_rank_card:
   beq @normal
   cmp #4
   bcs @normal
+  lda #$22
+  sta hudbuf+28
   lda #$81
   sta hudbuf+29
   lda #$C1
@@ -2677,18 +2679,27 @@ solo_rank_card:
   lda P1::state
   cmp #ST_LOSE
   beq :+
+  lda #$41                    ; clear subtotal on row 18
   jmp solo_stage_gain
 :
-  lda #$41                    ; row 18, column 1
-  sta hudbuf+29
+  ; Keep TOP OUT on row 18. Borrow the prompt transfer this tick.
+  lda #$41
+  sta hudbuf+41
   lda #' '
-  sta hudbuf+30
+  sta hudbuf+42
   ldx #7
 @reason:
   lda vs_top_out,x
-  sta hudbuf+31,x
+  sta hudbuf+43,x
   dex
   bpl @reason
+  lda P1::score
+  ora P1::score+1
+  ora P1::score+2
+  beq @normal
+  dec hudbuf+28               ; $21E1, just below the running score
+  lda #$E1
+  jmp solo_stage_gain
 @normal:
   rts
 @show:
@@ -2758,10 +2769,8 @@ solo_best_heading:
 @done:
   rts
 @best:  .byte "NEW BEST"
-; On the first result tick, reuse the TOP OUT row on a win. Show
-; only this stage's contribution. SCORE remains the running total.
+; Show only this stage's contribution. SCORE remains the running total.
 solo_stage_gain:
-  lda #$41
   sta hudbuf+29
   sec
   .repeat 3, i

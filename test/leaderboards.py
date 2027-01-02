@@ -189,6 +189,7 @@ def check_stage_gain():
         assert r.r("P1::level")==2
         assert nt(r,NT0)[577:586] == b" "*9
         setup_combo(r,1,2)
+        combo = r.nes.save()
         r.w(r.L["P1::vcount"],6)
         r.step(BTN_DOWN,220)
         gain = min(63,0xffffff-prior)
@@ -197,7 +198,23 @@ def check_stage_gain():
         expected = f"{gain*100:+9d}".encode().replace(b"+", b"\x3b")
         assert page[577:586] == expected, (prior, page[577:586])
         assert b"CLEAR!" in page[641:650] and page[705:714] == KEY_START+b"NEXT"
-    print("PASS stage subtotal across carries, K display and score cap")
+
+        # Keep a germ and block the next spawn after the same scoring lock.
+        r.nes.load(combo)
+        for _ in range(60):
+            r.step(BTN_DOWN)
+            if r.r("P1::state") == 3:
+                break
+        assert r.r("P1::state") == 3
+        r.w(0x403, 7)
+        r.step(0,180)
+        assert r.r("P1::state") == 6
+        page = nt(r, NT0)
+        assert page[481:490] == expected, (prior, page[481:490])
+        assert page[577:586] == b" TOP OUT!"
+        assert page[641:650] == b"GAME OVER" and page[705:714] == KEY_START+b"MENU"
+        assert read_1p_entry(r,0)[0] == prior+gain
+    print("PASS clear and top-out subtotal across carries, K display and score cap")
 
 
 def check_full_board():
