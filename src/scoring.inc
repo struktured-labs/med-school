@@ -140,11 +140,11 @@ plus_decode:
 @done:
   rts
 
-; RAM files 109..252 correspond to stored files 55..198 in reverse
+; RAM files 91..252 correspond to stored files 37..198 in reverse
 ; order. Keep the position inside each 18-case file unchanged.
 reverse_files:
   sbc #MORE_FIRST+1
-  ldx #8
+  ldx #9
 :
   sbc #FIELD_SET
   dex
@@ -152,7 +152,7 @@ reverse_files:
   ; Subtracted one extra file. Carry is clear.
   adc @end,x
   rts
-@end: .byte 73,91,109,127,145,163,181,199
+@end: .byte 55,73,91,109,127,145,163,181,199
 
 .segment "BANK2"
 streak_page:
@@ -246,6 +246,7 @@ skip:
   count_marks TRIAGE_FIRST
   count_marks SWEEP_FIRST
   count_marks SALVAGE_FIRST
+  count_marks COLOR_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0

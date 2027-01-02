@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert SALVAGE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert COLOR_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -115,6 +115,13 @@ ext_grade_ptr:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr salvage_slot
+  cpy #COLOR_FIRST
+  bcc @first
+  adc #5*FIELD_SET-1
+  sec
+  sbc #COLOR_FIRST
+  jmp @grade
+@first:
   sec
   sbc #SALVAGE_FIRST
   jmp @grade
@@ -162,7 +169,7 @@ ext_grade_ptr:
   bcc @extension
   jsr tail_tag
   bne blank_grades
-  dec exp_ui_ptr+1
+  .assert SV_END_GRADES >= END_FIRST, error, "tail grade bias"
   lda #<(SV_END_GRADES-END_FIRST)
   sta exp_ui_ptr
   rts
@@ -174,10 +181,10 @@ ext_grade_ptr:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc :+
-  .assert PLUS_BIAS = EXT_START, error, "PLUS grade base"
+  .assert PLUS_BIAS >= EXT_START, error, "PLUS grade base"
   inc exp_ui_ptr+1
-  lda #0
-  beq @base
+  lda #PLUS_BIAS-EXT_START
+  jmp @base
 :
   lda #<-EXT_START
 @base:
@@ -876,7 +883,7 @@ ext_store_grade:
 
 .segment "CODE"
 ; Return carry if this slot includes the local case. Versions
-; 3 through 10 each append exactly one new file on the PLUS page.
+; 3 through 9 each append exactly one new file on the PLUS page.
 ext_present:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
@@ -995,6 +1002,15 @@ ext_clock:
   cpy #SALVAGE_FIRST
   bcc :+
   jsr salvage_slot
+  cpy #COLOR_FIRST
+  bcc @salvage
+  adc #5*FIELD_SET-1
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #COLOR_FIRST
+  jmp @scale
+@salvage:
   sta exp_ui_ptr
   tya
   sec

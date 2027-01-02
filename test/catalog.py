@@ -109,8 +109,9 @@ def fixture(total=684):
         extra = bytearray(1080)
         for j in range(total-684):
             for mode in (0,1):
-                extra[j] |= grade(684+j,mode) << (4*mode)
-                k = 18+36*mode+2*j
+                group,index = divmod(j,18)
+                extra[group*90+index] |= grade(684+j,mode) << (4*mode)
+                k = group*90+18+36*mode+2*index
                 extra[k:k+2] = (frames(684+j,mode)+512).to_bytes(2,"big")
         for k,v in record(b,1,65535,[],private(b,side)[:984]+extra):
             b[k]=v
@@ -294,7 +295,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-450), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-468), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

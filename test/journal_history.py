@@ -1,0 +1,70 @@
+"""Launch, power-cycle, solve and corrupt one record per journal file."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from catalog import TOTAL, fixture
+from flank_history import profile
+from packed_history import solve
+from recovery import block, boot
+from mmc1_sram import write_sram
+from still import Rom, ROM, LAB, BTN_RIGHT, to_menu
+from still import (picker, wait_pair, nt, NT0, BTN_START, BTN_LEFT, BTN_A)
+
+
+def check(bot, first, name, mode):
+    case = json.loads(Path(f"test/{name}_cases.json").read_text())[0]
+    r = picker(fixture(first-1))
+    if mode:
+        r.press(BTN_START, gap=24)
+    for _ in range(3+(TOTAL-first)//18):
+        r.press(BTN_LEFT, gap=14)
+    label = f"#{first} (".encode()
+    assert label+b"-)" in nt(r, NT0)
+    r.press(BTN_A, gap=18)
+    wait_pair(r)
+    assert r.ram(0x400,128) == case["board"]
+    pending = profile(r)
+    target = boot(pending)
+    r = picker(pending)
+    assert label+b"!)" in nt(r,NT0)
+    ticks, grade = solve(r,bot,mode,0,case["queue"],case["route"])
+    assert grade in (5,6)
+    saved = profile(r)
+    side, gen, common, extra = boot(saved)
+    assert side != target[0] and gen == (target[1]+1)&65535
+    offset = 90*((first-685)//18)
+    k = offset+18+36*mode
+    assert common[0x19-16] == 55-(first-685)
+    expected = bytearray(target[3])
+    assert expected[984+k:986+k] == bytes([1,0])
+    expected[984+k:986+k] = (ticks+512).to_bytes(2,"big")
+    expected[984+offset] = grade << (4*mode)
+    assert extra == expected
+    card = nt(picker(saved),NT0)
+    assert f"{first}/{TOTAL}".encode() in card
+    assert f"PB {ticks/60:06.2f}S".encode() in card[512:544]
+    corrupt = bytearray(saved)
+    corrupt[block(side)+k] ^= 1
+    # A CRC failure requires an extra pass before the title appears.
+    restored = Rom(ROM, LAB)
+    write_sram(restored, 0x6000, corrupt)
+    restored.step(0, 160)
+    to_menu(restored)
+    for key in [BTN_RIGHT]*5+[BTN_START]:
+        restored.press(key, gap=14)
+    assert label+b"!)" in nt(restored,NT0)
+    assert boot(profile(restored)) == target
+    print("PASS recovery after solve", first, mode, ticks)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(dir="build") as tmp:
+        binary = Path(tmp)/"robot"
+        subprocess.run(["g++","-O3","-std=c++17","tools/robot_input.cpp","-o",binary],check=True)
+        with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
+            for first,name in ((685,"salvage"),(703,"lastcolor")):
+                for mode in (0,1):
+                    check(bot, first, name, mode)
+            bot.stdin.close()

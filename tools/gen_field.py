@@ -58,7 +58,8 @@ def verify():
     cases += json.loads(Path("test/triage_cases.json").read_text())
     cases += json.loads(Path("test/sweep_cases.json").read_text())
     cases += json.loads(Path("test/salvage_cases.json").read_text())
-    assert len(cases) == 450
+    cases += json.loads(Path("test/lastcolor_cases.json").read_text())
+    assert len(cases) == 468
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -138,7 +139,20 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 432:
+        if i >= 450:
+            # Distinct opening columns leave disjoint colors of germs
+            # for the last capsule. Either finish is equally valid.
+            def colors(route):
+                c = b
+                for p, pose in zip(q, route[:-1]):
+                    c = gp.lock_capsule(c, p, *pose)[0]
+                return {v for v in c if v in (5,6,7)}
+            coach = case["route"]
+            target = colors(coach)
+            assert sum(map(bool, b)) >= 42 and target
+            assert any(r[0][0] != coach[0][0] and colors(r) and
+                       target.isdisjoint(colors(r)) for r in wins), i
+        elif i >= 432:
             # Opening choices lead to visibly different amounts of debris.
             # Clearing extra halves is never a requirement.
             def debris(route):
