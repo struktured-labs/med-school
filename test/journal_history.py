@@ -61,7 +61,8 @@ def check(bot, first, name, mode):
 
 
 def shared_number(bot, mode):
-    # Both files use stored number 1. A page
+    from file_pool import load
+    # All three files use stored number 1. A page
     # change must count as a different clear, even after a cold boot.
     r = picker()
     if mode:
@@ -71,7 +72,15 @@ def shared_number(bot, mode):
     clocks = {}
     for number, name, step, streak in (
             (739, "gravity", None, 1), (757, "relay", BTN_RIGHT, 2),
-            (757, "relay", None, 2), (739, "gravity", BTN_LEFT, 3)):
+            (757, "relay", None, 2), (739, "gravity", BTN_LEFT, 3),
+            (1009, "slot", BTN_RIGHT, 4), (1009, "slot", None, 4),
+            (757, "relay", BTN_LEFT, 5)):
+        if number == 1009 and step:
+            for _ in range(14):
+                r.press(step, gap=14)
+        elif number == 757 and step == BTN_LEFT:
+            for _ in range(13):
+                r.press(step, gap=14)
         if step is not None:
             r.press(step, gap=14)
         assert f"#{number} (".encode() in nt(r, NT0)
@@ -80,9 +89,9 @@ def shared_number(bot, mode):
         assert grade in (5, 6)
         clocks[number] = min(ticks, clocks.get(number, ticks))
         image = profile(r)
-        _, _, common, extra = boot(image)
+        _, _, common, extra = load(bytearray(image)) if 1009 in clocks else boot(image)
         assert common[0x12-16+mode*0x900] == streak
-        assert common[0x18-16+mode*0x900] == (253 if number == 757 else 254)
+        assert common[0x18-16+mode*0x900] == {739: 254, 757: 253, 1009: 0}[number]
         assert common[0x1c-16+mode*0x900] == 1
         for n, best in clocks.items():
             k = 984+90*((n-685)//18)+18+36*mode

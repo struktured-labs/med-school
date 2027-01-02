@@ -100,7 +100,8 @@ def verify():
     cases += json.loads(Path("test/debris_cases.json").read_text())
     cases += json.loads(Path("test/double_cases.json").read_text())
     cases += json.loads(Path("test/after_cases.json").read_text())
-    assert len(cases) == 756
+    cases += json.loads(Path("test/slot_cases.json").read_text())
+    assert len(cases) == 774
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -180,7 +181,22 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 738:
+        if i >= 756:
+            # The same color group can go first or last. Measure germs
+            # after the whole cascade, ignoring loose halves of that color.
+            first, last = set(), set()
+            for route in wins:
+                board = b
+                for j, (pill, pose) in enumerate(zip(q, route)):
+                    if j == len(q)-1:
+                        last.update((v, route[0][0]) for v in (5,6,7)
+                                    if b.count(v) >= 2 and board.count(v) == b.count(v))
+                    board = gp.lock_capsule(board, pill, *pose)[0]
+                    if j == 0:
+                        first.update((v, route[0][0]) for v in (5,6,7)
+                                     if b.count(v) >= 2 and v not in board)
+            assert any(v == w and x != y for v,x in first for w,y in last), i
+        elif i >= 738:
             # On the final lock the last germ can disappear either on
             # contact or in a later wave. Ignore leftover capsule clears.
             def direct(route):
@@ -624,7 +640,7 @@ def generate(cases, times):
             if sizes:
                 out.append(f'{page}_size: .byte '+','.join(map(str, sizes)))
                 sizes.clear()
-            page = ("field", "plus", "relay")[i//252]
+            page = ("field", "plus", "relay", "slot")[i//252]
             out.append(f'.segment "BANK{5+i//252}_RO"')
             group = range(i, min(len(cases), i+252))
             for name, prefix in [('lo','<'), ('hi','>')]:

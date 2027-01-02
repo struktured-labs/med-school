@@ -55,9 +55,9 @@ field_threshold:
   sta trn_best+1
   rts
 @lo:
-  .lobytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST)
+  .lobytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST), field_times+4*(3*FIELD_COUNT-SLOT_FIRST)
 @hi:
-  .hibytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST)
+  .hibytes field_times, field_times+4*(FIELD_COUNT-PLUS_FIRST), field_times+4*(FIELD_COUNT+PLUS_COUNT-RELAY_FIRST), field_times+4*(3*FIELD_COUNT-SLOT_FIRST)
 .segment "BANK1"
 classic_threshold:
   lda exp_puz_idx
@@ -184,9 +184,11 @@ b1_preset_labels:
   lda exp_puz_cat
   cmp #PUZ_RELAY
   bcc :+
+  bne @four
   lda exp_puz_idx
   cmp #999-3*FIELD_COUNT
   bcc :+
+@four:
   ui_position 5, 1
   jmp @id
 :

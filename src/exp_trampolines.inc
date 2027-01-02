@@ -41,6 +41,8 @@ FIELD_FETCH_VECTOR = * - bank_targets
   .word field_fetch-1
 RELAY_FETCH_VECTOR = * - bank_targets
   .word relay_fetch-1
+SLOT_FETCH_VECTOR = * - bank_targets
+  .word slot_fetch-1
 PLUS_FETCH_VECTOR = * - bank_targets
   .word plus_fetch-1
 LV20_SPRITE_VECTOR = * - bank_targets

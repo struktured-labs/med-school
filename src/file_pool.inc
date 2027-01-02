@@ -145,6 +145,15 @@ pool_begin:
   ldy #0
   beq @index
 @relay:
+  cmp #PUZ_SLOT
+  bcc :+
+  lda exp_puz_idx
+  sbc #SLOT_FIRST
+  cmp #SLOT_COUNT
+  bcs @done
+  ldy #18
+  bne @exchange
+:
   lda exp_puz_idx
   cmp #FIELD_COUNT
   bcs @done

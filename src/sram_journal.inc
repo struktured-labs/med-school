@@ -871,7 +871,7 @@ v10_promote:
   bne @done
   lda exp_puz_cat
   cmp #PUZ_RELAY
-  bne @done
+  bcc @done
   lda exp_puz_idx
   cmp #MAPPED_FIRST
   bcc @done

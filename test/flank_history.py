@@ -22,12 +22,12 @@ def launch(first):
     write_sram(r,0x7900,b'\x55'*1024)
     r = picker(profile(r))
     original = read_sram(r,base,3072)
-    for _ in range(33):
+    for _ in range(34):
         r.press(BTN_LEFT,gap=12)
     assert b'#451 (-)' in nt(r,NT0)
     state = r.nes.save()
     versions = set()
-    for tick in range(33):
+    for tick in range(34):
         r.step(0 if tick else BTN_A)
         cold = picker(profile(r))
         active = active_slot_base(cold)
@@ -70,7 +70,7 @@ def check(first, bot):
         actual = read_sram(r,active,3072)
         assert actual[16:] == expected[16:], [(hex(i),v,expected[i]) for i,v in
                                              enumerate(actual) if i>=16 and v!=expected[i]][:10]
-        assert b'451/1008' in nt(r,NT0)
+        assert b'451/1026' in nt(r,NT0)
         assert f'PB {total/60:06.2f}S'.encode() in nt(r,NT0)
     print("PASS interrupted promotion, full profile and both PBs, first mode",first)
 

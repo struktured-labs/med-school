@@ -238,7 +238,12 @@ RELAY_MARK = PLUS_MARK+1
 RELAY_COUNT = 14*FIELD_SET
 RELAY_FIRST = FIELD_COUNT-RELAY_COUNT
 MAPPED_FIRST = RELAY_FIRST+8*FIELD_SET
-EXPANSION_COUNT = FIELD_COUNT+PLUS_COUNT+RELAY_COUNT
+; Fifth page uses the final mapped file. Bookmarks use $FF and
+; a one-based file index, independent of its high local IDs.
+PUZ_SLOT = PUZ_RELAY+1
+SLOT_COUNT = FIELD_SET
+SLOT_FIRST = FIELD_COUNT-SLOT_COUNT
+EXPANSION_COUNT = FIELD_COUNT+PLUS_COUNT+RELAY_COUNT+SLOT_COUNT
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"
 .assert PLUS_FIRST .mod FIELD_SET = 0, error, "tier alignment"

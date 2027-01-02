@@ -394,13 +394,12 @@ puz_last:
   tax
   dex
   cpx #FIELD_COUNT
-  beq @extra
-  cpx #RELAY_MARK-1
-  bne @ordinary
-@extra:
-  cpx #RELAY_MARK-1
-  lda #PUZ_PLUS
-  adc #0
+  bcc @ordinary
+  cpx #255
+  beq @ordinary
+  txa
+  sec
+  sbc #FIELD_COUNT-PUZ_PLUS
   pha
   ldy #SV_LAST_PUZZLE
   jsr b2_profile_byte
@@ -414,15 +413,7 @@ puz_last:
   dex
   pla
   tay
-  cpy #PUZ_RELAY
-  bcc :+
-  cpx #RELAY_FIRST
-  bcc @invalid
-:
   cpx #PLUS_END
-  rts
-@invalid:
-  sec
   rts
 @ordinary:
   bcs :+
@@ -707,6 +698,10 @@ field_label_index:
   ldx exp_puz_cat
   cpx #PUZ_RELAY
   bcc @set
+  beq @relay
+  lda #3*FIELD_COUNT/FIELD_SET
+  bne @set
+@relay:
   adc #RELAY_COUNT/FIELD_SET-1
 @set:
   tax
@@ -792,8 +787,9 @@ puz_label:
   .byte "FIRST FLASH "
   .byte "TWO AT ONCE "
   .byte "LAST FLASH  "
+  .byte "COLOR SWEEP "
   .assert *-@names = 12*(EXPANSION_COUNT/FIELD_SET), error, "category label width"
-  .assert *-@names <= 512, error, "category offset overflow"
+  .assert *-@names-12 < 512, error, "category offset overflow"
 @classic:
   lda puz_text_offsets,x
 puz_text:
@@ -1132,7 +1128,7 @@ puz_clear_selector:
   rts
 
 ; Ordinary SELECT wraps the whole file. From a filtered draw, visit
-; six cases per category and skip the other two tiers.
+; six cases per category and skip the other pages tiers.
 puz_next_open:
   lda pad1
   ora pad2
@@ -1347,7 +1343,7 @@ puz_search_found:
   sec
   rts
 
-; Finish the active page, search the other two in display order,
+; Finish the active page, search the other pages in display order,
 ; then wrap to the prefix. Restore the original page for result previews.
 puz_search_pages:
   pha
@@ -1359,6 +1355,8 @@ puz_search_pages:
   jsr puz_search_run
   bcs @restore
 @other:
+  jsr @nextPage
+  bcs @restore
   jsr @nextPage
   bcs @restore
   jsr @nextPage
@@ -1386,7 +1384,7 @@ puz_search_pages:
 @nextPage:
   inc exp_puz_cat
   lda exp_puz_cat
-  cmp #PUZ_RELAY+1
+  cmp #PUZ_SLOT+1
   bcc :+
   lda #PUZ_FIELD
   sta exp_puz_cat
@@ -1394,10 +1392,10 @@ puz_search_pages:
   jsr @range
   jmp puz_search_run
 @range:
-  cmp #PUZ_RELAY
+  cmp #PUZ_SLOT
   bcc :+
-  ldy #RELAY_FIRST
-  lda #RELAY_COUNT
+  ldy #SLOT_FIRST
+  lda #SLOT_COUNT
   rts
 :
   ldy #0
@@ -1752,6 +1750,10 @@ journal_number:
   lda exp_puz_cat
   cmp #PUZ_RELAY
   bcc @plus
+  beq :+
+  ldx #18
+  rts
+:
   lda journal_numbers-RELAY_FIRST/2,x
   adc #3
   tax
@@ -2033,30 +2035,33 @@ puz_adjust:
   sbc #EXPANSION_COUNT/FIELD_SET
   bcs @original
 @numbered:
+  ; Convert the displayed file number to a page and local first
+  ; case. Full pages share offsets. The partial page starts high.
+  sec
+  sbc #PUZ_RANDOM
+  ldx #PUZ_FIELD
+@page:
+  cmp #FIELD_COUNT/FIELD_SET
+  bcc @local
+  sbc #FIELD_COUNT/FIELD_SET
   inx
-  inx
-  lda @start-PUZ_FIELD,x
+  bne @page
+@local:
+  asl
   sta exp_puz_idx
-  lda #PUZ_RELAY
-  cpx #PUZ_FIELD+(FIELD_COUNT+PLUS_COUNT)/FIELD_SET
-  bcs @original
-  cpx #PUZ_FIELD+FIELD_COUNT/FIELD_SET
-  lda #PUZ_FIELD
-  adc #0
+  asl
+  asl
+  asl
+  adc exp_puz_idx
+  cpx #PUZ_SLOT
+  bcc :+
+  adc #SLOT_FIRST-1
+:
+  sta exp_puz_idx
+  txa
 @original:
   sta exp_puz_cat
   jmp @ok
-  ; Keep the two draw IDs stable as the expansion grows.
-@start:
-  .repeat FIELD_COUNT/FIELD_SET,i
-    .byte i*FIELD_SET
-  .endrepeat
-  .repeat PLUS_COUNT/FIELD_SET,i
-    .byte PLUS_FIRST+i*FIELD_SET
-  .endrepeat
-  .repeat RELAY_COUNT/FIELD_SET,i
-    .byte RELAY_FIRST+i*FIELD_SET
-  .endrepeat
 @normal:
   plp
   ldx @field,y
@@ -2131,9 +2136,8 @@ puz_bookmark:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @oldPage
-  cmp #PUZ_RELAY
-  lda #PLUS_MARK
-  adc #0
+  clc
+  adc #PLUS_MARK-PUZ_PLUS
   jsr v10_store
   bne @last
 @oldPage:
@@ -2210,6 +2214,14 @@ puz_launch_play:
   bne @copy
   rts
 .endmacro
+
+.segment "BANK8"
+slot_fetch:
+  lda exp_puz_idx
+  sec
+  sbc #SLOT_FIRST
+  tax
+  stage_record slot_lo, slot_hi, slot_size
 
 .segment "BANK7"
 relay_fetch:
@@ -2322,6 +2334,11 @@ puz_pointer:
   beq @field
   cmp #PUZ_RELAY
   bcc @plus
+  beq @relay
+  ldy #8
+  ldx #SLOT_FETCH_VECTOR
+  bne :+
+@relay:
   ldy #7
   ldx #RELAY_FETCH_VECTOR
   bne :+
@@ -2714,6 +2731,10 @@ apply_preset_b2:
   beq :+
   cpx #PUZ_RELAY
   bcc @plus
+  beq @relay
+  adc #<(7-SLOT_FIRST)
+  jmp @number
+@relay:
   ; Case 901 starts a fresh hundreds base for the live HUD.
   cmp #MAPPED_FIRST
   bcc @before901

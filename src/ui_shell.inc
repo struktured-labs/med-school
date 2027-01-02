@@ -206,6 +206,11 @@ ui_numbered_case:
   beq :+
   cpx #PUZ_RELAY
   bcc @plusPage
+  beq @relay
+  adc #<(8-SLOT_FIRST)
+  ldx #':'
+  jmp ui_hundreds
+@relay:
   ; Use the same split at case 901 as the live HUD.
   cmp #MAPPED_FIRST
   bcc @before901

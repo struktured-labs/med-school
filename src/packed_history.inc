@@ -182,7 +182,8 @@ journal_base:
     .byte RELAY_FIRST+18*i
   .endrepeat
 
-.assert (4*FIELD_SET+RELAY_COUNT)*5 <= 19*90, error, "case pool full"
+  .byte SLOT_FIRST
+.assert (4*FIELD_SET+RELAY_COUNT+SLOT_COUNT)*5 <= 19*90, error, "case pool full"
 ext_active:
   lda sram_active
 ext_grade_ptr:

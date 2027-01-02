@@ -126,7 +126,9 @@ saved_case:
   cpx #PUZ_PLUS
   bcc @done
   beq :+
-  sbc #RELAY_FIRST
+  cpx #PUZ_SLOT
+  bcc @done
+  sbc #SLOT_FIRST
   rts
 :
   cmp #MORE_FIRST+1
@@ -140,6 +142,14 @@ plus_decode:
   bcc @done
   beq :+
   .assert RELAY_FIRST = 0, error, "full fourth page"
+  cpx #PUZ_SLOT
+  bcc @done
+  cmp #SLOT_COUNT+1
+  bcc @offset
+  lda #0
+  rts
+@offset:
+  adc #SLOT_FIRST
   rts
 :
   cmp #199
@@ -181,6 +191,11 @@ streak_page:
   cpx #PUZ_RELAY
   bcc :+
   lda #$FD
+  cpx #PUZ_SLOT
+  bcc :+
+  ; A failed attempt resets both bytes. A nonzero local case
+  ; distinguishes the fifth page from that empty streak.
+  lda #0
 :
   cmp (exp_ui_ptr),y
   rts
@@ -297,6 +312,12 @@ skip:
   bcc @mark
   cpy #FIELD_COUNT
   bcc @file
+  txa
+  pha
+  inc exp_puz_cat
+  ldx #0
+  ldy #SLOT_FIRST
+  count_marks FIELD_COUNT
   .delmacro count_marks
   stx exp_tmp0
   pla
@@ -306,6 +327,13 @@ skip:
   lda #0
   rol
   sta exp_tmp1
+  pla
+  clc
+  adc exp_tmp0
+  sta exp_tmp0
+  bcc :+
+  inc exp_tmp1
+:
   pla
   sta exp_puz_cat
   pla
