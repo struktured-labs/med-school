@@ -1431,6 +1431,10 @@ If both bottles finish clearing or both top out on the same tick,
 TIE > 1P shows that the first player takes the round. A chain can still
 be settling after the last germ disappears, so two zero counts alone
 do not mean a tie.
+At the result, JUNK TAKEN shows the number of loose halves that
+entered each bottle this round, left and right. Blocked and pending
+halves do not count. The panel stays hidden if both counts are zero
+and shows 99+ from the hundredth half.
 Both previews disappear when a VS round ends. On a top-out the
 blocked pair flashes in the neck, alternating with the warning marks.
 In VS, the banner above your bottle shows 1 LINE on the first single

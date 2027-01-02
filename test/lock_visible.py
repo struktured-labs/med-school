@@ -584,8 +584,10 @@ def check_fall_at_result():
         for prior in (0,2):
             cup = (prior*2+1)*32+14+2*(1-side)
             footer = KEY_START + (b":MENU" if prior else b":NEXT")
-            for delay in range(4):
+            for offset in range(8):
+                received, delay = divmod(offset, 4)
                 r.nes.load(snap)
+                r.w(0x782a+side,received)
                 for i in range(128):
                     r.w(0x400+256*side+i,3 if i == 59 else 5 if i == 127 else 0)
                 r.w(r.L[player+"state"],4)
@@ -604,7 +606,7 @@ def check_fall_at_result():
                     if tick >= 3:
                         assert page[27*32+11:27*32+21] == footer
                     if tick >= 5:
-                        assert pair == (0x80,0x83)
+                        assert pair == (0x80,0x83), (side,prior,delay,received,tick,pair)
     print("PASS trophies, advancing prompts and a simultaneous falling half")
 
 

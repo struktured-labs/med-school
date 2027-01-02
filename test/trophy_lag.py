@@ -486,6 +486,49 @@ def check_decider():
     print("PASS VS match point on either side and tied final round")
 
 
+def check_received():
+    # Inject two queued volleys and let the real spawn handlers
+    # admit each half. A later queue at the result is still pending.
+    for mode in (1,2,3):
+        game = Rom(ROM,LAB)
+        game.start_game(0,0,27,37,mode=mode,level2=0,nocopro=True)
+        game.step(0,40)
+        live = game.nes.save()
+        for blocked, prior in (((0,1),0), ((2,0),0), ((2,3),0), ((1,0),98)):
+            game.nes.load(live)
+            for side, count in enumerate(blocked):
+                player = ("P1::","P2::")[side]
+                game.w(0x782a+side,prior)
+                game.w(game.L[player+"state"],0)
+                game.w(0x390+side,side+2)
+                for i,x in enumerate((0,2,7)[:side+2]):
+                    game.w(0x392+4*side+i,x)
+                    game.w(0x39a+4*side+i,1)
+                    if i<count:
+                        game.w(0x400+256*side+x,7)
+            game.step()
+            values = [min(100,prior+2-blocked[0]),min(100,prior+3-blocked[1])]
+            assert game.ram(0x782a,2)==values
+            assert game.ram(0x390,2)==[0,0]
+            game.w(0x390,2)
+            game.w(game.L["P2::state"],5)
+            game.step(0,12)
+            page = nt(game,NT0)
+            assert game.r("mstate")==1 and game.nes[0x390]==2
+            if any(values):
+                stamp = "".join(f"{v:2d} " if v<100 else "99;" for v in values)
+                assert page[686:690]==b"JUNK" and page[717:722]==b"TAKEN"
+                assert page[749:755]==stamp.encode(), (mode,values,page[749:755])
+            else:
+                assert page[686:690]!=b"JUNK"
+            assert page[558:562]==(b"NEXT" if mode==3 else b"TIME")
+            if mode!=3:
+                game.press(0x10,gap=45)
+                assert not game.r("mstate") and game.ram(0x782a,2)==[0,0]
+                assert nt(game,NT0)[686:690]!=b"JUNK"
+    print("PASS VS junk taken excludes blocked and pending halves, caps and resets")
+
+
 def check_round_time():
     for suffix in ("","_pastel"):
         path = "build/medschool"+suffix
@@ -848,6 +891,7 @@ check_simultaneous_clear()
 check_result_flash()
 check_falling_warning()
 check_landing_warning()
+check_received()
 check_round_time()
 check_exhibition_exit()
 check_decider()

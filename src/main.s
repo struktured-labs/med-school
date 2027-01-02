@@ -1534,9 +1534,13 @@ cpu_pick_rand:
 
 ; ------------------------------------------------------------- match / round
 .pushseg
-.segment "BANK0"
+.segment "BANK4"
 ; Rendering is off here. Leave rows 3-5 to the live counters and banners.
 draw_vs_headers:
+  lda #0
+  sta vs_received
+  sta vs_received+1
+  sta solo_clock_hi
   ; The result prompt takes over this same
   ; ten-tile footer. Paint it once while the display is off.
   ldx #0
@@ -1769,12 +1773,12 @@ start_round:
   jsr bank_call
   jmp @hud
 @vsnt:
-  lda #0
-  sta solo_clock_hi
   lda #<nt_vs
   ldx #>nt_vs
   jsr draw_nt
-  jsr draw_vs_headers
+  ldy #4
+  ldx #VS_HEADERS_VECTOR
+  jsr bank_call_y
   jsr upload_full_vs
 @hud:
   jsr build_first_frame
@@ -4033,10 +4037,59 @@ vs_round_time:
   .byte 4,$22,$6E,"    "
   .byte 2,$23,$E3,$55,$55,0
   .assert *-@card = 43, error, "round time exceeds HUD buffer"
+; One further shelf refresh on tick seven. Leave ticks four through six free for a pending
+; whole-bottle gravity transfer. Keep the center clear
+; on rounds with no admissions, including completely blocked volleys.
+vs_received_card:
+  lda vs_received
+  ora vs_received+1
+  bne @draw
+  sta hudbuf+40
+  sta hudbuf+47             ; no shelf transfer pending
+  rts
+@draw:
+  ldx #36
+:
+  lda @card,x
+  sta hudbuf+40,x
+  dex
+  bpl :-
+  ldy #0
+  lda vs_received
+  jsr @count
+  ldy #3
+  lda vs_received+1
+@count:
+  cmp #100
+  bcs @done
+  jsr two_digits
+  sta hudbuf+59,y
+  txa
+  cmp #'0'
+  bne :+
+  lda #' '
+:
+  sta hudbuf+58,y
+  lda #' '
+  sta hudbuf+60,y
+@done:
+  rts
+@card:
+  .byte 4,$22,$AE,"JUNK"
+  .byte 5,$22,$CD,"TAKEN"
+  .byte 6,$22,$ED,"99",$3B,"99",$3B
+  .byte 4,$22,$8E,"    "
+  .byte 2,$23,$EB,$55,$55,0
+  .assert *-@card = 37, error, "junk card size"
+
 vs_footer:
   lda mtimer
   cmp #2
   beq @badge
+  cmp #7
+  bne :+
+  jmp vs_received_card
+:
   lda #0
   sta hudbuf+40
   lda game_mode
@@ -4308,6 +4361,8 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   ; refresh for the footer at tick 2. CPU exhibitions also show
   ; the time to the automatic deal (tick 200) at 3, 80 and 140.
   lda mtimer
+  cmp #7
+  beq :+
   cmp #80
   beq :+
   cmp #140

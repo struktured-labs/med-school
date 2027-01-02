@@ -445,6 +445,13 @@ st_spawn:
   bne @gs
   lda gq_clr,x
   sta board,y
+  lda vs_mode
+  beq :+
+  lda vs_received+PNUM
+  cmp #100
+  bcs :+
+  inc vs_received+PNUM
+:
   lda junk_warning
   clc
   adc #4                    ; count only halves that entered the bottle
