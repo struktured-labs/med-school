@@ -548,139 +548,144 @@ category. Try breaking two lines at once. You can also set off a chain
 that breaks one line at a time. The goal is to clear all germs within
 par, regardless of how you group the clears.
 
-**Wide Open, cases 451–468.** Press LEFT twenty-six times from the first
+**Wide Open, cases 451–468.** Press LEFT twenty-seven times from the first
 category. Look across the whole bottle before taking the first germ.
 Every board has a tempting germ clear that leaves too much to finish
 in par. Winning first moves are available at least four columns apart.
 A cascade is one way through. Any route that clears all germs in par wins.
 
-**Trade Places, cases 469–486.** Press LEFT twenty-five times from the first
+**Trade Places, cases 469–486.** Press LEFT twenty-six times from the first
 category. Try the first two placements in either order. The colors on
 the second capsule may be reversed, so check the orientation first.
 Each board lets you make the same two placements in either order and
 finish with the same remaining moves. Other solutions work too. Clear
 every germ within par.
 
-**Change Pace, cases 487–504.** Press LEFT twenty-four times from the first
+**Change Pace, cases 487–504.** Press LEFT twenty-five times from the first
 category. Try setting off a cascade, then start in another column and
 solve the same board with single waves. Either approach wins if you
 clear every germ within par.
 
-**New Angles, cases 505–522.** Press LEFT twenty-three times from the first
+**New Angles, cases 505–522.** Press LEFT twenty-four times from the first
 category. Each board has a flat opening and an upright opening that
 win from different columns. Check which halves will fall after a clear.
 An early match can leave a buried germ out of reach. Clear all germs
 in two drops on Easy, three on Medium or four on Hard.
 
-**False Leads, cases 523–540.** Press LEFT twenty-two times from the first
+**False Leads, cases 523–540.** Press LEFT twenty-three times from the first
 category. A tempting opening clears at least two germs but leaves too
 much for the remaining capsules. Look at the next colors and work
 backward from the buried germs. Each board has winning openings in
 different columns. Clear every germ within par.
 
-**Two Finishes, cases 541–558.** Press LEFT twenty-one times from the first
+**Two Finishes, cases 541–558.** Press LEFT twenty-two times from the first
 category. Pick a side for your final capsule and plan backward. Each
 board has one solution finishing entirely on the left and another
 finishing on the right, with different opening columns. Any route
 that clears every germ within par wins.
 
-**High and Low, cases 559–576.** Press LEFT twenty times from the first
+**High and Low, cases 559–576.** Press LEFT twenty-one times from the first
 category. Compare a landing high on the pile with a move deep in a gap.
 Every case has winning openings in different columns at least four rows
 apart. Check the preview for the color that can reach a buried germ.
 Clear every germ within par using any route.
 
-**Three Ways, cases 577–594.** Press LEFT nineteen times from the first
+**Three Ways, cases 577–594.** Press LEFT twenty times from the first
 category. Each board has winning openings in at least three different
 columns. Look for a way to uncover the buried germs that still leaves
 room for the next pair. Any route that clears every germ within par wins.
 
-**Color Flip, cases 595–612.** Press LEFT eighteen times from the first
+**Color Flip, cases 595–612.** Press LEFT nineteen times from the first
 category. Two colors fit in the same gap either way around. Which half
 will still be useful after the first clear? Each board has at least two
 winning opening columns where reversing the colors leaves too much work
 to finish within par. Any route that clears every germ within par wins.
 
-**Long Reach, cases 613–630.** Press LEFT seventeen times from the first
+**Long Reach, cases 613–630.** Press LEFT eighteen times from the first
 category. You can cross four or more columns between drops, or start
 somewhere else and keep the next landing close. Look for the germ
 under the pile before committing to a side. Clear all germs in two
 drops on Easy, three on Medium or four on Hard. Either plan can win.
 
-**Late Turn, cases 631–648.** Press LEFT sixteen times from the first
+**Late Turn, cases 631–648.** Press LEFT seventeen times from the first
 category. Find the buried germs, then look for an opening that leaves
 room to finish flat or upright. Both routes work. Clear all germs in
 two drops on Easy, three on Medium or four on Hard.
 
-**Triage, cases 649–666.** Press LEFT fifteen times from the first
+**Triage, cases 649–666.** Press LEFT sixteen times from the first
 category. Try clearing one group of germs first, then take a different
 group on your next attempt. Both openings can work. Watch where the
 loose halves will land above the buried germs. Clear all germs in two
 drops on Easy, three on Medium or four on Hard.
 
-**Big Finish, cases 667–684.** Press LEFT fourteen times from the first
+**Big Finish, cases 667–684.** Press LEFT fifteen times from the first
 category. Will you pick off the buried germs early or set up a bigger
 last clear? Try starting in a different column to change how many germs
 you leave for the final capsule. Both plans win if you clear all germs
 in two drops on Easy, three on Medium or four on Hard.
 
-**Spare Parts, cases 685–702.** Press LEFT thirteen times from the first
+**Spare Parts, cases 685–702.** Press LEFT fourteen times from the first
 category. Clear all germs in two drops on Easy, three on Medium or
 four on Hard. Two opening columns can lead to very different amounts
 of debris. You can leave the spare halves in the bottle.
 
-**Last Color, cases 703–720.** Press LEFT twelve times from the first
+**Last Color, cases 703–720.** Press LEFT thirteen times from the first
 category. Try a different opening column to change which color of
 germs remains for the last drop. Every finish counts if you clear all
 germs within two drops on Easy, three on Medium or four on Hard.
 
-**Right Angle, cases 721–738.** Press LEFT eleven times from the first
+**Right Angle, cases 721–738.** Press LEFT twelve times from the first
 category. Look for a germ you could clear in either a row or a column.
 The two approaches start in different columns. Clear all germs in par
 by any route. Easy gives two drops, Medium three and Hard four.
 
-**Second Wave, cases 739–756.** Press LEFT ten times from the first
+**Second Wave, cases 739–756.** Press LEFT eleven times from the first
 category. Look for a buried germ that can clear on contact or in a
 cascade. Try a different opening column to let gravity do the work.
 Clear all germs by any route in two, three or four drops by difficulty.
 
-**Chain Timing, cases 757–774.** Press LEFT nine times from the first
+**Chain Timing, cases 757–774.** Press LEFT ten times from the first
 category. Try switching your opening column to shift the chain to a
 different drop. A chain can help, but all that matters is clearing the
 germs within two drops on Easy, three on Medium or four on Hard.
 
-**Twin Finish, cases 775–792.** Press LEFT eight times from the first
+**Twin Finish, cases 775–792.** Press LEFT nine times from the first
 category. The coach takes multiple lines at once on the final drop.
 Another opening lets you finish one line at a time. Either way, clear
 all germs within two drops on Easy, three on Medium or four on Hard.
 
-**Deep Choice, cases 793–810.** Press LEFT seven times from the first
+**Deep Choice, cases 793–810.** Press LEFT eight times from the first
 category. Find a germ under three layers. You can reach it with your
 first drop or start in a different column and leave it for the last.
 Clear all germs in two drops on Easy, three on Medium or four on Hard.
 
-**Either Half, cases 811–828.** Press LEFT six times from the first
+**Either Half, cases 811–828.** Press LEFT seven times from the first
 category. Both colors on your first capsule can start a winning clear.
 Look for a different opening column to switch which color clears first.
 Clear all germs in two drops on Easy, three on Medium or four on Hard.
 
-**Same Landing, cases 829–846.** Press LEFT five times from the first
+**Same Landing, cases 829–846.** Press LEFT six times from the first
 category. Start in different columns and you can leave different germs
 for the same final placement. Look for a spot that works with either
 setup. Any finish that clears all germs counts. You have two drops on
 Easy, three on Medium or four on Hard.
 
-**Split Levels, cases 847–864.** Press LEFT four times from the first
+**Split Levels, cases 847–864.** Press LEFT five times from the first
 category. A quick opening clear can strand a buried germ. Look for a
 second opening that changes the height of the last landing by four
 or more rows. Either finish works. Clear all germs in two drops on Easy,
 three on Medium or four on Hard.
 
-**One or Both, cases 865–882.** Press LEFT three times from the first
+**One or Both, cases 865–882.** Press LEFT four times from the first
 category. You can clear both halves of the opening capsule at once or
 save one half for later. Look at where the loose half will fall before
 you commit. Any all-clear counts within two drops on Easy, three on
 Medium or four on Hard.
+
+**Peak Shift, cases 883–900.** Press LEFT three times from the first
+category. Look for a chain of at least three waves, then try a different
+opening column that wins with a shorter chain. Any all-clear counts
+within two drops on Easy, three on Medium or four on Hard.
 
 **Saving expansion progress.** In each fall setting, Pinch Point and
 Forked Path store five four-bit values per case in bits 3 through 6 of
@@ -816,7 +821,8 @@ upgrades older saves. Bookmarks use 55–72 for Spare Parts, 37–54
 for Last Color, 19–36 for Right Angle and 1–18 for Second Wave.
 On the next page (marker 254), Chain Timing uses 1–18, Twin Finish
 uses 19–36, Deep Choice uses 37–54, Either Half uses 55–72,
-Same Landing uses 73–90, Split Levels uses 91–108 and One or Both uses 109–126.
+Same Landing uses 73–90, Split Levels uses 91–108, One or Both uses 109–126
+and Peak Shift uses 127–144.
 Back up before downgrading. Older builds cannot
 read version 10 and may initialize over it.
 
@@ -851,7 +857,7 @@ Run `python test/promote.py` for conversions from versions 1–9,
 and `python test/journal_play.py` for leaderboard shifts and cold recovery.
 Use `python test/flip_neighbors.py --journal` for grade and time updates
 on a version 10 profile. Run `python test/journal_history.py` for
-controller upgrades, cold reloads and damaged-clock fallback on all eleven files.
+controller upgrades, cold reloads and damaged-clock fallback on all twelve files.
 
 Run `python test/planner_saves.py` to verify both slots during a CPU
 match on the standard, pastel and silent builds.
@@ -878,7 +884,7 @@ After a board change, run
 `python test/field.py --write`, then `python tools/gen_field.py` and
 `make variants` before running both tests again.
 
-Puzzle has 882 cases in forty-nine categories. Each has a distinct starting
+Puzzle has 900 cases in fifty categories. Each has a distinct starting
 layout, even ignoring color and left-right reflections. The line above
 CATEGORY explains the selected case. X counts waves on one drop. L counts
 lines on one drop, including simultaneous clears. A rule marked EACH DROP

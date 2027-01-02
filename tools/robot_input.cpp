@@ -19,7 +19,8 @@ struct Node {
     }
 };
 
-int main() {
+int main(int argc, char** argv) {
+    const bool reportMoves = argc == 2 && std::string(argv[1]) == "--moves";
     bool still;
     int speed, parity, tx, ty, to;
     std::string b;
@@ -34,12 +35,15 @@ int main() {
         std::unordered_set<unsigned> seen;
         open.push({3,0,0,0,0,0,0,""});
         std::string answer;
+        int moves = 0;
         while (!open.empty()) {
             Node p = open.top();
             open.pop();
             int odd = (p.path.size()+parity)&1;
             unsigned key = (((((p.y*8+p.x)*4+p.o)*40+p.gravity)*16+p.das)*256+p.prev)*2+odd;
             if (!seen.insert(key).second) continue;
+            // Gravity or SELECT locks before this tick's shift or turn.
+            moves = p.moves;
             // In STILL a fresh SELECT commits the lowest legal row.
             if (still && p.x==tx && p.o==to) {
                 int y=p.y;
@@ -89,6 +93,7 @@ int main() {
             }
             if (!answer.empty()) break;
         }
+        if (reportMoves) std::cout << moves << ' ';
         for (unsigned char button : answer) std::cout << int(button) << ' ';
         std::cout << std::endl;
     }

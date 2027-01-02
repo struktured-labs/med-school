@@ -20,7 +20,7 @@ def check(bot, mode):
     r = picker(profile(r))
     for _ in range(2+(TOTAL-576)//18):
         r.press(BTN_LEFT,gap=14)
-    assert b"#577 (-)" in nt(r,NT0) and b"576/882" in nt(r,NT0)
+    assert b"#577 (-)" in nt(r,NT0) and b"576/900" in nt(r,NT0)
     prior = read_sram(r,base,3072)
     ext = read_sram(r,0x7900+512*r.nes[0x7801],512)
     extra = bytearray(read_sram(r,0x7f00+128*r.nes[0x7801],128))
@@ -65,12 +65,12 @@ def check(bot, mode):
     assert read_sram(cold,slot+16,3056)==expected[16:]
     assert read_sram(cold,0x7900+512*cold.nes[0x7801],512)==ext
     assert read_sram(cold,0x7f00+128*cold.nes[0x7801],128)==extra
-    assert b"577/882" in nt(cold,NT0)
+    assert b"577/900" in nt(cold,NT0)
     assert f"PB {ticks/60:06.2f}S".encode() in nt(cold,NT0)
     r.w(base+clock,r.nes[base+clock]^128)
     fallback = picker(profile(r))
     assert active_slot_base(fallback)!=base
-    assert b"#577 (!)" in nt(fallback,NT0) and b"576/882" in nt(fallback,NT0)
+    assert b"#577 (!)" in nt(fallback,NT0) and b"576/900" in nt(fallback,NT0)
     print("PASS v4 upgrade, interruption, first solve and fallback",mode)
 
 

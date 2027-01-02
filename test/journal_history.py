@@ -97,7 +97,7 @@ if __name__ == "__main__":
         binary = Path(tmp)/"robot"
         subprocess.run(["g++","-O3","-std=c++17","tools/robot_input.cpp","-o",binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
-            for first,name in ((685,"salvage"),(703,"lastcolor"),(721,"axis"),(739,"gravity"),(757,"relay"),(775,"tandem"),(793,"buried"),(811,"lead"),(829,"shared"),(847,"trade"),(865,"flash")):
+            for first,name in ((685,"salvage"),(703,"lastcolor"),(721,"axis"),(739,"gravity"),(757,"relay"),(775,"tandem"),(793,"buried"),(811,"lead"),(829,"shared"),(847,"trade"),(865,"flash"),(883,"peak")):
                 for mode in (0,1):
                     check(bot, first, name, mode)
             for mode in (0,1):

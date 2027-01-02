@@ -1,5 +1,6 @@
 """Play every expansion win with pad inputs and compare settled boards."""
 import argparse
+from collections import deque
 import subprocess
 import tempfile
 from pathlib import Path
@@ -8,6 +9,35 @@ from catalog import cross_record
 from fellowship import frames
 from still import (picker, wait_pair, result, active_slot_base, BTN_START, BTN_LEFT,
                    BTN_RIGHT, BTN_A, BTN_B, BTN_SEL, nt, NT0, gp)
+
+
+def minimum_moves(board, pill, target):
+    """Independent 0-1 search. Descending is free, a kicked turn costs one."""
+    x, y, o = target
+    goals = {target}
+    if gp.PILL_A[pill] == gp.PILL_B[pill]:
+        goals.add((x,y,o ^ 2))
+    queue = deque([(0, (3,0,0))])
+    seen = set()
+    while queue:
+        cost, pose = queue.popleft()
+        if pose in seen:
+            continue
+        if pose in goals:
+            return cost
+        seen.add(pose)
+        x, y, o = pose
+        if y < target[1] and gp.can_place(board,x,y+1,o):
+            queue.appendleft((cost,(x,y+1,o)))
+        for dx in (-1,1):
+            if gp.can_place(board,x+dx,y,o):
+                queue.append((cost+1,(x+dx,y,o)))
+            turn = (o+dx) % 4
+            if gp.can_place(board,x,y,turn):
+                queue.append((cost+1,(x,y,turn)))
+            elif not turn % 2 and gp.can_place(board,x-1,y,turn):
+                queue.append((cost+1,(x-1,y,turn)))
+    raise AssertionError(target)
 
 
 def replay(search, cases, times, mode, start=0):
@@ -22,13 +52,18 @@ def replay(search, cases, times, mode, start=0):
         for path in case['wins']:
             r.nes.load(initial)
             b = case['board']
+            excess = 0
             for pill, pose in zip(case['queue'],path):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<504 else i-378)
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<504 else i-396)
                 occupied = ''.join('1' if v else '0' for v in b)
                 print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
-                keys = list(map(int,search.stdout.readline().split()))
+                moves, *keys = map(int,search.stdout.readline().split())
+                if not mode:
+                    minimum = minimum_moves(b, pill, pose)
+                    assert moves >= minimum
+                    excess += moves - minimum
                 assert keys
                 for key in keys:
                     r.step(key)
@@ -38,7 +73,17 @@ def replay(search, cases, times, mode, start=0):
             assert r.ram(0x400,128) == b and not gp.count_viruses(b)
             assert b'MISSED' not in card and r.nes[0x781e] == 1
             assert frames(r) >= times[i][mode]
-            grade = 5 + int(frames(r)*9 <= 10*times[i][mode])
+            # Replaying an exact orientation can add two real turns
+            # to flip a same-color pair. Keep testing those inputs too.
+            penalty = min(excess,20)
+            receipt = f"EXTRA {excess:02} -{penalty:02}".encode()
+            if penalty:
+                assert receipt in card, (i,mode,path,receipt,card)
+            else:
+                assert b"EXTRA" not in card, (i,mode,path,card)
+            grade = 3 if penalty > 15 else 4 if penalty > 5 else 5
+            if grade == 5 and frames(r)*9 <= 10*times[i][mode]:
+                grade = 6
             assert r.nes[0x781f] == grade, (i,mode,path,card)
             offset = 0x3d4+mode*0x400+i if i<18 else 0xabc+18*mode+i-18
             if i < 36:
@@ -76,7 +121,7 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 882 and wrap SELECT within the completed file.
+    # Cold boot on case 900 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
     assert r.ram(0x7813,4) == [18,2,251,5]
     screen = nt(r,NT0)
@@ -119,7 +164,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir='build') as tmp:
         binary = Path(tmp)/'robot'
         subprocess.run(['g++','-O3','-std=c++17','tools/robot_input.cpp','-o',binary],check=True)
-        with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as search:
+        with subprocess.Popen([binary,"--moves"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as search:
             for mode in modes:
                 replay(search,cases,times,mode,start)
             search.stdin.close()

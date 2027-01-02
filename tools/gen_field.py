@@ -68,7 +68,8 @@ def verify():
     cases += json.loads(Path("test/shared_cases.json").read_text())
     cases += json.loads(Path("test/trade_cases.json").read_text())
     cases += json.loads(Path("test/flash_cases.json").read_text())
-    assert len(cases) == 630
+    cases += json.loads(Path("test/peak_cases.json").read_text())
+    assert len(cases) == 648
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -148,7 +149,24 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 612:
+        if i >= 630:
+            # Compare the longest cascade per route, never a sum of
+            # separate drops. The coach may take either approach.
+            def depth(route):
+                c, longest = b, 0
+                for pill, pose in zip(q, route):
+                    c, waves, _ = gp.lock_capsule(c, pill, *pose)
+                    longest = max(longest, waves)
+                return longest
+
+            coach = case["route"]
+            top = depth(coach)
+            assert sum(map(bool,b)) >= 50
+            assert any(v & 4 and b[k-8] and b[k-16]
+                       for k,v in enumerate(b) if k >= 16)
+            assert any(r[0][0] != coach[0][0] and other != top and
+                       max(top, other) >= 3 for r in wins for other in [depth(r)]), i
+        elif i >= 612:
             # Count only the newly placed cells in the first flash.
             # A remaining half can clear again during the cascade.
             def first_flash(route):

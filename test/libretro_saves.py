@@ -11,7 +11,7 @@ class Game(c.Structure):
     _fields_ = [('path', c.c_char_p), ('data', c.c_void_p), ('size', c.c_size_t), ('meta', c.c_char_p)]
 
 
-def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False, span=False, turn=False, triage=False, sweep=False, salvage=False, lastcolor=False, axis=False, gravity=False, relay=False, tandem=False, buried=False, lead=False, shared=False, trade=False, flash=False):
+def check(core_path, old, new, folder, *, packed=False, extended=False, wide=False, height=False, flip=False, span=False, turn=False, triage=False, sweep=False, salvage=False, lastcolor=False, axis=False, gravity=False, relay=False, tandem=False, buried=False, lead=False, shared=False, trade=False, flash=False, peak=False):
     core = c.CDLL(core_path)
     folder = os.fsencode(folder)
     button = -1
@@ -110,7 +110,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
     def shared_ticks(slot,start):
         return sum((v>>7)<<(15-k) for k,v in enumerate(slot[start:start+16]))-512
 
-    if turn or triage or sweep or salvage or lastcolor or axis or gravity or relay or tandem or buried or lead or shared or trade or flash:
+    if turn or triage or sweep or salvage or lastcolor or axis or gravity or relay or tandem or buried or lead or shared or trade or flash or peak:
         # First STILL wins on the last file of one release, then the
         # first new file. Reload the battery between the two builds.
         moves = {613: ((7,7,7,2),(6,8,2)), 631: ((0,7,2),(8,6,6,6,2)),
@@ -118,15 +118,15 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
                  685: ((7,2),(0,7,2)), 703: ((2,),(8,7,7,2)),
                  721: ((6,6,6,2),(0,6,2)), 739: ((7,7,2),(2,)),
                  757: ((0,6,6,6,2),(8,6,2)), 775: ((0,7,7,2),(6,6,2)),
-                 793: ((7,7,2),(0,7,7,7,7,2)), 811: ((8,7,7,2),(6,2)), 829: ((8,2),(6,6,2)), 847: ((6,2),(8,2)), 865: ((6,2),(7,7,7,2))}
+                 793: ((7,7,2),(0,7,7,7,7,2)), 811: ((8,7,7,2),(6,2)), 829: ((8,2),(6,6,2)), 847: ((6,2),(8,2)), 865: ((6,2),(7,7,7,2)), 883: ((8,2),(0,7,7,7,2))}
         # Version, first grade, first STILL clock, permanent bookmark.
         layout = {613:(6,128,182,127), 631:(7,128,182,109),
                   649:(8,128,166,91), 667:(9,384,438,73),
                   685:(10,472,526,55), 703:(10,562,616,37),
                   721:(10,652,706,19), 739:(10,742,796,1),
                   757:(10,832,886,1), 775:(10,922,976,19),
-                  793:(10,1012,1066,37), 811:(10,1102,1156,55), 829:(10,1192,1246,73), 847:(10,1282,1336,91), 865:(10,1372,1426,109)}
-        first = next(n for n,selected in zip(layout,(turn,triage,sweep,salvage,lastcolor,axis,gravity,relay,tandem,buried,lead,shared,trade,flash)) if selected)
+                  793:(10,1012,1066,37), 811:(10,1102,1156,55), 829:(10,1192,1246,73), 847:(10,1282,1336,91), 865:(10,1372,1426,109), 883:(10,1462,1516,127)}
+        first = next(n for n,selected in zip(layout,(turn,triage,sweep,salvage,lastcolor,axis,gravity,relay,tandem,buried,lead,shared,trade,flash,peak)) if selected)
         previous,prior_grade,prior_clock,_ = layout[first]
         version,grade,clock,bookmark = layout[first+18]
         def solve(number):
@@ -150,7 +150,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             tap(8)
             run(70)
             _,pending,extra=flip_slot(data,version)
-            if tandem or buried or lead or shared or trade or flash:
+            if tandem or buried or lead or shared or trade or flash or peak:
                 assert pending[0x1b] == prior[0x1b] == 254
             if relay:
                 assert pending[0x1b] == 254 and prior[0x1b] == 253
@@ -159,7 +159,7 @@ def check(core_path, old, new, folder, *, packed=False, extended=False, wide=Fal
             saved,slot,extra=flip_slot(data,version)
             second=int.from_bytes(extra[clock:clock+2],"big")-512
             assert 0<second==elapsed() and extra[grade]==0x50,(second,elapsed())
-            if lastcolor or axis or gravity or relay or tandem or buried or lead or shared or trade or flash:
+            if lastcolor or axis or gravity or relay or tandem or buried or lead or shared or trade or flash or peak:
                 assert extra[:grade] == more[:grade]
             elif salvage:
                 assert extra[:472] == more
@@ -447,4 +447,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         check(*sys.argv[1:4], Path(tmp).resolve(), packed="--packed" in sys.argv[4:],
               extended="--extended" in sys.argv[4:], wide="--wide" in sys.argv[4:],
-              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:], span="--span" in sys.argv[4:], turn="--turn" in sys.argv[4:], triage="--triage" in sys.argv[4:], flash="--flash" in sys.argv[4:], trade="--trade" in sys.argv[4:], shared="--shared" in sys.argv[4:], lead="--lead" in sys.argv[4:], buried="--buried" in sys.argv[4:], tandem="--tandem" in sys.argv[4:], relay="--relay" in sys.argv[4:], gravity="--gravity" in sys.argv[4:], axis="--axis" in sys.argv[4:], lastcolor="--lastcolor" in sys.argv[4:], salvage="--salvage" in sys.argv[4:], sweep="--sweep" in sys.argv[4:])
+              height="--height" in sys.argv[4:], flip="--flip" in sys.argv[4:], span="--span" in sys.argv[4:], turn="--turn" in sys.argv[4:], triage="--triage" in sys.argv[4:], peak="--peak" in sys.argv[4:], flash="--flash" in sys.argv[4:], trade="--trade" in sys.argv[4:], shared="--shared" in sys.argv[4:], lead="--lead" in sys.argv[4:], buried="--buried" in sys.argv[4:], tandem="--tandem" in sys.argv[4:], relay="--relay" in sys.argv[4:], gravity="--gravity" in sys.argv[4:], axis="--axis" in sys.argv[4:], lastcolor="--lastcolor" in sys.argv[4:], salvage="--salvage" in sys.argv[4:], sweep="--sweep" in sys.argv[4:])
