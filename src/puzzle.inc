@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (738 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (756 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -679,8 +679,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -702,6 +702,7 @@ puz_label:
 @salvage: .byte "SPARE PARTS ",0
 @color: .byte "LAST COLOR  ",0
 @axis: .byte "RIGHT ANGLE ",0
+@gravity: .byte "SECOND WAVE ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1517,6 +1518,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #GRAVITY_FIRST
+  bcs @boundarySet
+  ldx #GRAVITY_FIRST
   cpy #AXIS_FIRST
   bcs @boundarySet
   ldx #AXIS_FIRST
@@ -1562,7 +1566,7 @@ puz_search_run:
 @lowNew:
   lda (exp_ui_ptr),y
   and #7
-  beq @found
+  beq @lastMatch
   next_ext @lowNew
 @lowBetter:
   lda (exp_ui_ptr),y
@@ -2457,7 +2461,13 @@ apply_preset_b2:
   cpx #PUZ_FIELD
   bcc @number
   beq :+
-  sbc #PLUS_FIRST-4
+  ; Reduce the 700s before the one-based increment can wrap at 756.
+  cmp #195
+  bcc @lower
+  sbc #196
+  jmp @number
+@lower:
+  adc #4
   jmp @number
 :
   ; The live NORMAL HUD streams only the last two digits.

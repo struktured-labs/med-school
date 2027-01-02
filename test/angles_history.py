@@ -13,30 +13,30 @@ from still import (picker, active_slot_base, wait_pair, BTN_LEFT, BTN_RIGHT,
 
 
 def jump(r):
-    for _ in range(15):
+    for _ in range(16):
         r.press(BTN_LEFT, gap=12)
     assert b'NEW ANGLES' in nt(r,NT0) and b'#505 (-)' in nt(r,NT0)
 
 
 def totals():
-    for count in (504, 511, 512, 522, 540, 552, 553, 558, 559, 576, 577, 590, 591, 594, 595, 599, 600, 612, 613, 629, 630, 631, 647, 648, 649, 655, 656, 657, 665, 666, 667, 683, 684, 685, 701, 702, 703, 719, 720, 721, 737, 738):
+    for count in (504, 511, 512, 522, 540, 552, 553, 558, 559, 576, 577, 590, 591, 594, 595, 599, 600, 612, 613, 629, 630, 631, 647, 648, 649, 655, 656, 657, 665, 666, 667, 683, 684, 685, 701, 702, 703, 719, 720, 721, 737, 738, 739, 755, 756):
         r = picker(catalog.fixture(count))
-        assert f'{count}/738'.encode() in nt(r,NT0)
+        assert f'{count}/756'.encode() in nt(r,NT0)
         for key in (BTN_B, BTN_RIGHT, BTN_START):
             r.press(key,gap=20)
         for mode in (0, 1):
             card = nt(r,NT0)
             stars = sum(catalog.grade(i,mode)==6 for i in range(count))
-            assert f'SOLVED: {count}/738'.encode() in card[768:800], card[768:800]
+            assert f'SOLVED: {count}/756'.encode() in card[768:800], card[768:800]
             assert b'\xff '+str(stars).encode() in card[832:864], card[832:864]
             assert f'PB {count}'.encode() in card[864:896], card[864:896]
             r.press(BTN_LEFT,gap=20)
-    print("PASS totals through 512 and the full 738-case file")
+    print("PASS totals through 512 and the full 756-case file")
 
 
 def boundary(bot):
     r = picker(catalog.fixture(503))
-    for key in [BTN_LEFT]*16 + [BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
+    for key in [BTN_LEFT]*17 + [BTN_DOWN,BTN_LEFT,BTN_DOWN,BTN_LEFT]:
         r.press(key,gap=12)
     assert b'#504 (-)' in nt(r,NT0)
     case = json.loads(Path('test/tempo_cases.json').read_text())[-1]
@@ -62,7 +62,7 @@ def upgrade(bot,mode,pack,prior):
     if prior == 504:
         jump(r)
     else:
-        for _ in range(14):
+        for _ in range(15):
             r.press(BTN_LEFT, gap=12)
         assert b'FALSE LEADS' in nt(r,NT0) and b'#523 (-)' in nt(r,NT0)
     slot = active_slot_base(r)
@@ -97,13 +97,13 @@ def upgrade(bot,mode,pack,prior):
     assert read_sram(r,addr,512)==ext
     assert read_sram(r,slot+16,3056)==expected[16:]
     cold = picker(profile(r))
-    assert f'{prior+1}/738'.encode() in nt(cold,NT0)
+    assert f'{prior+1}/756'.encode() in nt(cold,NT0)
     cold.press(BTN_SEL,gap=16)
     assert f'#{prior+2} (-)'.encode() in nt(cold,NT0)
     r.w(addr+status+1,r.nes[addr+status+1]^1)
     fallback = picker(profile(r))
     assert active_slot_base(fallback)==pending
-    assert f'#{prior+1} (!)'.encode() in nt(fallback,NT0) and f'{prior}/738'.encode() in nt(fallback,NT0)
+    assert f'#{prior+1} (!)'.encode() in nt(fallback,NT0) and f'{prior}/756'.encode() in nt(fallback,NT0)
     print("PASS save, solve and damaged-clock fallback",prior,mode)
 
 

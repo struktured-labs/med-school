@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert AXIS_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert GRAVITY_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -110,6 +110,23 @@ packed_read_grade:
   and #$87             ; return the sign of the grade even for zero
   rts
 
+; Journal files three and four start at offsets 180 and 270.
+; Return carry clear for the first two files with their base intact.
+journal_file:
+  jsr salvage_slot
+  cpy #GRAVITY_FIRST
+  bcc :+
+  inc exp_ui_ptr+1
+  adc #<(15*FIELD_SET-1)
+  sec
+  rts
+:
+  cpy #AXIS_FIRST
+  bcc @older
+  adc #10*FIELD_SET-1
+  sec
+@older:
+  rts
 ext_active:
   lda sram_active
 ext_grade_ptr:
@@ -117,12 +134,14 @@ ext_grade_ptr:
   bcc @old
   cpy #SALVAGE_FIRST
   bcc :+
-  jsr salvage_slot
-  cpy #AXIS_FIRST
+  jsr journal_file
   bcc @color
-  adc #10*FIELD_SET-1
-  sec
-  sbc #AXIS_FIRST
+  cpy #GRAVITY_FIRST
+  bcc @axis
+  sbc #GRAVITY_FIRST
+  jmp @grade
+@axis:
+  sbc #AXIS_FIRST-1
   jmp @grade
 @color:
   cpy #COLOR_FIRST
@@ -167,7 +186,8 @@ ext_grade_ptr:
   sbc #MORE_FIRST-1
   jmp @grade
 @three:
-  sbc #THREE_FIRST-90
+  adc #90-THREE_FIRST-1
+  sec
 @grade:
   sta exp_ui_ptr
   bcs :+
@@ -1013,14 +1033,16 @@ ext_clock:
 :
   cpy #SALVAGE_FIRST
   bcc :+
-  jsr salvage_slot
-  cpy #AXIS_FIRST
+  jsr journal_file
   bcc @color
-  adc #10*FIELD_SET-1
   sta exp_ui_ptr
+  cpy #GRAVITY_FIRST
   tya
-  sec
-  sbc #AXIS_FIRST
+  bcc @axis
+  sbc #GRAVITY_FIRST
+  jmp @scale
+@axis:
+  sbc #AXIS_FIRST-1
   jmp @scale
 @color:
   cpy #COLOR_FIRST

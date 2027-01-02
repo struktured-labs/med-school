@@ -204,9 +204,13 @@ ui_numbered_case:
   cpx #PUZ_FIELD
   bcc ui_one_based
   beq :+
-  sec
-  sbc #PLUS_FIRST-5
   ldx #'5'
+  clc
+  adc #5
+  bcc @plus
+  ldx #'7'
+  lda #56                  ; only case 756 carries
+@plus:
   jmp ui_hundreds
 :
   ldx #'2'

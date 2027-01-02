@@ -60,7 +60,8 @@ def verify():
     cases += json.loads(Path("test/salvage_cases.json").read_text())
     cases += json.loads(Path("test/lastcolor_cases.json").read_text())
     cases += json.loads(Path("test/axis_cases.json").read_text())
-    assert len(cases) == 486
+    cases += json.loads(Path("test/gravity_cases.json").read_text())
+    assert len(cases) == 504
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -140,7 +141,29 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 468:
+        if i >= 486:
+            # Two chain routes clear the same buried germ directly
+            # or after gravity. Players may use any route within par.
+            def plan(route):
+                direct, delayed = set(), set()
+                board = b
+                chain = False
+                for pill, pose in zip(q, route):
+                    placed = gp.place_capsule(board, pill, *pose)
+                    marked, _ = gp.find_clears(placed)
+                    board, waves, _ = gp.lock_capsule(board, pill, *pose)
+                    chain |= waves > 1
+                    for j in range(16, 128):
+                        if (placed[j] & 4 and not board[j]
+                                and b[j-8] and b[j-16]):
+                            (direct if marked[j] else delayed).add(j)
+                return (direct, delayed) if chain else (set(), set())
+            coach = case["route"]
+            early, late = plan(coach)
+            assert sum(map(bool, b)) >= 42
+            assert any(early & y or late & x for r in wins
+                       if r[0][0] != coach[0][0] for x, y in [plan(r)]), i
+        elif i >= 468:
             # Two openings take the same germ along perpendicular lines.
             # Ignore simultaneous crosses so one hit cannot stand for both.
             def axes(route):
