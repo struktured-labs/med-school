@@ -297,6 +297,8 @@ def check_headers():
             footer = b"FIRST TO 3"
             if phase == "result":
                 footer = KEY_START + b":MENU" if mode == 3 else KEY_START + b":NEXT"
+            if mode != 3:
+                assert page[558:562] != b"NEXT"
             assert page[27*32+11:27*32+21] == footer, (phase, mode, page[27*32+11:27*32+21])
             for x, role, setting in zip((4, 20), roles, (b"LV03 LOW", b"LV20  HI")):
                 assert page[32+x:40+x] == role, (mode, phase, x, page[32+x:40+x])
@@ -525,14 +527,27 @@ def check_exhibition_exit():
                 assert game.ram(0x6000, 0x1800) == battery
             game.nes.load(late)
         game.nes.load(result)
-        game.step(0, 160)
+        # Check the published frame after each countdown transition,
+        # including the last frame before the digit changes. The badge
+        # and menu key must survive all three transfers.
+        for tick, digit in ((15,3), (79,3), (82,2), (139,2), (142,1), (198,1)):
+            game.step(0, tick-game.r("mtimer"))
+            card = nt(game, NT0)
+            event = b"MATCH" if prior else b"ROUND"
+            assert card[461:466] == event
+            assert card[494:498] == card[526:530] == b"    "
+            assert card[558:562] == b"NEXT" and card[589:594] == event
+            assert card[622:626] == f"IN {digit}".encode(), (prior, tick, card[622:626])
+            assert card[875:885] == KEY_START+b":MENU"
         assert game.r("mstate") == (2 if prior else 1)
-        game.step(0, 65)
+        game.step(0, 39)
+        assert nt(game, NT0)[558:562] != b"NEXT"
         assert game.r("mode") == 2 and not game.r("mstate")
         assert game.r("round_no") == (1 if prior else 2)
         assert game.r("P2::wins") == (0 if prior else 1)
         assert nt(game, NT0)[27*32+11:27*32+21] == b"FIRST TO 3"
         assert game.ram(0x6000, 0x1800) == battery
+    print("PASS CPU countdown for automatic rounds and rematches")
     print("PASS CPU exhibition exit on either pad and automatic continuation")
 
 

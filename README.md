@@ -1440,7 +1440,9 @@ These cues and the START prompts stay
 visible with 16 scanlines cropped from the bottom of the picture.
 At a result, START on either pad advances to the next
 round or returns to the menu after the deciding win. CPU exhibitions
-advance automatically. Each RANDOM slot gets a new draw after a match.
+advance automatically. NEXT ROUND or NEXT MATCH counts down from
+three between the bottles while START stays available to exit.
+Each RANDOM slot gets a new draw after a match.
 Mascots and their playing styles stay fixed between rounds of that match.
 Press START on either controller during a CPU
 round or match result to return to setup immediately. Each bottle shows who controls it, the starting level and

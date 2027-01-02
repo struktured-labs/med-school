@@ -3923,6 +3923,55 @@ vs_banner:
 .pushseg
 .segment "BANK4"
 vs_footer:
+  lda mtimer
+  cmp #2
+  beq @badge
+  lda #0
+  sta hudbuf+40
+  lda game_mode
+  cmp #3
+  bne @return
+  ldx #41
+:
+  lda @timer,x
+  sta hudbuf+40,x
+  dex
+  bpl :-
+  ldy #0
+  lda mstate
+  cmp #2
+  bne :+
+  ldy #5
+:
+  ldx #0
+:
+  lda @event,y
+  sta hudbuf+50,x
+  iny
+  inx
+  cpx #5
+  bne :-
+  ldx #'3'
+  lda mtimer
+  cmp #80
+  bcc @digit
+  dex
+  cmp #140
+  bcc @digit
+  dex
+@digit:
+  stx hudbuf+61
+@return:
+  rts
+@timer:
+  .byte 4,$22,$2E,"NEXT"
+  .byte 5,$22,$4D,"     "
+  .byte 4,$22,$6E,"IN 3"
+  .byte 4,$21,$EE,"    "
+  .byte 4,$22,$0E,"    "
+  .byte 2,$23,$E3,$55,$55,0
+  .assert *-@timer = 42, error, "exhibition countdown"
+@badge:
   ldx #14
   lda game_mode
   cmp #3
@@ -4143,10 +4192,17 @@ TRO_NEXT = $FC             ; next shelf row (0..5) for the idle refresh
   cmp TRO_W2
   bne @tchg
   ; After the shelf and banners have landed, borrow one idle shelf
-  ; refresh for the footer. CPU exhibitions advance on their own.
+  ; refresh for the footer at tick 2. CPU exhibitions also show
+  ; the time to the automatic deal (tick 200) at 3, 80 and 140.
   lda mtimer
-  cmp #2
+  cmp #80
+  beq :+
+  cmp #140
+  beq :+
+  lsr
+  cmp #1
   bne @tsame
+:
   lda attract
   bne @tsame
   ldy #4
