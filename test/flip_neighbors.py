@@ -21,26 +21,34 @@ def clocks(r, mode):
     base = active_slot_base(r)
     for j in range(18):
         pos, bit = catalog.flip_cells(mode,j)
-        start = catalog.flip_address(r,base,pos)
+        start = catalog.flip_address(r,0x6000 if pos<3072 and r.nes[0x7805]==10 else base,pos)
         yield sum(((v>>bit)&1)<<(15-k) for k,v in enumerate(r.ram(start,16)))-512
 
 
 def bookmark(r, number, mode):
-    base = active_slot_base(r)
+    base = 0x6000 if r.nes[0x7805]==10 else active_slot_base(r)
     r.w(base+0x1a,9*mode)
     r.w(base+0x1b,min(253,number-252))
     if number>504:
         r.w(base+0x19,number-306 if number<=558 else 181-18*((number-559)//18)+(number-559)%18)
+    if r.nes[0x7805]==10:
+        from recovery import private, record
+        data = bytearray(profile(r))
+        side = data[0x1801]
+        gen = int.from_bytes(data[0x1802:0x1804],"little")
+        for k,v in record(data,side,gen,[],private(data,side)):
+            data[k]=v
+        return picker(data)
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     return picker(profile(r))
 
 
-def check(bot, mode):
+def check(bot, mode, version=9):
     # Exercise both polarities of a borrowed bit at every address.
     def time(i,m):
         return (10000 if m==0 else 40000)+i if i>=594 else 59999
     with patch.object(catalog,"grade",return_value=1), patch.object(catalog,"frames",time):
-        r = picker(catalog.fixture())
+        r = picker(catalog.fixture(702 if version==10 else 684))
     updated = {}
     for number in (*SHARED,591,592,593,594,595,610,613,628,631,646,649,664):
         group,j = divmod(number-253,18)
@@ -49,7 +57,7 @@ def check(bot, mode):
         assert f"#{number} (D)".encode() in nt(r,NT0), (number, nt(r,NT0)[448:480])
         ticks,grade = solve(r,bot,mode,j//6,case["queue"],case["route"])
         r = picker(profile(r))
-        verify_slot(r,active_slot_base(r),version=9)
+        verify_slot(r,active_slot_base(r),version=version)
         card = nt(r,NT0)
         assert grade in (5,6)
         assert f"#{number} (".encode()+bytes([0xff if grade==6 else 0xf4])+b")" in card, (number,card[448:480])
@@ -71,5 +79,6 @@ if __name__ == "__main__":
         subprocess.run(["g++","-O3","-std=c++17","tools/robot_input.cpp","-o",binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
             for mode in (0,1):
-                check(bot,mode)
+                import sys
+                check(bot,mode,10 if "--journal" in sys.argv else 9)
             bot.stdin.close()

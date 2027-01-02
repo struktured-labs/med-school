@@ -57,7 +57,8 @@ def verify():
     cases += json.loads(Path("test/turn_cases.json").read_text())
     cases += json.loads(Path("test/triage_cases.json").read_text())
     cases += json.loads(Path("test/sweep_cases.json").read_text())
-    assert len(cases) == 432
+    cases += json.loads(Path("test/salvage_cases.json").read_text())
+    assert len(cases) == 450
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -137,7 +138,19 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 414:
+        if i >= 432:
+            # Opening choices lead to visibly different amounts of debris.
+            # Clearing extra halves is never a requirement.
+            def debris(route):
+                c = b
+                for p, pose in zip(q, route):
+                    c = gp.lock_capsule(c, p, *pose)[0]
+                return sum(map(bool, c))
+            coach = case["route"]
+            assert sum(map(bool, b)) >= 42
+            assert any(r[0][0] != coach[0][0] and
+                       abs(debris(r) - debris(coach)) >= 4 for r in wins), i
+        elif i >= 414:
             # Different opening columns can leave different numbers
             # of germs for the last drop. Neither approach is required.
             def left(route):

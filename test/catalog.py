@@ -100,7 +100,21 @@ def sweep_clock(r,mode,j,value=None):
     return int.from_bytes(read_sram(r,pos,2),"big")
 
 
-def fixture(total=TOTAL):
+def fixture(total=684):
+    if total > 684:
+        from recovery import record, private
+        b = bytearray(fixture(684))
+        side = b[0x1801]
+        b[16:3072] = b[16+3072*side:3072+3072*side]
+        extra = bytearray(1080)
+        for j in range(total-684):
+            for mode in (0,1):
+                extra[j] |= grade(684+j,mode) << (4*mode)
+                k = 18+36*mode+2*j
+                extra[k:k+2] = (frames(684+j,mode)+512).to_bytes(2,"big")
+        for k,v in record(b,1,65535,[],private(b,side)[:984]+extra):
+            b[k]=v
+        return bytes(b)
     r = picker()
     if total > 450:
         write_sram(r,0x7900+512*r.nes[0x7801],bytes(512))
@@ -259,7 +273,7 @@ def fixture(total=TOTAL):
 
 
 def walk(direction):
-    r = picker(fixture())
+    r = picker(fixture(TOTAL))
     step = 1 if direction == BTN_RIGHT else -1
     def tap(k):
         r.press(k,hold=1,gap=7)
@@ -280,7 +294,7 @@ def walk(direction):
                     i = (18*group*step)%TOTAL + 6*((tier*step)%3) + (slot*step)%6
                     card = nt(r,NT0)
                     row = card[512:544]
-                    assert r.nes[0x7815] == (i%252 if i<504 else i-432), (mode,i,r.ram(0x7813,4))
+                    assert r.nes[0x7815] == (i%252 if i<504 else i-450), (mode,i,r.ram(0x7813,4))
                     assert row[16:27:2] == bytes(glyph(i-i%6+j) for j in range(6)), (i,row)
                     assert f"#{i+1:02} (".encode()+bytes([glyph(i)])+b')' in card, (i,card[448:480])
                     assert f"PB {frames(i,mode)/60:06.2f}S".encode() in row, (mode,i,row)

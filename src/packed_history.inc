@@ -16,7 +16,7 @@ CROSS_START = TAIL_START+4
 CROSS_LAST = CROSS_START+17
 EXT_START = CROSS_LAST+1
 EXT_CAPACITY = 102
-.assert SWEEP_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
+.assert SALVAGE_FIRST + FIELD_SET = PLUS_END, error, "extra case count"
 END_FIRST = EXT_START + EXT_CAPACITY - PLUS_BIAS
 .assert MORE_FIRST = END_FIRST+END_CASES, error, "last clock outside profile"
 .assert SV_END_GRADES+END_CASES = SV_END_CLOCKS, error, "grade overlap"
@@ -56,6 +56,27 @@ more_slot:
 @old:
   rts
 
+.segment "CODE"
+split_or_plus:
+  cpy #SPLIT_START
+  bcs :+
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+:
+  rts
+
+salvage_slot:
+  lda exp_ui_ptr
+  bmi :+
+  lda #>SV10_FIRST
+  sta exp_ui_ptr+1
+  lda #<SV10_FIRST
+  rts
+:
+  lda #>SV10_SECOND
+  sta exp_ui_ptr+1
+  lda #<SV10_SECOND
+  rts
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
@@ -66,6 +87,7 @@ packed_case:
   clc
   rts
 
+.segment "BANK2"
 packed_grade:
   jsr packed_active
 packed_read_grade:
@@ -90,6 +112,13 @@ ext_active:
 ext_grade_ptr:
   jsr more_slot
   bcc @old
+  cpy #SALVAGE_FIRST
+  bcc :+
+  jsr salvage_slot
+  sec
+  sbc #SALVAGE_FIRST
+  jmp @grade
+:
   cpy #SWEEP_FIRST
   bcc :+
   jsr sweep_slot
@@ -145,8 +174,10 @@ ext_grade_ptr:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc :+
-  lda #<(PLUS_BIAS-EXT_START)
-  bne @base
+  .assert PLUS_BIAS = EXT_START, error, "PLUS grade base"
+  inc exp_ui_ptr+1
+  lda #0
+  beq @base
 :
   lda #<-EXT_START
 @base:
@@ -290,14 +321,14 @@ packed_put:
   eor (exp_ui_ptr),y
   and #$78
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 
 ; All three users either reload Y or continue at the low time byte.
 puz_high:
   jsr packed_case
   bcc :+
-  cpy #SPLIT_START
+  jsr split_or_plus
   bcs split_high
   jsr packed_active
   jsr packed_step
@@ -430,7 +461,7 @@ split_put:
   eor (exp_ui_ptr),y
   and #$F0
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 
 split_attempt:
@@ -455,7 +486,7 @@ split_attempt:
   lda (exp_ui_ptr),y
   bne :+
   lda #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jmp sram_commit_save
 @shared:
   jsr split_read
@@ -487,10 +518,10 @@ split_save_time:
   bcc @shared
   lda gframe+1
   adc #1                 ; carry set, add the two status codes
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda gframe
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 @shared:
   lda gframe+1
@@ -587,7 +618,7 @@ flag_attempt:
   jsr flag_address
   lda (exp_ui_ptr),y
   ora #2
-  sta (exp_ui_ptr),y
+  jsr v10_store
 :
   jmp sram_commit_save
 
@@ -608,7 +639,7 @@ flag_write:
   eor (exp_ui_ptr),y
   and #6
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 flag_three:
   pha
@@ -616,7 +647,7 @@ flag_three:
   eor (exp_ui_ptr),y
   and #14
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jsr flag_next
   pla
   lsr
@@ -701,7 +732,7 @@ cross_put:
   eor (exp_ui_ptr),y
   and #12
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   dey
   dey
   rts
@@ -709,7 +740,7 @@ cross_one:
   eor (exp_ui_ptr),y
   and #8
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 
 cross_base:
@@ -774,7 +805,7 @@ cross_attempt:
   jsr cross_next
   lda (exp_ui_ptr),y
   ora #8
-  sta (exp_ui_ptr),y
+  jsr v10_store
 :
   jmp sram_commit_save
 
@@ -835,11 +866,12 @@ ext_store_grade:
   and #15
 @write:
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
   rts
 
- ; Return carry if this slot includes the local case. Versions
-; 3 through 9 each append exactly one new file on the PLUS page.
+.segment "CODE"
+; Return carry if this slot includes the local case. Versions
+; 3 through 10 each append exactly one new file on the PLUS page.
 ext_present:
   lda sram_active_version
   cmp #SRAM_EXT_VERSION
@@ -864,8 +896,9 @@ ext_present:
   rts
 @end:
   .byte MORE_FIRST,THREE_FIRST,FLIP_FIRST,SPAN_FIRST
-  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,PLUS_END
+  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,SALVAGE_FIRST,PLUS_END
 
+.segment "BANK2"
 ext_high:
   jsr ext_present
   bcs :+
@@ -890,6 +923,7 @@ tail_slot:
   cmp #0
   beq :+
   lda #>SRAM_SLOT_B
+  jsr shared_base
   bne @base
 :
   lda #>SRAM_SLOT_A
@@ -953,9 +987,18 @@ sweep_slot:
 ext_clock:
   jsr more_slot
   bcc @old
+  cpy #SALVAGE_FIRST
+  bcc :+
+  jsr salvage_slot
+  sta exp_ui_ptr
+  tya
+  sec
+  sbc #SALVAGE_FIRST
+  jmp @scale
+:
   cpy #SWEEP_FIRST
   bcc @earlier
-  cpy #PLUS_END-1
+  cpy #SALVAGE_FIRST-1
   bne @ordinary
   lda puz_page
   beq @ordinary
@@ -1070,15 +1113,15 @@ ext_attempt:
   ldy #SV_END_GRADES
   lda #0
 @zero:
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   cpy #SV_END_TAG
   bcc @zero
   lda #'T'
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda #'6'
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy exp_puz_idx
 @write:
   lda sram_target
@@ -1086,7 +1129,7 @@ ext_attempt:
   lda (exp_ui_ptr),y
   bne :+
   lda #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jsr compact_flush
 :
   jmp sram_commit_save
@@ -1096,10 +1139,10 @@ ext_save:
   lda gframe+1
   clc
   adc #2
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda gframe
-  sta (exp_ui_ptr),y
+  jsr v10_store
 compact_flush:
   lda exp_ui_ptr+1
   cmp #>exp_tmp2
@@ -1122,7 +1165,7 @@ compact_flush:
   ora tmp5
   eor tmp5
 @write:
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   dex
   bne @bit
@@ -1241,6 +1284,7 @@ compact_base:
   lda #$80
   sta tmp5
   lda @slots,x
+  jsr shared_base
   clc
   adc puz_page
   sta exp_ui_ptr+1
@@ -1277,6 +1321,7 @@ flip_base:
   lda flip_l,x
   sta exp_ui_ptr
   lda flip_h,x
+  jsr shared_base
   sta exp_ui_ptr+1
   ldy #0
   lda flip_masks,x
@@ -1344,3 +1389,18 @@ store_packed_grade:
   pla
   ora #8
   jmp packed_put
+
+.segment "BANK2"
+shared_base:
+  cmp #$6c
+  bcc @done
+  cmp #$78
+  bcs @done
+  pha
+  lda sram_active_version
+  cmp #10
+  pla
+  bcc @done
+  sbc #12
+@done:
+  rts

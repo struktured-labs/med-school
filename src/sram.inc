@@ -1,6 +1,9 @@
 ; =====================================================================
 ;  8 KB Battery-Backed SRAM Driver ($6000-$7FFF)
 ;  Layout (puzzle-and-scoring-design.md Section 7.2 & 7.3):
+;    Versions 1–9 have independent payloads. In v10 the two headers
+;    remain in place, but both generations use the A payload with
+;    separate journals, parity and extensions. See sram_journal.inc.
 ;    $6000-$6BFF (3,072 B): Persistent save slot A
 ;    $6C00-$77FF (3,072 B): Persistent save slot B
 ;    $7800-$784F: Volatile driver and mode state
@@ -14,14 +17,14 @@
 ;
 ;  16-byte Slot Header (+$00..+$0F):
 ;    +$00..+$03: Magic "MSAV" ($4D $53 $41 $56)
-;    +$04:       Format version (1–9)
+;    +$04:       Format version (1–10)
 ;    +$05:       Flags (0)
 ;    +$06..+$07: Generation counter (16-bit LE, wrap-safe comparison)
-;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7 or $0F70 v8 or $0FC8 v9)
+;    +$08..+$09: Payload length (16-bit LE = $0BF0 v1 or $0DF0 v2 or $0E70 v3–v5 or $0ED0 v6 or $0F30 v7 or $0F70 v8 or $0FC8 v9 or $14E0 v10)
 ;    +$0A..+$0B: CRC-16/CCITT-FALSE (poly $1021, init $FFFF)
 ;                over header +$00..+$09 and payload +$10..+$BFF,
 ;                followed in v2+ by the same slot's two extension pages
-;                then in v3+ by 128 bytes, then 96 in v6, 192 in v7 or 256 in v8
+;                then in v3+ by 128 bytes, then 96 in v6, 192 in v7 or 256 in v8, plus 88 in v9
 ;    +$0C..+$0F: Commit marker "OK!" + $00 ($4F $4B $21 $00), written LAST
 ; =====================================================================
 
@@ -72,7 +75,7 @@ sram_slot_ptr    = $780A       ; [2] active slot base ($6000 or $6C00)
 sram_target      = $780C       ; inactive slot being written (0 or 1)
 sram_target_ptr  = $780D       ; [2] target slot base ($6000 or $6C00)
 
-.segment "CODE"
+.segment "BANK4"
 
 ; A = slot 0 or 1. Return its address in ptr and A:X (high:low).
 .assert <SRAM_SLOT_A = 0 .and <SRAM_SLOT_B = 0, error, "unaligned save slots"
@@ -85,19 +88,7 @@ sram_set_ptr_slot:
   rts
 @pages: .byte >SRAM_SLOT_A, >SRAM_SLOT_B
 
-; Both callers already have the slot base in ptr. Save only its high
-; byte during the page walk. Return ptr restored, Y at the CRC field
-; and the CCITT-FALSE result in tmp0:tmp1 (low, high).
 sram_compute_slot_crc:
-  lda mmc1_bank            ; CRC tables live in bank 4 (fixed bank holds music data)
-  pha
-  lda #4
-  jsr mmc1_set_bank
-  jsr sram_hash
-  pla
-  jmp mmc1_set_bank
-
-.segment "BANK4"
 sram_hash:
   lda ptr+1
   pha
@@ -249,7 +240,7 @@ sram_hash:
   rts
 sram_ext_pages: .byte >SRAM_EXT_A, >SRAM_EXT_B
 
-.segment "CODE"
+.segment "BANK4"
 
 ; Validate slot in A (0=A, 1=B). Returns C=1 if valid, C=0 if invalid.
 sram_len_lo: .lobytes SRAM_PAYLOAD_LEN,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+SRAM_SPAN_SIZE+SRAM_TURN_SIZE,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256,SRAM_PAYLOAD_LEN+SRAM_EXT_SIZE+SRAM_MORE_SIZE+256+SRAM_SWEEP_SIZE
@@ -321,15 +312,6 @@ sram_zero_slot_payload:
 
 ; Copy active slot payload (+$10..+$BFF) to inactive slot (sram_target).
 sram_copy_active_to_target:
-  lda mmc1_bank
-  pha
-  lda #4
-  jsr mmc1_set_bank
-  jsr sram_clone
-  pla
-  jmp mmc1_set_bank
-
-.segment "BANK4"
 sram_clone:
   lda sram_active
   jsr sram_set_ptr_slot
@@ -940,7 +922,7 @@ sram_extend_target:
 @ready:
   rts
 
-.segment "CODE"
+.segment "BANK4"
 ; Write header (+$00..+$09), compute & store CRC (+$0A..+$0B), and write commit marker (+$0C..+$0F) LAST.
 ; Input: A = slot (0=A, 1=B), sram_gen = generation to write.
 sram_finalize_slot:
@@ -1005,7 +987,7 @@ sram_load_active_meta:
 
 ; Boot-time SRAM probe, validation, and auto-init.
 ; Never clears valid cartridge RAM on reset!
-sram_boot:
+sram_boot_bank:
   lda #$A5
   sta sram_status
   lda sram_status
@@ -1026,6 +1008,10 @@ sram_boot:
   sta SRAM_WORK,x
   dex
   bpl @clr
+  jsr v10_detect
+  bcc :+
+  rts
+:
   lda #0
   jsr sram_validate_slot
   lda #0
@@ -1054,6 +1040,26 @@ sram_boot:
 @a_bad:
   lda sram_valid_b
   bne @use_b
+  ; If both generations of a shared profile are beyond repair, leave
+  ; the battery untouched for manual recovery. Play without saving.
+  ldx #4
+:
+  lda SRAM_SLOT_A,x
+  cmp v10_head,x
+  bne @check_b
+  dex
+  bpl :-
+  bmi @no_sram
+@check_b:
+  ldx #4
+:
+  lda SRAM_SLOT_B,x
+  cmp v10_head,x
+  bne @blank
+  dex
+  bpl :-
+  bmi @no_sram
+@blank:
   ; Neither valid: initialize both slots with gen = 1 (compute CRC once, mirror header to Slot B)
   lda #0
   jsr sram_zero_slot_payload
@@ -1095,9 +1101,20 @@ sram_boot:
   rts
 
 ; Begin atomic save: invalidate inactive slot commit marker, copy active payload -> inactive slot.
-sram_begin_save:
+sram_begin_save_bank:
   lda sram_status
   bpl @ret
+  lda sram_active_version
+  cmp #10
+  bcc :+
+  sta sram_target_version
+  jsr v10_begin
+  lda #0
+  sta sram_target_ptr
+  lda #$60
+  sta sram_target_ptr+1
+  rts
+:
   lda sram_active
   eor #1
   sta sram_target
@@ -1117,9 +1134,14 @@ sram_begin_save:
   rts
 
 ; Finish atomic save: increment generation, write header + CRC + commit marker LAST, flip sram_active.
-sram_commit_save:
+sram_commit_save_bank:
   lda sram_status
   bpl @ret
+  lda sram_target_version
+  cmp #10
+  bcc :+
+  jmp v10_publish
+:
   inc sram_gen
   bne @nc
   inc sram_gen+1
@@ -1132,7 +1154,7 @@ sram_commit_save:
 @ret:
   rts
 
-.segment "RODATA"
+.segment "BANK4_RO"
 sram_magic:      .byte "MSAV"
 sram_commit_tag: .byte "OK!", $00
 .segment "BANK4_RO"
@@ -1163,3 +1185,31 @@ sram_crc_hi:
   .byte $EF, $FF, $CF, $DF, $AF, $BF, $8F, $9F, $6E, $7E, $4E, $5E, $2E, $3E, $0E, $1E
 
 .segment "CODE"
+sram_boot:
+  lda mmc1_bank
+  pha
+  lda #4
+  jsr mmc1_set_bank
+  jsr sram_boot_bank
+  pla
+  jmp mmc1_set_bank
+.segment "CODE"
+sram_begin_save:
+  lda mmc1_bank
+  pha
+  lda #4
+  jsr mmc1_set_bank
+  jsr sram_begin_save_bank
+  pla
+  jmp mmc1_set_bank
+.segment "CODE"
+sram_commit_save:
+  lda mmc1_bank
+  pha
+  lda #4
+  jsr mmc1_set_bank
+  jsr sram_commit_save_bank
+  pla
+  jmp mmc1_set_bank
+
+.include "sram_journal.inc"

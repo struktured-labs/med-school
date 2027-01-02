@@ -107,6 +107,7 @@ b2_emit:
 ; Local indices shift down as the catalog grows. Preserve the
 ; one-based 199..252 IDs of cases 505..558. Later batches use
 ; successive blocks of 18 IDs counting down from 198.
+.segment "CODE"
 saved_case:
   lda exp_puz_idx
   clc
@@ -139,11 +140,11 @@ plus_decode:
 @done:
   rts
 
-; RAM files 127..252 correspond to stored files 73..198 in reverse
+; RAM files 109..252 correspond to stored files 55..198 in reverse
 ; order. Keep the position inside each 18-case file unchanged.
 reverse_files:
   sbc #MORE_FIRST+1
-  ldx #7
+  ldx #8
 :
   sbc #FIELD_SET
   dex
@@ -151,8 +152,9 @@ reverse_files:
   ; Subtracted one extra file. Carry is clear.
   adc @end,x
   rts
-@end: .byte 91,109,127,145,163,181,199
+@end: .byte 73,91,109,127,145,163,181,199
 
+.segment "BANK2"
 streak_page:
   ldy #SV_STREAK_CASE
   lda #$FF
@@ -236,6 +238,7 @@ skip:
   count_marks TURN_FIRST
   count_marks TRIAGE_FIRST
   count_marks SWEEP_FIRST
+  count_marks SALVAGE_FIRST
   count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0
@@ -348,7 +351,7 @@ record_vs_win:
   lda (exp_ui_ptr),y
   clc
   adc #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jmp sram_commit_save
 @done:
   rts
@@ -428,7 +431,7 @@ exp_record_1p_score:
   cmp #$FF
   beq @insert
   adc #1                  ; CMP cleared carry
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @insert:
   ldy exp_tmp6
   cpy #SV_1P_BOARD+8*SV_1P_SLOTS
@@ -451,32 +454,32 @@ exp_record_1p_score:
   beq @write_new
   dey
   lda (exp_ui_ptr),y
-  sta (ptr),y
+  jsr v10_shift
   jmp @shift
 @write_new:
   lda P1::score
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda P1::score+1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda P1::score+2
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda P1::level
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda P1::speed
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda exp_grade
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda P1::avatar
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda #1                   ; valid entry flag
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @commit:
   lda exp_tmp6
   sta solo_slot
@@ -506,10 +509,10 @@ exp_save_training_b2:
   adc trn_mirror
   jsr trn_time_address
   lda gframe
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   lda gframe+1
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @grades:
   ldx exp_lesson
   lda sram_target_ptr+1
@@ -517,7 +520,7 @@ exp_save_training_b2:
   ; The high nibble of each byte may hold part of a puzzle time.
   lda (exp_ui_ptr),y
   ora #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   iny
   ldx #7
   lda exp_grade
@@ -566,10 +569,10 @@ exp_save_training_b2:
   sta exp_ui_ptr+1
   ldy #SV_RES_CLEARED
   lda exp_tmp0
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy #SV_RES_STARS
   lda exp_tmp1
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jmp sram_commit_save
 
 trn_keep_max:
@@ -584,7 +587,7 @@ trn_put_low:
   eor (exp_ui_ptr),y
   and exp_tmp1
   eor (exp_ui_ptr),y
-  sta (exp_ui_ptr),y
+  jsr v10_store
 :
   rts
 
@@ -851,11 +854,11 @@ exp_save_puzzle_b2:
   ; Failed: reset current streak to 0
   ldy #SV_PUZ_STREAK
   lda #0
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy #SV_STREAK_CASE
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy #SV_FIELD_STREAK
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jmp sram_commit_save
 @solved:
   lda trn_faster
@@ -863,7 +866,7 @@ exp_save_puzzle_b2:
   ldy exp_puz_idx
   jsr packed_case
   bcc @regularTime
-  cpy #SPLIT_START
+  jsr split_or_plus
   bcc :+
   jsr split_save_time
   jmp @restore
@@ -885,11 +888,11 @@ exp_save_puzzle_b2:
   sta exp_ui_ptr+1
   lda gframe+1
   adc #2
-  sta (exp_ui_ptr),y
+  jsr v10_store
   lda sram_target_ptr+1
   jsr puz_time_low
   lda gframe
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @restore:
   lda #0
   sta exp_ui_ptr
@@ -903,15 +906,15 @@ exp_save_puzzle_b2:
   cpx #PUZ_FIELD
   bcs @field
   lda #0
-  sta (exp_ui_ptr),y
+  jsr v10_store
   beq @classic
 @field:
   jsr streak_page
   beq @sameFile
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy #SV_FIELD_STREAK
   lda #0
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @sameFile:
   ldy #SV_FIELD_STREAK
   bne @record
@@ -923,7 +926,7 @@ exp_save_puzzle_b2:
   jsr saved_case
   cmp (exp_ui_ptr),y
   beq @bs_ok
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ; Increment streak and update best streak
   ldy #SV_PUZ_STREAK
   lda (exp_ui_ptr),y
@@ -931,12 +934,12 @@ exp_save_puzzle_b2:
   beq @st_ok
   clc
   adc #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @st_ok:
   ldy #SV_PUZ_BEST_STR
   cmp (exp_ui_ptr),y
   bcc @bs_ok
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @bs_ok:
   ; Update Daily Dose best if in daily
   lda exp_in_daily
@@ -945,7 +948,7 @@ exp_save_puzzle_b2:
   lda exp_daily_ok
   cmp (exp_ui_ptr),y
   bcc @nodaily
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @nodaily:
   ldx exp_puz_cat
   cpx #PUZ_FIELD
@@ -989,7 +992,7 @@ exp_save_puzzle_b2:
   lda (exp_ui_ptr),y
   and #$F8
   ora exp_grade
-  sta (exp_ui_ptr),y
+  jsr v10_store
   jmp @count
 @write:
   ldy exp_puz_idx
@@ -1004,7 +1007,7 @@ exp_save_puzzle_b2:
   and #7
   eor exp_tmp1
   ora #$80                 ; bit7 = solved
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @count:
   ; If newly solved (old bit7 == 0), increment SV_PUZ_SOLVED
   lda exp_tmp1
@@ -1028,7 +1031,7 @@ exp_save_puzzle_b2:
   bcs @commit
   clc
   adc #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
 @commit:
   jmp sram_commit_save
 

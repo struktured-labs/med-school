@@ -50,6 +50,16 @@ field_threshold:
   sta trn_best+1
   rts
 @second:
+  ; Bit 6 selected the odd page. Bit 7 distinguishes pages 1 and 3.
+  lda exp_puz_idx
+  cmp #PLUS_FIRST+128
+  bcc @page1
+  lda field_times+4*FIELD_COUNT+$300,x
+  sta trn_best
+  lda field_times+4*FIELD_COUNT+$301,x
+  sta trn_best+1
+  rts
+@page1:
   lda field_times+4*FIELD_COUNT+$100,x
   sta trn_best
   lda field_times+4*FIELD_COUNT+$101,x

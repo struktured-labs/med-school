@@ -42,7 +42,7 @@ def replay(cases, results):
             for turn, keys in enumerate(traces):
                 wait_pair(r)
                 assert nt(r,NT0)[162:165] == str(i+253).encode(), i
-                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-180), (i,r.ram(0x7810,12))
+                assert r.nes[0x7813] == 16+(i>=252) and r.nes[0x7815] == (i if i<252 else i-198), (i,r.ram(0x7810,12))
                 if not turn:
                     assert r.ram(0x400,128)==case['board'], i
                 assert int.from_bytes(r.ram(0x784e,2),"little")==total*10//9
@@ -54,7 +54,7 @@ def replay(cases, results):
             assert str(253+i).encode() in card, (i,card)
             assert r.ram(0x781e,2)==[1,6], (i, mode, r.ram(0x781e,2))
             base = active_slot_base(r)
-            verify_slot(r, base, version=9 if i>=414 else 8 if i>=396 else 7 if i>=378 else 6 if i>=360 else 5 if i>=342 else 4 if i>=324 else 3 if i>=306 else 2 if i>=198 else 1)
+            verify_slot(r, base, version=10 if i>=432 else 9 if i>=414 else 8 if i>=396 else 7 if i>=378 else 6 if i>=360 else 5 if i>=342 else 4 if i>=324 else 3 if i>=306 else 2 if i>=198 else 1)
             start = base+0x300+mode*0x400
             if i < 18:
                 grade = start+0xd4+i
@@ -71,6 +71,12 @@ def replay(cases, results):
                 assert r.nes[grade] == 0x86, i
                 assert r.nes[high] == (total>>8)+2, i
                 assert r.nes[low] == total%256, i
+            elif i >= 432:
+                j = i-432
+                head = 0x6c10+1528*r.nes[0x7801]
+                assert r.nes[head+j] == 6 << (4*mode)
+                clock = head+18+36*mode+2*j
+                assert int.from_bytes(r.ram(clock,2),"big")==total+512
             elif i >= 414:
                 from catalog import sweep_clock
                 j = i-414
@@ -146,6 +152,10 @@ def replay(cases, results):
                 first = base+0xc0+mode*0x900+i-36+72*(i>=54)
                 g, a, b, c, d = [(r.nes[first+18*k]>>3)&15 for k in range(5)]
                 assert g == 14 and a+b*16 == (total>>8)+2 and c+d*16 == total%256, i
+            if i >= 432:
+                # Version 10 has separate headers and a shared profile.
+                assert r.nes[0x780b] == 0x60
+                base = 0x6000
             assert r.nes[base+0x1d+mode*0x900] == min(i+1,252)
             assert r.nes[base+0x1b]==min(i+1,253)
             assert not any(v & (7 if i>=324 else 0x87) for v in r.ram(base+0xc0+mode*0x900,252))

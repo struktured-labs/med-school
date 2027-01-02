@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (684 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (702 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -664,8 +664,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -684,6 +684,7 @@ puz_label:
 @turn: .byte "LATE TURN   ",0
 @triage: .byte "TRIAGE      ",0
 @sweep: .byte "BIG FINISH  ",0
+@salvage: .byte "SPARE PARTS ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1043,7 +1044,7 @@ puz_toggle_fall:
   ldy #SV_FALL
   lda puz_page
   eor #STILL_PAGE
-  sta (exp_ui_ptr),y
+  jsr v10_store
   sta puz_page
   jsr sram_commit_save
   lda #0
@@ -1397,6 +1398,13 @@ puz_search_run:
 @cross:
   jsr is_extension
   bcs @extension
+  ; The first 16 Cross Talk grades occupy successive four-byte
+  ; Training records. Walk those directly so a full IMPROVE search
+  ; leaves enough time to draw the PB before the next controller poll.
+  jsr puz_cross_run
+  bcs @found
+  cpy exp_tmp4
+  beq @empty
   ; Cross Talk stores the solved bit in the last of three bytes.
   ; Check that byte alone for NEW. Only reconstruct grades for IMPROVE.
 @crossRead:
@@ -1456,6 +1464,9 @@ puz_search_run:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @boundarySet
+  cpy #SALVAGE_FIRST
+  bcs @boundarySet
+  ldx #SALVAGE_FIRST
   cpy #SWEEP_FIRST
   bcs @boundarySet
   ldx #SWEEP_FIRST
@@ -1803,15 +1814,25 @@ puz_bookmark:
   jsr puz_high
   bne @done
 @save:
+  lda exp_puz_cat
+  cmp #PUZ_PLUS
+  bcc :+
+  lda exp_puz_idx
+  cmp #SALVAGE_FIRST
+  bcc :+
+  ldy #4
+  ldx #PROMOTE_VECTOR
+  jsr bank_call_y
+:
   jsr b2_begin_save
   ldy #SV_FIELD_LAST
   lda #0
-  sta (exp_ui_ptr),y
+  jsr v10_store
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @oldPage
   lda #PLUS_MARK
-  sta (exp_ui_ptr),y
+  jsr v10_store
   bne @last
 @oldPage:
   cmp #PUZ_FIELD
@@ -1820,11 +1841,11 @@ puz_bookmark:
   ldy #SV_LAST_PUZZLE
 :
   jsr saved_case
-  sta (exp_ui_ptr),y
+  jsr v10_store
   ldy exp_puz_idx
   jsr packed_case
   bcc @old
-  cpy #SPLIT_START
+  jsr split_or_plus
   bcc :+
   jmp split_attempt
 :
@@ -1846,7 +1867,7 @@ puz_bookmark:
   lda (exp_ui_ptr),y
   bne :+
   lda #1
-  sta (exp_ui_ptr),y
+  jsr v10_store
 :
   jmp sram_commit_save
 @done:
@@ -3289,3 +3310,60 @@ puz_text_offsets:
   .repeat 11, i
     .byte .ident(.sprintf("picker_caption_%d", i))-picker_category_0
   .endrepeat
+
+.segment "CODE"
+puz_cross_run:
+  cpy #CROSS_START+TRN_FIRST_PAGE
+  bcs @end
+  lda sram_slot_ptr+1
+  ldx puz_page
+  beq :+
+  adc #TRN_MIRROR_PAGE       ; carry clear
+:
+  sta exp_ui_ptr+1
+  lda #SV_TRN_BASE+1
+  sta exp_ui_ptr
+  tya
+  tax
+  sec
+  sbc #CROSS_START
+  asl
+  asl
+  tay
+@loop:
+  lda exp_tmp5
+  bne @better
+  iny
+  iny
+  lda (exp_ui_ptr),y
+  and #8
+  beq @match
+  bne @next
+@better:
+  jsr cross_get
+  iny
+  iny
+  cmp #9
+  bcc @next
+  cmp #8+GR_S
+  bcc @match
+@next:
+  iny
+  iny
+  inx
+  cpx exp_tmp4
+  beq @done
+  cpx #CROSS_START+TRN_FIRST_PAGE
+  bcc @loop
+@done:
+  txa
+  tay
+@end:
+  clc
+  rts
+@match:
+  txa
+  tay
+  sec
+  rts
+.segment "BANK2"

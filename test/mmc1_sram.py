@@ -37,6 +37,12 @@ def write_sram(r, addr, data: bytes):
 
 def slot_crc_python(r, base):
     hdr = read_sram(r, base, 10)
+    if hdr[4] == 10:
+        from recovery import private, block, EXTRA, META
+        image = read_sram(r,SLOT_A,8192)
+        side = int(base == SLOT_B)
+        start = block(side)+EXTRA
+        return crc16_ccitt_false(hdr + image[16:3072] + private(image,side) + image[start:start+META])
     pay = read_sram(r, base + 0x10, PAYLOAD_LEN)
     if hdr[4] in (2,3,4,5,6,7,8,9):
         pay += read_sram(r,0x7900 if base == SLOT_A else 0x7b00,512)
@@ -60,7 +66,7 @@ def verify_slot(r, base, expect_gen=None, version=1):
     plen = hdr[8] | (hdr[9] << 8)
     stored_crc = hdr[10] | (hdr[11] << 8)
     commit = hdr[12:16]
-    assert plen == PAYLOAD_LEN + (0,512,640,640,640,736,832,896,984)[version-1], f"bad len: {plen:#x}"
+    assert plen == PAYLOAD_LEN + (0,512,640,640,640,736,832,896,984,2288)[version-1], f"bad len: {plen:#x}"
     assert commit == b"OK!\x00", f"bad commit: {commit!r}"
     calc_crc = slot_crc_python(r, base)
     assert stored_crc == calc_crc, f"CRC mismatch at {base:#x}: stored={stored_crc:#06x} calc={calc_crc:#06x}"
@@ -224,6 +230,8 @@ tmp0: .res 1
 tmp1: .res 1
 tmp2: .res 1
 tmp3: .res 1
+tmp4: .res 1
+tmp5: .res 1
 ptr:  .res 2
 nmi_count: .res 1
 err_code: .res 1
