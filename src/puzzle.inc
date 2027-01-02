@@ -820,6 +820,7 @@ puz_label:
   file_name "LAST FLASH  "
   file_name "COLOR SWEEP "
   file_name "DIG OR SKIM "
+  file_name "MAKE ROOM   "
   .delmacro file_name
   .assert *-@names = 8*(EXPANSION_COUNT/FIELD_SET), error, "category count"
   .assert *-@names <= 512, error, "category offset overflow"

@@ -50,7 +50,7 @@ def cpu_scratch():
     cold = picker(profile(r))
     assert active_slot_base(cold)==base
     verify_slot(cold,base,version=9)
-    assert b"684/1044" in nt(cold,NT0)
+    assert b"684/1062" in nt(cold,NT0)
     print('PASS both review pages untouched by CPU and v9 cold reload')
 
 

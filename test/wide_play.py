@@ -20,9 +20,9 @@ def record(bot, mode):
         r.press(BTN_START,gap=24)
     for _ in range(3):
         r.press(BTN_LEFT,gap=14)
-    current = 1027
+    current = 1045
     for name,first,cases in (
-            ("depth",1027,(17,0)), ("slot",1009,(0,)), ("salvage",685,(0,)),
+            ("space",1045,(17,0)), ("depth",1027,(17,0)), ("slot",1009,(0,)), ("salvage",685,(0,)),
             ("sweep",667,(17,0)), ("triage",649,(17,16,15,14,13,0)),
             ("turn",631,(17,0)), ("span",613,(17,0)),
             ("flip",595,(17,0)), ("three",577,(17,14,13,0)),

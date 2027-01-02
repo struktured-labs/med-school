@@ -208,8 +208,8 @@ mapped_file:
   tax
   rts
 pool_addresses
-wide_lo: .lobytes SRAM_EXT_B
-wide_hi: .hibytes SRAM_EXT_B
+wide_lo: .lobytes SRAM_EXT_B, SRAM_EXT_B+90
+wide_hi: .hibytes SRAM_EXT_B, SRAM_EXT_B+90
 .assert wide_hi-wide_lo = SLOT_COUNT/FIELD_SET-1, error, "shared file addresses"
 journal_base:
   .repeat 4,i

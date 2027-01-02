@@ -217,8 +217,8 @@ b2_solved_streak:
 @total:
   lda #'/'
   sta PPUDATA
-  lda #PUZ_TOTAL-800
-  ldx #'8'
+  lda #PUZ_TOTAL-1000
+  ldx #':'
   jsr ui_hundreds
   lda #(str_rec_strk-str_rec_empty)
   jsr b2_short_text
@@ -312,13 +312,16 @@ skip:
   bcc @mark
   cpy #FIELD_COUNT
   bcc @file
+  lda exp_puz_cat
+  cmp #PUZ_SLOT
+  beq @totalled
   txa
   pha
   inc exp_puz_cat
-  ldx #0
   ldy #SLOT_FIRST
-  count_marks SLOT_FIRST+FIELD_SET
-  count_marks FIELD_COUNT
+  ldx #0
+  beq @file               ; scan the last page from its first file
+@totalled:
   .delmacro count_marks
   stx exp_tmp0
   pla

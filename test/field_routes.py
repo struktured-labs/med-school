@@ -57,7 +57,7 @@ def replay(search, cases, times, mode, start=0):
             for pill, pose in zip(case['queue'],path):
                 wait_pair(r)
                 assert nt(r,NT0)[161:165] == f"{i+253:4}".encode(), i
-                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<756 else i-540)
+                assert r.ram(0x400,128) == b and r.nes[0x7815] == (i%252 if i<756 else i-558)
                 occupied = ''.join('1' if v else '0' for v in b)
                 print(mode,case['speed'],frames(r)%2,*pose,occupied,file=search.stdin,flush=True)
                 moves, *keys = map(int,search.stdout.readline().split())
@@ -122,11 +122,11 @@ def replay(search, cases, times, mode, start=0):
                 value = r.nes[active_slot_base(r)+addr]
                 assert ((value>>3)&15) == grade+8
         print(mode,i+253,len(case['wins']),flush=True)
-    # Cold boot on case 1044 and wrap SELECT within the completed file.
+    # Cold boot on case 1062 and wrap SELECT within the completed file.
     r = picker(r.ram(0x6000,0x2000))
     assert r.ram(0x7813,4) == [19,2,251,5]
     screen = nt(r,NT0)
-    assert f'#{252+len(cases)}'.encode() in screen and f'{len(cases)-start}/{252+len(cases)}'.encode() in screen, screen[448:480]
+    assert f'#{252+len(cases)}'.encode() in screen and f'{len(cases)-start}/{252+len(cases)}'.encode() in screen, (screen[448:480],screen[608:640])
     if start:
         r.press(BTN_SEL,gap=12)
         assert b'#253 (-)' in nt(r,NT0)

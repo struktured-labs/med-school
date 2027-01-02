@@ -446,7 +446,7 @@ def check_times():
 
 def check_five_pairs():
     r = picker()
-    for key in [BTN_START]+[BTN_LEFT]*49+[BTN_DOWN,BTN_LEFT,BTN_A]:
+    for key in [BTN_START]+[BTN_LEFT]*50+[BTN_DOWN,BTN_LEFT,BTN_A]:
         r.press(key, gap=18)
     solution = json.loads(Path("test/puzzle_solutions.json").read_text())[210]
     play(r, 210, puzzle_records()[210], solution["solution"], grade=4, pause_plan=True)
@@ -533,7 +533,7 @@ def check_controls():
     # Pulse case 181 accepts a double first. Hold SELECT through the
     # cascade and the next throw to prove it cannot spend both turns.
     r.press(BTN_B, gap=20)
-    for _ in range(50):
+    for _ in range(51):
         r.press(BTN_LEFT, gap=7)
     assert r.nes[0x7815] == 180
     r.press(BTN_A, gap=16)
@@ -606,7 +606,7 @@ def check_records():
         assert (b"PUZZLE STILL" if stationary else b"PUZZLE NORMAL") in panel[832:864]
         n = int(stationary)
         assert f"PB {n:02}".encode() in panel[864:896]
-        assert f"SOLVED {n:02}/1044 STREAK {n:02}".encode() in panel[768:800]
+        assert f"SOLVED {n:02}/1062 STREAK {n:02}".encode() in panel[768:800]
         assert f"BEST: {n:02}    DAILY: {n}/5".encode() in panel[800:832]
         assert r.ram(0x6000, 0x1800) == saved
 

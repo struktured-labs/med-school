@@ -103,6 +103,7 @@ def verify():
     cases += json.loads(Path("test/slot_cases.json").read_text())
     cases += json.loads(Path("test/depth_cases.json").read_text())
     assert len(cases) == 792
+    cases += json.loads(Path("test/space_cases.json").read_text())
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -182,7 +183,20 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 774:
+        if i >= 792:
+            # A cleared landing and a finish in the original open space.
+            # Distinct opening columns prevent a flip from counting twice.
+            def reclaimed(route):
+                return any(b[y*8+x] for x,y in gp.capsule_cells(*route[-1]) if y >= 0)
+
+            coach = case["route"]
+            assert sum(map(bool,b)) >= 45 and reclaimed(coach)
+            assert any(r[0][0] != coach[0][0] and not reclaimed(r) for r in wins), i
+            if len(q) > 2:
+                assert any(chain for chain,_ in approaches)
+                assert any(gp.lock_capsule(b,q[0],*p)[1]
+                           for p in legal - {r[0] for r in wins})
+        elif i >= 774:
             # One buried germ and a higher germ can go in either
             # order, from distinct first columns. Count entire drops.
             def order(route):
