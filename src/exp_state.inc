@@ -229,10 +229,16 @@ COLOR_FIRST = SALVAGE_FIRST+FIELD_SET
 AXIS_FIRST = COLOR_FIRST+FIELD_SET
 GRAVITY_FIRST = AXIS_FIRST+FIELD_SET
 PLUS_MARK = FIELD_COUNT+1
+; A fourth page reuses high local IDs with its own bookmark and streak tags.
+PUZ_RELAY = PUZ_PLUS+1
+RELAY_MARK = PLUS_MARK+1
+RELAY_COUNT = FIELD_SET
+RELAY_FIRST = FIELD_COUNT-RELAY_COUNT
+EXPANSION_COUNT = FIELD_COUNT+PLUS_COUNT+RELAY_COUNT
 .assert PUZ_PLUS = (PUZ_FIELD ^ 1), error, "page toggle"
 .assert PLUS_END <= 255, error, "local case ID overflow"
 .assert PLUS_FIRST .mod FIELD_SET = 0, error, "tier alignment"
-PUZ_TOTAL = PUZ_COUNT + FIELD_COUNT + PLUS_COUNT
+PUZ_TOTAL = PUZ_COUNT + EXPANSION_COUNT
 
 ; Version 1 slots initialize these gaps to zero. Each side uses the
 ; tail after lesson 85, plus 14 bytes following the revised clocks.

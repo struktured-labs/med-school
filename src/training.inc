@@ -27,6 +27,23 @@ puz_read_threshold:
 .segment "BANK3"
 field_threshold:
   lda exp_puz_cat
+  cmp #PUZ_RELAY
+  bcc @prior
+  lda exp_puz_idx
+  sbc #RELAY_FIRST
+  asl
+  asl
+  ldx puz_page
+  beq :+
+  ora #2
+:
+  tax
+  lda field_times+8*FIELD_COUNT,x
+  sta trn_best
+  lda field_times+8*FIELD_COUNT+1,x
+  sta trn_best+1
+  rts
+@prior:
   cmp #PUZ_PLUS
   bcc @old
   lda exp_puz_idx

@@ -169,6 +169,9 @@ streak_page:
   cpx #PUZ_PLUS
   bcc :+
   lda #$FE
+  cpx #PUZ_RELAY
+  bcc :+
+  lda #$FD
 :
   cmp (exp_ui_ptr),y
   rts
@@ -258,35 +261,50 @@ skip:
   count_marks AXIS_FIRST
   count_marks GRAVITY_FIRST
   count_marks PLUS_END
+  ; X can wrap once across the two newest pages. Keep a high
+  ; byte while adding the original 504 cases from the stack.
+  txa
+  pha
+  inc exp_puz_cat
+  ldy #RELAY_FIRST
+  ldx #0
+  count_marks PLUS_END
   .delmacro count_marks
   stx exp_tmp0
+  pla
+  clc
+  adc exp_tmp0
+  sta exp_tmp0
+  lda #0
+  rol
+  sta exp_tmp1
   pla
   sta exp_puz_cat
   pla
   plp
-  bcs @wide
-  adc exp_tmp0
-  bcs @carry
-  jmp ui_put_count
-@carry:
-  ldx #'2'
-  adc #55
-  jmp ui_hundreds
-@wide:
-  ldx #'2'
-  adc #55
   bcc :+
-  ldx #'4'
-  adc #55
+  inc exp_tmp1
 :
   clc
   adc exp_tmp0
   bcc :+
-  inx                     ; A second carry can advance 4xx to 6xx.
-  inx
-  adc #55
+  inc exp_tmp1
 :
+  ldx #'0'
+  ldy exp_tmp1
+  beq @narrow
+@wide:
+  ; Exchange a page for two hundreds plus 56 until A fits.
+  inx
+  inx
+  clc
+  adc #56
+  bcs @wide
+  dey
+  bne @wide
   jmp ui_hundreds
+@narrow:
+  jmp ui_put_count
 
 b2_best_daily:
   ldy #SV_PUZ_BEST_STR

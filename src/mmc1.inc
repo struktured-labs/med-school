@@ -105,7 +105,9 @@ call_record_1p_score:
   ldx #12
   bne bank_call
 call_msr_tick:
+  ldy #4
   ldx #14
+  jmp bank_call_y
 bank_call:
   lda mmc1_bank
   pha

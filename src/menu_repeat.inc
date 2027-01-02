@@ -23,7 +23,7 @@ msr_reset:
   pla
   rts
 
-.segment "BANK2"
+.segment "BANK4"
 msr_clear:
   lda #0
   sta msr_timer
@@ -119,6 +119,7 @@ msr_begin:
 
 ; Throttle fast-scroll value ticks and repeated boundary bumps.
 ; A = sound id. Initial taps always retain their original sound.
+.segment "BANK2"
 msr_sfx:
   ldx msr_timer
   cpx #(MSR_FAST_AT+2)

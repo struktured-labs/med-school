@@ -61,7 +61,8 @@ def verify():
     cases += json.loads(Path("test/lastcolor_cases.json").read_text())
     cases += json.loads(Path("test/axis_cases.json").read_text())
     cases += json.loads(Path("test/gravity_cases.json").read_text())
-    assert len(cases) == 504
+    cases += json.loads(Path("test/relay_cases.json").read_text())
+    assert len(cases) == 522
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -141,7 +142,21 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 486:
+        if i >= 504:
+            # Both plans chain, but the cascade turns do not overlap.
+            def cascades(route):
+                board, turns = b, set()
+                for turn, (pill, pose) in enumerate(zip(q, route)):
+                    board, waves, _ = gp.lock_capsule(board, pill, *pose)
+                    if waves > 1:
+                        turns.add(turn)
+                return turns
+            coach = case["route"]
+            turns = cascades(coach)
+            assert sum(map(bool, b)) >= 42 and turns
+            assert any(r[0][0] != coach[0][0] and other and turns.isdisjoint(other)
+                       for r in wins for other in [cascades(r)]), i
+        elif i >= 486:
             # Two chain routes clear the same buried germ directly
             # or after gravity. Players may use any route within par.
             def plan(route):
@@ -366,19 +381,18 @@ def generate(cases, times):
     assert len(times) == len(cases)
     for normal, still in times:
         out.append(f'  .word {normal*10//9}, {still*10//9}')
-    # Keep the original pointer table in bank 5. The next page has
-    # a separate bank so its indices never wrap into old records.
-    out += ['.segment "BANK5_RO"']
-    for name, prefix in [('lo','<'), ('hi','>')]:
-        out.append(f'field_{name}: .byte ' + ','.join(f'{prefix}field_{i}' for i in range(252)))
+    # Each bank uses local byte indices, even after case 756.
     sizes = []
     for i, case in enumerate(cases):
-        if i == 252:
-            out.append('field_size: .byte '+','.join(map(str,sizes)))
-            sizes.clear()
-            out.append('.segment "BANK6_RO"')
+        if i % 252 == 0:
+            if sizes:
+                out.append(f'{page}_size: .byte '+','.join(map(str, sizes)))
+                sizes.clear()
+            page = ("field", "plus", "relay")[i//252]
+            out.append(f'.segment "BANK{5+i//252}_RO"')
+            group = range(i, min(len(cases), i+252))
             for name, prefix in [('lo','<'), ('hi','>')]:
-                out.append(f'plus_{name}: .byte ' + ','.join(f'{prefix}field_{j}' for j in range(252,len(cases))))
+                out.append(f'{page}_{name}: .byte ' + ','.join(f'{prefix}field_{j}' for j in group))
         q, path = case['queue'], case['route']
         turns = sum(o << (2*k) for k, (_, _, o) in enumerate(path))
         pills = gp.pack_queue(q+[q[0]])
@@ -404,7 +418,7 @@ def generate(cases, times):
         assert len(data) <= 128 and raw <= 128
         sizes.append(len(data))
         out.append(f'field_{i}: .byte ' + ','.join(map(str,data)))
-    out.append('plus_size: .byte '+','.join(map(str,sizes)))
+    out.append(f'{page}_size: .byte '+','.join(map(str,sizes)))
     return '\n'.join(out)+'\n'
 
 

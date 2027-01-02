@@ -1,5 +1,5 @@
 ; =====================================================================
-;  Case Files: Puzzle Mode Engine & UI (756 Verified Puzzles + Random + Daily Dose)
+;  Case Files: Puzzle Mode Engine & UI (774 Verified Puzzles + Random + Daily Dose)
 ;  Lives in BANK2 / BANK2_RO alongside scoring.inc and puzzle_data.inc.
 ; =====================================================================
 .segment "BANK2"
@@ -388,17 +388,27 @@ puz_last:
   tax
   dex
   cpx #FIELD_COUNT
+  beq @extra
+  cpx #RELAY_MARK-1
   bne @ordinary
+@extra:
+  txa
+  pha
   ldy #SV_LAST_PUZZLE
   jsr b2_profile_byte
   ldx #PUZ_PLUS
   jsr plus_decode
   tax
   dex
-  cpx #PLUS_FIRST
-  bcc @invalid
-  cpx #PLUS_END
+  pla
   ldy #PUZ_PLUS
+  cmp #RELAY_MARK-1
+  bne :+
+  iny
+  cpx #RELAY_FIRST
+  bcc @invalid
+:
+  cpx #PLUS_END
   rts
 @invalid:
   sec
@@ -663,6 +673,11 @@ field_label_index:
   txa
   clc
   adc #PLUS_BIAS/FIELD_SET
+  ldx exp_puz_cat
+  cpx #PUZ_RELAY
+  bcc @set
+  adc #RELAY_COUNT/FIELD_SET-1
+@set:
   tax
 :
   rts
@@ -679,8 +694,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -703,6 +718,7 @@ puz_label:
 @color: .byte "LAST COLOR  ",0
 @axis: .byte "RIGHT ANGLE ",0
 @gravity: .byte "SECOND WAVE ",0
+@relay: .byte "CHAIN TIMING",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1250,31 +1266,21 @@ puz_search_found:
   sec
   rts
 
-; Search the rest of this page, then the other page, then the
-; prefix of this one. Return the destination in Y without changing
-; the active case (the result card also uses this to preview jumps).
+; Finish the active page, search the other two in display order,
+; then wrap to the prefix. Restore the original page for result previews.
 puz_search_pages:
   pha
   iny
-  lda #FIELD_COUNT
-  ldx exp_puz_cat
-  cpx #PUZ_PLUS
-  bcc :+
-  lda #PLUS_END
-:
+  lda #FIELD_COUNT-1
   sec
   sbc exp_puz_idx
-  sec
-  sbc #1
   beq @other
   jsr puz_search_run
   bcs @restore
 @other:
-  lda exp_puz_cat
-  eor #1
-  sta exp_puz_cat
-  jsr @range
-  jsr puz_search_run
+  jsr @nextPage
+  bcs @restore
+  jsr @nextPage
   bcs @restore
   pla
   sta exp_puz_cat
@@ -1283,7 +1289,7 @@ puz_search_pages:
   eor #$ff
   sec
   adc exp_puz_idx
-  ldx exp_tmp5               ; $ff excludes the current case
+  ldx exp_tmp5
   bne :+
   clc
   adc #1
@@ -1296,11 +1302,21 @@ puz_search_pages:
   pla
   sta exp_puz_cat
   rts
-@range:
-  cmp #PUZ_PLUS
+@nextPage:
+  inc exp_puz_cat
+  lda exp_puz_cat
+  cmp #PUZ_RELAY+1
   bcc :+
-  ldy #PLUS_FIRST
-  lda #PLUS_COUNT
+  lda #PUZ_FIELD
+  sta exp_puz_cat
+:
+  jsr @range
+  jmp puz_search_run
+@range:
+  cmp #PUZ_RELAY
+  bcc :+
+  ldy #RELAY_FIRST
+  lda #RELAY_COUNT
   rts
 :
   ldy #0
@@ -1325,8 +1341,11 @@ puz_search_pages:
   cpy tmp5
   bne loop
   cpy exp_tmp4
-  beq @shortExit
-  jmp @extension
+  bne :+
+  clc
+  rts
+:
+  jmp puz_scan_extension
 .endmacro
 puz_search_run:
   bit sram_status
@@ -1340,65 +1359,65 @@ puz_search_run:
   sta exp_tmp4
   lda exp_puz_cat
   cmp #PUZ_PLUS
-  bcc @segment
-  jmp @extension
-@segment:
+  bcc puz_scan_segment
+  jmp puz_scan_extension
+puz_scan_segment:
   cpy #FIELD_COUNT
   bcc :+
   ldy #0
 :
   cpy #PACK_START
-  bcc @plain
+  bcc puz_scan_plain
   cpy #CROSS_START
   bcc :+
-  jmp @cross
+  jmp puz_scan_cross
 :
   ; Resolve the storage base once per contiguous run. This keeps
   ; wraparound searches with a long PB inside one controller frame.
   jsr packed_active
   ldx #0
   tya
-@boundary:
-  cmp @end,x
+puz_scan_boundary:
+  cmp puz_scan_end,x
   bcc :+
   inx
-  bne @boundary
+  bne puz_scan_boundary
 :
-  lda @end,x
+  lda puz_scan_end,x
   tax
   clip_block
   ldx exp_tmp5
-  bne @read
-@open:
+  bne puz_scan_read
+puz_scan_open:
   lda (exp_ui_ptr),y
   and #$38
-  beq @direct
+  beq puz_scan_direct
   iny
   cpy tmp5
-  bcc @open
+  bcc puz_scan_open
   cpy exp_tmp4
-  beq @none
-  jmp @segment
-@read:
+  beq puz_scan_none
+  jmp puz_scan_segment
+puz_scan_read:
   lda (exp_ui_ptr),y
   and #$38
   cmp #GR_S*8
-  bcs @skip
+  bcs puz_scan_skip
   cmp #1
-  bcs @direct
-@skip:
+  bcs puz_scan_direct
+puz_scan_skip:
   iny
   cpy tmp5
-  bcc @read
+  bcc puz_scan_read
   cpy exp_tmp4
-  beq @none
-  jmp @segment
-@none:
+  beq puz_scan_none
+  jmp puz_scan_segment
+puz_scan_none:
   clc
   rts
-@direct:
+puz_scan_direct:
   jmp puz_search_found
-@plain:
+puz_scan_plain:
   lda sram_slot_ptr+1
   jsr field_grade_ptr
   ldx #FIELD_SET
@@ -1408,7 +1427,7 @@ puz_search_run:
 :
   clip_block
   ldx exp_tmp5
-  bne @plainRead
+  bne puz_scan_plainRead
   lda #$80
   ldx sram_active_version
   cpx #SRAM_FLIP
@@ -1416,92 +1435,92 @@ puz_search_run:
   lda #7
 :
   sta exp_tmp1
-@openPlain:
+puz_scan_openPlain:
   lda (exp_ui_ptr),y
   and exp_tmp1
-  beq @direct
+  beq puz_scan_direct
   iny
   cpy tmp5
-  bcc @openPlain
+  bcc puz_scan_openPlain
   cpy exp_tmp4
-  beq @none
-  jmp @segment
-@plainRead:
+  beq puz_scan_none
+  jmp puz_scan_segment
+puz_scan_plainRead:
   lda (exp_ui_ptr),y
   and #7
   cmp #GR_S
-  bcs @next
+  bcs puz_scan_next
   cmp #1
-  bcs @direct
-@next:
+  bcs puz_scan_direct
+puz_scan_next:
   iny
   cpy tmp5
-  bcc @plainRead
+  bcc puz_scan_plainRead
   cpy exp_tmp4
-  beq @empty
-  jmp @segment
-@cross:
+  beq puz_scan_empty
+  jmp puz_scan_segment
+puz_scan_cross:
   jsr is_extension
-  bcs @extension
+  bcs puz_scan_extension
   ; The first 16 Cross Talk grades occupy successive four-byte
   ; Training records. Walk those directly so a full IMPROVE search
   ; leaves enough time to draw the PB before the next controller poll.
   jsr puz_cross_run
-  bcs @found
+  bcs puz_scan_found
   cpy exp_tmp4
-  beq @empty
+  beq puz_scan_empty
   ; Cross Talk stores the solved bit in the last of three bytes.
   ; Check that byte alone for NEW. Only reconstruct grades for IMPROVE.
-@crossRead:
+puz_scan_crossRead:
   lda sram_slot_ptr+1
   jsr cross_grade_ptr
   cpy #CROSS_LAST
-  beq @last
+  beq puz_scan_last
   lda exp_tmp5
-  bne @decode
+  bne puz_scan_decode
   iny
   iny
   lda (exp_ui_ptr),y
   dey
   dey
   and #8
-  beq @found
-  bne @skipCross
-@decode:
+  beq puz_scan_found
+  bne puz_scan_skipCross
+puz_scan_decode:
   jsr cross_get
-  jmp @compare
-@last:
+  jmp puz_scan_compare
+puz_scan_last:
   lda (exp_ui_ptr),y
   and #$78
   lsr
   lsr
   lsr
   ldx exp_tmp5
-  bne @compare
+  bne puz_scan_compare
   cmp #8
-  bcc @found
-  bcs @skipCross
-@compare:
+  bcc puz_scan_found
+  bcs puz_scan_skipCross
+puz_scan_compare:
   cmp #9
-  bcc @skipCross
+  bcc puz_scan_skipCross
   cmp #8+GR_S
-  bcc @found
-@skipCross:
+  bcc puz_scan_found
+puz_scan_skipCross:
   iny
   cpy exp_tmp4
-  beq @empty
+  beq puz_scan_empty
   cpy #EXT_START
-  bcc @crossRead
-  bcs @extension
-@found:
+  bcc puz_scan_crossRead
+  bcs puz_scan_extension
+puz_scan_found:
   jmp puz_search_found
-@empty:
+puz_scan_empty:
   clc
   rts
 ; The v2 grades are contiguous, with one nibble per fall setting.
 ; Resolve the active slot once, including the blank view for legacy
 ; saves. A full wrap with a long best time must leave the next tap live.
-@extension:
+puz_scan_extension:
   ; A v10 profile has every extension grade block. Older profiles
   ; still need the blank view for cases outside their saved range.
   lda sram_active_version
@@ -1517,93 +1536,120 @@ puz_search_run:
   ldx #FIELD_COUNT
   lda exp_puz_cat
   cmp #PUZ_PLUS
-  bcc @boundarySet
+  bcc puz_scan_boundarySet
   cpy #GRAVITY_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #GRAVITY_FIRST
   cpy #AXIS_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #AXIS_FIRST
   cpy #COLOR_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #COLOR_FIRST
   cpy #SALVAGE_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #SALVAGE_FIRST
   cpy #SWEEP_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #SWEEP_FIRST
   cpy #TRIAGE_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #TRIAGE_FIRST
   cpy #TURN_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #TURN_FIRST
   cpy #SPAN_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #SPAN_FIRST
   cpy #FLIP_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #FLIP_FIRST
   cpy #THREE_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #THREE_FIRST
   cpy #MORE_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #MORE_FIRST
   cpy #END_FIRST
-  bcs @boundarySet
+  bcs puz_scan_boundarySet
   ldx #END_FIRST
-@boundarySet:
+puz_scan_boundarySet:
   clip_block
   ; Pick the comparison once per block. The high nibble can be
   ; compared in place. A full search must not eat the next START.
   ldx exp_tmp5
   lda puz_page
-  bne @high
+  bne puz_scan_high
   cpx #0
-  bne @lowBetter
-@lowNew:
+  bne puz_scan_lowBetter
+puz_scan_lowNew:
   lda (exp_ui_ptr),y
   and #7
-  beq @lastMatch
-  next_ext @lowNew
-@lowBetter:
-  lda (exp_ui_ptr),y
-  and #7
-  cmp #GR_S
-  bcs :+
-  cmp #1
-  bcs @lastMatch
+  bne :+
+  jmp puz_search_found
 :
-  next_ext @lowBetter
-@high:
+  next_ext puz_scan_lowNew
+  ; Branch into a group of four at (start - end) mod 4.
+  ; Only test the boundary once per group. Handle short clipped
+  ; runs without reading any grade from the following file.
+.macro improve mask, cutoff
+  .local first, second, third, fourth, match
+  tya
+  sec
+  sbc tmp5
+  and #3
+  beq first
+  cmp #2
+  bcc second
+  beq third
+  bcs fourth
+match:
+  jmp puz_search_found
+first:
+  .repeat 4, n
+    .if n = 1
+second:
+    .elseif n = 2
+third:
+    .elseif n = 3
+fourth:
+    .endif
+    lda (exp_ui_ptr),y
+    and #mask
+    cmp #cutoff
+    bcs :+
+    cmp #1
+    bcs match
+:
+    iny
+  .endrepeat
+  cpy tmp5
+  bne first
+  cpy exp_tmp4
+  bne :+
+  clc
+  rts
+:
+  jmp puz_scan_extension
+.endmacro
+puz_scan_lowBetter:
+  improve 7, GR_S
+puz_scan_high:
   cpx #0
-  bne @highBetter
-@highNew:
+  bne puz_scan_highBetter
+puz_scan_highNew:
   lda (exp_ui_ptr),y
   and #$70
   bne :+
-  jmp @found
+  jmp puz_search_found
 :
-  next_ext @highNew
-@highBetter:
-  lda (exp_ui_ptr),y
-  and #$70
-  cmp #GR_S*16
-  bcs :+
-  cmp #1
-  bcs @lastMatch
-:
-  next_ext @highBetter
+  next_ext puz_scan_highNew
+puz_scan_highBetter:
+  improve $70, GR_S*16
+.delmacro improve
 .delmacro clip_block
 .delmacro next_ext
-@shortExit:
-  clc
-  rts
-@lastMatch:
-  jmp puz_search_found
-@end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
+puz_scan_end: .byte FORK_START,SPLIT_START,SHARED_START,FLAG_START,CROSS_START
 
 puz_choose_case:
   sty exp_puz_cat
@@ -1673,7 +1719,7 @@ puz_picker_tick:
   bne :+
   jmp puz_toggle_fall
 :
-  jsr msr_tick
+  jsr call_msr_tick
   lda #0
   sta exp_dirty
   ; Diagonals edit the newly selected row.
@@ -1799,6 +1845,9 @@ puz_adjust:
   tax
   lda @start-PUZ_FIELD,x
   sta exp_puz_idx
+  lda #PUZ_RELAY
+  cpx #PUZ_FIELD+(FIELD_COUNT+PLUS_COUNT)/FIELD_SET
+  bcs @original
   cpx #PUZ_FIELD+FIELD_COUNT/FIELD_SET
   lda #PUZ_FIELD
   adc #0
@@ -1808,13 +1857,13 @@ puz_adjust:
   ; Keep the two draw IDs stable as the expansion grows.
 @forward:
   .byte 1,2,3,4,5,6,7,8,9,10,11,12,13,16,15,0
-  .repeat (FIELD_COUNT+PLUS_COUNT)/FIELD_SET-1,i
+  .repeat EXPANSION_COUNT/FIELD_SET-1,i
     .byte 17+i
   .endrepeat
   .byte 14
 @back:
-  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+(FIELD_COUNT+PLUS_COUNT)/FIELD_SET,14,13
-  .repeat (FIELD_COUNT+PLUS_COUNT)/FIELD_SET-1,i
+  .byte 15,0,1,2,3,4,5,6,7,8,9,10,11,12,15+EXPANSION_COUNT/FIELD_SET,14,13
+  .repeat EXPANSION_COUNT/FIELD_SET-1,i
     .byte 16+i
   .endrepeat
 @start:
@@ -1823,6 +1872,9 @@ puz_adjust:
   .endrepeat
   .repeat PLUS_COUNT/FIELD_SET,i
     .byte PLUS_FIRST+i*FIELD_SET
+  .endrepeat
+  .repeat RELAY_COUNT/FIELD_SET,i
+    .byte RELAY_FIRST+i*FIELD_SET
   .endrepeat
 @normal:
   plp
@@ -1896,7 +1948,9 @@ puz_bookmark:
   lda exp_puz_cat
   cmp #PUZ_PLUS
   bcc @oldPage
+  cmp #PUZ_RELAY
   lda #PLUS_MARK
+  adc #0
   jsr v10_store
   bne @last
 @oldPage:
@@ -1973,6 +2027,14 @@ puz_launch_play:
   bne @copy
   rts
 .endmacro
+
+.segment "BANK7"
+relay_fetch:
+  lda exp_puz_idx
+  sec
+  sbc #RELAY_FIRST
+  tax
+  stage_record relay_lo, relay_hi, relay_size
 
 .segment "BANK6"
 plus_fetch:
@@ -2075,6 +2137,12 @@ puz_pointer:
   cmp #PUZ_FIELD
   bcc :+
   beq @field
+  cmp #PUZ_RELAY
+  bcc @plus
+  ldy #7
+  ldx #RELAY_FETCH_VECTOR
+  bne :+
+@plus:
   ldy #6
   ldx #PLUS_FETCH_VECTOR
   bne :+
@@ -2461,6 +2529,11 @@ apply_preset_b2:
   cpx #PUZ_FIELD
   bcc @number
   beq :+
+  cpx #PUZ_RELAY
+  bcc @plus
+  sbc #RELAY_FIRST-56
+  jmp @number
+@plus:
   ; Reduce the 700s before the one-based increment can wrap at 756.
   cmp #195
   bcc @lower

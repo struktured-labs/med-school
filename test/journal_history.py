@@ -36,7 +36,8 @@ def check(bot, first, name, mode):
     assert side != target[0] and gen == (target[1]+1)&65535
     offset = 90*((first-685)//18)
     k = offset+18+36*mode
-    assert common[0x19-16] == 55-(first-685)
+    assert common[0x19-16] == (55-(first-685) if first < 757 else 1)
+    assert common[0x1b-16] == (253 if first < 757 else 254)
     expected = bytearray(target[3])
     assert expected[984+k:986+k] == bytes([1,0])
     expected[984+k:986+k] = (ticks+512).to_bytes(2,"big")
@@ -59,12 +60,46 @@ def check(bot, first, name, mode):
     print("PASS recovery after solve", first, mode, ticks)
 
 
+def shared_number(bot, mode):
+    # Both files use local case 234 and stored number 1. A page
+    # change must count as a different clear, even after a cold boot.
+    r = picker()
+    if mode:
+        r.press(BTN_START, gap=24)
+    for _ in range(3+(TOTAL-739)//18):
+        r.press(BTN_LEFT, gap=14)
+    clocks = {}
+    for number, name, step, streak in (
+            (739, "gravity", None, 1), (757, "relay", BTN_RIGHT, 2),
+            (757, "relay", None, 2), (739, "gravity", BTN_LEFT, 3)):
+        if step is not None:
+            r.press(step, gap=14)
+        assert f"#{number} (".encode() in nt(r, NT0)
+        case = json.loads(Path(f"test/{name}_cases.json").read_text())[0]
+        ticks, grade = solve(r, bot, mode, 0, case["queue"], case["route"])
+        assert grade in (5, 6)
+        clocks[number] = min(ticks, clocks.get(number, ticks))
+        image = profile(r)
+        _, _, common, extra = boot(image)
+        assert common[0x12-16+mode*0x900] == streak
+        assert common[0x18-16+mode*0x900] == (253 if number == 757 else 254)
+        assert common[0x1c-16+mode*0x900] == 1
+        for n, best in clocks.items():
+            k = 984+90*((n-685)//18)+18+36*mode
+            assert int.from_bytes(extra[k:k+2], "big") == best+512
+        r = picker(image)
+        assert f"#{number} (".encode() in nt(r, NT0)
+    print("PASS independent same-number clocks and streak", mode)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="build") as tmp:
         binary = Path(tmp)/"robot"
         subprocess.run(["g++","-O3","-std=c++17","tools/robot_input.cpp","-o",binary],check=True)
         with subprocess.Popen([binary],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as bot:
-            for first,name in ((685,"salvage"),(703,"lastcolor"),(721,"axis"),(739,"gravity")):
+            for first,name in ((685,"salvage"),(703,"lastcolor"),(721,"axis"),(739,"gravity"),(757,"relay")):
                 for mode in (0,1):
                     check(bot, first, name, mode)
+            for mode in (0,1):
+                shared_number(bot, mode)
             bot.stdin.close()

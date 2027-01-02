@@ -65,6 +65,7 @@ split_or_plus:
 :
   rts
 
+.segment "BANK2"
 salvage_slot:
   lda exp_ui_ptr
   bmi :+
@@ -77,6 +78,7 @@ salvage_slot:
   sta exp_ui_ptr+1
   lda #<SV10_SECOND
   rts
+.segment "CODE"
 packed_case:
   lda exp_puz_cat
   cmp #PUZ_FIELD
@@ -117,7 +119,16 @@ journal_file:
   cpy #GRAVITY_FIRST
   bcc :+
   inc exp_ui_ptr+1
-  adc #<(15*FIELD_SET-1)
+  pha
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
+  pla
+  bcc @secondWave
+  adc #<(20*FIELD_SET-1)
+  sec
+  rts
+@secondWave:
+  adc #<(15*FIELD_SET)
   sec
   rts
 :

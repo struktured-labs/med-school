@@ -204,6 +204,12 @@ ui_numbered_case:
   cpx #PUZ_FIELD
   bcc ui_one_based
   beq :+
+  cpx #PUZ_RELAY
+  bcc @plusPage
+  sbc #RELAY_FIRST-57
+  ldx #'7'
+  jmp ui_hundreds
+@plusPage:
   ldx #'5'
   clc
   adc #5

@@ -59,14 +59,24 @@ capacity_loop:
 
 
 def fixture(tmp):
-    # Only change the reset entry and threshold table in this temporary build.
+    # Reuse the lesson-length table in this test-only cartridge. No
+    # lesson loads here. Keep the driver within those 85 bytes so the
+    # production storage routines retain their original addresses.
     main = Path("src/main.s").read_text().replace(".word nmi, reset, irq",
                                                   ".word nmi, capacity_reset, irq")
     field = Path("src/field_data.inc").read_text()
-    table = 'field_times:\n  .repeat 504, i\n    .word 101+i, 601+i\n  .endrepeat\n'
+    table = 'field_times:\n  .repeat 522, i\n    .word 101+i, 601+i\n  .endrepeat\n'
     field = field[:field.index("field_times:")] + table + field[field.index('.segment',field.index("field_times:")):]
     source = main.replace('.include "field_data.inc"',field)
-    (tmp/"test.s").write_text(source+HARNESS)
+    reset, loop = HARNESS.split('.segment "BANK2"')
+    boards = Path("src/lesson_boards.inc").read_text()
+    start = boards.index(".repeat TRN_LESSONS, number")
+    end = boards.index(".endrepeat", start) + len(".endrepeat")
+    boards = (boards[:start] + loop +
+              ".res TRN_LESSONS-(*-trn_length), 0\n" + boards[end:])
+    training = Path("src/training.inc").read_text().replace('.include "lesson_boards.inc"', boards)
+    source = source.replace('.include "training.inc"', training)
+    (tmp/"test.s").write_text(source+reset)
     subprocess.run(["ca65","-g","-I","src","-I",".","-D","PASTEL=0","-D","AUDIO=1",
                     tmp/"test.s","-o",tmp/"test.o"],check=True)
     subprocess.run(["ld65","-C","src/mmc1.cfg",tmp/"test.o","build/audio.o",
@@ -77,8 +87,8 @@ def fixture(tmp):
 
 
 def invoke(r, command, index, mode, expected):
-    r.w(0x7813,16+(index>=252))
-    r.w(0x7815,index if index<252 else index-252)
+    r.w(0x7813,16+index//252)
+    r.w(0x7815,index%252 if index<504 else index-270)
     r.w(0xC6,mode*9)
     r.w(0x7fff,command)
     r.step()
@@ -130,6 +140,6 @@ if __name__ == "__main__":
         r = fixture(Path(folder))
         history(r)
         for mode in (0,1):
-            for index in range(504):
+            for index in range(522):
                 invoke(r,1,index,mode,101+index+500*mode)
-        print("PASS 1008 expansion thresholds through case 756")
+        print("PASS 1044 expansion thresholds through case 774")
