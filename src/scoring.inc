@@ -276,8 +276,9 @@ skip:
   inc exp_puz_cat
   ldy #RELAY_FIRST
   ldx #0
-  count_marks GRAVITY_FIRST
-  count_marks PLUS_END
+  .repeat RELAY_COUNT/FIELD_SET, n
+    count_marks RELAY_FIRST+(n+1)*FIELD_SET
+  .endrepeat
   .delmacro count_marks
   stx exp_tmp0
   pla
@@ -777,7 +778,27 @@ puz_clock:
 @rest:
   stx exp_tmp0
   pla
+  ; A late IMPROVE hit can have a 999.98s PB. Strip ten seconds
+  ; at a time so the shared formatter sees at most nine seconds.
+  ldx #'0'
+@ten:
+  cmp #<600
+  pha
+  tya
+  sbc #>600
+  bcc @last
+  tay
+  pla
+  sec
+  sbc #<600
+  inx
+  bne @ten
+@last:
+  stx tmp5
+  pla
   jsr format_clock
+  lda tmp5
+  sta digits+1
   lda exp_tmp0
   sta digits
   rts

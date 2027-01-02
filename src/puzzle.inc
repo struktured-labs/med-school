@@ -312,6 +312,9 @@ puz_grades:
   rts
 @arrow: .byte 6,11,16
 @ordinary:
+  jsr puz_grade_strip
+  jmp puz_picker_best
+puz_grade_strip:
   ldx #21
   lda #' '
 @blank:
@@ -361,6 +364,10 @@ puz_grades:
   tax
   lda #UI_ARROW
   sta mask1+10,x
+  rts
+@label: .byte "GRADES:"
+
+puz_picker_best:
   jsr puz_read_best
   bcc @done
   jsr puz_format_best
@@ -378,7 +385,6 @@ puz_grades:
   bpl @time
 @done:
   rts
-@label: .byte "GRADES:"
 
 ; Reopening from setup selects the actual case, even after a draw.
 ; Returning from pause or a result keeps the current draw controls.
@@ -506,9 +512,29 @@ puz_refresh_staged:
   ; Stay in bank 2 until NMI has drawn the update.
   lda #4
   sta nmi_ready
+  ; A full wrap and a late match can cross a frame before staging
+  ; completes. Capture the next tap with SELECT still in padprev.
+  ; If NMI already drew the rows, use the ordinary poll below.
+  ldx #0
+  lda padnew
+  and #BTN_SELECT
+  beq @wait
+  lda nmi_count
+  cmp exp_dirty
+  beq @wait
+  lda nmi_ready
+  beq @resume
+  jsr read_pads
+  ldx padnew
 @wait:
   lda nmi_ready
   bne @wait
+  cpx #0
+  beq @resume
+  ; NMI preserves X. Reuse the current dispatch stack without
+  ; polling the captured edge a second time or growing the stack.
+  jmp puz_picker_tick
+@resume:
   ; puz_picker_tick tail-jumps here from call_exp_ui_tick.
   ; Discard those two return addresses and poll the frame that just began.
   pla
@@ -699,8 +725,8 @@ puz_label:
   lda @hi,x
   sta exp_ui_ptr+1
   jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem
+@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried
+@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried
 @field: .byte "FAULT LINES ",0
 @late:  .byte "LATE BLOOM  ",0
 @pinch: .byte "PINCH POINT ",0
@@ -725,6 +751,7 @@ puz_label:
 @gravity: .byte "SECOND WAVE ",0
 @relay: .byte "CHAIN TIMING",0
 @tandem: .byte "TWIN FINISH ",0
+@buried: .byte "DEEP CHOICE ",0
 @three: .byte "THREE WAYS  ",0
 @height: .byte "HIGH AND LOW",0
 @finish: .byte "TWO FINISHES",0
@@ -1097,6 +1124,9 @@ puz_toggle_fall:
   sta exp_arm
   jmp puz_picker_draw
 puz_search_open:
+  ; The scroll dirty flag is idle throughout a SELECT search.
+  lda nmi_count
+  sta exp_dirty
   jsr msr_reset
   ; Allow DOWN to be held before SELECT. Conflicting directions
   ; leave SELECT on its usual unsolved search.
@@ -1119,6 +1149,15 @@ puz_search_open:
   ; the draw screens have room to replace the entire row.
   lda exp_tmp5
   pha
+  ; An exhausted search leaves the category, case and PLAN unchanged.
+  ; Only redraw the six marks. The notice replaces the PB entirely.
+  lda exp_puz_cat
+  cmp #PUZ_FIELD
+  bcc :+
+  jsr puz_grade_strip
+  ldy #0
+  beq @message
+:
   jsr puz_grades
   ldy #0
   jsr puz_kind
@@ -1333,8 +1372,7 @@ puz_search_pages:
 ; grade block boundary needs a fresh pointer within that page.
 ; Clip each contiguous grade block to the requested end once. Avoid a
 ; second compare on every case so even a full wrap fits one input frame.
-; Keep the block end in zero page. Check S and above first on
-; IMPROVE so a full file of top grades has the shortest skip path.
+; Keep the block end in zero page and skip unsolved entries first.
 .macro clip_block
   cpx exp_tmp4
   bcc :+
@@ -1629,10 +1667,9 @@ fourth:
     .endif
     lda (exp_ui_ptr),y
     and #mask
+    beq :+
     cmp #cutoff
-    bcs :+
-    cmp #1
-    bcs match
+    bcc match
 :
     iny
   .endrepeat

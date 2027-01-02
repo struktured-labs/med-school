@@ -63,7 +63,8 @@ def verify():
     cases += json.loads(Path("test/gravity_cases.json").read_text())
     cases += json.loads(Path("test/relay_cases.json").read_text())
     cases += json.loads(Path("test/tandem_cases.json").read_text())
-    assert len(cases) == 540
+    cases += json.loads(Path("test/buried_cases.json").read_text())
+    assert len(cases) == 558
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -143,7 +144,21 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 522:
+        if i >= 540:
+            # The same germ, covered by three cells, can go on the
+            # opening or final drop. This checks variety, never scoring.
+            coach = case["route"]
+            after, _, _ = gp.lock_capsule(b, q[0], *coach[0])
+            targets = {j for j in range(24, 128) if b[j] & 4 and not after[j] & 4
+                       and b[j-8] and b[j-16] and b[j-24]}
+            def saved_for_last(route):
+                board = b
+                for pill, pose in zip(q, route[:-1]):
+                    board = gp.lock_capsule(board, pill, *pose)[0]
+                return any(board[j] & 4 for j in targets)
+            assert sum(map(bool, b)) >= 42 and any(chain for chain, _ in approaches)
+            assert any(r[0][0] != coach[0][0] and saved_for_last(r) for r in wins), i
+        elif i >= 522:
             # A simultaneous finish or one line at a time, from
             # distinct opening columns. Neither is a play requirement.
             def together(route):

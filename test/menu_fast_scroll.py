@@ -461,6 +461,7 @@ local function main()
     for j=270,287 do old[salvage+j]=rd(salvage+j); wr(salvage+j,5) end
     for j=360,377 do old[salvage+j]=rd(salvage+j); wr(salvage+j,5) end
     for j=450,467 do old[salvage+j]=rd(salvage+j); wr(salvage+j,5) end
+    for j=540,557 do old[salvage+j]=rd(salvage+j); wr(salvage+j,5) end
     local triage=rd(0x7801)==1 and 0x7e00 or 0x7d00
     for j=0,17 do old[triage+j]=rd(triage+j); wr(triage+j,5) end
     local turn=rd(0x7801)==1 and 0x7e40 or 0x7d40
@@ -482,7 +483,7 @@ local function main()
     check(rowtext(16):find("NONE D-A",1,true),rowtext(16))
     check(redraws==before+2 and not late,"expansion refresh "..tostring(late))
     for addr,v in pairs(old) do wr(addr,v) end
-    log("OK 540 expansion grades searched on both shortcuts")
+    log("OK 558 expansion grades searched on both shortcuts")
   end
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="WIDE OPEN   ",rowtext(8))
@@ -523,6 +524,8 @@ local function main()
   tap("right"); idle(3)
   check(rowtext(8):sub(13,24)=="TWIN FINISH ",rowtext(8))
   tap("right"); idle(3)
+  check(rowtext(8):sub(13,24)=="DEEP CHOICE ",rowtext(8))
+  tap("right"); idle(3)
   check(rowtext(16):find("SOLVED E:00 M:00 H:00",1,true),rowtext(16))
   check(rd(0x7813)==14,"did not reach random puzzle category")
   rule(6)
@@ -543,6 +546,8 @@ local function main()
     check(rowtext(11):sub(13)==string.format("%-15s",name),rowtext(11))
   end
   tap("up"); idle(4)
+  tap("left"); idle(4)
+  check(rowtext(8):sub(13,24)=="DEEP CHOICE ",rowtext(8))
   tap("left"); idle(4)
   check(rowtext(8):sub(13,24)=="TWIN FINISH ",rowtext(8))
   tap("left"); idle(4)
@@ -672,7 +677,7 @@ local function main()
   check(rowtext(21):find("65-72 S A S A S A S A",1,true),rowtext(21))
   check(rowtext(22):find("73-80 S A S A S A S A",1,true),rowtext(22))
   check(rowtext(23):find("81-85 S A S A S",1,true),rowtext(23))
-  check(rowtext(24)=="SOLVED: 252/792 STREAK: 199",rowtext(24))
+  check(rowtext(24)=="SOLVED: 252/810 STREAK: 199",rowtext(24))
   check(rowtext(25):find("BEST: 255",1,true),rowtext(25))
   tap("b",2); idle(45)
   check(rd(MODE)==1,"did not exit records")
