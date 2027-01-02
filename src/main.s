@@ -2679,7 +2679,7 @@ solo_result_rows:
   bne @normal
   lda mtimer
   beq @normal
-  cmp #5
+  cmp #6
   bcs @normal
   lda #$22
   sta hudbuf+28
@@ -2689,8 +2689,12 @@ solo_result_rows:
   sta hudbuf+18
   sta hudbuf+41
   lda mtimer
-  cmp #4
+  cmp #5
   beq @normal
+  cmp #4
+  bne :+
+  jmp solo_peak_row
+:
   cmp #3
   bne :+
   jmp solo_drop_count
@@ -2870,6 +2874,37 @@ solo_drop_count:
   rts
 @label: .byte "DROPS    "
 @limit: .byte "490",$3B,"DROPS"
+; Use the existing result transfer once, on the row between the
+; outcome and START. Simultaneous lines alone are not a chain.
+solo_peak_row:
+  lda solo_peak
+  cmp #2
+  bcc @done
+  ; Retire the eight-tile combo eraser under the START prompt
+  ; transfer, which runs even on the chain update frame.
+  lda hudbuf
+  cmp #8
+  bne :+
+  lda #$C1
+  sta hudbuf+2
+:
+  lda #$A1
+  sta hudbuf+29
+  ldx #8
+:
+  lda @text,x
+  sta hudbuf+30,x
+  dex
+  bpl :-
+  lda solo_peak
+  jsr two_digits
+  sta hudbuf+31
+  cpx #'0'
+  beq @done
+  stx hudbuf+30
+@done:
+  rts
+@text: .byte "  X CHAIN"
 solo_grade_label: .byte " GRADE   "
 solo_rank_label:  .byte " RANK  - "
 
@@ -2955,6 +2990,11 @@ solo_live_best:
   jmp solo_best_heading
 
 solo_line:
+  lda exp_cur_waves
+  cmp solo_peak
+  bcc :+
+  sta solo_peak
+:
   jsr solo_live_best
   lda P1::lines
   cmp #2

@@ -1705,46 +1705,72 @@ puz_scan_highBetter:
   improve $70, GR_S*16
 .delmacro improve
 .delmacro clip_block
-; Jump straight to the journal's grade bytes during a full wrap.
-; Indexed addresses are biased by the first local case in each file.
-; Each file has one entry per generation. Older saves still use the
-; blank view below and never read the reserved journal space.
-puz_scan_journal:
-  ; First four files belong to PLUS. The remaining files start
-  ; at RELAY_FIRST regardless of the number of populated blocks.
-  ldx exp_puz_cat
-  cpx #PUZ_RELAY
+; Two consecutive cases always share a file. Resolve the logical
+; number once per 18 grades even on a full-catalog wrap.
+journal_number:
+  tya
+  lsr
+  tax
+  lda exp_puz_cat
+  cmp #PUZ_RELAY
   bcc @plus
-  lda scan_journal_file-RELAY_FIRST,y
-  adc #2*4-1
-  bne @side
+  lda journal_numbers-RELAY_FIRST/2,x
+  adc #3
+  tax
+  rts
 @plus:
-  lda scan_journal_file-SALVAGE_FIRST,y
-@side:
+  lda journal_numbers-SALVAGE_FIRST/2,x
+  tax
+  rts
+journal_numbers:
+  .repeat RELAY_COUNT/2,i
+    .byte i/9
+  .endrepeat
+puz_scan_journal:
+  lda sram_active
+  lsr
+  lda #0
+  ror
+  sta exp_ui_ptr
+  lda sram_active_version
+  cmp #POOL_VER
+  bcc @flat
+  jsr mapped_file
+  lda exp_ui_ptr
+  sec
+  sbc journal_base,x
+  sta exp_ui_ptr
+  bcs @end
+  dec exp_ui_ptr+1
+  jmp @end
+@flat:
+  jsr journal_number
+  txa
+  asl
   ora sram_active
   tax
   lda scan_journal_lo,x
   sta exp_ui_ptr
   lda scan_journal_hi,x
   sta exp_ui_ptr+1
-  lda scan_journal_end,x
+  txa
+  lsr
+  tax
+@end:
+  lda journal_base,x
+  clc
+  adc #18
   tax
   jmp puz_scan_boundarySet
-scan_journal_file:
-  .repeat RELAY_COUNT, i
-    .byte 2*(i/FIELD_SET)
-  .endrepeat
-.macro journal_rows part
+.macro journal_rows high
   .local base
-  .repeat 4+RELAY_COUNT/FIELD_SET, i
+  .repeat 12, i
     .if i < 4
       base .set SALVAGE_FIRST+i*FIELD_SET
     .else
       base .set RELAY_FIRST+(i-4)*FIELD_SET
     .endif
-    .if part = 2
-      .byte base+FIELD_SET, base+FIELD_SET
-    .elseif part = 1
+    .if high
       .byte >(SV10_FIRST+90*i-base), >(SV10_SECOND+90*i-base)
     .else
       .byte <(SV10_FIRST+90*i-base), <(SV10_SECOND+90*i-base)
@@ -1753,7 +1779,6 @@ scan_journal_file:
 .endmacro
 scan_journal_lo: journal_rows 0
 scan_journal_hi: journal_rows 1
-scan_journal_end: journal_rows 2
 .delmacro journal_rows
 
 .delmacro next_ext

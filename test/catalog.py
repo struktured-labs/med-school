@@ -273,8 +273,8 @@ def fixture(total=684):
     return read_sram(r,0x6000,0x2000)
 
 
-def walk(direction):
-    r = picker(fixture(TOTAL))
+def walk(direction, image=None):
+    r = picker(fixture(TOTAL) if image is None else image)
     step = 1 if direction == BTN_RIGHT else -1
     def tap(k):
         r.press(k,hold=1,gap=7)

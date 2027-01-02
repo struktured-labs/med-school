@@ -74,6 +74,7 @@ exp_stars       = $7829  ; stars earned on current lesson (1..3)
 ; including across the graduation scene. Zero means no score recorded yet.
 solo_slot       = exp_stars
 exp_puz_list    = $782A  ; [5] 5 puzzle IDs for Daily Dose gauntlet
+solo_peak       = exp_puz_list+4 ; max waves per lock during a solo stage
 exp_arm         = $782F  ; 1 after release. Bit 7 stages picker text. Other screens use 2–4 for study or review.
 exp_tmp0        = $7830
 exp_tmp1        = $7831

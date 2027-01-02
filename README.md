@@ -835,6 +835,21 @@ bytes in each record reserve space for twelve sets of 18 cases.
 Each set stores 18 paired grades, then 18 NORMAL times and 18 STILL
 times, high byte first. The clock encoding and attempt flags are unchanged.
 
+**Mapped case files (10.1).** This build can read and update mapped
+profiles. It leaves existing 10.0 saves in their current format. The
+mapped layout reserves space for seven more sets without shortening
+either clock. Each side contributes ten 90-byte physical files, a
+90-byte directory and a 90-byte recovery block. Nineteen files hold
+records. To edit a file, copy it into the spare and swap the two entries
+in the new directory. The old generation keeps its own map. During the
+first conversion, the first ten files stay in place and the last two
+are copied to the inactive side. The generation checksum covers the map,
+all file checksums and the XOR recovery block. A failed file checksum
+allows one file to be rebuilt and rechecked before any repair is written.
+Use `python test/file_pool.py` for the reference model,
+`python test/pool_writes.py` with py65 for per-write reset tests and
+`python test/pool_history.py` for picker and controller replays.
+
 Before changing a shared byte the game records its old value. It commits
 only after writing the complete checksum. After an interrupted save it
 can replay the undo journal in reverse. A parity block and 16 checksums
@@ -1279,6 +1294,9 @@ In solo play, BEST shows the highest score saved at the start of the stage.
 It stays blank until you have a record. A zero-point loss leaves BEST visible.
 Clearing every germ wins the stage. If no capsule halves remain either,
 ALL CLEAR replaces CLEAR! without changing the points or grade.
+A chain of two or more waves in one drop earns a line under the result.
+It shows the longest chain that stage. Several lines disappearing at
+once count as one wave.
 After a solo clear or loss, the panel under SCORE shows your grade and
 rank for a nonzero score. A dash means the score missed the top six.
 If saving is disabled, the grade still appears with NO SAVE in the rank row.

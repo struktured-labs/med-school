@@ -99,6 +99,21 @@ packed_read_grade:
 ; Return its base in exp_ui_ptr and the local case in A. X and Y
 ; stay live for the full-catalog counter and the picker strip.
 journal_file:
+  lda sram_active_version
+  cmp #POOL_VER
+  bcc @flat
+  txa
+  pha
+  jsr mapped_file
+  tya
+  sec
+  sbc journal_base,x
+  sta $7806
+  pla
+  tax
+  lda $7806
+  rts
+@flat:
   lda exp_ui_ptr
   bmi :+
   lda #>SV10_FIRST
@@ -135,6 +150,35 @@ journal_file:
   jmp @split
 @done:
   rts
+; Y is the page-local case. Return X = logical file, pointer to
+; the physical file. $7806 is driver scratch outside boot and v10_store.
+mapped_file:
+  jsr journal_number
+  txa
+  pha
+  bit exp_ui_ptr
+  bmi @b
+  lda POOL_A,x
+  jmp @slot
+@b:
+  lda POOL_B,x
+@slot:
+  tax
+  lda pool_lo,x
+  sta exp_ui_ptr
+  lda pool_hi,x
+  sta exp_ui_ptr+1
+  pla
+  tax
+  rts
+pool_addresses
+journal_base:
+  .repeat 4,i
+    .byte SALVAGE_FIRST+18*i
+  .endrepeat
+  .repeat RELAY_COUNT/18,i
+    .byte RELAY_FIRST+18*i
+  .endrepeat
 .assert RELAY_FIRST >= MORE_FIRST, error, "journal dispatch"
 .assert (4*FIELD_SET+RELAY_COUNT)*5 <= SV10_N, error, "case journal full"
 ext_active:
@@ -949,7 +993,7 @@ ext_present:
   rts
 @end:
   .byte MORE_FIRST,THREE_FIRST,FLIP_FIRST,SPAN_FIRST
-  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,SALVAGE_FIRST,PLUS_END
+  .byte TURN_FIRST,TRIAGE_FIRST,SWEEP_FIRST,SALVAGE_FIRST,PLUS_END,PLUS_END
 
 .segment "BANK2"
 ext_high:

@@ -246,6 +246,62 @@ def check_stage_drops():
     print("PASS solo stage drops through 490+, final lock and next stage reset")
 
 
+def check_peak_chain():
+    from pause_commentary import nt, NT0
+    r = Rom(ROM, LAB)
+    r.start_game(1,0,27,37)
+    r.step(0,42)
+    original = r.nes.save()
+    for lines, times in ((3,1), (4,1), (4,2)):
+        r.nes.load(original)
+        setup_combo(r,1,lines,finish=times==1)
+        if times==2:
+            for _ in range(480):
+                r.step(BTN_DOWN)
+                if r.r('P1::throw_t') and r.r('P1::locked'):
+                    break
+            assert r.r('P1::vcount') == 1
+            while r.r('P1::throw_t'):
+                r.step()
+            # A single line on the next drop finishes the stage.
+            for i in range(128):
+                r.w(0x400+i,0)
+            for row in (13,14,15):
+                r.w(0x403+8*row,4+r.r('P1::cur_a'))
+            r.w(r.L['P1::vcount'],3)
+        for _ in range(460):
+            r.step(BTN_DOWN)
+            if r.r("P1::state") == 5:
+                break
+        assert r.r("P1::state") == 5
+        outcome = b"ALL CLEAR" if times==1 else b"  CLEAR! "
+        # Saving precedes the result. Inspect every transfer from
+        # the first visible outcome, including the combo eraser.
+        for _ in range(80):
+            r.step()
+            if nt(r,NT0)[641:650] == outcome:
+                break
+        for tick in range(12):
+            page = nt(r,NT0)
+            assert page[641:650] == outcome, (tick,page[641:650])
+            assert page[705:714] == KEY_START+b"NEXT"
+            if tick >= 6:
+                assert page[673:682] == (b" 2X CHAIN" if lines==4 else b" "*9)
+            r.step()
+        for wait in (0,460):
+            if wait:
+                r.step(0,wait)
+            page = nt(r,NT0)
+            assert page[673:682] == (b" 2X CHAIN" if lines==4 else b" "*9), page[673:682]
+            assert page[609:618] == f"DROPS {times:3}".encode()
+            assert page[641:650] == (b"ALL CLEAR" if times==1 else b"  CLEAR! ")
+            assert page[705:714] == KEY_START+b"NEXT"
+        r.press(BTN_START,gap=45)
+        assert r.r("P1::level")==2 and not r.nes[0x782e]
+        assert b"CHAIN" not in nt(r,NT0)
+    print("PASS peak solo cascade, crossing, later single and reset")
+
+
 def check_empty_bottle():
     from pause_commentary import nt, NT0
     r = Rom(ROM, LAB)
@@ -592,6 +648,7 @@ def main():
     check_stage_gain()
     check_stage_drops()
     check_empty_bottle()
+    check_peak_chain()
     # 0. Cold boot with empty SRAM: RECORDS frame alignment
     r = Rom(ROM, LAB)
     to_menu(r)

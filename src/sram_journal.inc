@@ -42,6 +42,11 @@ v10_detect:
 :
   sta sram_status
   jsr sram_load_active_meta
+  ldy #5
+  lda (ptr),y
+  beq :+
+  inc sram_active_version
+:
   lda #$60
   sta sram_slot_ptr+1
   sec
@@ -65,6 +70,7 @@ v10_count = $0601
 v10_index = $0602
 v10_side = $7806
 v10_rollback = $780F
+.include "file_pool.inc"
 v10_probe:
   ldx v10_side
   lda @redlo,x
@@ -293,7 +299,18 @@ high: .hibytes address1,address2
   hash_range SRAM_MORE_A,SRAM_MORE_B,128
   hash_range SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
   hash_range SRAM_SWEEP_A,SRAM_SWEEP_B,88
+  lda v10_side
+  jsr sram_set_ptr_slot
+  ldy #5
+  lda (ptr),y
+  ldx v10_side
+  cmp #0
+  beq pool_old_validate
+  hash_range POOL_A,POOL_B,404
+  jmp pool_compare
+pool_old_validate:
   hash_range SV10_FIRST,SV10_SECOND,1304
+pool_compare:
   .delmacro hash_range
   lda v10_side
   jsr sram_set_ptr_slot
@@ -304,7 +321,11 @@ high: .hibytes address1,address2
   iny
   lda (ptr),y
   cmp tmp1
+  bne @fail
+  ldy #5
+  lda (ptr),y
   beq @return
+  jmp pool_check
 @fail:
   clc
 @return:
@@ -391,8 +412,23 @@ v10_committed:
   cmp @header,y
   bne @bad
   iny
-  cpy #6
+  cpy #5
   bne @bytes
+  lda (ptr),y
+  cmp #2
+  bcs @bad
+  cmp #1
+  bne @old
+  ldy #8
+  lda (ptr),y
+  cmp #<(3056+984+404)
+  bne @bad
+  iny
+  lda (ptr),y
+  cmp #>(3056+984+404)
+  bne @bad
+  beq @marker
+@old:
   ldy #8
 @size:
   lda (ptr),y
@@ -401,6 +437,7 @@ v10_committed:
   iny
   cpy #10
   bne @size
+@marker:
   ldy #12
 @tag:
   lda (ptr),y
@@ -494,6 +531,11 @@ hi: .hibytes left-(<(0-size)),right-(<(0-size))
   duplicate SRAM_MORE_A,SRAM_MORE_B,128
   duplicate SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
   duplicate SRAM_SWEEP_A,SRAM_SWEEP_B,88
+  lda sram_target_version
+  cmp #POOL_VER
+  bne :+
+  jmp pool_begin
+:
   duplicate SV10_FIRST,SV10_SECOND,1080
   .delmacro duplicate
   rts
@@ -664,6 +706,11 @@ v10_seal:
 @high: .hibytes SV10_RED,SV10_RED+1528
 v10_publish:
   lda sram_target_version
+  cmp #POOL_VER
+  bne @normal
+  jsr pool_seal
+  jmp @publish
+@normal:
   cmp #10
   beq :+
   ; Roll back a refused transaction now, before another save can
@@ -688,6 +735,7 @@ v10_publish:
   clc
   rts
 :
+@publish:
   jsr v10_seal
   lda sram_target
   jsr sram_set_ptr_slot
@@ -697,6 +745,19 @@ v10_publish:
   sta (ptr),y
   dey
   bpl :-
+  lda sram_target_version
+  cmp #POOL_VER
+  bne :+
+  ldy #5
+  lda #1
+  sta (ptr),y
+  ldy #8
+  lda #<(3056+984+404)
+  sta (ptr),y
+  iny
+  lda #>(3056+984+404)
+  sta (ptr),y
+:
   inc sram_gen
   bne :+
   inc sram_gen+1
@@ -719,6 +780,7 @@ v10_publish:
   bne :-
   ldx sram_target
   .macro push_region a0,a1,size
+    .assert size .mod 8 = 0, error, "CRC loop requires groups of eight"
     .local lo,hi
     lda lo,x
     sta ptr
@@ -739,7 +801,23 @@ hi: .hibytes a0-(<(0-size)),a1-(<(0-size))
   push_region SRAM_MORE_A,SRAM_MORE_B,128
   push_region SRAM_TRIAGE_A,SRAM_TRIAGE_B,256
   push_region SRAM_SWEEP_A,SRAM_SWEEP_B,88
+  lda sram_target_version
+  cmp #POOL_VER
+  bne pool_old_publish
+  jsr pool4::dir
+  ldy #0
+:
+  lda (exp_ui_ptr),y
+  jsr v10_crc
+  iny
+  cpy #4
+  bne :-
+  ldx sram_target
+  push_region POOL_A+4,POOL_B+4,400
+  jmp pool_finish
+pool_old_publish:
   push_region SV10_FIRST,SV10_SECOND,1304
+pool_finish:
   .delmacro push_region
   lda sram_target
   jsr sram_set_ptr_slot

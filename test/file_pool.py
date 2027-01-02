@@ -1,0 +1,153 @@
+"""Power cuts and corruption in the 10.1 case file pool. Synthetic RAM only."""
+from random import Random
+from struct import pack, unpack_from
+
+from recovery import (BASE, EXTRA, META, N, OK, STRIPE, block, candidate,
+                      crc, head, parts, private, record, seal, store, undo, wal)
+
+SIZE = 90
+FILES = 19
+PREFIX = b'MSAV\x0a\x01'
+
+
+def slot(n):
+    return block(n // 10) + SIZE*(n % 10)
+
+
+def directory(i):
+    return block(i) + 900
+
+
+def xor_files(files):
+    bits = 0
+    for f in files:
+        bits ^= int.from_bytes(f, 'little')
+    return bits.to_bytes(SIZE, 'little')
+
+
+def extract(b, order):
+    return [b[slot(n):slot(n)+SIZE] for n in order[:FILES]]
+
+
+def prefix(gen):
+    return PREFIX+pack('<HH', gen, N+984+180+META)
+
+
+def read_pool(b, i, prior):
+    h = b[head(i):head(i)+16]
+    gen = unpack_from('<H', h, 6)[0]
+    data = b[BASE:BASE+N]
+    if prior:
+        for k, v in undo(b, i^1):
+            data[k-BASE] = v
+    ext = private(b, i)[:984]
+    p = directory(i)
+    meta = b[p:p+180+META]
+    check = meta[180:]
+    actual = seal(data)
+    wrong = [j for j in range(16) if actual[192+2*j:194+2*j] != check[192+2*j:194+2*j]]
+    if len(wrong) == 1:
+        start = STRIPE*wrong[0]
+        for k, (v, w) in enumerate(zip(actual[:192], check)):
+            if k+start < N:
+                data[k+start] ^= v ^ w
+    if seal(data) != check or prefix(gen)+crc(h[:10]+data+ext+meta)+OK != h:
+        return
+    order = meta[:20]
+    if sorted(order) != list(range(20)):
+        return
+    files = extract(b, order)
+    wrong = [j for j, f in enumerate(files) if crc(f) != meta[20+2*j:22+2*j]]
+    if len(wrong) == 1:
+        j = wrong[0]
+        files[j] = xor_files([meta[90:180], *files[:j], *files[j+1:]])
+    if xor_files(files) != meta[90:180] or b''.join(map(crc, files)) != meta[20:58]:
+        return
+    return gen, data, ext+b''.join(files)
+
+
+def load(b):
+    g0, g1 = (unpack_from('<H', b, head(i)+6)[0] for i in range(2))
+    first = int(0 < ((g1-g0)&65535) < 32768)
+    for i in (first, first^1):
+        if b[head(i)+12:head(i)+16] != OK:
+            continue
+        read = read_pool if b[head(i):head(i)+6] == PREFIX else candidate
+        for prior in (False, True):
+            found = read(b, i, prior)
+            if found is not None:
+                return (i, *found)
+    raise AssertionError('no intact generation')
+
+
+def publish(b, old, edits=(), change=None):
+    side, gen, _, ext = old
+    i = side^1
+    yield from store(head(i)+12, bytes(4))
+    yield wal(i), 0
+    for p, n in list(parts(i))[:-1]:
+        yield from store(p, ext[:n])
+        ext = ext[n:]
+    if len(ext) == EXTRA:
+        assert change is None
+        order = [(side*10+k)%20 for k in range(20)]
+        for j in range(10, FILES):
+            yield from store(slot(order[j]), ext[j*SIZE:(j+1)*SIZE].ljust(SIZE, b'\0'))
+    else:
+        order = b[directory(side):directory(side)+20]
+        if change:
+            j, f = change
+            order[j], order[-1] = order[-1], order[j]
+            yield from store(slot(order[j]), f)
+    for j, (pos, new) in enumerate(edits):
+        yield from store(wal(i)+2+j*3, pack('<HB', pos, b[BASE+pos]))
+        yield wal(i), j+1
+        yield BASE+pos, new
+    files = extract(b, order)
+    data = b[BASE:BASE+N]
+    meta = (bytes(order)+b''.join(map(crc, files))).ljust(SIZE,b'\0')+xor_files(files)+seal(data)
+    yield from store(directory(i), meta)
+    h = prefix((gen+1)&65535)
+    yield from store(head(i), h+crc(h+data+private(b,i)[:984]+meta)+OK)
+
+
+def verify(side):
+    rng = Random(900+side)
+    b = bytearray(rng.randbytes(8192))
+    for k, v in record(b, side, 65535, [], rng.randbytes(2064)):
+        b[k] = v
+    old = load(b)
+    for j in [None, 12, 0, 18, *range(FILES)]:
+        ext = bytearray(old[3])
+        data = old[2][:]
+        edits, change = [], None
+        if j is None:
+            ext.extend(bytes(7*SIZE))
+        else:
+            change = j, rng.randbytes(SIZE)
+            ext[984+SIZE*j:984+SIZE*(j+1)] = change[1]
+            edits = [(0, 5), (0, 7), (1024, j), (N-1, j)]
+            for x, y in edits:
+                data[x] = y
+        new = (old[0]^1, (old[1]+1)&65535, data, ext)
+        for k, v in publish(b, old, edits, change):
+            b[k] = v
+            if new[1] <= 2:
+                assert load(b) == (new if b[head(new[0])+12:head(new[0])+16] == OK else old), (j,k)
+        assert load(b) == new
+        if new[1] in (0, 2):
+            for pos in range(8192):
+                b[pos] ^= 0x55
+                assert load(b) in (new, old), (pos, j)
+                b[pos] ^= 0x55
+        for n in range(20):
+            damaged = b[:]
+            damaged[slot(n):slot(n)+SIZE] = rng.randbytes(SIZE)
+            assert load(damaged) == new
+        old = new
+    print('PASS pool migration, resets, corruption and rotation from', side)
+
+
+if __name__ == '__main__':
+    verify(0)
+    verify(1)
