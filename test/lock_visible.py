@@ -140,6 +140,7 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
         if delay:
             r.step(0,delay)
         r.w(bbase+11,6)
+        r.w(bbase+12,6)
         r.w(r.L[pfx+"throw_t"],24)
         pair = 0x208 if pfx == "P2::" else 0x200
         seen = set()
@@ -154,7 +155,8 @@ for name, mode, bx, pfx, bbase in LAYOUTS:
         assert (71,71) in seen
     for col in (3, 4):
         r.nes.load(initial)
-        r.w(bbase+8+col, 6)
+        r.w(bbase+11, 6)
+        r.w(bbase+12, 6)
         if col == 4:
             step(r, pfx, 1)
         step(r, pfx, 0x80)

@@ -39,7 +39,7 @@ ai_o: .res 1
 ai_col: .res 1      ; column steered to now
 ai_fin: .res 1      ; final column (tuck target)
 ai_trig: .res 1     ; tuck trigger row ($FF none)
-junk_warning: .res 1 ; bit 7 settling, bits 2-4 delivered count, bit 1 mascot, bit 0 neck
+junk_warning: .res 1 ; bit 7 settling, bits 2-4 delivered count, bit 1 mascot, bits 0/5 left/right neck
 ai_ty: .res 1       ; target row of the plan
 ai_ok: .res 1       ; 1 = row plan valid
 ai_lc: .res 1       ; last adopted live copro column ($FF none)
@@ -975,14 +975,27 @@ lock_pill:
 .segment "CODE"
 hold_warnings:
   jsr neck_cells
-  cmp #1
-  jsr shake_cells            ; preserves carry from the neck check
-  beq :+
-  lda #1
-:
-  rol
   ora #$80
   sta junk_warning
+  jsr shake_cells
+  beq :+
+  inc junk_warning
+  inc junk_warning
+:
+  rts
+
+; Keep each shoulder separate during a lock or junk delivery.
+; Bits 2-4 still count the incoming halves, up to four.
+neck_cells:
+  lda board+3
+  ora board+11
+  cmp #1
+  lda board+4
+  ora board+12
+  beq :+
+  lda #16
+:
+  rol
   rts
 .popseg
 st_check:
@@ -1504,8 +1517,8 @@ build_tiles:
 
 ; Spawn-cell warning in the bottle neck (2 sprites at OAM+NECKOFF; display only, no rule change).
 ; The top-out rule is "lose at spawn if row 0 col 3 or 4 is occupied", so:
-;  - while either spawn cell or the cell right under it (row 1, cols 3/4) is occupied, a red bold
-;    "!!" (tile $72) blinks in the neck opening, just above the spawn cells;
+;  - while either spawn cell or the cell right under it (row 1, cols 3/4) is occupied, a red
+;    "!" (tile $72) blinks over the affected column only;
 ;  - after a top-out (ST_LOSE) the capsule that could not get in (nxt_id) is shown stuck in the
 ;    neck, alternating with the "!!", so the loss never looks like it came "before the pill".
 ; tmp0 = screen board x (tiles); uses A/X/Y only.
@@ -1521,18 +1534,11 @@ neck_warn:
 :
   lda junk_warning
   bpl :+
-  and #1
+  and #$21
   jmp ::P1::neck_check
 :
   jsr neck_cells
   jmp ::P1::neck_check
-neck_cells:
-  lda board+3
-  ora board+4
-  ora board+11
-  ora board+12
-  rts
-
 .if PNUM = 0
 ; X points at this bottle's two warning sprites. The loss animation
 ; alternates between the blocked pair in Y and the warning marks.
@@ -1549,9 +1555,23 @@ neck_lose:
   jmp neck_place
 neck_check:
   beq @hide
+  tay
   lda nmi_count
   and #8
-  bne neck_bang
+  beq @hide
+  jsr neck_bang
+  tya
+  lsr
+  bcc @right
+  bne @both
+  lda #$FF
+  sta oam+4,x
+@both:
+  rts
+@right:
+  lda #$FF
+  sta oam,x
+  rts
 @hide:
   lda #$FF
   sta oam,x

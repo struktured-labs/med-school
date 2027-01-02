@@ -529,10 +529,10 @@ def check_falling_warning():
                 if game.nes[state] != 4:
                     assert frame >= 24
                     break
-                blink.add(game.nes[0x220+8*side] != 255)
+                blink.add(tuple(game.nes[0x220+8*side+4*j] != 255 for j in (0,1)))
                 shake.add(game.nes[0x243+16*side])
             assert game.nes[state] == 2
-            assert blink == ({False,True} if fill==1 else {False}), (side,fill,blink)
+            assert blink == {(False,False), (False,fill==1)}, (side,fill,blink)
             x = 80+128*side
             assert shake == ({x,x+2} if fill < 16 else {x}), (side,fill,shake)
             assert game.nes[base+8*(fill-1 if col==3 else 15)+3] == 3
@@ -540,8 +540,8 @@ def check_falling_warning():
             seen = set()
             for _ in range(20):
                 game.step()
-                seen.add(game.nes[0x220+8*side] != 255)
-            assert seen == ({False,True} if fill < 16 else {False}), (side,fill,seen)
+                seen.add(tuple(game.nes[0x220+8*side+4*j] != 255 for j in (0,1)))
+            assert seen == {(False,False), (fill==2,fill==1)}, (side,fill,seen)
     print("PASS neck and mascot warnings track settled stacks through incoming junk")
 
 

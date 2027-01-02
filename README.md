@@ -486,7 +486,7 @@ with `python test/robot_times.py --write`, rebuild and rerun the check.
 The asset builder packs both thresholds into two bytes per case in
 unused pattern slots. The game reads them while rendering is off.
 
-**Fault Lines, cases 253–270.** From the first category press LEFT thirty-four
+**Fault Lines, cases 253–270.** From the first category press RIGHT fourteen
 times. Use UP and DOWN to choose a row and LEFT or RIGHT to change the
 tier or case. SELECT finds the next unsolved case in this file. UP with
 SELECT goes back to your last attempt, even across files. Random and
@@ -496,54 +496,54 @@ Clear every germ in two, three or four drops. Look for the color a linked
 half will land on after its partner disappears. Each board has multiple
 winning opening columns. You can use any clear within par.
 
-**Late Bloom, cases 271–288.** Press LEFT thirty-four times from the first
+**Late Bloom, cases 271–288.** Press RIGHT fifteen times from the first
 category. Plan the second capsule before locking the first. A quiet
 opening can join a buried group to a later cascade. Only the germ count
 and drop budget determine a win. The expansion categories share SELECT
 search and RIGHT on the win card, including the 270 to 271 boundary.
 
-**Pinch Point, cases 289–306.** Press LEFT thirty-three times from the first
+**Pinch Point, cases 289–306.** Press RIGHT sixteen times from the first
 category. Every board needs at least one slide under a shelf. In STILL,
 step down to the entry row, steer into the gap and press SELECT. After
 a miss, RIGHT shows a possible entry and the taps that finish the move.
 Any route that clears the germs within par counts.
 
-**Forked Path, cases 307–324.** Press LEFT thirty-two times from the first
+**Forked Path, cases 307–324.** Press RIGHT seventeen times from the first
 category. Each board lets you win with an immediate clear or a quiet
 setup. At least one tempting clear leaves too much to finish in par.
 Check the next colors before choosing which group to break.
 
-**Split Shift, cases 325–342.** Press LEFT thirty-one times from the first
+**Split Shift, cases 325–342.** Press RIGHT eighteen times from the first
 category. Look for a second clear before taking the first one. Each
 board has an opening that clears a group but leaves too much for the
 remaining capsules. Every route that clears all germs within par wins.
 
-**High Wire, cases 343–360.** Press LEFT thirty times from the first
+**High Wire, cases 343–360.** Press RIGHT nineteen times from the first
 category. A tall stack crowds one of the two entry columns. Look for
 a way to pull the support out from under it while keeping a route
 open for the next capsule. Clearing all germs within par wins.
 
-**Side Door, cases 361–378.** Press LEFT twenty-nine times from the first
+**Side Door, cases 361–378.** Press RIGHT twenty times from the first
 category. Every case can be won by dropping straight down or by
 sliding under an overhang. Try a different opening column if the
 hinted path looks awkward.
 
-**Double Echo, cases 379–396.** Press LEFT twenty-eight times from the first
+**Double Echo, cases 379–396.** Press RIGHT twenty-one times from the first
 category. Look for two cascades on separate drops. Check which halves
 will fall when you remove a support. The goal is still to clear all
 germs within par, in any order.
 
-**Long Fuse, cases 397–414.** Press LEFT twenty-seven times from the first
+**Long Fuse, cases 397–414.** Press RIGHT twenty-two times from the first
 category. Try setting up a final cascade of three or more waves. You
 can also win by clearing a group on the very first drop. Any route
 that clears all germs within par counts.
 
-**Anchor Point, cases 415–432.** Press LEFT twenty-six times from the first
+**Anchor Point, cases 415–432.** Press RIGHT twenty-three times from the first
 category. Try parking the first capsule where the last drop can use it.
 Every board also has an opening that clears a group immediately. Both
 approaches win if you clear every germ within par.
 
-**Cross Talk, cases 433–450.** Press LEFT twenty-five times from the first
+**Cross Talk, cases 433–450.** Press RIGHT twenty-four times from the first
 category. Try breaking two lines at once. You can also set off a chain
 that breaks one line at a time. The goal is to clear all germs within
 par, regardless of how you group the clears.
@@ -1459,7 +1459,7 @@ PILL HARD turns soft-drop off (`hard_soft`). Its always-soft-drop habit cost it 
   The loss is decided at spawn, before the throw, so the next capsule never leaves the preview. One column reaching the
   top is enough, even if the rest of the bottle is empty. Solo results show TOP OUT! above GAME OVER. In versus, garbage that lands on a column filled to row 1
   can be the piece that blocks the spawn. The losing bottle shows TOP OUT! for a blocked spawn and LOSE when the other player clears first.
-- New display (no rule change): a bold red "!!" blinks in the bottle neck while a spawn cell, or the cell right below it, is
+- New display (no rule change): a red "!" blinks over each neck column where the spawn cell or the cell directly below it is
   occupied. While incoming junk falls, the neck warning and mascot keep reflecting the existing stack.
   They update when the junk settles. After a top-out, the capsule that could not get in is shown stuck in the neck, alternating with the "!!".
   Sprites 8-11 (OAM $20-$2F) are used for this.

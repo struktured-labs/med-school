@@ -244,20 +244,24 @@ def test_bottle_sprites():
                 r.step()
                 assert r.ram(0x200, 16) == expected, (turn, col, row, r.ram(0x200, 16))
 
-    for side, address in enumerate((0x40B, 0x504)):
-        r.nes.load(start)
-        r.w(address, 5)
-        seen = set()
-        for _ in range(17):
-            r.step()
-            other = r.ram(0x220 + 8*(1-side), 8)
-            assert other[0] == other[4] == 255
-            pair = r.ram(0x220 + 8*side, 8)
-            seen.add(pair[0])
-            if pair[0] != 255:
-                x = 56 + 128*side
-                assert pair == [71, 0x72, 0, x, 71, 0x72, 0, x+8]
-        assert seen == {71, 255}
+    for side in (0,1):
+        for mask in range(16):
+            r.nes.load(start)
+            for bit, cell in enumerate((3,4,11,12)):
+                r.w(0x400+256*side+cell, 5 if mask & (1<<bit) else 0)
+            seen = set()
+            for _ in range(17):
+                r.step()
+                other = r.ram(0x220 + 8*(1-side), 8)
+                assert other[0] == other[4] == 255
+                pair = r.ram(0x220 + 8*side, 8)
+                seen.add(tuple(pair[::4]))
+                for j in (0,1):
+                    if pair[j*4] != 255:
+                        assert pair[j*4:j*4+4] == [71,0x72,0,56+128*side+8*j]
+            lit = (71 if mask & 5 else 255, 71 if mask & 10 else 255)
+            assert seen == {(255,255),lit}, (side,mask,seen,lit)
+    print("PASS independent neck columns across all 16 masks on both bottles")
 
     # A simultaneous loss alternates the actual blocked pairs with !!.
     r.nes.load(start)
