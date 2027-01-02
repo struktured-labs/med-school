@@ -34,7 +34,7 @@ def check(bot, mode):
         r.w(addr, (r.nes[addr]&mask) | (((pb+512)>>(15-k)&1)<<7))
     write_sram(r,base+10,slot_crc_python(r,base).to_bytes(2,"little"))
     r = picker(profile(r))
-    assert b"#01 (-)" in nt(r,NT0) and b"593/972" in nt(r,NT0)
+    assert b"#01 (-)" in nt(r,NT0) and b"593/990" in nt(r,NT0)
     shared = bytearray(read_sram(r,base+index,252))
     ticks, grade = solve(r,bot,mode,case["speed"],case["queue"],route)
     assert grade in (5,6)
@@ -45,8 +45,8 @@ def check(bot, mode):
     assert read_sram(cold,slot+index,252)==shared
     assert cold.nes[slot+offset+0x11]==252
     assert (cold.nes[slot+high]-2)*256+cold.nes[slot+low]==ticks
-    assert b"594/972" in nt(cold,NT0)
-    for _ in range(24):
+    assert b"594/990" in nt(cold,NT0)
+    for _ in range(25):
         cold.press(BTN_LEFT,gap=14)
     assert b"#577 (" in nt(cold,NT0)
     assert f"PB {pb/60:06.2f}S".encode() in nt(cold,NT0)

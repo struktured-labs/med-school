@@ -98,7 +98,8 @@ def verify():
     cases += json.loads(Path("test/long_cases.json").read_text())
     cases += json.loads(Path("test/break_cases.json").read_text())
     cases += json.loads(Path("test/debris_cases.json").read_text())
-    assert len(cases) == 720
+    cases += json.loads(Path("test/double_cases.json").read_text())
+    assert len(cases) == 738
     request = []
     for i, case in enumerate(cases):
         b, q = case['board'], case['queue']
@@ -178,7 +179,28 @@ def verify():
         assert len(legal - {r[0] for r in wins}) >= 3
         if 108 <= i < 126:
             assert approaches == {True, False}
-        if i >= 702:
+        if i >= 720:
+            # The same two germs can fall to a single drop or to
+            # different drops. Include the entire cascade in each turn.
+            def groups(route):
+                board = b
+                result = set()
+                for pill, pose in zip(q, route):
+                    after, _, _ = gp.lock_capsule(board, pill, *pose)
+                    gone = frozenset(k for k,v in enumerate(board)
+                                     if v & 4 and not after[k] & 4)
+                    if gone:
+                        result.add(gone)
+                    board = after
+                return result
+
+            coach = case["route"]
+            plan = groups(coach)
+            assert sum(map(bool,b)) >= 50 and any(chain for chain,x in approaches)
+            assert any(r[0][0] != coach[0][0] and groups(r) != plan for r in wins), i
+            assert any(gp.lock_capsule(b,q[0],*p)[1]
+                       for p in legal - {r[0] for r in wins})
+        elif i >= 702:
             # One plan clears only capsule halves in its first flash.
             # Another hits a germ immediately, from a different column.
             def germ_flash(route):

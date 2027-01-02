@@ -720,53 +720,79 @@ puz_label:
 :
   lda exp_puz_idx
   jsr field_label_index
-  lda @lo,x
+  ; All expansion names are twelve literal tiles. Compute 12*X
+  ; once, avoiding a pointer table and terminator for every file.
+  txa
+  pha
   sta exp_ui_ptr
-  lda @hi,x
+  asl
+  adc exp_ui_ptr
+  asl
+  asl                       ; carry holds bit 8 of the byte offset
+  ldy #0
+  bcc :+
+  iny
+  clc
+:
+  adc #<@names
+  sta exp_ui_ptr
+  tya
+  adc #>@names
   sta exp_ui_ptr+1
-  jmp b2_puts
-@lo: .byte <@field,<@late,<@pinch,<@fork,<@split,<@high,<@door,<@echo,<@fuse,<@anchor,<@cross,<@flank,<@order,<@tempo,<@angles,<@decoy,<@finish,<@height,<@three,<@flip,<@span,<@turn,<@triage,<@sweep,<@salvage,<@color,<@axis,<@gravity,<@relay,<@tandem,<@buried,<@lead,<@shared,<@trade,<@flash,<@peak,<@choice,<@long,<@loose,<@debris
-@hi: .byte >@field,>@late,>@pinch,>@fork,>@split,>@high,>@door,>@echo,>@fuse,>@anchor,>@cross,>@flank,>@order,>@tempo,>@angles,>@decoy,>@finish,>@height,>@three,>@flip,>@span,>@turn,>@triage,>@sweep,>@salvage,>@color,>@axis,>@gravity,>@relay,>@tandem,>@buried,>@lead,>@shared,>@trade,>@flash,>@peak,>@choice,>@long,>@loose,>@debris
-@field: .byte "FAULT LINES ",0
-@late:  .byte "LATE BLOOM  ",0
-@pinch: .byte "PINCH POINT ",0
-@fork:  .byte "FORKED PATH ",0
-@split: .byte "SPLIT SHIFT ",0
-@high:  .byte "HIGH WIRE   ",0
-@door:  .byte "SIDE DOOR   ",0
-@echo:  .byte "DOUBLE ECHO ",0
-@fuse:  .byte "LONG FUSE   ",0
-@anchor:.byte "ANCHOR POINT",0
-@cross: .byte "CROSS TALK  ",0
-@flank: .byte "WIDE OPEN   ",0
-@order: .byte "TRADE PLACES",0
-@flip: .byte "COLOR FLIP  ",0
-@span: .byte "LONG REACH  ",0
-@turn: .byte "LATE TURN   ",0
-@triage: .byte "TRIAGE      ",0
-@sweep: .byte "BIG FINISH  ",0
-@salvage: .byte "SPARE PARTS ",0
-@color: .byte "LAST COLOR  ",0
-@axis: .byte "RIGHT ANGLE ",0
-@gravity: .byte "SECOND WAVE ",0
-@relay: .byte "CHAIN TIMING",0
-@tandem: .byte "TWIN FINISH ",0
-@buried: .byte "DEEP CHOICE ",0
-@lead: .byte "EITHER HALF ",0
-@shared: .byte "SAME LANDING",0
-@trade: .byte "SPLIT LEVELS",0
-@flash: .byte "ONE OR BOTH ",0
-@loose: .byte "CUT LOOSE   ",0
-@debris: .byte "FIRST FLASH ",0
-@long: .byte "LONG LINES  ",0
-@choice: .byte "SWAP SIDES  ",0
-@peak: .byte "PEAK SHIFT  ",0
-@three: .byte "THREE WAYS  ",0
-@height: .byte "HIGH AND LOW",0
-@finish: .byte "TWO FINISHES",0
-@decoy: .byte "FALSE LEADS ",0
-@angles: .byte "NEW ANGLES  ",0
-@tempo: .byte "CHANGE PACE ",0
+  ldy #0
+@tile:
+  lda (exp_ui_ptr),y
+  jsr b2_emit
+  iny
+  cpy #12
+  bne @tile
+  pla
+  tax
+  rts
+@names:
+  .byte "FAULT LINES "
+  .byte "LATE BLOOM  "
+  .byte "PINCH POINT "
+  .byte "FORKED PATH "
+  .byte "SPLIT SHIFT "
+  .byte "HIGH WIRE   "
+  .byte "SIDE DOOR   "
+  .byte "DOUBLE ECHO "
+  .byte "LONG FUSE   "
+  .byte "ANCHOR POINT"
+  .byte "CROSS TALK  "
+  .byte "WIDE OPEN   "
+  .byte "TRADE PLACES"
+  .byte "CHANGE PACE "
+  .byte "NEW ANGLES  "
+  .byte "FALSE LEADS "
+  .byte "TWO FINISHES"
+  .byte "HIGH AND LOW"
+  .byte "THREE WAYS  "
+  .byte "COLOR FLIP  "
+  .byte "LONG REACH  "
+  .byte "LATE TURN   "
+  .byte "TRIAGE      "
+  .byte "BIG FINISH  "
+  .byte "SPARE PARTS "
+  .byte "LAST COLOR  "
+  .byte "RIGHT ANGLE "
+  .byte "SECOND WAVE "
+  .byte "CHAIN TIMING"
+  .byte "TWIN FINISH "
+  .byte "DEEP CHOICE "
+  .byte "EITHER HALF "
+  .byte "SAME LANDING"
+  .byte "SPLIT LEVELS"
+  .byte "ONE OR BOTH "
+  .byte "PEAK SHIFT  "
+  .byte "SWAP SIDES  "
+  .byte "LONG LINES  "
+  .byte "CUT LOOSE   "
+  .byte "FIRST FLASH "
+  .byte "TWO AT ONCE "
+  .assert *-@names = 12*(EXPANSION_COUNT/FIELD_SET), error, "category label width"
+  .assert *-@names <= 512, error, "category offset overflow"
 @classic:
   lda puz_text_offsets,x
 puz_text:
